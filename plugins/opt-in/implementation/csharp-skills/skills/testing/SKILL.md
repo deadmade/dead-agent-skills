@@ -21,7 +21,7 @@ SKILL.md with the Read tool, and follow it. When a skill names another skill, re
 
 | Skill | Use for | Path |
 | --- | --- | --- |
-| assertion-quality | Analyze assertion quality, depth, variety, and false confidence in existing tests. | `${CLAUDE_PLUGIN_ROOT}/library/assertion-quality/SKILL.md` |
+| assertion-quality | Analyze weak, shallow, trivial, self-referential, assertion-free, or presence-only assertions; Contains fragments or totals replacing predictable generated code, JSON, CLI, report, or protocol output. | `${CLAUDE_PLUGIN_ROOT}/library/assertion-quality/SKILL.md` |
 | code-testing | ALWAYS USE for test work that requires changes: write, add, generate, repair, or strengthen tests for existing code in xUnit, MSTest, NUnit, pytest, Vitest/Jest, Go, or another framework. | `${CLAUDE_PLUGIN_ROOT}/library/code-testing/SKILL.md` |
 | coverage-analysis | Activation requires either supplied .NET coverage reports/percentages/line, branch, or condition metrics, or an explicit request to collect .NET coverage for analysis. | `${CLAUDE_PLUGIN_ROOT}/library/coverage-analysis/SKILL.md` |
 | crap-score | Calculates CRAP (Change Risk Anti-Patterns) for a named .NET method, class, or file. | `${CLAUDE_PLUGIN_ROOT}/library/crap-score/SKILL.md` |
