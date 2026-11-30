@@ -1,7 +1,7 @@
 ---
 flow: upgrade
-phase: finish
-now: "Waiting for you: pick how the branch ends."
+phase: done
+now: "Done: PR handed over for upgrade-2026-11-30."
 ---
 
 # Finish the Dependabot PRs (2026-11-30): flow
