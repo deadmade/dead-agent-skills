@@ -31,8 +31,8 @@ This supersedes AGENTS.md's "Both native marketplaces must work directly from a 
 
 ## Consequences
 
-- A hand-added marketplace must name the branch: `/plugin marketplace add deadmade/dead-claude-skills@release`,
-  `codex plugin marketplace add deadmade/dead-claude-skills --ref release`. A marketplace added without a ref follows
+- A hand-added marketplace must name the branch: `/plugin marketplace add deadmade/dead-agent-skills@release`,
+  `codex plugin marketplace add deadmade/dead-agent-skills --ref release`. A marketplace added without a ref follows
   `main` and finds no catalog. Rerunning the installer moves it to `release` (`pinMarketplace`).
 - A pin to a `vX.Y.Z` tag gets sources only, with no packages.
 - A local Codex marketplace pointed at a checkout works only after `npm run build:harnesses`. Checking out an older
