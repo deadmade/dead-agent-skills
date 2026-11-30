@@ -135,6 +135,8 @@ Read `docs/components/ci.md` for how a release is built and published.
 - On Windows without symlink rights (no Developer Mode), five node tests fail with `EPERM ... symlink` (glance's
   symlinked-folder test and four installer tests). That's the machine, not your change: compare with the base commit
   in a scratch worktree before chasing them.
+- On Windows with `core.autocrlf=true`, `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF (npm links it as
+  the `harness-compiler` bin), so it shows as modified with no content change: `git checkout --` it, don't commit it.
 - Don't share `CARGO_TARGET_DIR` between worktrees: a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that
   built it, and web-mcp's integration tests start whichever server binary was built last.
 - mod tests: after a build, copy `plugins/default/hooks/*.test.*` into `.claude-plugin/dead-skills/hooks/` and run `claude plugin test .`
