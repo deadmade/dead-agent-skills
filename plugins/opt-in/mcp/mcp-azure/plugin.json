@@ -1,5 +1,5 @@
 {
-  "description": "Azure DevOps Server tools through the ado-mcp release binary: pull requests, work items, pipelines, search, wikis and repository files. Self-hosted, PAT authentication; opt-in.",
+  "description": "Azure DevOps Server tools through the ado-mcp release binary: pull requests, work items, pipelines, search, wikis and repository files. Self-hosted, PAT authentication; opt-in. Needs Node on PATH.",
   "author": {
     "name": "deadmade",
     "url": "https://github.com/deadmade"
@@ -18,16 +18,17 @@
       "sensitive": true,
       "required": true
     },
-    "binPath": {
+    "binOverride": {
       "type": "string",
       "title": "ado-mcp binary",
-      "description": "Path to the ado-mcp binary. Default: ado-mcp on PATH.",
-      "default": "ado-mcp"
+      "description": "Path to your own build. Empty: the shipped one.",
+      "default": ""
     }
   },
   "mcpServers": {
     "ado": {
-      "command": "${config.binPath}",
+      "command": "node",
+      "args": ["${plugin.root}/libexec/run-binary.mjs", "ado-mcp", "${config.binOverride}"],
       "env": {
         "ADO_ORG_URL": "${config.ado_org_url}",
         "ADO_PAT": "${config.ado_pat}",

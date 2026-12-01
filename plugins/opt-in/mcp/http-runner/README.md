@@ -4,6 +4,14 @@ A stdio MCP server (`http-runner`, Rust, `tools/http-runner/`) with two tools. `
 Code REST Client `.http` file, after the named requests it refers to, and returns the real reply. `generate` writes a
 starting `.http` file from a local OpenAPI 3 file. The `http-runner` skill tells the agent how to use them.
 
+## Install
+
+The `http-runner` binary ships with the plugin. Node must be on PATH: the plugin starts the binary through a small Node
+script. To try your own build, make one with `cargo build --release --locked -p http-runner --bin http-runner` (or
+`nix build .#http-runner`) and set `binOverride` to it with `/plugin configure http-runner`. Empty means the shipped
+one. A plugin built from a checkout (`npm run build:harnesses`) has the script but no binaries, so it starts only with
+`binOverride` set.
+
 ## Where typed values live
 
 The agent never sees a login. The server opens a page in your browser and you type each host's values there. They are

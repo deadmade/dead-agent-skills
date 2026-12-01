@@ -84,7 +84,10 @@ test('toolPath: uv lands at <binDir>/uv', () => {
 test('toolAdvice, toolOfPlugin and pypiSpec', () => {
   assert.match(toolAdvice('web-mcp'), /cargo build --release --locked -p web-mcp --bin web-mcp/);
   assert.match(toolAdvice('ado-mcp'), /\/plugin configure mcp-azure/);
-  assert.deepEqual(toolOfPlugin('mcp-azure'), ['ado-mcp', { source: 'release', plugin: 'mcp-azure', key: 'binPath' }]);
+  assert.deepEqual(toolOfPlugin('mcp-azure'), [
+    'ado-mcp',
+    { source: 'release', plugin: 'mcp-azure', key: 'binOverride' },
+  ]);
   assert.equal(pypiSpec('serena'), 'serena-agent');
 });
 

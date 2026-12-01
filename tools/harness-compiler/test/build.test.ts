@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
@@ -247,4 +247,39 @@ test('the real tree ships serena and no graphify', () => {
   assert.equal(existsSync(join(out, '.agents/plugins/flows/resources.json')), false);
   assert.ok(JSON.parse(read('.claude-plugin/flows/.claude-plugin/plugin.json')).dependencies.includes('serena'));
   assert.match(read('.agents/plugins/flows/README.md'), /^codex plugin add serena@dead-agent-skills$/m);
+});
+test('the shipped servers start through the shim', () => {
+  const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));
+  buildTree(join(import.meta.dirname, '../../..'), out);
+  const read = (path: string) => readFileSync(join(out, path), 'utf8');
+  for (const [plugin, binary, server] of [
+    ['web-mcp', 'web-mcp', 'web'],
+    ['mcp-azure', 'ado-mcp', 'ado'],
+    ['http-runner', 'http-runner', 'http'],
+  ]) {
+    const config = JSON.parse(read(`.claude-plugin/${plugin}/.mcp.json`)).mcpServers[server];
+    assert.equal(config.command, 'node', plugin);
+    assert.deepEqual(
+      config.args,
+      ['${CLAUDE_PLUGIN_ROOT}/libexec/run-binary.mjs', binary, '${user_config.binOverride}'],
+      plugin,
+    );
+    assert.deepEqual(readdirSync(join(out, '.claude-plugin', plugin, 'libexec')), ['run-binary.mjs'], plugin);
+  }
+  for (const { name } of readdirSync(join(out, '.claude-plugin'), { withFileTypes: true }).filter((d) =>
+    d.isDirectory(),
+  )) {
+    const libexec = join(out, '.claude-plugin', name, 'libexec');
+    if (existsSync(libexec)) assert.deepEqual(readdirSync(libexec), ['run-binary.mjs'], name);
+    for (const file of [`${name}/.mcp.json`, `${name}/.claude-plugin/plugin.json`])
+      if (existsSync(join(out, '.claude-plugin', file)))
+        assert.doesNotMatch(read(`.claude-plugin/${file}`), /binPath|agentBrowserPath/, file);
+  }
+  assert.equal(
+    JSON.parse(read('.claude-plugin/web-mcp/.mcp.json')).mcpServers.web.env.WEB_MCP_AGENT_BROWSER,
+    '${user_config.agentBrowserOverride}',
+  );
+  const azure = JSON.parse(read('.agents/plugins/mcp-azure/codex-mcp.json'));
+  assert.equal('args' in azure, false);
+  assert.deepEqual(azure.envVars, ['ADO_ORG_URL', 'ADO_PAT', 'ADO_PROJECT_DIR']);
 });

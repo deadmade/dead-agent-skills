@@ -7,17 +7,17 @@
     "web-mcp": {
       "source": "release",
       "plugin": "web-mcp",
-      "key": "binPath"
+      "key": "binOverride"
     },
     "ado-mcp": {
       "source": "release",
       "plugin": "mcp-azure",
-      "key": "binPath"
+      "key": "binOverride"
     },
     "http-runner": {
       "source": "release",
       "plugin": "http-runner",
-      "key": "binPath"
+      "key": "binOverride"
     },
     "agent-browser": {
       "source": "github",

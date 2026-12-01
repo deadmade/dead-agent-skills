@@ -80,19 +80,22 @@ auto and bypass modes, and allow rules don't skip it. In `dontAsk` mode writes a
 
 ## Install
 
+The `ado-mcp` binary ships with the plugin. Node must be on PATH: the plugin starts the binary through a small Node
+script.
+
 The installer, with mcp-azure ticked, asks for the collection URL (e.g. `https://tfs.company/tfs/DefaultCollection`)
-and the PAT (hidden) unless both are saved already, installs the plugin, downloads `ado-mcp` to its `bin` folder and saves it all, `binPath`
-included. Enter keeps a value already saved. On a Claude Code older than 2.1.285, or without a PAT, it prints what to
-set instead: configure the plugin in Claude Code, then run the installer again.
+and the PAT (hidden) unless both are saved already, installs the plugin and saves them. Enter keeps a value already
+saved. On a Claude Code older than 2.1.285, or without a PAT, it prints what to set instead: configure the plugin in
+Claude Code, then run the installer again.
 
 By hand:
 
     /plugin install mcp-azure@dead-claude-skills
     /plugin configure mcp-azure
 
-Build the binary with `cargo build --release` in `tools/ado-mcp` (or `nix build .#ado-mcp`), then put it on PATH or
-set `binPath` to it. The installer always points `binPath` at its own copy in its `bin` folder, so a hand-built binary only
-sticks if you do not rerun the installer.
+To try your own build, make one with `cargo build --release` in `tools/ado-mcp` (or `nix build .#ado-mcp`) and set
+`binOverride` to it. Empty means the shipped one. A plugin built from a checkout (`npm run build:harnesses`) has the
+script but no binaries, so it starts only with `binOverride` set.
 
 The PAT needs Code (Read & Write), Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki
 (Read) and Test Management (Read). `search` uses the Code, Work Items and Wiki scopes. The PAT is stored as a
@@ -114,8 +117,8 @@ sensitive setting and is only ever sent to the collection URL.
 
 Before `ado-mcp`, mcp-azure ran `@tiberriver256/mcp-server-azure-devops` through `npx`. Now:
 
-- Re-run the installer, which downloads `ado-mcp` and sets `binPath`, or set `binPath` yourself. Without it, the
-  server doesn't start unless `ado-mcp` is on PATH.
+- Nothing to download: `ado-mcp` ships with the plugin. A `binPath` saved by an older installer is ignored; set
+  `binOverride` to run your own build.
 - The server is now called `ado`, so old `mcp__plugin_mcp-azure_azure-devops-server__*` allow rules no longer match.
   Remove them and allow the new reads.
 - The `ado_api_version` and `ado_default_project` settings are gone; saved values are ignored. The collection URL
