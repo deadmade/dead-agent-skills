@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: execute
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: 'Done: PR handed over for evaluate-doc-vs-code.'
 ---
 
 # /evaluate doc-vs-code: flow
