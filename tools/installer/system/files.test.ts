@@ -14,7 +14,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { backup, clearTargets, replaceBin } from './files.ts';
+import { backup, clearTargets, removeAll, replaceBin } from './files.ts';
 
 // A config dir with a skill, settings.json, a symlinked rules dir (home-manager) and a file clean never touches.
 function config() {
@@ -45,6 +45,17 @@ test('clean slate: backup copies the targets, clear deletes them but keeps symli
   assert.ok(existsSync(join(cfg, 'settings.json')));
   assert.ok(out.some((l) => l.startsWith('deleted') && l.endsWith('skills')));
   assert.ok(out.some((l) => l.startsWith('kept') && l.includes('rules')));
+});
+
+test('removeAll deletes the listed files and folders and skips a path that is not there', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dcs-remove-'));
+  const file = join(dir, 'web-mcp');
+  const folder = join(dir, 'ado-mcp.tmp-9');
+  writeFileSync(file, 'x');
+  mkdirSync(join(folder, 'inner'), { recursive: true });
+  const gone = join(dir, 'http-runner');
+  assert.deepEqual(removeAll([file, folder, gone]), { removed: [file, folder], busy: [] });
+  assert.ok(!existsSync(file) && !existsSync(folder));
 });
 
 test(

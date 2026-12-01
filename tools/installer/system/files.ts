@@ -61,6 +61,23 @@ export function replaceBin(staged: string, bin: string, aside: boolean) {
   }
 }
 
+// Deletes each path that exists. busy: those Windows refuses to delete because a program still runs them.
+export function removeAll(paths: string[]) {
+  const removed: string[] = [];
+  const busy: string[] = [];
+  for (const p of paths) {
+    if (!lstatSync(p, { throwIfNoEntry: false })) continue;
+    try {
+      rmSync(p, { recursive: true, force: true });
+      removed.push(p);
+    } catch (e) {
+      if (process.platform !== 'win32' || !['EPERM', 'EBUSY', 'EACCES'].includes(e.code)) throw e;
+      busy.push(p);
+    }
+  }
+  return { removed, busy };
+}
+
 // Copies every clean target that exists; any failure throws before the caller deletes anything.
 export function backup(config: string, dir: string) {
   for (const t of [...CLEAN_TARGETS, 'settings.json']) {

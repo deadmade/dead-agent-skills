@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {
   missingBinaries,
   newestChromeForTesting,
+  nodeProblem,
   versionIn,
   windowProblem,
   sha256Of,
@@ -65,4 +66,15 @@ test('windowProblem: no browser, no display on Linux, and the cases that are fin
   assert.equal(windowProblem({ ...ok, display: true }), undefined);
   assert.equal(windowProblem({ ...ok, xvfb: true }), undefined);
   assert.equal(windowProblem({ ...ok, platform: 'win32' }), undefined);
+});
+
+test('nodeProblem: node missing, a login shell too slow to tell, and node found', () => {
+  const missing = nodeProblem({ timedOut: false }, 'linux')!;
+  for (const word of ['node', 'NixOS', 'nodejs']) assert.ok(missing.includes(word), word);
+  const slow = nodeProblem({ timedOut: true }, 'linux')!;
+  assert.notEqual(slow, missing);
+  assert.match(slow, /login shell took too long/);
+  assert.doesNotMatch(slow, /install|nodejs|NixOS|winget/i);
+  assert.match(nodeProblem({ timedOut: false }, 'win32')!, /new terminal/);
+  assert.equal(nodeProblem({ path: '/x/node', timedOut: false }, 'linux'), undefined);
 });

@@ -52,7 +52,7 @@ const NODE_FLAGS = [
   '--experimental-test-coverage',
   '--test-coverage-include=tools/installer/**',
   '--test-coverage-exclude=tools/installer/**/*.test.ts',
-  '--test-coverage-lines=84',
+  '--test-coverage-lines=85',
 ];
 const TREES = { file: process.execPath, args: ['tools/harness-compiler/src/cli.ts', 'build'] };
 

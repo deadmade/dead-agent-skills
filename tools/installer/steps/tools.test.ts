@@ -1,7 +1,7 @@
 import { test, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { VERSION, done, failures } from '../context.ts';
-import { TOOLS, toolAdvice, toolPath } from '../core/tools.ts';
+import { done, failures } from '../context.ts';
+import { TOOLS, toolPath } from '../core/tools.ts';
 import { ensureTool, type ToolIo } from './tools.ts';
 
 const pinned = (TOOLS.tools.uv as { version: string }).version;
@@ -58,34 +58,6 @@ test('ours at or above the pin: no prompt, no download, changed false', async ()
   }
 });
 
-test('a release tool downloads without asking', async () => {
-  const t = io(undefined);
-  t.fake.ask = async () => assert.fail('a release tool is not asked about');
-  const path = toolPath(binDir, 'web-mcp', 'linux');
-  assert.deepEqual(await ensureTool('web-mcp', t.fake), { path, changed: true });
-  assert.deepEqual(t.downloaded, [`web-mcp ${path}`]);
-  assert.deepEqual(done, [`web-mcp: installed ${VERSION} at ${path}`]);
-});
-
-test('a release tool at or above the installer version: no download, no output, changed false', async () => {
-  const path = toolPath(binDir, 'web-mcp', 'linux');
-  for (const ours of [VERSION, '99.0.0']) {
-    const t = io(ours);
-    assert.deepEqual(await ensureTool('web-mcp', t.fake), { path, changed: false });
-    assert.deepEqual([t.asked, t.downloaded, done, failures], [[], [], [], []]);
-  }
-});
-
-test('a release tool whose download throws: undefined and one failure line with the build advice', async () => {
-  const t = io(undefined);
-  t.fake.download = async () => {
-    throw new Error('network down');
-  };
-  assert.equal(await ensureTool('web-mcp', t.fake), undefined);
-  assert.deepEqual(failures, [`web-mcp ${VERSION}: network down; ${toolAdvice('web-mcp')}`]);
-  assert.deepEqual(done, []);
-});
-
 test('agent-browser downloads its raw binary to <binDir>/agent-browser(.exe)', async () => {
   for (const [platform, exe] of [
     ['linux', 'agent-browser'],
@@ -104,11 +76,7 @@ test('no build for this platform: undefined and one failure line', async () => {
   const t = io(undefined);
   const darwin = { ...t.fake, platform: 'darwin', arch: 'arm64', off: 'stays off' };
   assert.equal(await ensureTool('uv', darwin), undefined);
-  assert.equal(await ensureTool('web-mcp', darwin), undefined);
-  assert.deepEqual(failures, [
-    'uv: no pinned build for darwin-arm64 in tools/installer/assets/tools.json; stays off',
-    `web-mcp: no release build for darwin-arm64; ${toolAdvice('web-mcp')}; stays off`,
-  ]);
+  assert.deepEqual(failures, ['uv: no pinned build for darwin-arm64 in tools/installer/assets/tools.json; stays off']);
   assert.deepEqual([t.asked, t.downloaded], [[], []]);
 });
 

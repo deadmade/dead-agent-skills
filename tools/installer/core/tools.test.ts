@@ -1,7 +1,17 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { TOOLS, planTool, pypiSpec, resolveTool, toolAdvice, toolOfPlugin, toolPath } from './tools.ts';
+import {
+  TOOLS,
+  planTool,
+  pypiSpec,
+  resolveTool,
+  retiredCopies,
+  shippedToolPath,
+  toolOfPlugin,
+  toolPath,
+  toolsInUse,
+} from './tools.ts';
 
 const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
 const json = (p: string) => JSON.parse(text(p));
@@ -81,9 +91,7 @@ test('toolPath: uv lands at <binDir>/uv', () => {
   assert.equal(toolPath('/h/.claude/bin', 'web-mcp', 'linux'), '/h/.claude/bin/web-mcp');
 });
 
-test('toolAdvice, toolOfPlugin and pypiSpec', () => {
-  assert.match(toolAdvice('web-mcp'), /cargo build --release --locked -p web-mcp --bin web-mcp/);
-  assert.match(toolAdvice('ado-mcp'), /\/plugin configure mcp-azure/);
+test('toolOfPlugin and pypiSpec', () => {
   assert.deepEqual(toolOfPlugin('mcp-azure'), [
     'ado-mcp',
     { source: 'release', plugin: 'mcp-azure', key: 'binOverride' },
@@ -97,6 +105,52 @@ test("serena's tools.json entry names Python 3.13, and its command's file name p
   if (serena?.source === 'pypi') assert.equal(serena.python, '3.13');
   assert.equal(toolPath('C:\\Users\\x\\.local\\bin', 'serena', 'win32'), 'C:\\Users\\x\\.local\\bin\\serena.exe');
   assert.equal(toolPath('/home/x/.local/bin', 'serena', 'linux'), '/home/x/.local/bin/serena');
+});
+
+test('shippedToolPath: libexec/<name>(.exe) in the plugin folder', () => {
+  assert.equal(shippedToolPath('/c/web-mcp/1.2.3', 'agent-browser', 'linux'), '/c/web-mcp/1.2.3/libexec/agent-browser');
+  assert.ok(shippedToolPath('/c/web-mcp/1.2.3', 'agent-browser', 'win32').endsWith('\\libexec\\agent-browser.exe'));
+});
+
+test('toolsInUse: the tools an installed plugin does not carry yet, never uv', () => {
+  const files = ['/c/web-mcp/1/libexec/web-mcp'];
+  const installs = { 'web-mcp': '/c/web-mcp/1', 'mcp-azure': '/c/mcp-azure/1', 'http-runner': undefined };
+  assert.deepEqual(
+    toolsInUse(installs, 'linux', (p) => files.includes(p)),
+    ['agent-browser', 'ado-mcp'],
+  );
+  assert.deepEqual(
+    toolsInUse({ 'headroom-trim': '/c/headroom-trim/1' }, 'linux', () => false),
+    [],
+  );
+});
+
+test('retiredCopies: our four tools and their leftovers, never uv or a foreign file, minus those in use', () => {
+  const linux = [
+    'uv',
+    'web-mcp',
+    'web-mcp.old-12',
+    'ado-mcp',
+    'ado-mcp.tmp-9',
+    'agent-browser',
+    'http-runner',
+    'notes.txt',
+  ];
+  assert.deepEqual(retiredCopies(linux, 'linux', []), linux.slice(1, -1));
+  assert.deepEqual(retiredCopies(linux, 'linux', ['ado-mcp']), [
+    'web-mcp',
+    'web-mcp.old-12',
+    'agent-browser',
+    'http-runner',
+  ]);
+  const win = linux.map((n) => (n === 'notes.txt' ? n : n.replace(/^[a-z-]+/, '$&.exe')));
+  assert.deepEqual(retiredCopies(win, 'win32', []), win.slice(1, -1));
+  assert.deepEqual(retiredCopies(win, 'win32', ['ado-mcp']), [
+    'web-mcp.exe',
+    'web-mcp.exe.old-12',
+    'agent-browser.exe',
+    'http-runner.exe',
+  ]);
 });
 
 // The installer downloads the name crates-build.yml uploads: the same target and the same file name.

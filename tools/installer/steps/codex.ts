@@ -40,11 +40,16 @@ export interface CodexIO {
   ask?: typeof ask;
   which?: typeof which;
   download?: typeof downloadBin;
-  browser?: typeof installAgentBrowser;
+  browser?: typeof fetchAgentBrowser;
   // uv's serena path, or undefined when the install failed.
   serena?: () => Promise<string | undefined>;
   // Removes graphify's CLI after the run retired the graphify plugin.
   cleanup?: () => Promise<void>;
+}
+
+// Codex's packages carry no binaries: agent-browser is our own download in binDir, then its browser is installed.
+async function fetchAgentBrowser(binDir: string) {
+  return installAgentBrowser((await ensureTool('agent-browser', { binDir }))?.path);
 }
 
 // The url, args and environment variable names a plugin's Codex package states, generated from its plugin.json.
@@ -239,7 +244,7 @@ export async function applyCodex(io: CodexIO = {}) {
     }
     // With no pinned agent-browser build here, keep the one on PATH, as web-mcp itself falls back to it.
     const browser = resolveTool('agent-browser', process.platform, process.arch, VERSION)
-      ? await (io.browser ?? installAgentBrowser)(join(base, 'bin'))
+      ? await (io.browser ?? fetchAgentBrowser)(join(base, 'bin'))
       : { path: find('agent-browser'), works: !!find('agent-browser') };
     configure('web-mcp', [...(browser.path ? ['--env', `WEB_MCP_AGENT_BROWSER=${browser.path}`] : []), '--', binary]);
     if (!browser.works)

@@ -97,7 +97,11 @@ test('Codex configures MCP using native CLI and emits environment-based authenti
   const f = fixture();
   try {
     f.select(['flows', 'mcp-github', 'mcp-azure', 'http-runner', 'atlassian']);
+    const browserDirs: string[] = [];
+    f.io.browser = async (dir) => (browserDirs.push(dir), { path: '/tools/agent-browser', works: false });
     await applyCodex(f.io);
+    assert.deepEqual(browserDirs, [join(f.home, 'dead-agent-skills', 'bin')]);
+    assert.ok(f.calls.some((c) => c.includes('WEB_MCP_AGENT_BROWSER=/tools/agent-browser')));
     assert.ok(f.state().selected.includes('serena'));
     assert.ok(f.calls.some((c) => c.includes('--bearer-token-env-var')));
     assert.ok(f.calls.some((c) => c.includes('/tools/web-mcp')));

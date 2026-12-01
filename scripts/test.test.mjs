@@ -250,7 +250,7 @@ test('usage errors exit 2 and run nothing', (t) => {
 test('--list prints each command and runs nothing', (t) => {
   const r = door(t).run(['--list', 'node', 'rust']);
   assert.equal(r.status, 0);
-  assert.match(r.out, /^node: .*--test-timeout=300000 .*--test-coverage-lines=84/m);
+  assert.match(r.out, /^node: .*--test-timeout=300000 .*--test-coverage-lines=85/m);
   assert.match(r.out, /^node: .* tools\/harness-compiler\/src\/cli\.ts build$/m);
   assert.match(r.out, /^rust: .*cargo(\.cmd)? build --locked -p web-mcp --bin fake-agent-browser$/m);
   assert.match(r.out, /^rust: .*cargo(\.cmd)? test --locked --no-fail-fast --workspace$/m);

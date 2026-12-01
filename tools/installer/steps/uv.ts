@@ -1,7 +1,7 @@
-// headroom-trim's trim server is a uv project. Our copy of uv in ~/.claude/bin (where the plugin's launcher looks first) is
-// kept at the version pinned in tools/installer/assets/tools.json. Then the server's environment and tiktoken's
-// vocabulary are built into the plugin's data folder, so the first session starts at once. Asks before a download; every
-// failure is a summary line.
+// headroom-trim's trim server is a uv project. The plugin carries its own uv (libexec/), which its launcher runs first;
+// the installer's copy in ~/.claude/bin, kept at the version pinned in tools/installer/assets/tools.json, installs serena
+// and builds the server's environment and tiktoken's vocabulary into the plugin's data folder, so the first session
+// starts at once. Asks before a download; every failure is a summary line.
 import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import {

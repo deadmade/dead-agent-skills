@@ -7,8 +7,8 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SELF_CONFIGURED } from './core/config.ts';
 import { collectConfig } from './steps/config.ts';
-import { missingBinaries } from './core/binaries.ts';
-import { toolPath } from './core/tools.ts';
+import { missingBinaries, nodeProblem } from './core/binaries.ts';
+import { TOOLS, retiredCopies, shippedToolPath, toolPath, toolsInUse } from './core/tools.ts';
 import { HINTS, TOGGLES, categorize, unavailable } from './core/options.ts';
 import {
   type Marketplace,
@@ -27,6 +27,7 @@ import {
   optIns,
   outdated,
   planPlugins,
+  pluginInstallPath,
   retiredPlugins,
   shippedVersions,
   withDependencies,
@@ -56,7 +57,7 @@ import {
   remove,
   tryJson,
 } from './context.ts';
-import { configureAgentBrowser, installAgentBrowser } from './steps/agent-browser.ts';
+import { installAgentBrowser } from './steps/agent-browser.ts';
 import {
   HEADROOM_TRIM,
   installSerena,
@@ -65,15 +66,15 @@ import {
   stopTrimServer,
   uninstallGraphify,
 } from './steps/uv.ts';
-import { HTTP_RUNNER, MCP_AZURE, WEB_MCP, applyBin } from './steps/binaries.ts';
+import { HTTP_RUNNER, MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/binaries.ts';
 import { applyCcstatusline } from './steps/ccstatusline.ts';
 import { confirmClean } from './steps/clean.ts';
 import { applyDcg } from './steps/dcg.ts';
 import { addMarketplaces, applyPlugins, listed, removeForeign } from './steps/plugins.ts';
 import { applySettings } from './steps/settings.ts';
-import { clearTargets } from './system/files.ts';
+import { clearTargets, removeAll } from './system/files.ts';
 import { trustSystemCerts } from './system/net.ts';
-import { claude, onPath, startSync, which } from './system/proc.ts';
+import { claude, hostNode, onPath, startSync, which } from './system/proc.ts';
 import { confirm, log, note, progress, screen } from './ui/ui.ts';
 import { type Data, changeList, initial, move, paint, render } from './ui/view.ts';
 
@@ -129,7 +130,6 @@ const HANDOFF: Record<string, string[]> = {
   'mcp-azure': [
     'Needs the collection URL (e.g. https://tfs.company/tfs/DefaultCollection), a PAT with Code (Read & Write),',
     'Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki (Read), Test Management (Read).',
-    'Then run this installer again: it downloads the ado-mcp binary.',
   ],
 };
 
@@ -295,13 +295,22 @@ await applyPlugins({
   removedBefore: removed.dupes.length > 0 || removed.foreign.length > 0,
   packs,
 });
-if (selected.includes(WEB_MCP)) await applyBin('web-mcp', WEB_MCP);
-if (selected.includes(HTTP_RUNNER)) await applyBin('http-runner', HTTP_RUNNER, process.platform, process.arch);
-if (selected.includes(MCP_AZURE))
-  await applyBin('mcp-azure', MCP_AZURE, process.platform, process.arch, selfValues[MCP_AZURE]);
+if (selected.includes(MCP_AZURE)) await saveSelfConfigured(MCP_AZURE, selfValues[MCP_AZURE]);
+
+// Claude Code's packages carry their binaries (libexec/). One from a release before this one carries none, so its old
+// copy in ~/.claude/bin stays until a rerun finds the shipped one.
+const installsFile = tryJson(join(CONFIG, 'plugins', 'installed_plugins.json'));
+const installs = Object.fromEntries(
+  [WEB_MCP, MCP_AZURE, HTTP_RUNNER].map((id) => [nameOf(id), pluginInstallPath(installsFile, id)]),
+);
+const inUse = toolsInUse(installs, process.platform, existsSync);
+const webMcpDir = installs['web-mcp'];
+const shippedBrowser = webMcpDir && shippedToolPath(webMcpDir, 'agent-browser', process.platform);
 
 // The built-in web tools are denied only once web-mcp's browser window can open.
-const browser = selected.includes(WEB_MCP) ? await installAgentBrowser() : { works: false };
+const browser = selected.includes(WEB_MCP)
+  ? await installAgentBrowser(shippedBrowser && existsSync(shippedBrowser) ? shippedBrowser : undefined)
+  : { works: false };
 const webBuiltinsOff = webBuiltinsDecision({
   toggle: selected.includes(WEB_MCP) && on('web-builtins-off'),
   was: current['web-builtins-off'],
@@ -341,7 +350,15 @@ await applySettings(toggles, { strip, reset: clean });
 const autoUpdate = tryJson(join(CONFIG, 'plugins', 'known_marketplaces.json'))?.[MARKETPLACE]?.autoUpdate;
 await applyCcstatusline(current.ccstatusline, on('ccstatusline'));
 await applyDcg(current.dcg, on('dcg'));
-if (browser.path) await configureAgentBrowser(browser.path);
+for (const plugin of new Set(inUse.map((n) => (TOOLS.tools[n] as { plugin: string }).plugin)))
+  done.push(`${plugin} doesn't carry its binary yet: rerun the installer once the release branch has this version.`);
+const binEntries = existsSync(BIN_DIR) ? readdirSync(BIN_DIR) : [];
+const retiredBins = removeAll(retiredCopies(binEntries, process.platform, inUse).map((n) => join(BIN_DIR, n)));
+if (retiredBins.removed.length)
+  done.push(`deleted old copies the plugins now carry: ${retiredBins.removed.join(', ')}`);
+for (const f of retiredBins.busy) done.push(`${f} is still running: close Claude Code and rerun to delete`);
+const node = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
+if (node) failures.push(node);
 if (clean) done.push(...clearTargets(CONFIG));
 // Only the file the installer wrote: its frontmatter names it; a style edited by hand under that name stays.
 if (existsSync(OLD_STYLE) && readFileSync(OLD_STYLE, 'utf8').includes(OLD_STYLE_MARK)) remove(OLD_STYLE, OLD_STYLE);
