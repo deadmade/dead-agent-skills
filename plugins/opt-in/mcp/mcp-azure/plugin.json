@@ -17,18 +17,11 @@
       "description": "PAT with Code (Read & Write), Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki (Read), Test Management (Read).",
       "sensitive": true,
       "required": true
-    },
-    "binOverride": {
-      "type": "string",
-      "title": "ado-mcp binary",
-      "description": "Path to your own build. Empty: the shipped one.",
-      "default": ""
     }
   },
   "mcpServers": {
     "ado": {
-      "command": "node",
-      "args": ["${plugin.root}/libexec/run-binary.mjs", "ado-mcp", "${config.binOverride}"],
+      "command": "${plugin.root}/libexec/ado-mcp",
       "env": {
         "ADO_ORG_URL": "${config.ado_org_url}",
         "ADO_PAT": "${config.ado_pat}",

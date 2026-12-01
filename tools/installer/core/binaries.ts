@@ -49,7 +49,7 @@ export function windowProblem(o: {
   return undefined;
 }
 
-// Why Claude Code can't start web-mcp, ado-mcp and http-runner, whose launch shim is a Node script, or undefined.
+// Why Claude Code can't run the plugins' hooks, which are Node scripts, or undefined.
 // r: what hostNode found. On Windows the check is weak: it reads the installer's own PATH, which npx's node is on.
 export function nodeProblem(
   r: { path?: string; timedOut: boolean; ran: boolean },
@@ -57,12 +57,12 @@ export function nodeProblem(
 ): string | undefined {
   if (r.path) return undefined;
   if (r.timedOut)
-    return 'node: not checked, your login shell took too long to say where it is; Claude Code starts web-mcp, ado-mcp and http-runner with it';
+    return 'node: not checked, your login shell took too long to say where it is; Claude Code runs the plugin hooks with it';
   if (!r.ran)
-    return "node: not checked, your login shell failed before it could say where it is; Claude Code starts web-mcp, ado-mcp and http-runner with it: check that $SHELL -lic 'command -v node' prints node's path";
+    return "node: not checked, your login shell failed before it could say where it is; Claude Code runs the plugin hooks with it: check that $SHELL -lic 'command -v node' prints node's path";
   if (platform === 'win32')
-    return 'node: not on PATH, and Claude Code starts web-mcp, ado-mcp and http-runner with it: install Node.js (winget install -e --id OpenJS.NodeJS.LTS), then open a new terminal';
-  return 'node: not on the PATH your login shell gives Claude Code, which starts web-mcp, ado-mcp and http-runner with it: install Node.js (NixOS: add nodejs to home.packages), then open a new terminal';
+    return 'node: not on PATH, and Claude Code runs the plugin hooks with it: install Node.js (winget install -e --id OpenJS.NodeJS.LTS), then open a new terminal';
+  return 'node: not on the PATH your login shell gives Claude Code, which runs the plugin hooks with it: install Node.js (NixOS: add nodejs to home.packages), then open a new terminal';
 }
 
 // `<tool> --version` may print a name prefix ("agent-browser 0.39.1", "uv 0.13.6 (…)"); undefined when no version is in it.

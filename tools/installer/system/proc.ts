@@ -71,7 +71,7 @@ export function versionOf(file: string) {
 // prints it.
 const PROBED = 'node-check-done';
 
-// The node Claude Code will find, which starts the plugins' launch shim. On Linux Claude Code gets its PATH from the
+// The node Claude Code will find, which runs the plugins' hooks. On Linux Claude Code gets its PATH from the
 // user's login shell, so the shell (SHELL, else /bin/sh) is asked as a login shell with only the keys a fresh login
 // has; on Windows it is the installer's own PATH. path: the last absolute line it prints (rc files may print more).
 // ran: the shell got to the end of the probe, so a missing path means node is missing. timeout: ms, set by tests.

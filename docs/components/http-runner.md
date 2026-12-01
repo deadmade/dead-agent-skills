@@ -11,8 +11,7 @@ masked before the call's deadline is withheld); it takes only a `.http` file.
 
 `generate` writes a starting `.http` file from a local OpenAPI 3 file of at most 8 MiB and never replaces a file. Both
 take absolute paths. Built for Windows and Linux x64 only (`crates-build.yml`). On Claude Code the plugin carries it in
-`libexec/` and starts it through the launch shim (`binOverride` names your own build); on Codex the installer finds or
-downloads it.
+`libexec/` and starts it from there directly; on Codex the installer finds or downloads it.
 
 The user types each host's login once on a loopback page the server opens (`login_page.rs`); the values live in
 `logins.json` in `HTTP_RUNNER_DIR`, else the per-user data folder, never in the project.

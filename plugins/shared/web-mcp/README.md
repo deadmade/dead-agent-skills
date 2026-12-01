@@ -127,14 +127,9 @@ deleted, so it grows; delete it by hand if you like.
 
 Pick it in the installer (see the [main README](../../../README.md)).
 
-On Claude Code the `web-mcp` binary ships with the plugin, and so does agent-browser beside it. Node must be on PATH:
-the plugin starts the binary through a small Node script. To try your own build, make one with
-`cargo build --release --locked -p web-mcp --bin web-mcp` (or `nix build .#web-mcp`) and set `binOverride` to it with
-`/plugin configure web-mcp`; `agentBrowserOverride` does the same for agent-browser. An empty `binOverride` means the
-shipped web-mcp; an empty `agentBrowserOverride` means the agent-browser beside the web-mcp that runs, then PATH. A
-plugin built from a checkout (`npm run build:harnesses`) has the script but no binaries, so it starts only with
-`binOverride` set. On Codex the installer downloads the binary and registers it with Codex by absolute path: no Node,
-no `binOverride`.
+On Claude Code the `web-mcp` binary ships with the plugin, which starts it directly, and web-mcp runs the
+agent-browser shipped beside it. A plugin built from a checkout (`npm run build:harnesses`) has no binaries, so its
+server doesn't start. On Codex the installer downloads the binary and registers it with Codex by absolute path.
 
 - **A browser**: found as described above; the installer needs no Docker. If you accept the `web-builtins-off`
   toggle, WebSearch and WebFetch are denied, but only once the window can open (see above).
@@ -149,7 +144,7 @@ no `binOverride`.
 
 ## Configuration
 
-Environment variables, set in `.mcp.json`: `WEB_MCP_PROJECT_DIR` (where `.web/` lives; falls back to `CLAUDE_PROJECT_DIR`, then the server working directory), `WEB_MCP_AGENT_BROWSER` (the `agentBrowserOverride` setting; empty: the agent-browser beside `web-mcp`, then PATH; at least agent-browser 0.43.0, whose `type` takes `--delay` and `--`),
+Environment variables web-mcp reads: `WEB_MCP_PROJECT_DIR` (where `.web/` lives; falls back to `CLAUDE_PROJECT_DIR`, then the server working directory), `WEB_MCP_AGENT_BROWSER` (the installer sets it for Codex; unset or empty: the agent-browser beside `web-mcp`, then PATH; at least agent-browser 0.43.0, whose `type` takes `--delay` and `--`),
 `WEB_MCP_SEARCH_DIR` and `WEB_MCP_CHROME` (see above). `WEB_MCP_ARXIV_URL`,
 `WEB_MCP_OPENALEX_URL` and `WEB_MCP_CROSSREF_URL` repoint the paper APIs (for tests); `WEB_MCP_PAPERS_MS` shortens each paper source's deadline. The lookup sources are repointed by `WEB_MCP_DOH_URL`, `WEB_MCP_RDAP_URL`, `WEB_MCP_CRTSH_URL`,
 `WEB_MCP_CDX_URL`, `WEB_MCP_WAYBACK_URL`, `WEB_MCP_INTERNETDB_URL`, `WEB_MCP_OSV_URL`, `WEB_MCP_NVD_URL`,

@@ -8,19 +8,17 @@ export interface ConfigField {
 }
 export const SELF_CONFIGURED = ['mcp-azure'];
 
-// What to ask for a self-configured plugin, in manifest order; binKey, the override key, is never asked or set by the installer.
+// What to ask for a self-configured plugin, in manifest order.
 // configuredKeys: the option names `claude plugin configure <id> --json` lists as `configured`.
-export const configPrompts = (userConfig: Record<string, ConfigField>, binKey: string, configuredKeys: string[]) =>
-  Object.entries(userConfig)
-    .filter(([key]) => key !== binKey)
-    .map(([key, c]) => ({
-      key,
-      title: c.title,
-      description: c.description,
-      secret: c.sensitive === true,
-      required: c.required === true,
-      saved: configuredKeys.includes(key),
-    }));
+export const configPrompts = (userConfig: Record<string, ConfigField>, configuredKeys: string[]) =>
+  Object.entries(userConfig).map(([key, c]) => ({
+    key,
+    title: c.title,
+    description: c.description,
+    secret: c.sensitive === true,
+    required: c.required === true,
+    saved: configuredKeys.includes(key),
+  }));
 
 // The values to save (an empty answer keeps a saved value) and the required keys still without one.
 export function configValues(prompts: ReturnType<typeof configPrompts>, answers: Record<string, string | null>) {

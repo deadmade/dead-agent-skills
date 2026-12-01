@@ -6,12 +6,9 @@ starting `.http` file from a local OpenAPI 3 file. The `http-runner` skill tells
 
 ## Install
 
-On Claude Code the `http-runner` binary ships with the plugin. Node must be on PATH: the plugin starts the binary
-through a small Node script. To try your own build, make one with `cargo build --release --locked -p http-runner --bin http-runner` (or
-`nix build .#http-runner`) and set `binOverride` to it with `/plugin configure http-runner`. Empty means the shipped
-one. A plugin built from a checkout (`npm run build:harnesses`) has the script but no binaries, so it starts only with
-`binOverride` set. On Codex the installer downloads the binary and registers it with Codex by absolute path: no Node,
-no `binOverride`.
+On Claude Code the `http-runner` binary ships with the plugin, which starts it directly. A plugin built from a checkout
+(`npm run build:harnesses`) has no binaries, so its server doesn't start. On Codex the installer downloads the binary
+and registers it with Codex by absolute path.
 
 ## Where typed values live
 

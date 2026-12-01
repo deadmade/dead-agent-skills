@@ -81,9 +81,9 @@ and dcg; the danger zone can strip all foreign plugins or reset `~/.claude` to a
 Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building both harness
 packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.
 
-Native hooks require Node on PATH, and so do web-mcp, mcp-azure and http-runner on Claude Code, which start their
-servers through a Node script. Without it Claude Code's error for those servers names `stdio`, not node; on Linux the
-installer checks the login shell's PATH, which Claude Code gets. Review native hook trust before enabling them in Codex, then verify startup in a
+Native hooks require Node on PATH; on Linux the installer checks the login shell's PATH, which Claude Code gets.
+web-mcp, mcp-azure and http-runner start their binaries directly and don't need it.
+Review native hook trust before enabling them in Codex, then verify startup in a
 fresh session. Installation alone does not prove trust. Existing installer-managed instructions stay until a matching
 runtime receipt and your explicit verification allow removal of only our block; unrelated instructions remain.
 Do not delete the block manually just because a plugin appears installed. Effective `AGENTS.override.md` sources

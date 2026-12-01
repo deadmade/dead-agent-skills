@@ -8,7 +8,6 @@ import {
   resolveTool,
   retiredCopies,
   shippedToolPath,
-  toolOfPlugin,
   toolPath,
   toolsStillOnOldCopy,
 } from './tools.ts';
@@ -91,11 +90,7 @@ test('toolPath: uv lands at <binDir>/uv', () => {
   assert.equal(toolPath('/h/.claude/bin', 'web-mcp', 'linux'), '/h/.claude/bin/web-mcp');
 });
 
-test('toolOfPlugin and pypiSpec', () => {
-  assert.deepEqual(toolOfPlugin('mcp-azure'), [
-    'ado-mcp',
-    { source: 'release', plugin: 'mcp-azure', key: 'binOverride' },
-  ]);
+test('pypiSpec', () => {
   assert.equal(pypiSpec('serena'), 'serena-agent');
 });
 
@@ -169,12 +164,14 @@ test('crates-build.yml packs the archive names resolveTool builds', () => {
   assert.match(pack, /sha256sum "\$f" > "\$f\.sha256"/);
 });
 
-test("each release tool's plugin.json declares its userConfig key", () => {
-  for (const [, t] of releaseTools()) {
-    const r = t as { plugin: string; key: string };
-    assert.ok(
-      json(`.claude-plugin/${r.plugin}/.claude-plugin/plugin.json`).userConfig[r.key],
-      `${r.plugin} has userConfig ${r.key}`,
+test("each release tool's plugin starts it from libexec/, without node", () => {
+  for (const [name, t] of releaseTools()) {
+    const { plugin } = t as { plugin: string };
+    const servers = Object.values(json(`.claude-plugin/${plugin}/.mcp.json`).mcpServers) as { command: string }[];
+    assert.deepEqual(
+      servers.map((s) => s.command),
+      [`\${CLAUDE_PLUGIN_ROOT}/libexec/${name}`],
+      plugin,
     );
   }
 });
