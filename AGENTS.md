@@ -144,6 +144,9 @@ Read `docs/components/ci.md` for how a release is built and published.
   in a scratch worktree before chasing them.
 - On Windows with `core.autocrlf=true`, `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF (npm links it as
   the `harness-compiler` bin), so it shows as modified with no content change: `git checkout --` it, don't commit it.
+- The pre-commit hook runs the node tests with `GIT_DIR` and `GIT_INDEX_FILE` set: code that runs git on a repository
+  it creates drops every `GIT_*` variable, or its commits land on the current branch and its `git init` sets
+  `core.bare` in the main checkout.
 - Don't share `CARGO_TARGET_DIR` between worktrees: a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that
   built it, and web-mcp's integration tests start whichever server binary was built last.
 - mod tests: after a build, copy `plugins/default/hooks/*.test.*` into `.claude-plugin/dead-skills/hooks/` and run `claude plugin test .`
