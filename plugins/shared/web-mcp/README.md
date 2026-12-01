@@ -130,7 +130,8 @@ Pick it in the installer (see the [main README](../../../README.md)).
 On Claude Code the `web-mcp` binary ships with the plugin, and so does agent-browser beside it. Node must be on PATH:
 the plugin starts the binary through a small Node script. To try your own build, make one with
 `cargo build --release --locked -p web-mcp --bin web-mcp` (or `nix build .#web-mcp`) and set `binOverride` to it with
-`/plugin configure web-mcp`; `agentBrowserOverride` does the same for agent-browser. Empty means the shipped one. A
+`/plugin configure web-mcp`; `agentBrowserOverride` does the same for agent-browser. An empty `binOverride` means the
+shipped web-mcp; an empty `agentBrowserOverride` means the agent-browser beside the web-mcp that runs, then PATH. A
 plugin built from a checkout (`npm run build:harnesses`) has the script but no binaries, so it starts only with
 `binOverride` set. On Codex the installer downloads the binary and registers it with Codex by absolute path: no Node,
 no `binOverride`.

@@ -39,10 +39,13 @@ test('main ignores the native distributions, and the release branch carries them
   assert.match(workflow, /HEAD:refs\/heads\/release/);
 });
 
-test('release places binaries between pack and tar', () => {
+test('release places binaries between pack and tar, and checks what placement listed before the tar', () => {
   const workflow = source('.github/workflows/release.yml');
   const place = workflow.indexOf('name: Place the binaries');
-  assert.ok(workflow.indexOf('npm pack') < place && place < workflow.indexOf('tar -cf'));
+  const check = workflow.indexOf('name: Check the placed binaries');
+  assert.ok(workflow.indexOf('npm pack') < place && place < check && check < workflow.indexOf('tar -cf'));
+  assert.match(workflow, /place-binaries\.mjs dist > "\$RUNNER_TEMP\/placed"/);
+  assert.match(workflow, /test -s "\$RUNNER_TEMP\/placed"/);
 });
 
 test('flow dependency changes regenerate native packages after source writes', () => {

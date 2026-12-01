@@ -14,7 +14,7 @@
     "agentBrowserOverride": {
       "type": "string",
       "title": "agent-browser binary",
-      "description": "Path to your own build. Empty: the shipped one.",
+      "description": "Path to your own build. Empty: the agent-browser beside the web-mcp that runs, then PATH.",
       "default": ""
     }
   },

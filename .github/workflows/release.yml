@@ -142,7 +142,18 @@ jobs:
       # Each binary, sha256-checked, into the libexec/ of the Claude Code package that carries it; Codex's packages get
       # theirs from the installer. After the pack, so installer.tgz holds no binaries.
       - name: Place the binaries
-        run: node scripts/place-binaries.mjs dist
+        run: node scripts/place-binaries.mjs dist > "$RUNNER_TEMP/placed"
+
+      # Every merge releases, so a placement that wrote nothing, or a Linux binary without its executable bit, would
+      # break every machine: the files placement listed must be there, the Linux ones executable.
+      - name: Check the placed binaries
+        run: |
+          test -s "$RUNNER_TEMP/placed" || { echo "::error::Placement wrote no binaries"; exit 1; }
+          while read -r file; do
+            case "$file" in *.exe) test -f "$file" ;; *) test -x "$file" ;; esac ||
+              { echo "::error::$file is missing or not executable"; exit 1; }
+            echo "$file"
+          done < "$RUNNER_TEMP/placed"
 
       # The same distributions for the release branch, the Claude Code packages with their binaries; a tar keeps their
       # file modes.
@@ -163,7 +174,7 @@ jobs:
           # notes started at v0.6.0, the last tag on main. Releases, not tags: a tag a failed run left keeps its PRs.
           previous=$({ gh release list --exclude-drafts --limit 100 --json tagName -q '.[].tagName'; echo "$TAG"; } | sort -V | awk -v t="$TAG" '$0 == t { print p; exit } { p = $0 }')
           gh release create "$TAG" dist/* --title "$TAG" --generate-notes --notes-start-tag "$previous" \
-            --notes "Install or update with \`npx --allow-remote=root https://github.com/${{ github.repository }}/releases/download/$TAG/installer.tgz\`, which points the marketplace at the release branch (Claude Code then updates the plugins on its own) and installs this release's binaries, or with \`/plugin update\` if you added the marketplace by hand from its release branch (\`${{ github.repository }}@release\`).
+            --notes "Install or update with \`npx --allow-remote=root https://github.com/${{ github.repository }}/releases/download/$TAG/installer.tgz\`, which points the marketplace at the release branch (Claude Code then updates the plugins on its own) and, for Codex, installs this release's binaries, or with \`/plugin update\` if you added the marketplace by hand from its release branch (\`${{ github.repository }}@release\`).
 
           installer.tgz: the installer, built to JS.
 
