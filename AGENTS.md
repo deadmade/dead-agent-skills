@@ -106,6 +106,8 @@ build inputs (the allowlist in `release.yml`) releases a patch on its own: `rele
 bump off `main` and tags it. `main`'s `package.json` therefore lags behind the tags, and the next version counts from the
 highest `vX.Y.Z` tag (`nextVersion` in `scripts/release.mjs`; fetch tags before a local release). Changes to CI, root docs,
 audit notes and analysis artifacts alone do not release; Markdown inside plugins still counts as shipped content.
+So `node tools/installer/install.ts` from a checkout downloads the binaries of the release `package.json` names, not
+the latest; an end-to-end run of the Codex step needs a copy with the latest tag's version stamped in.
 
 The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
 `release.yml`, ADR 0018). A local build has only the launch shim, `libexec/run-binary.mjs`, so a local folder
