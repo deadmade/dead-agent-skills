@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: Done: PR handed over for conductor-repairs.
 ---
 
 # Conductor repairs (agent-review out of the bundle, pstack dangling names, /fix premise trial, late claim votes): flow
