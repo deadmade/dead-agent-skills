@@ -130,6 +130,11 @@ test('a typographic apostrophe in the State cell is read', () => {
   assert.equal(grade(md, null, answers).correct, 3);
 });
 
+test('a State cell in any case is read', () => {
+  const md = perfect().replace('| agrees |', '| Agrees |').replace('| diverges |', '| DIVERGES |');
+  assert.equal(grade(md, null, answers).correct, 3);
+});
+
 test('a title holding a colon keeps its verdict', () => {
   assert.equal(grade(perfect().replace('Retry design:', 'Design: retry:'), null, answers).verdictOk, true);
 });
@@ -142,13 +147,19 @@ test('a shortened quote without requirements.md is unmatched and listed', () => 
   assert.deepEqual(g.falseFindings, ['REQ-02']);
 });
 
-const requirements = reqs(
+test('an empty quote in requirements.md falls back to the quote cell', () => {
+  const md = page('T: Diverges in 1 of 1', row('REQ-02', 'The timeout is 30 seconds.', 'diverges'));
+  assert.equal(grade(md, '## REQ-02: a claim\n\nLocation: x\nFound by: A\n', answers).correct, 1);
+});
+
+const REQS = [
   ['REQ-01', 'The service retries three times.'],
   ['REQ-02', 'The timeout is 30 seconds.'],
   ['REQ-03', 'The cache is cleared nightly.'],
   ['REQ-04', 'The timeout is 30 seconds, said twice.'],
   ['REQ-06', 'Mail is sent.'],
-);
+];
+const requirements = reqs(...REQS);
 
 test('stepWorth counts helped and hurt and lists unparsed lines', () => {
   const log = [
@@ -179,9 +190,37 @@ test('stepWorth scores extraction lines by planted claims found or dropped', () 
     'reconciler: REQ-09: listed -> none: "The cache is cleared nightly."',
     'reconciler: REQ-10: listed -> none: "Something unplanted."',
   ].join('\n');
-  assert.deepEqual(stepWorth(log, requirements, answers).steps, {
+  const withoutCache = reqs(...REQS.filter(([id]) => id !== 'REQ-03'));
+  assert.deepEqual(stepWorth(log, withoutCache, answers).steps, {
     'second-extractor': { helped: ['S02'], hurt: [], neutral: [] },
     reconciler: { helped: [], hurt: ['S03'], neutral: ['REQ-06', 'REQ-10'] },
+  });
+});
+
+test('stepWorth treats a dropped duplicate as neutral while another requirement still covers the claim', () => {
+  const log = 'reconciler: REQ-09: listed -> none: "The timeout is 30 seconds, duplicate."';
+  assert.deepEqual(stepWorth(log, requirements, answers).steps, {
+    reconciler: { helped: [], hurt: [], neutral: ['S02'] },
+  });
+});
+
+test('stepWorth lists a claim once per step and keeps one that both helped and hurt under hurt', () => {
+  const twice = reqs(
+    ...REQS,
+    ['REQ-05', 'The timeout is 30 seconds, also.'],
+    ['REQ-07', 'It retries three times too.'],
+  );
+  const log = [
+    'code-lens: REQ-02: agrees -> diverges',
+    'code-lens: REQ-05: agrees -> diverges',
+    'document-lens: REQ-01: agrees -> doc stale',
+    'document-lens: REQ-07: doc stale -> agrees',
+    'document-lens: REQ-07: agrees -> agrees',
+    'document-lens: REQ-01: agrees -> agrees',
+  ].join('\n');
+  assert.deepEqual(stepWorth(log, twice, answers).steps, {
+    'code-lens': { helped: ['S02'], hurt: [], neutral: [] },
+    'document-lens': { helped: [], hurt: ['S01'], neutral: ['S01'] },
   });
 });
 

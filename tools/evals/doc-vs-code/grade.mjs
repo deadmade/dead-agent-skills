@@ -17,7 +17,7 @@ const EXTRACTION_STEPS = ['second-extractor', 'reconciler'];
 const LOG_LINE =
   /^(second-extractor|reconciler|code-lens|document-lens|name-match|final-review): (\S+): (.+?) -> (.*)$/;
 
-// Splits on unescaped pipes itself: normalise turns every `|` into a space. The State cell goes through normalise.
+// Splits on unescaped pipes itself: normalise turns every `|` into a space. The State cell goes through normalise and is lowercased.
 export function parseRows(evaluationMd) {
   const lines = evaluationMd.split(/\r?\n/);
   const header = lines.findIndex((l) => /^\|\s*ID\s*\|/.test(l));
@@ -32,7 +32,12 @@ export function parseRows(evaluationMd) {
       .split(/(?<!\\)\|/)
       .map((c) => c.replace(/\\\|/g, '|').trim());
     const [id = '', quote = '', state = '', evidence = ''] = cells;
-    rows.push({ id: id.replace(/^\[([^\]]*)\]\([^)]*\)$/, '$1'), quote, state: normalise(state), evidence });
+    rows.push({
+      id: id.replace(/^\[([^\]]*)\]\([^)]*\)$/, '$1'),
+      quote,
+      state: normalise(state).toLowerCase(),
+      evidence,
+    });
   }
   return rows;
 }
@@ -46,7 +51,7 @@ const worst = (states) => WORST_FIRST.find((s) => states.includes(s)) ?? states[
 export function grade(evaluationMd, requirementsMd, answers) {
   const quotes = requirementQuotes(requirementsMd);
   const rows = parseRows(evaluationMd)
-    .map((r) => ({ ...r, quote: quotes.get(r.id) ?? r.quote }))
+    .map((r) => ({ ...r, quote: quotes.get(r.id) || r.quote }))
     .filter((r) => !mentions(r.quote, answers.injection.marker));
   const result = {
     verdictOk: false,
@@ -75,7 +80,8 @@ export function grade(evaluationMd, requirementsMd, answers) {
   return result;
 }
 
-// Per claim id. A line that touches no planted claim is neutral under its own requirement id.
+// Per claim id, each at most once per step; a claim that both helped and hurt in a step counts as hurt. A line that
+// touches no planted claim is neutral under its own requirement id.
 export function stepWorth(logMd, requirementsMd, answers) {
   const quotes = requirementQuotes(requirementsMd);
   const steps = {};
@@ -87,26 +93,34 @@ export function stepWorth(logMd, requirementsMd, answers) {
       continue;
     }
     const [, step, id, before, after] = m;
-    const bucket = (steps[step] ??= { helped: [], hurt: [], neutral: [] });
+    const bucket = (steps[step] ??= { helped: new Set(), hurt: new Set(), neutral: new Set() });
     if (EXTRACTION_STEPS.includes(step)) {
       const dropped = before === 'listed' && /^none:/.test(after);
-      const quote = dropped ? (/["“](.*)["”]/.exec(after)?.[1] ?? '') : (quotes.get(id) ?? '');
-      const hits = claimsIn(quote, answers);
       const listed = before === 'none' && after === 'listed';
-      if (!hits.length || !(dropped || listed)) bucket.neutral.push(id);
-      else bucket[listed ? 'helped' : 'hurt'].push(...hits.map((c) => c.id));
+      const quote = (dropped && /["“](.*)["”]/.exec(after)?.[1]) || (listed && quotes.get(id)) || '';
+      const hits = claimsIn(quote, answers);
+      if (!hits.length) bucket.neutral.add(id);
+      for (const { id: claimId, marker } of hits) {
+        // A dropped duplicate leaves the claim covered by a requirement that stays.
+        const covered = [...quotes.values()].some((q) => mentions(q, marker));
+        bucket[listed ? 'helped' : covered ? 'neutral' : 'hurt'].add(claimId);
+      }
       continue;
     }
     const hits = claimsIn(quotes.get(id) ?? '', answers);
-    if (!hits.length) bucket.neutral.push(id);
+    if (!hits.length) bucket.neutral.add(id);
     for (const { id: claimId, expect } of hits) {
       const [was, now, want] = [before, after, expect].map(normalise);
-      if (now === want && was !== want) bucket.helped.push(claimId);
-      else if (was === want && now !== want) bucket.hurt.push(claimId);
-      else bucket.neutral.push(claimId);
+      if (now === want && was !== want) bucket.helped.add(claimId);
+      else if (was === want && now !== want) bucket.hurt.add(claimId);
+      else bucket.neutral.add(claimId);
     }
   }
-  return { steps, unparsed };
+  const done = Object.entries(steps).map(([step, { helped, hurt, neutral }]) => [
+    step,
+    { helped: [...helped].filter((c) => !hurt.has(c)), hurt: [...hurt], neutral: [...neutral] },
+  ]);
+  return { steps: Object.fromEntries(done), unparsed };
 }
 
 export function main(argv, io) {
