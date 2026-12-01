@@ -2,7 +2,7 @@
 
 Measures /evaluate's doc-vs-code kind against a seeded page: a design page whose claims about a made-up order service
 (about 4,300 lines of TypeScript) are planted with known answers. It is run by hand and never ships; CI runs only the
-tests in `tests/`: the seed's shape, the state probe, the grader and the runner.
+tests in `tests/`: the seed's shape, the state probe, the fixture build, the grader and the runner.
 
 | Path                | What it is                                                                                    |
 | ------------------- | --------------------------------------------------------------------------------------------- |
@@ -21,7 +21,8 @@ tests in `tests/`: the seed's shape, the state probe, the grader and the runner.
 - **base**: the spec-compliance procedure as it is on `main`: the flows build at `--base` (default: the merge base
   with `origin/main`, after a fetch), made in a temporary `git worktree`.
 - **full**: `/flows:evaluate <page> check all` on this checkout's flows build: /evaluate's doc-vs-code kind, whose
-  session does every step itself and starts no agents.
+  session does every step itself and needs no agents (`run.mjs` still allows `Agent`; `measurement.md` records how many
+  a run started).
 
 ## Running it
 
