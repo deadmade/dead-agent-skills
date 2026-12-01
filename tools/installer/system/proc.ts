@@ -67,6 +67,33 @@ export function versionOf(file: string) {
   return r.status === 0 ? versionIn(r.stdout) : undefined;
 }
 
+// hostNode's probe ends with this line: a shell that can't run the probe (nushell, an rc file that execs tmux) never
+// prints it.
+const PROBED = 'node-check-done';
+
+// The node Claude Code will find, which starts the plugins' launch shim. On Linux Claude Code gets its PATH from the
+// user's login shell, so the shell (SHELL, else /bin/sh) is asked as a login shell with only the keys a fresh login
+// has; on Windows it is the installer's own PATH. path: the last absolute line it prints (rc files may print more).
+// ran: the shell got to the end of the probe, so a missing path means node is missing. timeout: ms, set by tests.
+export function hostNode(platform: string, shell: string | undefined, timeout = 10_000) {
+  if (platform === 'win32') return { path: which('node'), timedOut: false, ran: true };
+  const env = Object.fromEntries(
+    ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TERM'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])),
+  );
+  // SIGKILL: an interactive shell ignores SIGTERM, spawnSync's default, so the timeout would never end it.
+  const r = startSync(shell || '/bin/sh', ['-lic', `command -v node; echo ${PROBED}`], {
+    timeout,
+    env,
+    killSignal: 'SIGKILL',
+  });
+  const lines = r.status === 0 ? (r.stdout ?? '').split(/\r?\n/).map((l) => l.trim()) : [];
+  return {
+    path: lines.filter((l) => isAbsolute(l)).at(-1),
+    timedOut: errCode(r.error) === 'ETIMEDOUT',
+    ran: lines.includes(PROBED),
+  };
+}
+
 // input: what the command reads on stdin, or undefined.
 type Result = { ok: boolean; out: string; err: string };
 export function claude(input: string | undefined, ...args: string[]) {

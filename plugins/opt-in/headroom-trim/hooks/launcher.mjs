@@ -1,5 +1,14 @@
 import { createHash } from 'node:crypto';
-import { appendFileSync, closeSync, mkdirSync, openSync, readdirSync, readFileSync, statSync, truncateSync } from 'node:fs';
+import {
+  appendFileSync,
+  closeSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  truncateSync,
+} from 'node:fs';
 import { homedir } from 'node:os';
 import { join, posix, win32 } from 'node:path';
 
@@ -50,11 +59,13 @@ export const serverEnv = (env, ours) => ({
   ...ours,
 });
 
-// <config>/bin/uv first, else the first absolute PATH entry holding uv; never a bare name or the current folder.
-export function findUv({ config, path, platform, isFile }) {
+// The plugin's own <root>/libexec/uv first, then <config>/bin/uv, else the first absolute PATH entry holding uv; never a
+// bare name or the current folder.
+export function findUv({ root, config, path, platform, isFile }) {
   const p = platform === 'win32' ? win32 : posix;
   const name = platform === 'win32' ? 'uv.exe' : 'uv';
-  const candidates = [p.join(config, 'bin', name)];
+  const candidates = root ? [p.join(root, 'libexec', name)] : [];
+  candidates.push(p.join(config, 'bin', name));
   for (const dir of (path ?? '').split(p.delimiter)) if (dir && p.isAbsolute(dir)) candidates.push(p.join(dir, name));
   return candidates.find((c) => isFile(c));
 }
@@ -66,8 +77,20 @@ export function startArgs({ uv, serverDir, port, data, identity, version, platfo
   return {
     cmd: uv,
     args: [
-      'run', '--locked', '--project', serverDir, python, join(serverDir, 'server.py'),
-      '--port', String(port), '--data', data, '--lock-hash', identity, '--version', version,
+      'run',
+      '--locked',
+      '--project',
+      serverDir,
+      python,
+      join(serverDir, 'server.py'),
+      '--port',
+      String(port),
+      '--data',
+      data,
+      '--lock-hash',
+      identity,
+      '--version',
+      version,
     ],
     env: { UV_PROJECT_ENVIRONMENT: join(data, 'venv'), PYTHONDONTWRITEBYTECODE: '1' },
   };
@@ -133,8 +156,11 @@ export async function main({ argv, env, fetch, spawn, isFile }) {
       }
     }
     const config = env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
-    const uv = findUv({ config, path: env.PATH ?? env.Path, platform: process.platform, isFile });
-    if (!uv) return log('uv not found: run the dead-claude-skills installer, which downloads it');
+    const uv = findUv({ root, config, path: env.PATH ?? env.Path, platform: process.platform, isFile });
+    if (!uv)
+      return log(
+        'uv not found: looked for libexec/uv (release builds carry it; a checkout build does not), <config>/bin/uv and a uv on PATH',
+      );
     const s = startArgs({ uv, serverDir, port, data, identity, version, platform: process.platform });
     mkdirSync(data, { recursive: true });
     const out = openServerLog(data);

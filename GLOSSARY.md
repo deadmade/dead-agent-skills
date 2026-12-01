@@ -42,11 +42,11 @@ An upstream skill vendored into a language plugin's unscanned library, reached o
 _Avoid_: sub-skill
 
 **Bundle**:
-The default plugin `dead-skills`, whose dependencies are the plugins every machine gets.
+The default plugin `dead-skills`: the global rules, Context7, Night City and the notifications, on every machine.
 _Avoid_: default set
 
 **Default plugin**:
-The bundle, or a plugin it depends on. Every machine gets these.
+The bundle, `dead-skills`. Every machine gets it.
 _Avoid_: core plugin
 
 **Shared plugin**:
@@ -84,20 +84,34 @@ _Avoid_: source of truth, manifest
 ## Installer
 
 **Tool**:
-A program the installer puts on a machine for a plugin: one of our release binaries, an upstream binary pinned by hash,
-or a Python tool installed through uv. Each is one entry in the tool manifest.
+A program a plugin runs that its text doesn't hold: one of our release binaries, an upstream binary pinned by hash, or a
+Python tool installed through uv. Each is one entry in the tool manifest. On Claude Code the binaries a plugin starts are
+**Shipped tools**; the installer puts the rest on a machine, and every binary for Codex.
 _Avoid_: dependency, package (alone), binary (a tool installed through uv is not one)
 
 **Tool manifest**:
-`tools/installer/assets/tools.json`: the one file that says where each tool comes from, its version, and its file and
-sha256 per platform. The installer's engine and the weekly upstream sync both read it.
+`tools/installer/assets/tools.json`: the one file that says where each tool comes from, its version, the plugin that
+carries it, and its file and sha256 per platform. The installer's engine, the release's placement script
+(`scripts/place-binaries.mjs`) and the weekly upstream sync read it.
 _Avoid_: pin file, lockfile (it does not lock a tool's own dependencies)
 
+**Shipped tool**:
+A **Tool** that the release distribution carries inside the plugin that runs it, in its `libexec/` folder, for both
+platforms. It arrives and updates with that plugin on Claude Code, so its version always matches the plugin's.
+_Avoid_: bundled binary, vendored binary
+
+**Launch shim**:
+The Node script `libexec/run-binary.mjs` that a Claude Code package starts each **Shipped tool** server through. It runs
+the path set in the plugin's override setting, or else the binary for this OS beside it. The build copies it into the
+package; only a release adds the binaries.
+_Avoid_: wrapper, launcher (headroom-trim's **Launcher** is another script)
+
 **Our copy**:
-The copy of a tool in the installer's bin folder (`<config>/bin`, `~/.claude/bin` by default; the Codex step uses its own
-bin folder for agent-browser) that the installer downloaded and that the plugin's settings point at. A copy elsewhere on
-PATH is never used, except by the Codex step, which looks on PATH first for web-mcp, ado-mcp and http-runner, and for agent-browser
-only where no build is pinned.
+The copy of a **Tool** that the installer downloads for its own use or for Codex: the uv it installs serena and runs
+`uv sync` with, in its bin folder (`<config>/bin`, `~/.claude/bin` by default), and the binaries its Codex step
+registers. A **Shipped tool** on Claude Code is never an **Our copy**. A copy elsewhere on PATH is never used, except by
+the Codex step, which looks on PATH first for web-mcp, ado-mcp and http-runner, and for agent-browser only where no
+build is pinned.
 _Avoid_: managed copy, local copy
 
 ## Flows

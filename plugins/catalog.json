@@ -107,12 +107,5 @@
     "resources": ["server"],
     "dependencies": [],
     "targets": ["claude-code"]
-  },
-  {
-    "name": "agent-review",
-    "source": "plugins/shared/agent-review",
-    "resources": ["skills"],
-    "dependencies": [],
-    "targets": ["claude-code"]
   }
 ]

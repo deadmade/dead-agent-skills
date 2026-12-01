@@ -11,13 +11,13 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 ## Layout
 
 - `plugins/` is grouped by how a plugin gets installed. Two plain plugins sit at the top: `default/` (the bundle, dead-skills, on every machine)
-  and `flows` (the conductors). Below them are `shared/` (what flows or the dead-skills bundle pulls in) and `opt-in/` (extras
+  and `flows` (the conductors). Below them are `shared/` (what flows pulls in) and `opt-in/` (extras
   nothing else depends on; `opt-in/mcp/` holds the MCP configs, `opt-in/implementation/` the language, database and LSP
   plugins). `shared`, `opt-in` and its two subfolders are `GROUPS` folders (`scripts/plugin-dirs.mjs`, which nests them):
   every other folder under them is a plugin and keeps its plugin's name. A plugin sits with whatever pulls it in; web-mcp
   is also offered on its own but lives in `shared/`. Moving a folder doesn't touch installs (they key on the
   plugin `name`); renaming a plugin does.
-- `plugins/default/`: the dead-skills bundle. Its `dependencies` are the core plugins; the bundle itself carries the global rules
+- `plugins/default/`: the dead-skills bundle. It carries the global rules
   (`rules.md`, a SessionStart hook), Context7 (`mcpServers` in `plugin.json`), Night City and the notifications. night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them, and `mergeSettings` moves a picked theme to its new id
   (`custom:dead-skills:night-city`: a plugin theme's id carries the plugin name). Read `docs/components/night-city.md` before changing Night City or the notifications.
@@ -43,8 +43,6 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   memories, onboarding or a dashboard, on both harnesses; it writes `.serena/` into each repository it
   activates. flows pulls it in and its grounding step uses it. The installer installs `serena-agent` with its own uv on
   either host and points `serenaPath` (Codex: the `codex mcp add` command) at that copy (ADR 0016).
-- `plugins/shared/agent-review/`: vendored skill that checks agent work at three levels, Claude Code only. The dead-skills
-  bundle pulls it in.
 - `plugins/opt-in/hallmark/`: vendored frontend-design skill, on both harnesses. Nothing pulls it in.
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
   web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
@@ -56,7 +54,9 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   Codex-only, it never reaches `shippedVersions`, which reads a pinned url entry's version from its `ref` for the Claude
   marketplace only.
 - `plugins/opt-in/headroom-trim/`: trims tool results before Claude reads them, through a uv-run Python server on
-  loopback. Every failure leaves Claude the original output. Read `docs/components/headroom-trim.md` before changing it.
+  loopback. Its launcher runs the plugin's own `libexec/uv` first, then the installer's in `<config>/bin`, then an
+  absolute PATH entry. Every failure leaves Claude the original output. Read `docs/components/headroom-trim.md` before
+  changing it.
 - `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
   Their notes are in `docs/components/packs.md`.
 - `tools/`: the installer, the harness compiler, upstream-sync, `evals/doc-vs-code/` (the hand-run seeded-document
@@ -83,7 +83,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 `treefmt.toml`'s `excludes` lists every vendored path (`docs/vendor-a-pack.md` is the checklist for adding one).
 `tools/upstream-sync/src/adapters/*.ts` and `sources.ts` copy these paths from upstream (the weekly `sync.yml` opens the PRs),
 and every sync overwrites them. To change one, change its sync script's transform, not the vendored files. A sync skips
-these hand-written exceptions: `plugin.json` for csharp-skills, rust-skills, postgres, hallmark and agent-review, and the
+these hand-written exceptions: `plugin.json` for csharp-skills, rust-skills, postgres and hallmark, and the
 `*-skills` plugins' `evals/`. ponytail and superpowers vendor no manifest at all (a pack is a plain resource folder; the compiler never
 loads one as a plugin). `tob-picks` is CC BY-SA 4.0; THIRD_PARTY.md has every pack's actual license.
 When what's vendored or its license changes, update THIRD_PARTY.md.
@@ -105,6 +105,13 @@ build inputs (the allowlist in `release.yml`) releases a patch on its own: `rele
 bump off `main` and tags it. `main`'s `package.json` therefore lags behind the tags, and the next version counts from the
 highest `vX.Y.Z` tag (`nextVersion` in `scripts/release.mjs`; fetch tags before a local release). Changes to CI, root docs,
 audit notes and analysis artifacts alone do not release; Markdown inside plugins still counts as shipped content.
+So `node tools/installer/install.ts` from a checkout downloads the binaries of the release `package.json` names, not
+the latest; an end-to-end run of the Codex step needs a copy with the latest tag's version stamped in.
+
+The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
+`release.yml`, ADR 0018). A local build has only the launch shim, `libexec/run-binary.mjs`, so a local folder
+marketplace, which runs plugins from that folder, starts their servers only with `binOverride` set. Codex still gets
+its binaries from the installer.
 
 For a release you choose:
 
@@ -166,7 +173,7 @@ Read `docs/components/ci.md` for how a release is built and published.
   rebuild.
 - `npm run scan-skills` (needs `pipx`) runs Cisco's skill-scanner, pinned in `package.json`, over every skill under `plugins/`
   and the composed flows conductors in `.claude-plugin/flows/skills/`; it fails on a high or critical finding. A
-  finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `uv` and `agent-browser` pin bumps (`scan: false` in `sources.ts`).
+  finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `uv` and `agent-browser` pin bumps (`scan: false` in `sources.ts`): they change binaries, not skills. Those binaries ship on the `release` branch with their licence files, so a bump's review checks the plugin's `LICENSE-*` file still matches upstream.
 - Component checks: the ado-mcp and headroom-trim server tests are in their `docs/components/` pages.
 
 Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` job or relying on what CI runs.
@@ -176,7 +183,8 @@ Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` j
 `plugins/` is agent-neutral: no `.claude-plugin`, `.codex-plugin`, `.mcp.json`, native hook files, install instructions
 or harness paths. Each local plugin has a neutral `plugin.json` (description, author, dependencies, `config`, `mcpServers`,
 `lsp`, `themes`, `extensions`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
-`tool.completed`; tools such as `file.write`). `plugins/catalog.json` lists the plugins, their source, resources,
+`tool.completed`; tools such as `file.write`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
+`${project.dir}` and `${plugin.root}` (the installed plugin's folder, Claude Code only; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources,
 dependencies and targets. UI mods (TypeScript against Claude's UI engine) stay in their plugin and are declared in `plugin.json` as an
 `extensions` entry; a harness that cannot run them gets a build warning and the mod is left out of its package.
 

@@ -36,6 +36,19 @@ times the cost ([measurement.md](../../tools/evals/doc-vs-code/measurement.md)).
 model calls, so it is run by hand and never in CI; its [README](../../tools/evals/doc-vs-code/README.md) says how,
 starting with `node tools/evals/doc-vs-code/run.mjs --arm plain --runs 3 --dry-run`.
 
+## /fix
+
+`/fix` stops on the second failed proof and goes to the user with both attempts (`skills/fix/SKILL.md`). On 2026-12-01
+an A/B tried pstack's `principle-attack-the-premise` (after repeated failed fixes, suspect the assumption everyone
+shares) at that stop: 90 runs on `claude-opus-5-5`, graded on the reply at the stop, with the stop text as it stood
+against the same text plus the principle. In premise-wrong cases (the assumption both failed fixes share is false),
+replies without the principle already named the real cause 96.7% of the time (the principle was only needed if that fell
+under 80%), and the principle added 3.3 points where adoption needed a rise of at least 25 points. In control cases
+(the assumption holds), replies kept it 100% of the time without the principle and 93.3% with it, within the 10-point
+drop that check allowed, but the principle cost more turns (3.4 against 9.3). So it was not adopted, `/fix` is
+unchanged and the principle stays in `SKIPPED` in `tools/upstream-sync/src/adapters/pstack.ts`. Reopen it for a weaker
+session model, or if real `/fix` runs start reaching that stop (it fired in 0 of 11 recorded `/fix` runs).
+
 ## /review-code
 
 `/review-code` replaced `/test-audit`, `/doc-audit`, `/harden`, `/self-review` and `/verify` (their method text is in

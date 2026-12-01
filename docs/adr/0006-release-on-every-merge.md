@@ -1,5 +1,8 @@
 # Every merge to main releases a patch, and the marketplace follows the newest release
 
+Amended by [ADR 0018](0018-plugins-carry-their-binaries.md): on Claude Code the plugins on the `release` branch carry
+their binaries, so web-mcp's no longer come from the installer.
+
 The user is the only one installing from this marketplace and wants each merged PR on their machines without cutting
 a release by hand, while still choosing when a bigger version goes out. Claude Code only offers a plugin update when
 its version changes, and the installer pinned the marketplace to a release tag, so tracking `main` without a version

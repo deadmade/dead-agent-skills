@@ -16,7 +16,7 @@ const json = (path: string) => JSON.parse(readFileSync(resolve(import.meta.dirna
 test('mcp-azure asks for its settings itself, in manifest order, without its binary path', () => {
   assert.deepEqual(SELF_CONFIGURED, ['mcp-azure']);
   const { userConfig } = json('.claude-plugin/mcp-azure/.claude-plugin/plugin.json');
-  const prompts = configPrompts(userConfig, 'binPath', ['ado_org_url']);
+  const prompts = configPrompts(userConfig, 'binOverride', ['ado_org_url']);
   assert.deepEqual(
     prompts.map((p) => p.key),
     ['ado_org_url', 'ado_pat'],
@@ -38,12 +38,12 @@ test('mcp-azure asks for its settings itself, in manifest order, without its bin
 test('configValues trims answers, keeps saved values on empty and names what is missing', () => {
   const { userConfig } = json('.claude-plugin/mcp-azure/.claude-plugin/plugin.json');
   const url = 'https://tfs.example/tfs/Coll';
-  const unsaved = configPrompts(userConfig, 'binPath', []);
+  const unsaved = configPrompts(userConfig, 'binOverride', []);
   assert.deepEqual(configValues(unsaved, { ado_org_url: ` ${url} `, ado_pat: '' }), {
     values: { ado_org_url: url },
     missing: ['ado_pat'],
   });
-  const saved = configPrompts(userConfig, 'binPath', ['ado_org_url', 'ado_pat']);
+  const saved = configPrompts(userConfig, 'binOverride', ['ado_org_url', 'ado_pat']);
   assert.deepEqual(configValues(saved, { ado_org_url: '', ado_pat: '  ' }), {
     values: {},
     missing: [],

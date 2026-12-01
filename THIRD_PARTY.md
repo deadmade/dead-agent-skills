@@ -47,8 +47,8 @@ apart from flattening `engineering/` and `productivity/` into one folder. Synced
 `plugins/flows/packs/pstack-picks/` vendors a picked set of skills and the `comment-sicko` agent from
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT License, Copyright (c) 2026 Lauren Tan;
 full text in `plugins/flows/packs/pstack-picks/LICENSE`). Modified mechanically for Claude Code by
-`tools/upstream-sync/src/adapters/pstack.ts` (tool names, subagent types, model names, paths, and an added port note
-under each file's frontmatter). The synced upstream commit is in
+`tools/upstream-sync/src/adapters/pstack.ts` (tool names, subagent types, model names, paths, mentions of skills not
+vendored here, and an added port note under each file's frontmatter). The synced upstream commit is in
 `plugins/flows/packs/pstack-picks/UPSTREAM`.
 
 ## tob-picks
@@ -127,13 +127,17 @@ synced upstream commit is in `UPSTREAM`.
 
 ## web-mcp
 
+- **agent-browser**: Apache-2.0, https://github.com/vercel-labs/agent-browser. Redistributed unchanged on the `release`
+  branch: the release writes its pinned binaries (`tools/installer/assets/tools.json`, sha256-checked) into the Claude
+  Code package's `libexec/`, beside the full text in `LICENSE-agent-browser`. For Codex the installer downloads it.
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
 
 ## headroom-trim
 
-Nothing is vendored. The installer downloads [uv](https://github.com/astral-sh/uv) (MIT or Apache-2.0, at its
-option) at the version pinned in `tools/installer/assets/tools.json` (sha256-checked), and uv installs
+[uv](https://github.com/astral-sh/uv) (MIT or Apache-2.0, at its option; full texts in `LICENSE-uv-MIT` and
+`LICENSE-uv-APACHE`) is redistributed unchanged on the `release` branch: the release writes the binaries pinned in
+`tools/installer/assets/tools.json` (sha256-checked) into the Claude Code package's `libexec/`. uv installs
 [headroom-ai](https://github.com/headroomlabs-ai/headroom) (Apache-2.0) at the version and hashes pinned in
 `plugins/opt-in/headroom-trim/server/uv.lock`, into the plugin's data folder on the user's machine.
 
@@ -145,14 +149,9 @@ License, Copyright its authors), with changed and added colors. Nothing is vendo
 
 ## agent-review
 
-`plugins/shared/agent-review/skills/agent-review/` is vendored from [captivus/agent-review](https://github.com/captivus/agent-review)
-(MIT License, Copyright (c) 2026 Corey Gallon; full text in `plugins/shared/agent-review/LICENSE`). It is synced by
-`tools/upstream-sync/src/adapters/agent-review.ts` (weekly via GitHub Actions; the synced commit is in `plugins/shared/agent-review/UPSTREAM`).
-The only local changes are in `SKILL.md`'s frontmatter (`disable-model-invocation: true` added, `effort` removed), one
-sentence pointing at the dead-skills `rules.md` instead of the upstream README, `references/tool-notes.md` without its
-install section (it describes the unmodified skill) and `SKILL.md`'s link to it no longer naming install options, and a
-source comment in each Markdown file. The self-audit lines in `plugins/default/rules.md` and the review steps in
-review-code and build-feature are adapted from its method.
+The self-audit lines in `plugins/default/rules.md` and the review steps in review-code and build-feature are adapted from
+the method of [captivus/agent-review](https://github.com/captivus/agent-review) (MIT License, Copyright (c) 2026 Corey
+Gallon).
 
 ## Re-listed plugins
 

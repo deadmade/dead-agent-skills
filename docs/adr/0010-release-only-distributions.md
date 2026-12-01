@@ -1,5 +1,8 @@
 # The native distributions are built for releases, not kept on main
 
+Amended by [ADR 0018](0018-plugins-carry-their-binaries.md): the `Distribution vX.Y.Z` commit also holds the binaries
+in the Claude Code packages' `libexec/`, placed after `npm pack`; the Codex packages and `installer.tgz` hold none.
+
 `tools/harness-compiler/` generates `.claude-plugin/` (the Claude marketplace and packages) and `.agents/plugins/`
 (the Codex marketplace and packages). Until now both were checked into `main`: about 1,770 files, 15 MB each.
 Every source change had to carry its regenerated copy, and check-repo failed when the copy was stale. Nobody installs

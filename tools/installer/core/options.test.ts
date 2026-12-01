@@ -6,7 +6,7 @@ import { dcgCommand, CATEGORIES, TOGGLES, categorize, unavailable } from './opti
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8'));
 const marketplace: Marketplace = json('.claude-plugin/marketplace.json');
-const bundle: PluginJson & { dependencies: string[] } = json(manifestPath(marketplace, BUNDLE)!);
+const bundle: PluginJson = json(manifestPath(marketplace, BUNDLE)!);
 const M = 'dead-claude-skills';
 
 test('dcg runs its own installer per OS', () => {

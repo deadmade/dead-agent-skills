@@ -1,29 +1,30 @@
 {
-  "description": "Web research tools for Claude: search (Google, Bing, DuckDuckGo and Brave read in web-mcp's own browser, paper APIs plus Google Scholar and Semantic Scholar, ranked with BM25), fetch (whole pages as markdown), browser (agent-browser), rows (a page's repeating items as numbered rows) and lookup (passive DNS, RDAP, certificate, Wayback, IP and vulnerability records), all archived in .web/. Needs the web-mcp binary and agent-browser.",
+  "description": "Web research tools for Claude: search (Google, Bing, DuckDuckGo and Brave read in web-mcp's own browser, paper APIs plus Google Scholar and Semantic Scholar, ranked with BM25), fetch (whole pages as markdown), browser (agent-browser), rows (a page's repeating items as numbered rows) and lookup (passive DNS, RDAP, certificate, Wayback, IP and vulnerability records), all archived in .web/.",
   "author": {
     "name": "deadmade",
     "url": "https://github.com/deadmade"
   },
   "config": {
-    "binPath": {
+    "binOverride": {
       "type": "string",
       "title": "web-mcp binary",
-      "description": "Path to the web-mcp binary. Default: web-mcp on PATH.",
-      "default": "web-mcp"
+      "description": "Path to your own build. Empty: the shipped one.",
+      "default": ""
     },
-    "agentBrowserPath": {
+    "agentBrowserOverride": {
       "type": "string",
       "title": "agent-browser binary",
-      "description": "Path to the agent-browser binary. Default: agent-browser on PATH.",
-      "default": "agent-browser"
+      "description": "Path to your own build. Empty: the agent-browser beside the web-mcp that runs, then PATH.",
+      "default": ""
     }
   },
   "mcpServers": {
     "web": {
-      "command": "${config.binPath}",
+      "command": "node",
+      "args": ["${plugin.root}/libexec/run-binary.mjs", "web-mcp", "${config.binOverride}"],
       "env": {
         "CLAUDE_PROJECT_DIR": "${project.dir}",
-        "WEB_MCP_AGENT_BROWSER": "${config.agentBrowserPath}"
+        "WEB_MCP_AGENT_BROWSER": "${config.agentBrowserOverride}"
       }
     }
   }

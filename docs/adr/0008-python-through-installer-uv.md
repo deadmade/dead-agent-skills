@@ -1,5 +1,8 @@
 # Python runs through an installer-managed uv
 
+Amended by [ADR 0018](0018-plugins-carry-their-binaries.md): headroom-trim carries its own uv in `libexec/`, which its
+launcher runs first; the installer's copy still installs serena and runs `uv sync`.
+
 headroom-trim is the first plugin here whose code is Python: it needs headroom's library (`headroom-ai`), which has no
 Rust or Node equivalent that keeps headroom's protections. The user wants it on every machine the installer sets up,
 including machines without Python or uv, and wants headroom updated like any other dependency.
