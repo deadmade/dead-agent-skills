@@ -127,13 +127,17 @@ synced upstream commit is in `UPSTREAM`.
 
 ## web-mcp
 
+- **agent-browser**: Apache-2.0, https://github.com/vercel-labs/agent-browser. Redistributed unchanged on the `release`
+  branch: the release writes its pinned binaries (`tools/installer/assets/tools.json`, sha256-checked) into the Claude
+  Code package's `libexec/`, beside the full text in `LICENSE-agent-browser`. For Codex the installer downloads it.
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
 
 ## headroom-trim
 
-Nothing is vendored. The installer downloads [uv](https://github.com/astral-sh/uv) (MIT or Apache-2.0, at its
-option) at the version pinned in `tools/installer/assets/tools.json` (sha256-checked), and uv installs
+[uv](https://github.com/astral-sh/uv) (MIT or Apache-2.0, at its option; full texts in `LICENSE-uv-MIT` and
+`LICENSE-uv-APACHE`) is redistributed unchanged on the `release` branch: the release writes the binaries pinned in
+`tools/installer/assets/tools.json` (sha256-checked) into the Claude Code package's `libexec/`. uv installs
 [headroom-ai](https://github.com/headroomlabs-ai/headroom) (Apache-2.0) at the version and hashes pinned in
 `plugins/opt-in/headroom-trim/server/uv.lock`, into the plugin's data folder on the user's machine.
 

@@ -137,4 +137,11 @@ test('the shipped manifest is complete', () => {
       assert.deepEqual(Object.keys(t.files), platforms, name);
       for (const [key, f] of Object.entries(t.files)) assert.match(f.sha256, /^[0-9a-f]{64}$/, `${name} ${key}`);
     }
+  const catalog: { name: string; targets: string[] }[] = json('plugins/catalog.json');
+  for (const [name, t] of Object.entries(TOOLS.tools))
+    if ('plugin' in t)
+      assert.ok(
+        catalog.some((p) => p.name === t.plugin && p.targets.includes('claude-code')),
+        `${name}: ${t.plugin} is no Claude Code plugin`,
+      );
 });

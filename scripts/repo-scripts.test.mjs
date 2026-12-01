@@ -39,6 +39,12 @@ test('main ignores the native distributions, and the release branch carries them
   assert.match(workflow, /HEAD:refs\/heads\/release/);
 });
 
+test('release places binaries between pack and tar', () => {
+  const workflow = source('.github/workflows/release.yml');
+  const place = workflow.indexOf('name: Place the binaries');
+  assert.ok(workflow.indexOf('npm pack') < place && place < workflow.indexOf('tar -cf'));
+});
+
 test('flow dependency changes regenerate native packages after source writes', () => {
   const flows = source('scripts/flows-uses.mjs');
   assert.ok(flows.indexOf('writeFileSync(readmePath, readme)') < flows.lastIndexOf('harness-compiler/src/cli.ts'));
@@ -72,6 +78,7 @@ test('releases require plugin/tool changes or shared build inputs', () => {
     'tools/web/web-mcp/src/search.rs',
     'tools/installer/install.ts',
     'tools/harness-compiler/src/cli.ts',
+    'scripts/place-binaries.mjs',
     'Cargo.toml',
     'Cargo.lock',
     'package.json',
@@ -93,6 +100,7 @@ test('releases require plugin/tool changes or shared build inputs', () => {
     'docs/adr/example.md',
     'scripts/ci-changes.mjs',
     'scripts/repo-scripts.test.mjs',
+    'scripts/place-binaries.test.mjs',
     'scripts/fixtures/ci-pr122-paths.json',
     'treefmt.toml',
     '.gitignore',

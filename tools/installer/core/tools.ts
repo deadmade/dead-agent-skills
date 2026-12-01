@@ -11,9 +11,10 @@ interface ReleaseTool {
   key: string;
 }
 // An upstream GitHub release, pinned by version and sha256 (kept current by tools/upstream-sync). raw: the file is the
-// binary, not an archive; inner: the binary's path in the archive.
+// binary, not an archive; inner: the binary's path in the archive. plugin: the Claude package that carries it at release.
 interface GithubTool {
   source: 'github';
+  plugin?: string;
   repo: string;
   tagPrefix: string;
   version: string;

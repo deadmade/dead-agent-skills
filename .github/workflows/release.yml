@@ -4,8 +4,9 @@ name: Release
 # vX.Y.Z (the generated marketplaces and plugin manifests take it when built). Only a push to main releases, and main only takes merged PRs (admins aside), so a tag
 # pushed any other way publishes nothing. Each merge cuts a patch here (stamped on a commit off main, so main is never
 # pushed to); a release you choose is `npm run release -- minor` pushed to main with its tag, which this run then
-# releases. The run checks the repo, builds web-mcp, ado-mcp and http-runner from the tag,
-# publishes the release, and commits the native distributions (gitignored on main) onto the release branch. Only
+# releases. The run checks the repo, builds web-mcp, ado-mcp and http-runner from the tag, places them and the pinned
+# agent-browser and uv in the Claude Code packages (scripts/place-binaries.mjs), publishes the release, and commits the
+# native distributions (gitignored on main) onto the release branch. Only
 # plugin/tool sources and shared build inputs trigger a release; CI, docs, tests (any `tests/` folder) and analysis artifacts alone do not.
 on:
   push:
@@ -13,6 +14,7 @@ on:
     paths:
       - 'plugins/**'
       - 'tools/**'
+      - 'scripts/place-binaries.mjs'
       - 'Cargo.toml'
       - 'Cargo.lock'
       - 'package.json'
@@ -137,7 +139,13 @@ jobs:
           npm pack --pack-destination dist
           mv dist/dead-agent-skills-*.tgz dist/installer.tgz
 
-      # The same distributions for the release branch; a tar keeps their file modes.
+      # Each binary, sha256-checked, into the libexec/ of the Claude Code package that carries it; Codex's packages get
+      # theirs from the installer. After the pack, so installer.tgz holds no binaries.
+      - name: Place the binaries
+        run: node scripts/place-binaries.mjs dist
+
+      # The same distributions for the release branch, the Claude Code packages with their binaries; a tar keeps their
+      # file modes.
       - name: Native distributions
         run: tar -cf "$RUNNER_TEMP/native.tar" .claude-plugin .agents/plugins
 
@@ -159,9 +167,8 @@ jobs:
 
           installer.tgz: the installer, built to JS.
 
-          web-mcp-*: the binary behind the web-mcp plugin, for Windows and Linux x64; the installer downloads yours.
-          ado-mcp-*: the mcp-azure server for Windows and Linux x64; the installer downloads it.
-          http-runner-*: the http-runner server for Windows and Linux x64; the installer downloads it."
+          On Claude Code the plugins on the release branch carry their binaries (web-mcp, ado-mcp, http-runner, agent-browser and uv, for Windows and Linux x64).
+          web-mcp-*, ado-mcp-*, http-runner-*: the same servers for Windows and Linux x64, which the installer's Codex step downloads, and for an install by hand."
 
   # The branch the installer points the marketplace at (RELEASE_BRANCH in tools/installer/core/release.ts): Claude Code's
   # marketplace auto-update follows it, so plugins update without rerunning the installer. Moved once the release exists,
@@ -179,7 +186,8 @@ jobs:
         with:
           ref: ${{ env.TAG }}
 
-      # Built by publish (this job runs no npm ci), the trees the installer tarball ships.
+      # Built by publish (this job runs no npm ci): the trees the installer tarball ships, plus the binaries publish placed
+      # in the Claude Code packages.
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           name: native
