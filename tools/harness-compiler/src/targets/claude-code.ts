@@ -11,7 +11,10 @@ import type { EmitContext, Target } from './target.ts';
 const ROOT = '${CLAUDE_PLUGIN_ROOT}';
 // Neutral substitutions in MCP definitions and settings.
 const substitute = (value: string) =>
-  value.replaceAll('${config.', '${user_config.').replaceAll('${project.dir}', '${CLAUDE_PROJECT_DIR}');
+  value
+    .replaceAll('${config.', '${user_config.')
+    .replaceAll('${project.dir}', '${CLAUDE_PROJECT_DIR}')
+    .replaceAll('${plugin.root}', ROOT);
 
 function mcp(plugin: Plugin) {
   const servers = Object.fromEntries(

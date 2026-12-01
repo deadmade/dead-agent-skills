@@ -10,6 +10,13 @@ harness (event and tool maps, manifest, MCP, LSP, theme, marketplace, and on Cod
 holds all harness-specific prose, `runtime/` is the shared hook runner copied into packages. Adding a harness touches
 more than one file: a new `targets/<id>.ts` emitter and a `templates/hosts/<id>.ts` for its wording, at least.
 
+Neutral tokens in a plugin's `mcpServers` strings (`command`, `args`, `env`, `headers`):
+
+- `${config.<key>}`: a value of the plugin's `config`, `${user_config.<key>}` on Claude Code.
+- `${project.dir}`: the project folder, `${CLAUDE_PROJECT_DIR}` on Claude Code.
+- `${plugin.root}`: the installed plugin's folder, `${CLAUDE_PLUGIN_ROOT}` on Claude Code only; Codex settings drop args that hold it.
+- A Claude package whose strings hold `${plugin.root}/libexec/run-binary.mjs` also gets `runtime/run-binary.mjs` copied to `libexec/run-binary.mjs`.
+
 Don't `import` a JSON file in `tools/harness-compiler/src` (compose reads `steps/step.schema.json` with `readFileSync`):
 the installer's catalog test compiles the compiler with `tsc --outDir`, which emits the JSON there and breaks the test.
 
