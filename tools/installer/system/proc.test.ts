@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
 import { nodeProblem } from '../core/binaries.ts';
@@ -87,7 +87,9 @@ test('startSync runs a shim in a folder with spaces, passes its args, and warns 
   assert.doesNotMatch(r.stderr, /DEP0190/);
 });
 
-// A login shell stand-in: runs body (sh) and ignores the -lic arguments hostNode passes.
+// A login shell stand-in: runs body (sh) and ignores the -lic arguments hostNode passes, so a body that stands for a
+// shell that ran the probe prints PROBED, the line the probe ends with.
+const PROBED = 'node-check-done';
 function fakeShell(body: string) {
   const dir = mkdtempSync(join(tmpdir(), 'dcs-shell-'));
   const file = join(dir, 'shell');
@@ -98,8 +100,8 @@ function fakeShell(body: string) {
 test('hostNode asks a login shell with a clean environment for node', { skip: WIN }, () => {
   const { dir, file } = fakeShell('');
   const env = join(dir, 'env');
-  writeFileSync(file, `#!/bin/sh\nexport -p > '${env}'\necho 'motd from .bashrc'\necho /x/node\n`);
-  assert.deepEqual(hostNode('linux', file), { path: '/x/node', timedOut: false });
+  writeFileSync(file, `#!/bin/sh\nexport -p > '${env}'\necho 'motd from .bashrc'\necho /x/node\necho ${PROBED}\n`);
+  assert.deepEqual(hostNode('linux', file), { path: '/x/node', timedOut: false, ran: true });
   const names = [...readFileSync(env, 'utf8').matchAll(/^export (\w+)/gm)].map((m) => m[1]);
   // sh sets PWD, OLDPWD and SHLVL; Node adds NODE_V8_COVERAGE to every child while the suite measures coverage.
   const allowed = ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TERM', 'PWD', 'OLDPWD', 'SHLVL', 'NODE_V8_COVERAGE'];
@@ -110,11 +112,20 @@ test('hostNode asks a login shell with a clean environment for node', { skip: WI
   );
 });
 
-test('hostNode: a shell that fails gives no path, one that hangs times out', { skip: WIN }, () => {
-  assert.deepEqual(hostNode('linux', fakeShell('echo /x/node\nexit 1').file), { timedOut: false, path: undefined });
-  // A builtin loop: the clean environment has no PATH, so `sleep` may not be found.
-  assert.equal(hostNode('linux', fakeShell('while :; do :; done').file, 200).timedOut, true);
-});
+test(
+  'hostNode: a shell that fails before the probe ends is not checked, one that ends it finds no node, one that hangs times out',
+  { skip: WIN },
+  () => {
+    const failed = hostNode('linux', fakeShell('echo /x/node\nexit 1').file);
+    assert.deepEqual(failed, { timedOut: false, path: undefined, ran: false });
+    assert.match(nodeProblem(failed, 'linux')!, /^node: not checked/);
+    const missing = hostNode('linux', fakeShell(`echo ${PROBED}`).file);
+    assert.deepEqual(missing, { timedOut: false, path: undefined, ran: true });
+    assert.match(nodeProblem(missing, 'linux')!, /not on the PATH/);
+    // A builtin loop: the clean environment has no PATH, so `sleep` may not be found.
+    assert.equal(hostNode('linux', fakeShell('while :; do :; done').file, 200).timedOut, true);
+  },
+);
 
 test('hostNode stops a hung interactive shell, which ignores SIGTERM, and says it took too long', { skip: WIN }, () => {
   const started = Date.now();
@@ -125,11 +136,14 @@ test('hostNode stops a hung interactive shell, which ignores SIGTERM, and says i
 
 test('hostNode runs /bin/sh as a login shell when SHELL is unset', { skip: WIN }, () => {
   const home = mkdtempSync(join(tmpdir(), 'dcs-home-'));
-  writeFileSync(join(home, '.profile'), 'echo /x/from-profile\nexit 0\n');
+  // The real probe runs here, so .profile gives it a PATH that holds only a stand-in node.
+  mkdirSync(join(home, 'bin'));
+  writeFileSync(join(home, 'bin', 'node'), '#!/bin/sh\n', { mode: 0o755 });
+  writeFileSync(join(home, '.profile'), 'PATH="$HOME/bin"\n');
   const was = process.env.HOME;
   process.env.HOME = home;
   try {
-    assert.deepEqual(hostNode('linux', undefined), { path: '/x/from-profile', timedOut: false });
+    assert.deepEqual(hostNode('linux', undefined), { path: join(home, 'bin', 'node'), timedOut: false, ran: true });
   } finally {
     process.env.HOME = was;
   }

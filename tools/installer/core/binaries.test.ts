@@ -68,13 +68,17 @@ test('windowProblem: no browser, no display on Linux, and the cases that are fin
   assert.equal(windowProblem({ ...ok, platform: 'win32' }), undefined);
 });
 
-test('nodeProblem: node missing, a login shell too slow to tell, and node found', () => {
-  const missing = nodeProblem({ timedOut: false }, 'linux')!;
+test('nodeProblem: node missing, a login shell too slow or failing to tell, and node found', () => {
+  const missing = nodeProblem({ timedOut: false, ran: true }, 'linux')!;
   for (const word of ['node', 'NixOS', 'nodejs']) assert.ok(missing.includes(word), word);
-  const slow = nodeProblem({ timedOut: true }, 'linux')!;
+  const slow = nodeProblem({ timedOut: true, ran: false }, 'linux')!;
   assert.notEqual(slow, missing);
   assert.match(slow, /login shell took too long/);
   assert.doesNotMatch(slow, /install|nodejs|NixOS|winget/i);
-  assert.match(nodeProblem({ timedOut: false }, 'win32')!, /new terminal/);
-  assert.equal(nodeProblem({ path: '/x/node', timedOut: false }, 'linux'), undefined);
+  const failed = nodeProblem({ timedOut: false, ran: false }, 'linux')!;
+  assert.match(failed, /^node: not checked, your login shell failed/);
+  assert.match(failed, /command -v node/);
+  assert.doesNotMatch(failed, /install|nodejs|NixOS|winget/i);
+  assert.match(nodeProblem({ timedOut: false, ran: true }, 'win32')!, /new terminal/);
+  assert.equal(nodeProblem({ path: '/x/node', timedOut: false, ran: true }, 'linux'), undefined);
 });

@@ -14,9 +14,10 @@ names the Claude Code package `scripts/place-binaries.mjs` writes it into at rel
 
 On Claude Code the plugins carry web-mcp, ado-mcp, http-runner, agent-browser and uv in `libexec/` (ADR 0018). The
 Claude step downloads only its own uv, which installs serena and runs `uv sync`, and never deletes it. It runs
-`agent-browser install` with web-mcp's shipped copy and deletes the old copies of the other four in `~/.claude/bin`, with
-their `.old-*` and `.tmp-*` leftovers, once their plugin is not installed or its installed folder carries them
-(`retiredCopies`; until then a summary line asks for a rerun). It checks that node is on the PATH Claude Code gets
+`agent-browser install` with web-mcp's shipped copy and deletes the old copies of web-mcp, ado-mcp, http-runner and
+agent-browser in `~/.claude/bin`, with their `.old-*` and `.tmp-*` leftovers, once their plugin is not installed or its
+installed folder carries them (`retiredCopies`; until then a summary line asks for a rerun). It checks that node is on
+the PATH Claude Code gets
 (`hostNode`: the login shell's on Linux; on Windows only its own, a weak check since npx's node is always on it), because the servers start
 through a Node script and, without node, Claude Code's error names `stdio`, not node. The Codex step is unchanged: it
 downloads the binaries and registers them by absolute path, so Codex needs a rerun for new ones.

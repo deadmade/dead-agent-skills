@@ -10,7 +10,7 @@ import {
   shippedToolPath,
   toolOfPlugin,
   toolPath,
-  toolsInUse,
+  toolsStillOnOldCopy,
 } from './tools.ts';
 
 const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
@@ -112,20 +112,20 @@ test('shippedToolPath: libexec/<name>(.exe) in the plugin folder', () => {
   assert.ok(shippedToolPath('/c/web-mcp/1.2.3', 'agent-browser', 'win32').endsWith('\\libexec\\agent-browser.exe'));
 });
 
-test('toolsInUse: the tools an installed plugin does not carry yet, never uv', () => {
+test('toolsStillOnOldCopy: the tools an installed plugin does not carry yet, never uv', () => {
   const files = ['/c/web-mcp/1/libexec/web-mcp'];
   const installs = { 'web-mcp': '/c/web-mcp/1', 'mcp-azure': '/c/mcp-azure/1', 'http-runner': undefined };
   assert.deepEqual(
-    toolsInUse(installs, 'linux', (p) => files.includes(p)),
+    toolsStillOnOldCopy(installs, 'linux', (p) => files.includes(p)),
     ['agent-browser', 'ado-mcp'],
   );
   assert.deepEqual(
-    toolsInUse({ 'headroom-trim': '/c/headroom-trim/1' }, 'linux', () => false),
+    toolsStillOnOldCopy({ 'headroom-trim': '/c/headroom-trim/1' }, 'linux', () => false),
     [],
   );
 });
 
-test('retiredCopies: our four tools and their leftovers, never uv or a foreign file, minus those in use', () => {
+test('retiredCopies: our four tools and their leftovers, never uv or a foreign file, minus those still on their old copy', () => {
   const linux = [
     'uv',
     'web-mcp',

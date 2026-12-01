@@ -5,7 +5,7 @@ import { rulesMigration } from '../core/rules-migration.ts';
 import { installCodexTheme, readRulesReceipt } from '../system/harness-setup.ts';
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { dirname, join, relative, resolve } from 'node:path';
 import { CODEX_MARKETPLACE } from '../core/agents.ts';
 import { selectTarget } from '../core/catalog.ts';
 import { readCatalog } from '../system/catalog.ts';
@@ -40,7 +40,7 @@ export interface CodexIO {
   ask?: typeof ask;
   which?: typeof which;
   download?: typeof downloadBin;
-  browser?: typeof fetchAgentBrowser;
+  browser?: typeof setUpAgentBrowser;
   // uv's serena path, or undefined when the install failed.
   serena?: () => Promise<string | undefined>;
   // Removes graphify's CLI after the run retired the graphify plugin.
@@ -48,7 +48,7 @@ export interface CodexIO {
 }
 
 // Codex's packages carry no binaries: agent-browser is our own download in binDir, then its browser is installed.
-async function fetchAgentBrowser(binDir: string) {
+async function setUpAgentBrowser(binDir: string) {
   return installAgentBrowser((await ensureTool('agent-browser', { binDir }))?.path);
 }
 
@@ -61,6 +61,11 @@ export async function applyCodex(io: CodexIO = {}) {
   const definitions = readCatalog(PKG);
   const { plugins } = selectTarget(definitions, 'codex');
   const find = io.which ?? which;
+  // Never a copy in ~/.claude/bin: the Claude step later deletes the old copies there that the plugins now carry.
+  const findBinary = (name: string) => {
+    const path = find(name);
+    return path && relative(BIN_DIR, dirname(path)) ? path : undefined;
+  };
   const show = io.screen ?? screen;
   const question = io.ask ?? ask;
   const executable = find('codex');
@@ -99,7 +104,7 @@ export async function applyCodex(io: CodexIO = {}) {
     (k) =>
       ['web-mcp', 'mcp-azure', 'http-runner'].includes(k) &&
       !resolveTool(k === 'mcp-azure' ? 'ado-mcp' : k, process.platform, process.arch, VERSION) &&
-      !find(k === 'mcp-azure' ? 'ado-mcp' : k),
+      !findBinary(k === 'mcp-azure' ? 'ado-mcp' : k),
   );
   const dependents = (dependency: string) =>
     plugins.filter((p) => p.dependencies.includes(dependency)).map((p) => p.name);
@@ -235,7 +240,7 @@ export async function applyCodex(io: CodexIO = {}) {
   }
   configure('dead-skills', ['--url', context7]);
   if (plan.wanted.includes('web-mcp')) {
-    let binary = find('web-mcp');
+    let binary = findBinary('web-mcp');
     if (!binary) {
       const asset = resolveTool('web-mcp', process.platform, process.arch, VERSION);
       if (!asset) throw new Error('No web-mcp release for this platform');
@@ -244,8 +249,8 @@ export async function applyCodex(io: CodexIO = {}) {
     }
     // With no pinned agent-browser build here, keep the one on PATH, as web-mcp itself falls back to it.
     const browser = resolveTool('agent-browser', process.platform, process.arch, VERSION)
-      ? await (io.browser ?? fetchAgentBrowser)(join(base, 'bin'))
-      : { path: find('agent-browser'), works: !!find('agent-browser') };
+      ? await (io.browser ?? setUpAgentBrowser)(join(base, 'bin'))
+      : { path: findBinary('agent-browser'), works: !!findBinary('agent-browser') };
     configure('web-mcp', [...(browser.path ? ['--env', `WEB_MCP_AGENT_BROWSER=${browser.path}`] : []), '--', binary]);
     if (!browser.works)
       note('Codex web-mcp', [
@@ -253,7 +258,7 @@ export async function applyCodex(io: CodexIO = {}) {
       ]);
   }
   if (plan.wanted.includes('http-runner')) {
-    let binary = find('http-runner');
+    let binary = findBinary('http-runner');
     if (!binary) {
       const asset = resolveTool('http-runner', process.platform, process.arch, VERSION);
       if (!asset) throw new Error('No http-runner release for this platform');
@@ -276,7 +281,7 @@ export async function applyCodex(io: CodexIO = {}) {
     note('Codex Atlassian authentication', [`Run codex mcp login ${mcpName('atlassian')} to sign in.`]);
   }
   if (plan.wanted.includes('mcp-azure')) {
-    let binary = find('ado-mcp');
+    let binary = findBinary('ado-mcp');
     if (!binary) {
       const asset = resolveTool('ado-mcp', process.platform, process.arch, VERSION);
       if (!asset) throw new Error('No ado-mcp release for this platform');

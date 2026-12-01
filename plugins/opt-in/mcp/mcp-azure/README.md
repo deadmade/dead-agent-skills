@@ -87,7 +87,7 @@ small Node script. On Codex the installer downloads the binary and registers it 
 The installer, with mcp-azure ticked, asks for the collection URL (e.g. `https://tfs.company/tfs/DefaultCollection`)
 and the PAT (hidden) unless both are saved already, installs the plugin and saves them. Enter keeps a value already
 saved. On a Claude Code older than 2.1.285, or without a PAT, it prints what to set instead: configure the plugin in
-Claude Code, then run the installer again.
+Claude Code.
 
 By hand:
 

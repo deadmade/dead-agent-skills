@@ -46,6 +46,7 @@ test('release places binaries between pack and tar, and checks what placement li
   assert.ok(workflow.indexOf('npm pack') < place && place < check && check < workflow.indexOf('tar -cf'));
   assert.match(workflow, /place-binaries\.mjs dist > "\$RUNNER_TEMP\/placed"/);
   assert.match(workflow, /test -s "\$RUNNER_TEMP\/placed"/);
+  assert.match(workflow, /case "\$file" in \*\.exe\) test -f "\$file" ;; \*\) test -x "\$file" ;; esac/);
 });
 
 test('flow dependency changes regenerate native packages after source writes', () => {

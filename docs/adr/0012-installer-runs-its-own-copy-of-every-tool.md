@@ -1,8 +1,9 @@
 # The installer always runs its own copy of every tool
 
-Superseded on Claude Code for the shipped tools by [ADR 0018](0018-plugins-carry-their-binaries.md): web-mcp, ado-mcp,
-http-runner and agent-browser run from their plugin's `libexec/`, `binPath` and `agentBrowserPath` are gone, and the
-installer deletes its old copies of them. Its own uv and the Codex step still follow this ADR.
+Superseded on Claude Code for web-mcp, ado-mcp, http-runner and agent-browser by
+[ADR 0018](0018-plugins-carry-their-binaries.md): these run from their plugin's `libexec/`, `binPath` and
+`agentBrowserPath` are gone, and the installer deletes its old copies of them. Its own uv and the Codex step still
+follow this ADR.
 
 The installer decided "which copy of a downloaded tool runs" three ways: our release binaries (web-mcp, ado-mcp) yield
 to any copy on PATH, agent-browser yields to a PATH copy at or above its pin, and uv uses its own copy in

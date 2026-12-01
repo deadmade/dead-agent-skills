@@ -16,7 +16,7 @@ const self = fileURLToPath(import.meta.url);
 if (process.argv[1] && realpathSync(process.argv[1]) === self) {
   const [name, override, ...args] = process.argv.slice(2);
   const file = binaryPath(dirname(self), name, override, process.platform);
-  const child = spawn(file, args, { stdio: 'inherit' });
+  const child = spawn(file, args, { stdio: 'inherit', windowsHide: true });
   for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => child.kill(signal));
   child.on('error', (error) => {
     console.error(`run-binary: cannot start ${file} (${error.code})`);

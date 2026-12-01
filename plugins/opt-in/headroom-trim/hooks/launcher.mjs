@@ -157,7 +157,10 @@ export async function main({ argv, env, fetch, spawn, isFile }) {
     }
     const config = env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
     const uv = findUv({ root, config, path: env.PATH ?? env.Path, platform: process.platform, isFile });
-    if (!uv) return log('uv not found: the plugin ships it in libexec/, so reinstall the plugin');
+    if (!uv)
+      return log(
+        'uv not found: looked for libexec/uv (release builds carry it; a checkout build does not), <config>/bin/uv and a uv on PATH',
+      );
     const s = startArgs({ uv, serverDir, port, data, identity, version, platform: process.platform });
     mkdirSync(data, { recursive: true });
     const out = openServerLog(data);

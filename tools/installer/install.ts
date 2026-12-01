@@ -8,7 +8,7 @@ import { join } from 'node:path';
 import { SELF_CONFIGURED } from './core/config.ts';
 import { collectConfig } from './steps/config.ts';
 import { missingBinaries, nodeProblem } from './core/binaries.ts';
-import { TOOLS, retiredCopies, shippedToolPath, toolPath, toolsInUse } from './core/tools.ts';
+import { TOOLS, retiredCopies, shippedToolPath, toolPath, toolsStillOnOldCopy } from './core/tools.ts';
 import { HINTS, TOGGLES, categorize, unavailable } from './core/options.ts';
 import {
   type Marketplace,
@@ -303,13 +303,13 @@ const installsFile = tryJson(join(CONFIG, 'plugins', 'installed_plugins.json'));
 const installs = Object.fromEntries(
   [WEB_MCP, MCP_AZURE, HTTP_RUNNER].map((id) => [nameOf(id), pluginInstallPath(installsFile, id)]),
 );
-const inUse = toolsInUse(installs, process.platform, existsSync);
+const stillOnOldCopy = toolsStillOnOldCopy(installs, process.platform, existsSync);
 const webMcpDir = installs['web-mcp'];
-const shippedBrowser = webMcpDir && shippedToolPath(webMcpDir, 'agent-browser', process.platform);
+const shippedAgentBrowser = webMcpDir && shippedToolPath(webMcpDir, 'agent-browser', process.platform);
 
 // The built-in web tools are denied only once web-mcp's browser window can open.
 const browser = selected.includes(WEB_MCP)
-  ? await installAgentBrowser(shippedBrowser && existsSync(shippedBrowser) ? shippedBrowser : undefined)
+  ? await installAgentBrowser(shippedAgentBrowser && existsSync(shippedAgentBrowser) ? shippedAgentBrowser : undefined)
   : { works: false };
 const webBuiltinsOff = webBuiltinsDecision({
   toggle: selected.includes(WEB_MCP) && on('web-builtins-off'),
@@ -350,16 +350,16 @@ await applySettings(toggles, { strip, reset: clean });
 const autoUpdate = tryJson(join(CONFIG, 'plugins', 'known_marketplaces.json'))?.[MARKETPLACE]?.autoUpdate;
 await applyCcstatusline(current.ccstatusline, on('ccstatusline'));
 await applyDcg(current.dcg, on('dcg'));
-for (const plugin of new Set(inUse.map((n) => (TOOLS.tools[n] as { plugin: string }).plugin)))
+for (const plugin of new Set(stillOnOldCopy.map((n) => (TOOLS.tools[n] as { plugin: string }).plugin)))
   done.push(`${plugin} doesn't carry its binary yet: rerun the installer once the release branch has this version.`);
 const binEntries = existsSync(BIN_DIR) ? readdirSync(BIN_DIR) : [];
-const retiredBins = removeAll(retiredCopies(binEntries, process.platform, inUse).map((n) => join(BIN_DIR, n)));
+const retiredBins = removeAll(retiredCopies(binEntries, process.platform, stillOnOldCopy).map((n) => join(BIN_DIR, n)));
 if (retiredBins.removed.length)
   done.push(`deleted old copies the plugins now carry: ${retiredBins.removed.join(', ')}`);
 for (const f of retiredBins.busy) done.push(`${f} is still running: close Claude Code and rerun to delete`);
 for (const f of retiredBins.failed) failures.push(`could not delete the old copy ${f}; delete it yourself`);
-const node = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
-if (node) failures.push(node);
+const nodeFailure = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
+if (nodeFailure) failures.push(nodeFailure);
 if (clean) done.push(...clearTargets(CONFIG));
 // Only the file the installer wrote: its frontmatter names it; a style edited by hand under that name stays.
 if (existsSync(OLD_STYLE) && readFileSync(OLD_STYLE, 'utf8').includes(OLD_STYLE_MARK)) remove(OLD_STYLE, OLD_STYLE);
