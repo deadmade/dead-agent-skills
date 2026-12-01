@@ -148,7 +148,7 @@ function play() {
   for (const [i, out] of dirs.entries()) {
     const run = join(temp, `run-${i + 1}`);
     const repo = join(run, 'repo');
-    const page = join(run, 'seeded-page.md');
+    const page = join(run, 'order-service.md');
     must(process.execPath, [join(HERE, 'build-fixture.mjs'), repo], HERE);
     if (!dry) cpSync(join(HERE, 'seeded-page.md'), page);
     const args = [
@@ -162,6 +162,8 @@ function play() {
       'acceptEdits',
       '--allowedTools',
       TOOLS,
+      '--add-dir',
+      run,
       ...(pluginDir ? ['--plugin-dir', pluginDir] : []),
     ];
     if (dry) {

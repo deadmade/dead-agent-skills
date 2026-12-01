@@ -31,7 +31,8 @@ every command, and starts nothing.
     node tools/evals/doc-vs-code/run.mjs --arm plain --runs 3
     node tools/evals/doc-vs-code/grade.mjs tools/evals/doc-vs-code/answers.json tools/evals/doc-vs-code/results/plain-*
 
-Each run gets a temporary folder outside this repository with the fixture in `repo/` and the page beside it. Its
+Each run gets a temporary folder outside this repository with the fixture in `repo/` and the page beside it, copied
+as `order-service.md` so its name doesn't say it is seeded; `--add-dir` makes that folder readable. Its
 outputs land in `results/<arm>-<i>/` (gitignored): `evaluation.md`, `transcript.jsonl`, `commit.txt`, the `repo/`
 copy and, in the full arm, the rest of its `docs/features/doc-check-*/` folder (`requirements.md`, `log.md`,
 `analyses/`). `run.mjs` won't overwrite earlier results: move them away first.
