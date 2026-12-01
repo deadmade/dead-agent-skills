@@ -127,15 +127,19 @@ async function main(argv) {
   const temp = dry ? join(tmpdir(), 'orders-XXXXXX') : mkdtempSync(join(tmpdir(), 'orders-'));
   const baseTree = join(temp, 'base');
   let child; // the claude run in progress
+  let current; // its results folder
 
   function cleanup() {
     if (existsSync(baseTree)) startSync(git, ['worktree', 'remove', '--force', baseTree], { cwd: ROOT });
     if (!dry) rmSync(temp, { recursive: true, force: true });
   }
-  // Ctrl-C and kills land while a run awaits claude: stop it, clean up, and exit as the signal would.
+  // Ctrl-C and kills land while a run awaits claude: stop it, mark its partial results failed, clean up, and exit as
+  // the signal would.
   for (const [signal, code] of Object.entries(SIGNAL_EXITS)) {
     process.on(signal, () => {
       const done = () => {
+        if (current)
+          writeFileSync(join(current, 'run.json'), `${JSON.stringify({ failed: `interrupted by ${signal}` })}\n`);
         cleanup();
         process.exit(code);
       };
@@ -261,6 +265,7 @@ async function main(argv) {
         continue;
       }
       mkdirSync(out, { recursive: true });
+      current = out;
       const exit = await runClaude(args, repo, out);
       const folderProblem = collect(repo, out);
       // Later runs must not see what this one left behind.
@@ -290,6 +295,7 @@ async function main(argv) {
       writeFileSync(join(out, 'exit.txt'), `${exit}\n`);
       writeFileSync(join(out, 'run.json'), `${JSON.stringify(record, null, 2)}\n`);
       writeFileSync(join(out, 'commit.txt'), `${sha}\n`);
+      current = undefined;
     }
   }
 

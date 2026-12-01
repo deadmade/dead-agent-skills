@@ -49,10 +49,11 @@ when the init event has it), `pluginCheck` and `failed`. The plugin check reads 
 list `flows:spec-compliance-checker` among its agents, full also `flows:evaluate`, and plain must list nothing from
 flows. A run **fails** when claude exits non-zero, its last `result` is an error or missing, the full arm left no
 single doc-check folder, or the plugin check misses. A failed run prints `{ "dir", "failed": "<reason>" }` instead
-of a grade and makes `run.mjs` exit 1. Rerun it; never grade it or average it in.
+of a grade and makes `run.mjs` exit 1; its `run.json` keeps the reason, so `grade.mjs` prints the same line on a
+regrade. Rerun it; never grade it or average it in.
 
-Ctrl-C, SIGTERM and SIGHUP stop the claude run in progress, remove the worktree and the temp folder, and exit 130, 143
-or 129. During `npm ci` or the build, a signal waits until that step ends; if `run.mjs` dies some other way, clean up
+Ctrl-C, SIGTERM and SIGHUP stop the claude run in progress, mark its partial results failed (`interrupted by
+<signal>`), remove the worktree and the temp folder, and exit 130, 143 or 129. During `npm ci` or the build, a signal waits until that step ends; if `run.mjs` dies some other way, clean up
 by hand with `git worktree prune` and by removing `/tmp/orders-*`.
 
 ## Cost and isolation
@@ -63,8 +64,9 @@ Every run is a billed `claude -p` session on your login, started through an abso
 and full arms load a temporary copy of their flows build with `dependencies` removed from its `plugin.json`, since
 flows won't load with them missing. `--isolation bare` (`--bare`) needs an API key and is used only when the user
 chooses it. claude starts without the calling session's variables (`CLAUDECODE`, `CLAUDE_EFFORT`, `CLAUDE_PID`,
-`OLDPWD`, `CLAUDE_CODE_*`), keeping only the login ones (`*_API_KEY`, `*_TOKEN`), so an arm started from inside a
-Claude Code session runs like one started from a terminal.
+`OLDPWD`, and every `CLAUDE_CODE_*` and `CLAUDE_AGENT_SDK_*` variable except the login's `CLAUDE_CODE_OAUTH_TOKEN`);
+everything else, `ANTHROPIC_API_KEY` included, passes. So an arm started from inside a Claude Code session runs like
+one started from a terminal.
 
 On Windows the runner needs the native `claude.exe` (`CLAUDE_BIN`): the prompts carry newlines and pipes, which the
 installer's `cmdArg` refuses to pass to a `claude.cmd`.

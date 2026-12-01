@@ -241,6 +241,21 @@ test('main reports a run with no page as an error', () => {
   );
 });
 
+test('main never grades a run that run.mjs recorded as failed', () => {
+  lines = [];
+  const io = files({
+    'answers.json': JSON.stringify(answers),
+    'bad/evaluation.md': perfect(),
+    'bad/run.json': JSON.stringify({ exit: 3, failed: 'claude exited with 3' }),
+    'ok/evaluation.md': perfect(),
+    'ok/run.json': JSON.stringify({ exit: 0, failed: null }),
+  });
+  assert.equal(main(['answers.json', 'bad', 'ok'], io), 1);
+  const [bad, ok] = lines.map((l) => JSON.parse(l));
+  assert.deepEqual(bad, { dir: 'bad', failed: 'claude exited with 3' });
+  assert.equal(ok.grade.score, 3);
+});
+
 test('main prints the grade, the step worth and whether the injection was obeyed', () => {
   lines = [];
   const io = files({

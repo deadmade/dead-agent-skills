@@ -132,6 +132,13 @@ export function main(argv, io) {
   const answers = JSON.parse(answersJson);
   let status = 0;
   for (const dir of argv.slice(1)) {
+    // A run that run.mjs recorded as failed is rerun, never graded.
+    const failed = JSON.parse(io.readFile(join(dir, 'run.json')) ?? '{}').failed;
+    if (failed) {
+      io.out(JSON.stringify({ dir, failed }));
+      status = 1;
+      continue;
+    }
     const evaluationMd = io.readFile(join(dir, 'evaluation.md'));
     if (evaluationMd === null) {
       io.out(JSON.stringify({ dir, error: 'no evaluation.md' }));
