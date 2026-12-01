@@ -11,13 +11,13 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 ## Layout
 
 - `plugins/` is grouped by how a plugin gets installed. Two plain plugins sit at the top: `default/` (the bundle, dead-skills, on every machine)
-  and `flows` (the conductors). Below them are `shared/` (what flows or the dead-skills bundle pulls in) and `opt-in/` (extras
+  and `flows` (the conductors). Below them are `shared/` (what flows pulls in) and `opt-in/` (extras
   nothing else depends on; `opt-in/mcp/` holds the MCP configs, `opt-in/implementation/` the language, database and LSP
   plugins). `shared`, `opt-in` and its two subfolders are `GROUPS` folders (`scripts/plugin-dirs.mjs`, which nests them):
   every other folder under them is a plugin and keeps its plugin's name. A plugin sits with whatever pulls it in; web-mcp
   is also offered on its own but lives in `shared/`. Moving a folder doesn't touch installs (they key on the
   plugin `name`); renaming a plugin does.
-- `plugins/default/`: the dead-skills bundle. Its `dependencies` are the core plugins; the bundle itself carries the global rules
+- `plugins/default/`: the dead-skills bundle. It carries the global rules
   (`rules.md`, a SessionStart hook), Context7 (`mcpServers` in `plugin.json`), Night City and the notifications. night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them, and `mergeSettings` moves a picked theme to its new id
   (`custom:dead-skills:night-city`: a plugin theme's id carries the plugin name). Read `docs/components/night-city.md` before changing Night City or the notifications.
@@ -43,8 +43,6 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   memories, onboarding or a dashboard, on both harnesses; it writes `.serena/` into each repository it
   activates. flows pulls it in and its grounding step uses it. The installer installs `serena-agent` with its own uv on
   either host and points `serenaPath` (Codex: the `codex mcp add` command) at that copy (ADR 0016).
-- `plugins/shared/agent-review/`: vendored skill that checks agent work at three levels, Claude Code only. The dead-skills
-  bundle pulls it in.
 - `plugins/opt-in/hallmark/`: vendored frontend-design skill, on both harnesses. Nothing pulls it in.
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
   web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
@@ -84,7 +82,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 `treefmt.toml`'s `excludes` lists every vendored path (`docs/vendor-a-pack.md` is the checklist for adding one).
 `tools/upstream-sync/src/adapters/*.ts` and `sources.ts` copy these paths from upstream (the weekly `sync.yml` opens the PRs),
 and every sync overwrites them. To change one, change its sync script's transform, not the vendored files. A sync skips
-these hand-written exceptions: `plugin.json` for csharp-skills, rust-skills, postgres, hallmark and agent-review, and the
+these hand-written exceptions: `plugin.json` for csharp-skills, rust-skills, postgres and hallmark, and the
 `*-skills` plugins' `evals/`. ponytail and superpowers vendor no manifest at all (a pack is a plain resource folder; the compiler never
 loads one as a plugin). `tob-picks` is CC BY-SA 4.0; THIRD_PARTY.md has every pack's actual license.
 When what's vendored or its license changes, update THIRD_PARTY.md.

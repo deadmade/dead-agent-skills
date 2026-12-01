@@ -147,7 +147,7 @@ const plugins: PluginRow[] | { installed?: PluginRow[] } = listed(
 const rows = Array.isArray(plugins) ? plugins : (plugins.installed ?? []);
 
 const manifest: Marketplace = readJson(join(PKG, '.claude-plugin', 'marketplace.json'));
-const bundle: PluginJson & { dependencies: string[] } = readJson(join(PKG, manifestPath(manifest, BUNDLE)!));
+const bundle: PluginJson = readJson(join(PKG, manifestPath(manifest, BUNDLE)!));
 const opts = optIns(manifest, bundle);
 const selfConfigured = (id: string) => SELF_CONFIGURED.includes(nameOf(id));
 const tokenPlugins = opts.filter((id) => {
@@ -238,7 +238,7 @@ const data: Data = {
   deps,
   describe: option,
   updates: outdated(rows, shipped),
-  core: `${BUNDLE} + ${bundle.dependencies.length}, always installed`,
+  core: `${BUNDLE}, always installed`,
   hidden,
   retired,
   // What strip-defaults / clean remove on top of the choices, so the review shows it.

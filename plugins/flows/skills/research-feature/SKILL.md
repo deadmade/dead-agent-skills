@@ -99,7 +99,10 @@ would make it a bad fit. Recommended answers are fine. Record each settled choic
 
 ## Phase 4: Report
 
-<!-- runs: `research.md`, then `/learn` and one commit · output: the report, lessons, the commit -->
+<!-- runs: claim vote round two, then `research.md`, then `/learn` and one commit · output: the report, lessons, the commit -->
+
+First run round two of the vote in [references/claim-vote.md](references/claim-vote.md). Without subagents, or when the
+user skips it, it is recorded under **Skipped**.
 
 Write `docs/features/<slug>/research.md` and link it under **Artifacts** as the Report:
 

@@ -1,15 +1,9 @@
 {
-  "description": "Default bundle: global instructions, the Night City theme and mod, desktop notifications, Context7, plus agent-review as a dependency.",
+  "description": "Default bundle: global instructions, the Night City theme and mod, desktop notifications and Context7.",
   "author": {
     "name": "deadmade",
     "url": "https://github.com/deadmade"
   },
-  "dependencies": [
-    {
-      "name": "agent-review",
-      "targets": ["claude-code"]
-    }
-  ],
   "mcpServers": {
     "context7": {
       "url": "https://mcp.context7.com/mcp"

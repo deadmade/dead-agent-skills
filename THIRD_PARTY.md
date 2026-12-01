@@ -47,8 +47,8 @@ apart from flattening `engineering/` and `productivity/` into one folder. Synced
 `plugins/flows/packs/pstack-picks/` vendors a picked set of skills and the `comment-sicko` agent from
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT License, Copyright (c) 2026 Lauren Tan;
 full text in `plugins/flows/packs/pstack-picks/LICENSE`). Modified mechanically for Claude Code by
-`tools/upstream-sync/src/adapters/pstack.ts` (tool names, subagent types, model names, paths, and an added port note
-under each file's frontmatter). The synced upstream commit is in
+`tools/upstream-sync/src/adapters/pstack.ts` (tool names, subagent types, model names, paths, mentions of skills not
+vendored here, and an added port note under each file's frontmatter). The synced upstream commit is in
 `plugins/flows/packs/pstack-picks/UPSTREAM`.
 
 ## tob-picks
@@ -149,14 +149,9 @@ License, Copyright its authors), with changed and added colors. Nothing is vendo
 
 ## agent-review
 
-`plugins/shared/agent-review/skills/agent-review/` is vendored from [captivus/agent-review](https://github.com/captivus/agent-review)
-(MIT License, Copyright (c) 2026 Corey Gallon; full text in `plugins/shared/agent-review/LICENSE`). It is synced by
-`tools/upstream-sync/src/adapters/agent-review.ts` (weekly via GitHub Actions; the synced commit is in `plugins/shared/agent-review/UPSTREAM`).
-The only local changes are in `SKILL.md`'s frontmatter (`disable-model-invocation: true` added, `effort` removed), one
-sentence pointing at the dead-skills `rules.md` instead of the upstream README, `references/tool-notes.md` without its
-install section (it describes the unmodified skill) and `SKILL.md`'s link to it no longer naming install options, and a
-source comment in each Markdown file. The self-audit lines in `plugins/default/rules.md` and the review steps in
-review-code and build-feature are adapted from its method.
+The self-audit lines in `plugins/default/rules.md` and the review steps in review-code and build-feature are adapted from
+the method of [captivus/agent-review](https://github.com/captivus/agent-review) (MIT License, Copyright (c) 2026 Corey
+Gallon).
 
 ## Re-listed plugins
 

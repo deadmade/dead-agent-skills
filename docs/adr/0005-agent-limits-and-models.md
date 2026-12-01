@@ -40,4 +40,4 @@ transcript:
 - **Naming a model is the rule that matters most.** A model on the call wins over `model: inherit` in flows' vendored
   agents, so the rules work without changing their frontmatter.
 - **No pack sentence is overridden word for word.** The rule is general, so a pack's own fan-out ("one investigator
-  per category") still reads as written; the rule asks Claude to weigh it.
+  subagent per source") still reads as written; the rule asks Claude to weigh it.
