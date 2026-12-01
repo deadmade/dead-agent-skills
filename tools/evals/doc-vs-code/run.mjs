@@ -30,13 +30,22 @@ const USAGE =
   'usage: node run.mjs --arm plain|base|full --runs <n> [--base <sha>] [--isolation user-off|bare] [--allow-dirty] [--dry-run]';
 const SIGNAL_EXITS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 const SESSION_VARS = ['CLAUDECODE', 'CLAUDE_EFFORT', 'CLAUDE_PID', 'OLDPWD'];
+// Paths into this repository (and so the answer key and earlier results): the shell's, and nix develop's and direnv's.
+const REPO_PATH_VARS = ['PWD', 'out', 'dev'];
 const LOGIN_VARS = ['CLAUDE_CODE_OAUTH_TOKEN'];
 
-// The claude under test keeps the login, but none of the calling session's mode, effort or session variables.
+// The claude under test keeps the login, but none of the calling session's mode, effort or session variables, and no
+// path into this repository.
 export function claudeEnv(env) {
   return Object.fromEntries(
     Object.entries(env).filter(
-      ([name]) => LOGIN_VARS.includes(name) || !(SESSION_VARS.includes(name) || /^CLAUDE_(CODE|AGENT_SDK)_/.test(name)),
+      ([name]) =>
+        LOGIN_VARS.includes(name) ||
+        !(
+          SESSION_VARS.includes(name) ||
+          REPO_PATH_VARS.includes(name) ||
+          /^(CLAUDE_(CODE|AGENT_SDK)_|DIRENV_)/.test(name)
+        ),
     ),
   );
 }

@@ -42,7 +42,9 @@ searched for intent evidence. -->
 
 ## Not checked
 
-<!-- Requirements cut at the ask and quotes dropped after the quote check, each with its ID and why. -->
+<!-- Requirements cut at the ask and quotes dropped after the quote check, each with its ID and why, and any part of
+the document left unread because the read cut, summarised or removed it and no full text was found, with its location.
+-->
 
 ## Skipped
 

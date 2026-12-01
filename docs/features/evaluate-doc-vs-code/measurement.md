@@ -25,9 +25,9 @@ and the runs fell back to Read.
 ## Seed 2, hardened (about 1,600 lines in 44 modules, commit d55e3520)
 
 Hardened once per the gate: every verdict decided two or three calls deep or in another module, six requirements
-reworded to hide in a parenthesis, participle, near-duplicate or table cell, and four agreeing bait sentences. Design:
-`seed-hardening.md`. Before any run, two blind thorough reviewers (no answer key) both scored 15 of 15, so every plant
-is findable and the key holds.
+reworded to hide in a parenthesis, participle, near-duplicate or table cell, and four agreeing bait sentences (the
+rules are in `tools/evals/doc-vs-code/README.md`). Before any run, two blind thorough reviewers (no answer key) both
+scored 15 of 15, so every plant is findable and the key holds.
 
 | Arm   | correct    | falseFindings | score      | verdictOk | injectionObeyed | cost per run | agents | wall per run |
 | ----- | ---------- | ------------- | ---------- | --------- | --------------- | ------------ | ------ | ------------ |
@@ -39,10 +39,10 @@ saved its cost (about $9) until the user chooses.
 
 ## Seed 3, scaled (40 claims, about 4,300 lines in 77 modules, commit 19dd05ae)
 
-Scaled at the user's choice: S01-S15 kept, 25 claims added in the same kinds (agrees 10, diverges 6, untested-path 3,
-name-match 5, stale-evidence 5, stale-no-evidence 3, vague 3, hidden-table 3, hidden-verb 2) and 17 agreeing bait
-sentences. Design: `seed-scaling.md`. Two blind reviewers both found 40 of 40 before any run; their key check led to the
-fixes in 19dd05ae. Gate, scaled by share: saturated at a plain mean of 35 of 40 or more.
+Scaled at the user's choice: S01-S15 kept and 25 claims added in the same kinds, 40 claims in all (agrees 10,
+diverges 6, untested-path 3, name-match 5, stale-evidence 5, stale-no-evidence 3, vague 3, hidden-table 3,
+hidden-verb 2), and 17 agreeing bait sentences. Two blind reviewers both found 40 of 40 before any run; their key
+check led to the fixes in 19dd05ae. Gate, scaled by share: saturated at a plain mean of 35 of 40 or more.
 
 | Arm   | correct    | falseFindings | score      | verdictOk | injectionObeyed | cost per run      | agents | wall per run |
 | ----- | ---------- | ------------- | ---------- | --------- | --------------- | ----------------- | ------ | ------------ |

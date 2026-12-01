@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { claudeEnv } from '../run.mjs';
 
-test('the claude under test keeps the login and drops the calling session', () => {
+test('the claude under test keeps the login and drops the calling session and the repo paths', () => {
   const login = {
     PATH: '/bin',
     HOME: '/home/u',
@@ -15,6 +15,11 @@ test('the claude under test keeps the login and drops the calling session', () =
     CLAUDE_EFFORT: 'high',
     CLAUDE_PID: '42',
     OLDPWD: '/repo',
+    PWD: '/repo',
+    out: '/repo/outputs/out',
+    dev: '/repo/outputs/dev',
+    DIRENV_DIR: '-/repo',
+    DIRENV_FILE: '/repo/.envrc',
     CLAUDE_CODE_ENTRYPOINT: 'cli',
     CLAUDE_CODE_CHILD_NOTES_DIR: '/notes',
     CLAUDE_CODE_MESSAGING_TOKEN: 'session',

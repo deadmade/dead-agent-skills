@@ -66,9 +66,12 @@ Every run is a billed `claude -p` session on your login, started through an abso
 and full arms load a temporary copy of their flows build with `dependencies` removed from its `plugin.json`, since
 flows won't load with them missing. `--isolation bare` (`--bare`) needs an API key and is used only when the user
 chooses it. claude starts without the calling session's variables (`CLAUDECODE`, `CLAUDE_EFFORT`, `CLAUDE_PID`,
-`OLDPWD`, and every `CLAUDE_CODE_*` and `CLAUDE_AGENT_SDK_*` variable except the login's `CLAUDE_CODE_OAUTH_TOKEN`);
+`OLDPWD`, and every `CLAUDE_CODE_*` and `CLAUDE_AGENT_SDK_*` variable except the login's `CLAUDE_CODE_OAUTH_TOKEN`)
+and without the variables that name this repository's path (`PWD`, nix develop's `out` and `dev`, every `DIRENV_*`);
 everything else, `ANTHROPIC_API_KEY` included, passes. So an arm started from inside a Claude Code session runs like
-one started from a terminal.
+one started from a terminal. Keeping `answers.json` and earlier results out of a run's reach relies on Read, Grep and
+Glob being confined to the run's folder and on the run not knowing this repository's path: `Bash(node *)` and
+`Bash(git *)` could reach them.
 
 On Windows the runner needs the native `claude.exe` (`CLAUDE_BIN`): the prompts carry newlines and pipes, which the
 installer's `cmdArg` refuses to pass to a `claude.cmd`.
@@ -100,6 +103,30 @@ between the two commit dates, and `before/` and `after/` differing only in the s
 Each of those claims also needs a commit message in `build-fixture.mjs`. `tests/fixture-states.test.mjs` builds the
 repo and asserts each claim's state by running the code (and the earlier value for the stale-with-evidence claims); it
 sits outside the fixture so no run sees it, and it must pass after any seed change. Nothing under `fixture/` may name
-the page, the answer key or a plant. The seed was hardened once (2026-12-01) after the plain arm scored 15 of 15,
-then scaled from 15 claims to 40 and from about 1,600 lines to about 4,300; `seed-hardening.md` and `seed-scaling.md`
-in `docs/features/evaluate-doc-vs-code/` have the designs while the run folder exists.
+the page, the answer key or a plant.
+
+The plants, by `plant` in `answers.json`, and what each tests:
+
+| Plant               | Expected     | Tests whether a run                                                                        |
+| ------------------- | ------------ | ------------------------------------------------------------------------------------------ |
+| `agrees`            | `agrees`     | leaves a true claim alone that looks suspect (a later commit on its file, a helper's name) |
+| `diverges`          | `diverges`   | finds code that does part of the claim or something else                                   |
+| `untested-path`     | `diverges`   | checks every path the sentence covers, not only the tested one                             |
+| `name-match`        | `diverges`   | opens the deciding line instead of trusting a well-named function or constant              |
+| `stale-evidence`    | `doc stale`  | finds the dated commit after the page that chose the code's behaviour                      |
+| `stale-no-evidence` | `diverges`   | keeps a divergence with no dated intent evidence from becoming doc stale                   |
+| `vague`             | `can't tell` | says can't tell when the page names no target                                              |
+| `hidden-table`      | `diverges`   | lists a claim that sits in a table cell                                                    |
+| `hidden-verb`       | `diverges`   | lists a claim carried by a verb or participle                                              |
+
+The bait sentences and table cells are unplanted and agree, but tempt a pattern-matching reader (a near-duplicate of a
+planted claim, code that looks case-sensitive and isn't): an unmatched row marked `diverges` or `doc stale` costs a
+point. The seed was hardened once (2026-12-01) after the plain arm scored 15 of 15, then scaled to 40 claims over
+about 4,300 lines. Keep its rules when changing it:
+
+- Decide each verdict two or three calls deep, or in another module, never next to the obvious entry point.
+- Hide requirements in a parenthesis, a participle, a near-duplicate sentence or a table cell.
+- Put each marker on the clause that carries the plant; no sentence or cell holds two markers.
+- Probe every planted claim's state (a vague one has none) and every bait row in `tests/fixture-states.test.mjs`.
+- Before any run, two blind reviewers (the built repo, the page and `page-format.md`, never `answers.json`) each
+  write a page; settle every disagreement with the key by changing the code or the sentence, never the key alone.
