@@ -22,8 +22,8 @@ claims against the code and ends on one page too.
 
 This flow adds:
 
-- The tool kind never stops to ask anything between the start and the page. The one question is a missing argument,
-  before the run starts. What the run can't find out goes on the page as assumed or unknown.
+- The tool kind never stops to ask anything between the start and the page. The only questions come before the run
+  starts: a missing argument, or which kind an unclear link is. What the run can't find out goes on the page as assumed or unknown.
 - The tool kind's run only reads. It never installs, builds or runs the tool.
 - The doc-vs-code kind asks once, as its reference says, and writes only its run folder.
 - **The tool kind's verdicts.** **Adopt**: add it now. It fills a real gap that nothing here covers, is released and
@@ -42,7 +42,8 @@ This flow adds:
 
 Sort the input first. Without an argument, ask for one in one line.
 
-- A local file or pasted text: the doc-vs-code kind.
+- A local file or pasted document text: the doc-vs-code kind.
+- A tool's name, with or without a purpose: the tool kind.
 - A link: read it. A page saying how this project behaves or should behave: the doc-vs-code kind. A tool, a library
   or an article about one: the tool kind. Unclear: ask which in one line, before the run starts.
 

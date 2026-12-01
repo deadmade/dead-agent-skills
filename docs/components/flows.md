@@ -22,12 +22,12 @@ are stale.
 ## /evaluate
 
 `/evaluate` has two kinds, sorted first in its Start. The tool kind (a URL, an article or a tool's name) runs the phases
-in `skills/evaluate/SKILL.md` and ends on adopt, try or skip without asking anything. The doc-vs-code kind (a file or a
-link saying how this project behaves) follows `skills/evaluate/references/doc-vs-code.md` instead: the session lists the
-document's claims with verbatim quotes, `scripts/quotes.mjs` checks every quote against the saved text, it asks once
-above about 10 claims (unless the argument says `check all` or `check <N>`), checks each claim in the code itself and
-writes `docs/features/doc-check-<slug>/evaluation.md` from `references/doc-evaluation-template.md`. Both templates sit
-in `template:`, so each needs every section a step `writes` (`## Skipped`).
+in `skills/evaluate/SKILL.md` and ends on adopt, try or skip without asking anything once started. The doc-vs-code kind
+(a file or a link saying how this project behaves) follows `skills/evaluate/references/doc-vs-code.md` instead: the
+session lists the document's claims with verbatim quotes, `scripts/quotes.mjs` checks every quote against the saved
+text, it asks once above about 10 claims (unless the argument says `check all` or `check <N>`), checks each claim in the
+code itself and writes `docs/features/doc-check-<slug>/evaluation.md` from `references/doc-evaluation-template.md`. Both
+templates sit in `template:`, so each needs every section a step `writes` (`## Skipped`).
 
 The doc-vs-code kind is lean, with no subagents, because a plain model with one careful prompt already scored 39-40 of
 40 on the seeded page, and the agent-based spec-compliance procedure matched it on the first seed at about eight times
