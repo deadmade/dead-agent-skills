@@ -4,8 +4,10 @@
 
 `plugins/shared/web-mcp/`: a stdio MCP server (Rust, `tools/web/web-mcp/`) with `search`, `fetch`, `browser`, `rows` and
 `lookup`, built for Windows and Linux x64 only (`crates-build.yml`, `targets` in `assets/tools.json`; no macOS or ARM
-builds); the installer downloads it and sets `binPath`. Ranking is BM25 only: the H4 experiment (`examples/h4.rs`, `h4`
-feature) showed embeddings don't lift recall over BM25 on BEIR, so none ship.
+builds). On Claude Code the plugin carries it and agent-browser in `libexec/` and starts it through the launch shim
+(`binOverride` names your own build); on Codex the installer finds or downloads both and registers them by absolute
+path. Ranking is BM25 only: the H4 experiment (`examples/h4.rs`, `h4` feature) showed embeddings don't lift recall over
+BM25 on BEIR, so none ship.
 
 One browser window per server, every engine, `browser` session and fetch fallback attached to it as a tab
 (`docs/adr/0007-one-browser-window.md`); its daemon behaviour is recorded in
@@ -153,7 +155,8 @@ serves a result page for an engine host and, for any other host, `<last path seg
 fetch fallback's, each paper source's and each lookup source's deadline.
 
 Env knobs: `WEB_MCP_CHROME` picks the browser binary; `WEB_MCP_SEARCH_DIR` picks where profile slots live (no temp
-fallback).
+fallback); `WEB_MCP_AGENT_BROWSER` (the `agentBrowserOverride` setting) picks agent-browser, and when it is unset or
+empty web-mcp runs the one beside its own executable, then the one on PATH (`agent_browser` in `config.rs`).
 
 `fetch` runs with `allow_private: true` (`tools.rs`, for the user's own localhost sites), so a conductor that follows
 links from untrusted pages, as /evaluate does, has only a text rule on the URL: a hostname resolving to a private

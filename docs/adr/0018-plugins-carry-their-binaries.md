@@ -1,0 +1,65 @@
+# Plugins carry their binaries
+
+Every merge cuts a release, and the marketplace's auto-update brings each plugin's text to every machine on its own
+(ADR 0006). Until now, the binaries those plugins run came only from the interactive installer, pinned to the
+installer's own version, so on every machine they fell behind within hours.
+
+The `release` branch's `Distribution vX.Y.Z` commit now carries them for Claude Code. Each plugin that runs one holds
+it for both platforms in its own `libexec/` folder (not `bin/`, which Claude Code puts on the Bash tool's PATH): web-mcp
+and agent-browser in web-mcp, ado-mcp in mcp-azure, http-runner in http-runner, and uv in headroom-trim. The marketplace
+update then brings binaries that match the plugin text by construction, with no download at start and no installer
+rerun.
+
+- **Where the binaries come from.** `release.yml`'s publish job runs `scripts/place-binaries.mjs` after `npm pack`, so
+  `installer.tgz` holds none. It takes our three servers from that run's build and downloads uv and agent-browser,
+  checked against the sha256 pins in `tools/installer/assets/tools.json`, whose `plugin` field names the package that
+  carries each. A missing binary or a mismatch fails the release. A local build has no binaries, and Codex's packages
+  get none.
+- **How a server starts.** Each server is started through a Node script, the launch shim `libexec/run-binary.mjs`, which
+  the build copies into each Claude Code package that needs it. The shim runs the path set by hand in the plugin's
+  `binOverride` setting or, when that is empty, the file for this OS beside it, so `node` on the PATH Claude Code sees is
+  now a requirement. The plugins' hooks already assumed it, and the installer checks it.
+- **The other two.** web-mcp runs the agent-browser that `agentBrowserOverride` names, else the one beside itself, else
+  one on PATH. headroom-trim's launcher runs its own `libexec/uv` first, then the installer's in `<config>/bin`, then one on
+  PATH.
+
+## Considered options
+
+- **Fetch the binary on first start** into the plugin's data folder. Rejected: it races the hosts' MCP startup budgets
+  (30 s on Claude Code, 10 s on Codex), and one failed start costs the session.
+- **An unattended installer refresh from a session-start hook.** Rejected: it leaves at least one session on a binary
+  that doesn't match the plugin text, and it keeps npx's cached-installer problem.
+- **Nix owns the binaries on NixOS.** Rejected: our Linux builds are static musl and already run there, and Windows
+  would still need a second mechanism.
+- **A plain path with `binPath` defaulting to the shipped file.** Rejected: Claude Code doesn't expand
+  `${CLAUDE_PLUGIN_ROOT}` inside a setting's default (measured on 2.1.332).
+- **The installer keeps its own copy of every tool** (ADR 0012). Dropped for the shipped tools on Claude Code, which
+  were stale after almost every merge.
+
+## Consequences
+
+- **Size.** Measured on 2026-12-01: all `libexec/` files together are 202 MiB raw, about 90 MB compressed, and a
+  release whose Rust servers change adds about 36 MB compressed to the `release` branch. The largest file is the Linux
+  uv at 42.7 MiB; GitHub warns at 50 MiB a file and refuses at 100 MiB, so about 7 MiB more starts push warnings.
+- **Disk.** The plugin cache copies every version whole and keeps the old ones for 14 days: about 1.5 GB per machine at
+  the measured update cadence, up to about 4 GB if every release is fetched. The user accepted this cost.
+- **Old settings.** `binPath` and `agentBrowserPath` became `binOverride` and `agentBrowserOverride`, empty by default.
+  Values that older installers saved are never read (Claude Code ignores them without a warning, measured), so no
+  machine stays on its old `~/.claude/bin` copy. The installer deletes those copies once the shipped ones are there.
+- **A local folder marketplace** runs plugins from that folder, not from Claude Code's cache (measured). A checkout's
+  build has the shim but no binaries, so its servers start only with `binOverride` set.
+- **No node, no server.** With no `node` on Claude Code's PATH, its error names `stdio`, not node (measured), so the
+  installer checks node on the PATH Claude Code gets.
+- **Codex is unchanged.** The installer still downloads its binaries and registers them by absolute path, so Codex
+  still needs a rerun per release. Moving it is a follow-up that must handle three behaviours measured on Codex 0.172:
+  - a package-declared server runs in the plugin's cache folder;
+  - Codex doesn't refresh a git marketplace by itself;
+  - it deletes an old version folder while servers still run from it.
+- **What still needs an installer run.** Chrome for Testing (`agent-browser install`) is still installed by the
+  installer, with the shipped agent-browser. An agent-browser pin bump needs nothing: `install` takes Chrome for
+  Testing's Stable channel as it stands when it runs, not a version the agent-browser release names, and the browser
+  launch uses any Chrome it installed.
+- **Licences travel with the binaries.** uv's and agent-browser's licence texts sit beside them in their plugins
+  (THIRD_PARTY.md); a pin bump checks they still match upstream.
+- **ADR 0008.** uv for headroom-trim now arrives with the plugin; the installer keeps its own uv for serena and
+  `uv sync`. ADR 0008's "Rust binaries still need an installer rerun" no longer holds on Claude Code.

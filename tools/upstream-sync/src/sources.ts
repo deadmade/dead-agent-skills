@@ -84,7 +84,9 @@ export function sources(ROOT: string): Source[] {
       title: ({ tag }) => `Pin agent-browser to ${tag}`,
       body: ({ tag }) =>
         `Bumps tools/installer/assets/tools.json to https://github.com/vercel-labs/agent-browser/releases/tag/v${tag}\n` +
-        `and pins its Windows and Linux binaries' sha256. The installer downloads this version for web-mcp users.\n${CC}`,
+        `and pins its Windows and Linux binaries' sha256. The web-mcp plugin carries this version on Claude Code, and\n` +
+        `the installer downloads it for Codex. Check that plugins/shared/web-mcp/LICENSE-agent-browser still matches\n` +
+        `upstream's LICENSE.\n${CC}`,
     },
     {
       name: 'uv',
@@ -102,7 +104,9 @@ export function sources(ROOT: string): Source[] {
       title: ({ tag }) => `Pin uv to ${tag}`,
       body: ({ tag }) =>
         `Bumps tools/installer/assets/tools.json to https://github.com/astral-sh/uv/releases/tag/${tag}\n` +
-        `and pins its Windows and Linux archives' sha256. The installer downloads this uv for headroom-trim users.\n${CC}`,
+        `and pins its Windows and Linux archives' sha256. The headroom-trim plugin carries this uv on Claude Code, and\n` +
+        `the installer downloads it for serena and uv sync. Check that plugins/opt-in/headroom-trim/LICENSE-uv-MIT and\n` +
+        `LICENSE-uv-APACHE still match upstream's.\n${CC}`,
     },
     {
       name: 'csharp-skills',

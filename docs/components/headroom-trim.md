@@ -8,8 +8,8 @@
 `TIKTOKEN_CACHE_DIR`) under the plugin data dir, never `~` (only uv's own download cache and managed Python live in uv's
 folders); `PYTHONDONTWRITEBYTECODE=1` keeps `__pycache__` out of the install folder.
 
-A SessionStart launcher (`hooks/launcher.mjs`) finds uv (`<CONFIG>/bin`, then an absolute PATH entry; never a bare
-name), starts `uv run --locked` detached (on Windows too: Node kills an attached child when the launcher exits; there
+A SessionStart launcher (`hooks/launcher.mjs`) finds uv (`findUv`: the plugin's own `libexec/uv`, then
+`<CONFIG>/bin`, then an absolute PATH entry; never a bare name), starts `uv run --locked` detached (on Windows too: Node kills an attached child when the launcher exits; there
 the server runs through `pythonw`, which opens no console window) with cwd = the data dir, output to `server.log`, and
 without the session's `UV_*`, `PYTHON*` and `VIRTUAL_ENV` (the installer drops them too, `trimServerEnv`), and returns
 within about 300 ms, or about 1.3 s when it replaces a server.
@@ -21,9 +21,11 @@ A PostToolUse `http` hook posts to 127.0.0.1:47811; that port is written only in
 reads it from there (`hookPort`), to stop the server before `uv sync` and before uninstalling the plugin. Every failure
 leaves Claude the original output.
 
-The installer keeps the pinned uv (`tools/installer/assets/tools.json`, bumped by `npm run sync -- apply uv`) in
-`~/.claude/bin`: ours always runs and is downloaded when missing or older than the pin, since the launcher looks there
-first; a uv on PATH is ignored (`ensureTool` in `steps/tools.ts`). It then runs `uv sync --locked` and fetches
+uv is pinned in `tools/installer/assets/tools.json` (bumped by `npm run sync -- apply uv`). On the `release` branch the
+plugin carries that uv in `libexec/` (ADR 0018), with its licence texts (`LICENSE-uv-MIT`, `LICENSE-uv-APACHE`); a
+checkout's build has none, so the launcher falls back to the installer's. The installer keeps its own pinned uv in
+`~/.claude/bin`, downloaded when missing or older than the pin; a uv on PATH is ignored (`ensureTool` in
+`steps/tools.ts`). With it, the installer runs `uv sync --locked` and fetches
 tiktoken's vocabulary (`steps/uv.ts`). Why uv and not a bundled Python: `docs/adr/0008-python-through-installer-uv.md`.
 Dependabot's `uv` entry keeps `uv.lock` current.
 

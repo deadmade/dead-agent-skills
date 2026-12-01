@@ -6,8 +6,9 @@
 stdio MCP server for one Azure DevOps Server collection and PAT: `pr_*`, `wi_*`, `pipeline_*`, `repo_list` and
 `project_list` (both in `pipeline.rs`; no default project: outside an Azure DevOps clone the model passes `project`, but
 `search` without one searches the whole collection), `search` (`search.rs`), `repo_file` (`file.rs`) and `wiki`
-(`wiki.rs`), built for Windows and Linux x64 only (`crates-build.yml`). The installer asks for its settings itself
-(`SELF_CONFIGURED` in `core/config.ts`), downloads the binary and saves both, `binPath` included, in one
+(`wiki.rs`), built for Windows and Linux x64 only (`crates-build.yml`). On Claude Code the plugin carries the binary in
+`libexec/` and starts it through the launch shim (`binOverride` names your own build); on Codex the installer finds or
+downloads it. The installer asks for its settings itself (`SELF_CONFIGURED` in `core/config.ts`) and saves them in one
 `claude plugin configure --values-stdin` call.
 
 - Calls go through Microsoft's `azure_devops_rust_api` (`=0.39.1`, sending `api-version=7.1-preview`) on our own reqwest

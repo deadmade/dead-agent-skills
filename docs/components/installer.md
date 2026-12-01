@@ -7,9 +7,18 @@ steps, summary); `context.ts` holds the shared paths, version and summary lines;
 (`settings`, `plugins`, `binaries`, `options`, `config`, `catalog`, `agents`, `codex`, `rules-migration`, `release`,
 `tools`: pins and what to download); `system/` everything that touches the OS (file writes and clean-slate
 backup/delete, processes, downloads); `steps/` one file per thing the installer applies; `ui/` the screens; `assets/`
-the shipped configs and `tools.json`, the manifest of every tool the installer downloads itself (dcg comes from its own
-upstream install script, `dcgCommand` in `core/options.ts`; `core/tools.ts` resolves the manifest; bump a pin with
+the shipped configs and `tools.json`, the manifest of every downloaded tool (dcg comes from its own
+upstream install script, `dcgCommand` in `core/options.ts`; `core/tools.ts` resolves the manifest; a tool's `plugin`
+names the Claude Code package `scripts/place-binaries.mjs` writes it into at release; bump a pin with
 `npm run sync -- apply uv|agent-browser`, one at a time and committed in between, as both write `tools.json`).
+
+On Claude Code the plugins carry web-mcp, ado-mcp, http-runner, agent-browser and uv in `libexec/` (ADR 0018). The
+Claude step downloads only its own uv, which installs serena and runs `uv sync`, and never deletes it. It runs
+`agent-browser install` with web-mcp's shipped copy and deletes the old copies of the other four in `~/.claude/bin`
+once the installed plugin carries them (`retiredCopies`; until then a summary line asks for a rerun). It checks that node is on
+the PATH Claude Code gets (`hostNode`: the login shell's on Linux, its own on Windows), because the servers start
+through a Node script and, without node, Claude Code's error names `stdio`, not node. The Codex step is unchanged: it
+downloads the binaries and registers them by absolute path, so Codex needs a rerun for new ones.
 
 No runtime npm dependencies: Node's standard library only (`typescript` and `@types/node` are devDependencies, for
 `npm run typecheck` and the build). New logic goes into `core/` or `system/` with a test next to it, not into
