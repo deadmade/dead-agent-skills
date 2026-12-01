@@ -42,11 +42,11 @@ An upstream skill vendored into a language plugin's unscanned library, reached o
 _Avoid_: sub-skill
 
 **Bundle**:
-The default plugin `dead-skills`, whose dependencies are the plugins every machine gets.
+The default plugin `dead-skills`: the global rules, Context7, Night City and the notifications, on every machine.
 _Avoid_: default set
 
 **Default plugin**:
-The bundle, or a plugin it depends on. Every machine gets these.
+The bundle, `dead-skills`. Every machine gets it.
 _Avoid_: core plugin
 
 **Shared plugin**:

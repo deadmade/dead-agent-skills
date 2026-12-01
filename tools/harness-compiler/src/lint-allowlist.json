@@ -12,10 +12,6 @@
     "reason": "Vendored from nutlope/hallmark; synced weekly, rewritten per distribution by src/transforms/rules.ts"
   },
   {
-    "path": "plugins/shared/agent-review",
-    "reason": "Vendored from captivus/agent-review; its tool notes cover several agents by design"
-  },
-  {
     "path": "plugins/opt-in/headroom-trim",
     "reason": "Claude Code-only plugin: the launcher and its docs read Claude's plugin environment and bin folder"
   },

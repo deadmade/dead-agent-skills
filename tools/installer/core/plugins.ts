@@ -42,9 +42,13 @@ export const marketOf = (id: string) => id.split('@')[1];
 // Bare dependency names resolve against our marketplace, like Claude Code does.
 export const idOf = (dep: string) => (dep.includes('@') ? dep : `${dep}@${MARKETPLACE}`);
 
-export const bundleIds = (bundle: { dependencies: string[] }) => [idOf(BUNDLE), ...bundle.dependencies.map(idOf)];
+// The built manifest omits `dependencies` when the bundle lists none.
+export const bundleIds = (bundle: { dependencies?: string[] }) => [
+  idOf(BUNDLE),
+  ...(bundle.dependencies ?? []).map(idOf),
+];
 
-export const optIns = (marketplace: { plugins: PluginEntry[] }, bundle: { dependencies: string[] }) => [
+export const optIns = (marketplace: { plugins: PluginEntry[] }, bundle: { dependencies?: string[] }) => [
   ...marketplace.plugins.map((p) => idOf(p.name)).filter((id) => !bundleIds(bundle).includes(id)),
   ...OFFICIAL_OPT_INS.map((n) => `${n}@${OFFICIAL}`),
 ];

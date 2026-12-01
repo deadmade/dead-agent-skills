@@ -30,7 +30,7 @@ import {
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8'));
 const marketplace: Marketplace = json('.claude-plugin/marketplace.json');
-const bundle: PluginJson & { dependencies: string[] } = json(manifestPath(marketplace, BUNDLE)!);
+const bundle: PluginJson = json(manifestPath(marketplace, BUNDLE)!);
 const M = 'dead-claude-skills';
 const O = 'claude-plugins-official';
 
@@ -58,10 +58,8 @@ test('opt-ins from the real manifests', () => {
   );
 });
 
-test('bundle ids resolve bare names to our marketplace; flows carries the packs, so the bundle has none', () => {
-  const ids = bundleIds(bundle);
-  assert.ok(ids.includes(`dead-skills@${M}`) && ids.includes(`agent-review@${M}`));
-  for (const gone of [`superpowers@${M}`, `ponytail@${M}`, `code-review@${O}`, `security-guidance@${O}`, `claude-security@${O}`]) assert.ok(!ids.includes(gone), gone);
+test('bundle ids are the bundle alone: it lists no dependencies', () => {
+  assert.deepEqual(bundleIds(bundle), [`dead-skills@${M}`]);
 });
 
 test('token plugins', () => {
@@ -102,8 +100,11 @@ test('foreign plugins and marketplaces spare ours and the official plugins we us
 test('retired plugins are ours but no longer in the marketplace', () => {
   const managed = [...bundleIds(bundle), ...optIns(marketplace, bundle)];
   assert.deepEqual(
-    retiredPlugins([`dev-feature@${M}`, `graphify@${M}`, `serena@${M}`, `code-review@${O}`, 'x@y'], managed),
-    [`dev-feature@${M}`, `graphify@${M}`],
+    retiredPlugins(
+      [`agent-review@${M}`, `dev-feature@${M}`, `graphify@${M}`, `serena@${M}`, `code-review@${O}`, 'x@y'],
+      managed,
+    ),
+    [`agent-review@${M}`, `dev-feature@${M}`, `graphify@${M}`],
   );
 });
 
