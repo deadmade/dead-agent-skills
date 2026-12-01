@@ -403,7 +403,7 @@ async fn pick(
     if let Some(p) = chrome_env {
         if !p.is_file() {
             return Err(format!(
-                "WEB_MCP_CHROME={} is not a file: point it at a browser, or unset it and run `agent-browser install`",
+                "WEB_MCP_CHROME={} is not a file: point it at a browser, or unset it and rerun the installer, which runs `agent-browser install`",
                 p.display()
             ));
         }
@@ -420,7 +420,7 @@ async fn pick(
             return Ok(bin);
         }
     }
-    Err("no browser for search: set WEB_MCP_CHROME, run `agent-browser install`, or install Helium or Chromium".into())
+    Err("no browser for search: set WEB_MCP_CHROME, rerun the installer (it runs `agent-browser install`), or install Helium or Chromium".into())
 }
 
 /// The newest `agent-browser install` Chrome for Testing under `home`, compared by number.
