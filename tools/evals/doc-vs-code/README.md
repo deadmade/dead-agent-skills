@@ -22,7 +22,7 @@ only the tests in `tests/`: the seed's shape, the state probe, the fixture build
   with `origin/main`, after a fetch), made in a temporary `git worktree`.
 - **lean**: `/flows:evaluate <document> check all` on this checkout's flows build: /evaluate's doc-vs-code kind,
   whose session does every step itself and needs no agents (`run.mjs` still allows `Agent`;
-  [`measurement.md`](../../../docs/features/evaluate-doc-vs-code/measurement.md) records how many a run started).
+  [`measurement.md`](measurement.md) records how many a run started).
 
 ## Running it
 
