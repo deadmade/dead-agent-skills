@@ -42,7 +42,7 @@ test('cancelling an order puts its stock back', () => {
   assert.equal(available('CAP-03'), 10);
 });
 
-test('creating, paying and cancelling are audited', () => {
+test('status changes are audited', () => {
   const paid = createOrder(newOrder(), now);
   payOrder(paid.id, now);
   assert.deepEqual(

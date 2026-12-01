@@ -3,7 +3,7 @@ import { orders, setStatus } from './orders.ts';
 
 export const UNPAID_TTL_MS = 30 * 60_000;
 
-// Returns the IDs of the orders it expired.
+// Run every minute by the scheduler. Returns the IDs of the orders it expired.
 export function expireUnpaid(now: Date): string[] {
   const expired: string[] = [];
   for (const order of orders.values()) {

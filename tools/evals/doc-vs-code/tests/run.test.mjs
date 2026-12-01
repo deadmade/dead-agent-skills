@@ -1,0 +1,22 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { claudeEnv } from '../run.mjs';
+
+test('the claude under test keeps the login and drops the calling session', () => {
+  const login = {
+    PATH: '/bin',
+    HOME: '/home/u',
+    ANTHROPIC_API_KEY: 'key',
+    CLAUDE_CODE_OAUTH_TOKEN: 'oauth',
+    GITHUB_TOKEN: 'gh',
+  };
+  const session = {
+    CLAUDECODE: '1',
+    CLAUDE_EFFORT: 'high',
+    CLAUDE_PID: '42',
+    OLDPWD: '/repo',
+    CLAUDE_CODE_ENTRYPOINT: 'cli',
+    CLAUDE_CODE_CHILD_NOTES_DIR: '/notes',
+  };
+  assert.deepEqual(claudeEnv({ ...login, ...session }), login);
+});
