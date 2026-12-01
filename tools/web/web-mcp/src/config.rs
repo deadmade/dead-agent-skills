@@ -174,13 +174,14 @@ mod tests {
             Some("/p/libexec/web-mcp".into()),
             |p| p == sibling(),
         );
-        assert_eq!(found, sibling().to_str().unwrap());
+        // As paths: on Windows `with_file_name` joins with `\`, so the strings differ.
+        assert_eq!(Path::new(&found), sibling());
     }
 
     #[test]
     fn agent_browser_uses_the_sibling() {
         let found = agent_browser(None, Some("/p/libexec/web-mcp".into()), |p| p == sibling());
-        assert_eq!(found, sibling().to_str().unwrap());
+        assert_eq!(Path::new(&found), sibling());
     }
 
     #[test]
