@@ -54,7 +54,9 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   Codex-only, it never reaches `shippedVersions`, which reads a pinned url entry's version from its `ref` for the Claude
   marketplace only.
 - `plugins/opt-in/headroom-trim/`: trims tool results before Claude reads them, through a uv-run Python server on
-  loopback. Every failure leaves Claude the original output. Read `docs/components/headroom-trim.md` before changing it.
+  loopback. Its launcher runs the plugin's own `libexec/uv` first, then the installer's in `<config>/bin`, then an
+  absolute PATH entry. Every failure leaves Claude the original output. Read `docs/components/headroom-trim.md` before
+  changing it.
 - `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
   Their notes are in `docs/components/packs.md`.
 - `tools/`: the installer, the harness compiler, upstream-sync and four Rust packages in one root Cargo workspace:
@@ -102,6 +104,13 @@ build inputs (the allowlist in `release.yml`) releases a patch on its own: `rele
 bump off `main` and tags it. `main`'s `package.json` therefore lags behind the tags, and the next version counts from the
 highest `vX.Y.Z` tag (`nextVersion` in `scripts/release.mjs`; fetch tags before a local release). Changes to CI, root docs,
 audit notes and analysis artifacts alone do not release; Markdown inside plugins still counts as shipped content.
+So `node tools/installer/install.ts` from a checkout downloads the binaries of the release `package.json` names, not
+the latest; an end-to-end run of the Codex step needs a copy with the latest tag's version stamped in.
+
+The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
+`release.yml`, ADR 0018). A local build has only the launch shim, `libexec/run-binary.mjs`, so a local folder
+marketplace, which runs plugins from that folder, starts their servers only with `binOverride` set. Codex still gets
+its binaries from the installer.
 
 For a release you choose:
 
@@ -160,7 +169,7 @@ Read `docs/components/ci.md` for how a release is built and published.
   rebuild.
 - `npm run scan-skills` (needs `pipx`) runs Cisco's skill-scanner, pinned in `package.json`, over every skill under `plugins/`
   and the composed flows conductors in `.claude-plugin/flows/skills/`; it fails on a high or critical finding. A
-  finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `uv` and `agent-browser` pin bumps (`scan: false` in `sources.ts`).
+  finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `uv` and `agent-browser` pin bumps (`scan: false` in `sources.ts`): they change binaries, not skills. Those binaries ship on the `release` branch with their licence files, so a bump's review checks the plugin's `LICENSE-*` file still matches upstream.
 - Component checks: the ado-mcp and headroom-trim server tests are in their `docs/components/` pages.
 
 Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` job or relying on what CI runs.
@@ -170,7 +179,8 @@ Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` j
 `plugins/` is agent-neutral: no `.claude-plugin`, `.codex-plugin`, `.mcp.json`, native hook files, install instructions
 or harness paths. Each local plugin has a neutral `plugin.json` (description, author, dependencies, `config`, `mcpServers`,
 `lsp`, `themes`, `extensions`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
-`tool.completed`; tools such as `file.write`). `plugins/catalog.json` lists the plugins, their source, resources,
+`tool.completed`; tools such as `file.write`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
+`${project.dir}` and `${plugin.root}` (the installed plugin's folder, Claude Code only; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources,
 dependencies and targets. UI mods (TypeScript against Claude's UI engine) stay in their plugin and are declared in `plugin.json` as an
 `extensions` entry; a harness that cannot run them gets a build warning and the mod is left out of its package.
 

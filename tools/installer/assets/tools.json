@@ -7,20 +7,21 @@
     "web-mcp": {
       "source": "release",
       "plugin": "web-mcp",
-      "key": "binPath"
+      "key": "binOverride"
     },
     "ado-mcp": {
       "source": "release",
       "plugin": "mcp-azure",
-      "key": "binPath"
+      "key": "binOverride"
     },
     "http-runner": {
       "source": "release",
       "plugin": "http-runner",
-      "key": "binPath"
+      "key": "binOverride"
     },
     "agent-browser": {
       "source": "github",
+      "plugin": "web-mcp",
       "repo": "vercel-labs/agent-browser",
       "tagPrefix": "v",
       "version": "0.45.0",
@@ -38,6 +39,7 @@
     },
     "uv": {
       "source": "github",
+      "plugin": "headroom-trim",
       "repo": "astral-sh/uv",
       "tagPrefix": "",
       "version": "0.13.10",

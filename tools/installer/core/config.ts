@@ -8,7 +8,7 @@ export interface ConfigField {
 }
 export const SELF_CONFIGURED = ['mcp-azure'];
 
-// What to ask for a self-configured plugin, in manifest order; binKey is set by applyBin, not asked.
+// What to ask for a self-configured plugin, in manifest order; binKey, the override key, is never asked or set by the installer.
 // configuredKeys: the option names `claude plugin configure <id> --json` lists as `configured`.
 export const configPrompts = (userConfig: Record<string, ConfigField>, binKey: string, configuredKeys: string[]) =>
   Object.entries(userConfig)

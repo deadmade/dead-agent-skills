@@ -9,7 +9,8 @@ export function mcpSettings(context: EmitContext): { url?: string; args?: string
   const server = Object.values(context.plugin.manifest?.mcpServers ?? {})[0];
   return {
     ...(server?.url ? { url: server.url } : {}),
-    ...(server?.args ? { args: server.args } : {}),
+    // An arg with a neutral token (${plugin.root}, ${config.x}) means nothing to Codex.
+    ...(server?.args && !server.args.some((arg) => arg.includes('${')) ? { args: server.args } : {}),
     envVars: Object.keys(server?.env ?? {}),
   };
 }

@@ -113,6 +113,21 @@ test('findUv: config bin first, then the first absolute PATH entry, never a rela
   assert.equal(findUv({ config: '/c', path: '/a:/b', platform: 'linux', isFile: have('/b/uv') }), '/b/uv');
 });
 
+test("findUv prefers the plugin's own uv, and falls back when the plugin has none", () => {
+  assert.equal(
+    findUv({ root: '/r', config: '/c', path: '/a', platform: 'linux', isFile: () => true }),
+    '/r/libexec/uv',
+  );
+  assert.equal(
+    findUv({ root: '\\r', config: 'C:\\cfg', path: 'C:\\x', platform: 'win32', isFile: () => true }),
+    '\\r\\libexec\\uv.exe',
+  );
+  assert.equal(
+    findUv({ root: '/r', config: '/c', path: '/a', platform: 'linux', isFile: (p) => p === '/c/bin/uv' }),
+    '/c/bin/uv',
+  );
+});
+
 test('startArgs builds uv run --locked with an absolute script, the identity and version, and the venv in data', () => {
   const r = startArgs({
     uv: '/u/uv',
@@ -228,7 +243,7 @@ test('main spawns detached and hidden into server.log, logs the start, and unref
   await main(opts);
   assert.equal(spawned.length, 1);
   const { o, child, cmd, args } = spawned[0];
-  const uv = join('/cfg', 'bin', process.platform === 'win32' ? 'uv.exe' : 'uv');
+  const uv = join(root, 'libexec', process.platform === 'win32' ? 'uv.exe' : 'uv');
   assert.equal(cmd, uv);
   assert.equal(o.detached, true);
   assert.equal(args[4], process.platform === 'win32' ? 'pythonw' : 'python');

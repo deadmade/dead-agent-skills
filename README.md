@@ -72,7 +72,8 @@ old installs of them.
 
 The installer (Node standard library only, written in TypeScript and attached to each release built to JS) shows one page per category where you pick what to install, remove or
 update, then applies only the changes. It points the marketplace at the `release` branch, which follows the newest
-release, so Claude Code updates the plugins on its own (rerun the installer for new web-mcp binaries), and
+release, so Claude Code updates the plugins on its own, their binaries included (Codex still needs a rerun for new
+binaries), and
 it always denies Claude reading `.env` files and credential dirs and keeps session transcripts (Claude Code deletes them after 30 days unless `cleanupPeriodDays` is set). It
 lets at most 8 workflow agents run at once (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, unless you set your own) and
 compacts the context at 350K tokens (`autoCompactWindow`, unless you set your own; it only matters on 1M-context models). It also switches Claude Code to its built-in `Concise` output style (`outputStyle`, unless you chose one) and turns on the experimental Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, unless you set your own; Claude Code 2.1.323+ asks once before the first session). Optional toggles add ccstatusline
@@ -80,7 +81,9 @@ and dcg; the danger zone can strip all foreign plugins or reset `~/.claude` to a
 Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building both harness
 packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.
 
-Native hooks require Node on PATH. Review native hook trust before enabling them in Codex, then verify startup in a
+Native hooks require Node on PATH, and so do web-mcp, mcp-azure and http-runner on Claude Code, which start their
+servers through a Node script. Without it Claude Code's error for those servers names `stdio`, not node; on Linux the
+installer checks the login shell's PATH, which Claude Code gets. Review native hook trust before enabling them in Codex, then verify startup in a
 fresh session. Installation alone does not prove trust. Existing installer-managed instructions stay until a matching
 runtime receipt and your explicit verification allow removal of only our block; unrelated instructions remain.
 Do not delete the block manually just because a plugin appears installed. Effective `AGENTS.override.md` sources

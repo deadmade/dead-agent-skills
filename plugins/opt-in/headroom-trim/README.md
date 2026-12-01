@@ -14,9 +14,9 @@ Measured on real sessions, it saves 7.0% of tool-result tokens.
   the server's identity (a hash of its code and lockfile) and the plugin version it came from: a launcher replaces a
   server of another identity, unless that server came from a newer version (a session started before a plugin update
   leaves it alone). The server exits after 30 minutes without a request.
-- The launcher uses `~/.claude/bin/uv` when it exists, and a uv on PATH (absolute entries only) only while that one is
-  absent. The installer downloads that pinned uv and builds the environment ahead of time; without the installer the
-  first session builds it.
+- uv ships with the plugin, in its `libexec/` folder, and the launcher uses that one first. Only while it is absent does
+  it use `~/.claude/bin/uv`, then a uv on PATH (absolute entries only). The installer builds the environment ahead of
+  time; without the installer the first session builds it.
 - The environment lives in `<plugin data>/venv`, and the server writes only to the plugin data folder. uv keeps its
   download cache and the Python it installs in its own folders (`uv cache dir`, `uv python dir`). The server is shared
   by every session, so the launcher and the installer leave out the session's `UV_*`, `PYTHON*` and `VIRTUAL_ENV`

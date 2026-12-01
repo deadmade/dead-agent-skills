@@ -1,4 +1,5 @@
-use std::path::PathBuf;
+use std::env::consts::EXE_SUFFIX;
+use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use url::Url;
@@ -42,7 +43,8 @@ pub struct Config {
 }
 
 impl Config {
-    /// Reads `WEB_MCP_PROJECT_DIR` (fallback: `CLAUDE_PROJECT_DIR`, then the working directory), `WEB_MCP_AGENT_BROWSER`, `WEB_MCP_SEARCH_DIR` (unset:
+    /// Reads `WEB_MCP_PROJECT_DIR` (fallback: `CLAUDE_PROJECT_DIR`, then the working directory), `WEB_MCP_AGENT_BROWSER` (unset or empty:
+    /// the agent-browser beside this executable, then the one on PATH), `WEB_MCP_SEARCH_DIR` (unset:
     /// `$XDG_DATA_HOME/web-mcp`, `~/.local/share/web-mcp`, or `%LOCALAPPDATA%\web-mcp` on Windows) and
     /// `WEB_MCP_{ARXIV,OPENALEX,CROSSREF,DOH,RDAP,CRTSH,CDX,WAYBACK,INTERNETDB,OSV,NVD,EPSS,KEV}_URL`, each with its default, `WEB_MCP_PAPERS_MS` (8 s; shorter for
     /// tests) and `WEB_MCP_LOOKUP_MS` (unset: each lookup source's own deadline).
@@ -83,7 +85,11 @@ impl Config {
                 .and_then(|v| v.parse().ok())
                 .map_or(Duration::from_secs(8), Duration::from_millis),
             project: project_dir(var("WEB_MCP_PROJECT_DIR"), var("CLAUDE_PROJECT_DIR")),
-            agent_browser: var("WEB_MCP_AGENT_BROWSER").unwrap_or_else(|| "agent-browser".into()),
+            agent_browser: agent_browser(
+                var("WEB_MCP_AGENT_BROWSER"),
+                std::env::current_exe().ok(),
+                Path::is_file,
+            ),
             search_dir: search_dir(|k| {
                 std::env::var_os(k)
                     .filter(|v| !v.is_empty())
@@ -97,6 +103,24 @@ fn project_dir(portable: Option<String>, claude: Option<String>) -> PathBuf {
     portable
         .or(claude)
         .map_or_else(|| PathBuf::from("."), PathBuf::from)
+}
+
+/// The agent-browser to run: `explicit` (empty counts as unset), else the one beside `exe` (a plugin's `libexec/`
+/// holds both binaries), else the one on PATH.
+fn agent_browser(
+    explicit: Option<String>,
+    exe: Option<PathBuf>,
+    is_file: impl Fn(&Path) -> bool,
+) -> String {
+    explicit
+        .filter(|e| !e.is_empty())
+        .or_else(|| {
+            let sibling = exe?.with_file_name(format!("agent-browser{EXE_SUFFIX}"));
+            // A path that isn't UTF-8 can't be a `String` unchanged: PATH's copy is the better guess.
+            let path = sibling.to_str()?;
+            is_file(&sibling).then(|| path.to_owned())
+        })
+        .unwrap_or_else(|| "agent-browser".into())
 }
 
 /// Never a shared folder such as the temp dir: another user could plant the wrapper web-mcp runs there.
@@ -127,6 +151,43 @@ mod tests {
             project_dir(Some("portable".into()), Some("legacy".into())),
             PathBuf::from("portable")
         );
+    }
+
+    fn sibling() -> PathBuf {
+        PathBuf::from(format!("/p/libexec/agent-browser{EXE_SUFFIX}"))
+    }
+
+    #[test]
+    fn agent_browser_prefers_the_override() {
+        let found = agent_browser(
+            Some("/x/ab".into()),
+            Some("/p/libexec/web-mcp".into()),
+            |_| true,
+        );
+        assert_eq!(found, "/x/ab");
+    }
+
+    #[test]
+    fn agent_browser_ignores_an_empty_override() {
+        let found = agent_browser(
+            Some(String::new()),
+            Some("/p/libexec/web-mcp".into()),
+            |p| p == sibling(),
+        );
+        // As paths: on Windows `with_file_name` joins with `\`, so the strings differ.
+        assert_eq!(Path::new(&found), sibling());
+    }
+
+    #[test]
+    fn agent_browser_uses_the_sibling() {
+        let found = agent_browser(None, Some("/p/libexec/web-mcp".into()), |p| p == sibling());
+        assert_eq!(Path::new(&found), sibling());
+    }
+
+    #[test]
+    fn agent_browser_falls_back_to_path() {
+        let found = agent_browser(None, Some("/p/libexec/web-mcp".into()), |_| false);
+        assert_eq!(found, "agent-browser");
     }
 
     #[test]

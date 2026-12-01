@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyCodex, type CodexIO } from './codex.ts';
 import { buildTree } from '../../harness-compiler/src/emit/build.ts';
-import { VERSION, failures } from '../context.ts';
+import { BIN_DIR, VERSION, failures } from '../context.ts';
 
 function fixture() {
   const temp = mkdtempSync(join(tmpdir(), 'codex-installer-'));
@@ -97,7 +97,11 @@ test('Codex configures MCP using native CLI and emits environment-based authenti
   const f = fixture();
   try {
     f.select(['flows', 'mcp-github', 'mcp-azure', 'http-runner', 'atlassian']);
+    const browserDirs: string[] = [];
+    f.io.browser = async (dir) => (browserDirs.push(dir), { path: '/tools/agent-browser', works: false });
     await applyCodex(f.io);
+    assert.deepEqual(browserDirs, [join(f.home, 'dead-agent-skills', 'bin')]);
+    assert.ok(f.calls.some((c) => c.includes('WEB_MCP_AGENT_BROWSER=/tools/agent-browser')));
     assert.ok(f.state().selected.includes('serena'));
     assert.ok(f.calls.some((c) => c.includes('--bearer-token-env-var')));
     assert.ok(f.calls.some((c) => c.includes('/tools/web-mcp')));
@@ -267,6 +271,45 @@ test('Codex downloads the ado-mcp release when it is absent from PATH', async ()
     assert.match(add[4], /ado-mcp(?:\.exe)?$/);
     assert.ok(!add.some((arg) => arg.includes('npx')));
   } finally {
+    f.close();
+  }
+});
+test('Codex downloads its own servers when PATH finds them only in ~/.claude/bin, which the Claude step deletes', async () => {
+  const f = fixture();
+  try {
+    f.select(['web-mcp', 'http-runner', 'mcp-azure']);
+    f.io.which = (name) => (name === 'codex' ? '/tools/codex' : join(BIN_DIR, name));
+    const downloads: string[] = [];
+    f.io.download = async (name, _asset, destination) => {
+      downloads.push(name);
+      mkdirSync(join(destination, '..'), { recursive: true });
+      writeFileSync(destination, 'binary fixture');
+    };
+    await applyCodex(f.io);
+    assert.deepEqual(downloads.sort(), ['ado-mcp', 'http-runner', 'web-mcp']);
+    for (const name of ['web-mcp', 'http-runner', 'mcp-azure']) {
+      const add = f.calls.find((c) => c[0] === 'mcp' && c[1] === 'add' && c[2] === `dead-agent-skills-${name}`)!;
+      assert.ok(add.at(-1)!.startsWith(join(f.home, 'dead-agent-skills/bin', VERSION)), add.at(-1));
+    }
+  } finally {
+    f.close();
+  }
+});
+test('Codex leaves out an agent-browser PATH finds only in ~/.claude/bin on a platform with no pinned build', async () => {
+  const f = fixture();
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform')!;
+  const arch = Object.getOwnPropertyDescriptor(process, 'arch')!;
+  try {
+    Object.defineProperty(process, 'platform', { ...platform, value: 'darwin' });
+    Object.defineProperty(process, 'arch', { ...arch, value: 'arm64' });
+    f.select(['flows']);
+    f.io.which = (name) => (name === 'agent-browser' ? join(BIN_DIR, name) : `/path/${name}`);
+    await applyCodex(f.io);
+    const add = f.calls.find((c) => c[0] === 'mcp' && c[1] === 'add' && c[2] === 'dead-agent-skills-web-mcp')!;
+    assert.ok(!add.some((arg) => arg.startsWith('WEB_MCP_AGENT_BROWSER=')));
+  } finally {
+    Object.defineProperty(process, 'platform', platform);
+    Object.defineProperty(process, 'arch', arch);
     f.close();
   }
 });

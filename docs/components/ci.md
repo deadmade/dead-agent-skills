@@ -27,9 +27,13 @@ Whichever way a release starts, the merge's run packs the installer (`installer.
 and publishes the GitHub release npx and the installer download from, then moves the `release` branch to it (never
 back): the tag plus one `Distribution vX.Y.Z` commit holding the native distributions that `publish` built
 (`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact).
+Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
+Claude Code package that carries it: our three servers from the run's build (checked against their `.sha256` files),
+uv and agent-browser downloaded at their `tools.json` pins and sha256-checked. A missing file or a mismatch fails the
+release. `installer.tgz` and the Codex packages hold no binaries; a change to the script releases (`paths`) (ADR 0018).
 Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
-Claude Code's marketplace auto-update brings plugin updates without a rerun; the binaries still come from the installer
-(ADR 0006). Removing a plugin from the marketplace is enough to retire it: the installer uninstalls installed plugins of
+Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun; Codex's binaries still
+come from the installer. Removing a plugin from the marketplace is enough to retire it: the installer uninstalls installed plugins of
 ours that the manifest no longer lists. The release notes start at the release before this one (`--notes-start-tag`,
 from `gh release list`): patch tags sit off main, and without a start tag GitHub's notes started at v0.6.0, the last
 tag on main, and listed everything since.

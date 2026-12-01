@@ -68,7 +68,7 @@ impl fmt::Display for BrowserError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing => f.write_str(
-                "agent-browser is not installed. Install it with the web-mcp installer, or put agent-browser on PATH (https://github.com/vercel-labs/agent-browser/releases) and run `agent-browser install`.",
+                "agent-browser was not found. Set WEB_MCP_AGENT_BROWSER to your own copy (https://github.com/vercel-labs/agent-browser/releases), or rerun the installer.",
             ),
             Self::Failed(m) | Self::TabGone(m) => f.write_str(m),
             Self::Timeout(d) => write!(f, "the page did not finish within {} s", d.as_secs_f32()),

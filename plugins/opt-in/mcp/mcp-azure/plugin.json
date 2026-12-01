@@ -18,16 +18,17 @@
       "sensitive": true,
       "required": true
     },
-    "binPath": {
+    "binOverride": {
       "type": "string",
       "title": "ado-mcp binary",
-      "description": "Path to the ado-mcp binary. Default: ado-mcp on PATH.",
-      "default": "ado-mcp"
+      "description": "Path to your own build. Empty: the shipped one.",
+      "default": ""
     }
   },
   "mcpServers": {
     "ado": {
-      "command": "${config.binPath}",
+      "command": "node",
+      "args": ["${plugin.root}/libexec/run-binary.mjs", "ado-mcp", "${config.binOverride}"],
       "env": {
         "ADO_ORG_URL": "${config.ado_org_url}",
         "ADO_PAT": "${config.ado_pat}",
