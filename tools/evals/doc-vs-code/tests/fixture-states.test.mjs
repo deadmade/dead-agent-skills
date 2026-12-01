@@ -11,7 +11,7 @@ import { startSync, which } from '../../../installer/system/proc.ts';
 // Importing proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers would keep a kill from stopping the test run.
 for (const signal of ['SIGTERM', 'SIGHUP']) process.removeAllListeners(signal);
 
-const HERE = join(import.meta.dirname, '..');
+const EVAL_DIR = join(import.meta.dirname, '..');
 const MINUTE = 60_000;
 const ADDRESS = { name: 'Probe', street: 'Teststr. 1', postcode: '10115', city: 'Berlin' };
 
@@ -33,7 +33,7 @@ before(() => {
   tmp = mkdtempSync(join(tmpdir(), 'orders-states-'));
   head = join(tmp, 'repo');
   first = join(tmp, 'first');
-  run(process.execPath, [join(HERE, 'build-fixture.mjs'), head], HERE);
+  run(process.execPath, [join(EVAL_DIR, 'build-fixture.mjs'), head], EVAL_DIR);
   const git = which('git');
   assert.ok(git, 'git is not on PATH');
   const root = run(git, ['rev-list', '--max-parents=0', 'HEAD'], head).trim();
@@ -262,8 +262,8 @@ test('B4: addresses differing only in case share one rate window and one unpaid 
   assert.throws(() => createOrder(newOrder(paidEmails[0], line), at(7000)), { name: 'RateLimitError' });
 });
 
-// The probes below cover the later sections of the page. Each one works in its own stretch of time and its own emails,
-// and adds the stock it needs, so the probes above keep their numbers.
+// The probes below cover the later sections of the document. Each one works in its own stretch of time and its own
+// emails, and adds the stock it needs, so the probes above keep their numbers.
 const day = (iso) => new Date(iso);
 
 async function paidOrder(root, email, lines, when, extra = {}) {
@@ -610,11 +610,11 @@ test('S39: support is refused on both price paths, and nothing outside them sets
   const { changePrice } = await mod(head, 'admin/prices.ts');
   const { importPriceList } = await mod(head, 'admin/price-import.ts');
   const { priceOf } = await mod(head, 'catalogue/catalogue.ts');
-  const before = priceOf('PIN-11');
+  const priceBefore = priceOf('PIN-11');
   assert.throws(() => changePrice('jon', 'PIN-11', 9_99, at(35_000)), /admin/);
   assert.throws(() => importPriceList('jon', 'sku,price\nPIN-11,9.99\n'), /admin/);
   assert.throws(() => importPriceList('nobody', 'sku,price\nPIN-11,9.99\n'), /staff list/);
-  assert.equal(priceOf('PIN-11'), before);
+  assert.equal(priceOf('PIN-11'), priceBefore);
   const main = await mod(head, 'main.ts');
   assert.ok(!('setPrice' in main), 'main.ts exports setPrice');
   const src = join(head, 'src');

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // Plays one arm of the doc-vs-code measurement headless, then grades its runs. Every run is a billed claude session.
-// Usage: node run.mjs --arm plain|base|full --runs <n> [--base <sha>] [--isolation user-off|bare] [--allow-dirty]
+// Usage: node run.mjs --arm plain|base|lean --runs <n> [--base <sha>] [--isolation user-off|bare] [--allow-dirty]
 //   [--dry-run]
 import {
   closeSync,
@@ -18,16 +18,16 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { start, startSync, which } from '../../installer/system/proc.ts';
-import { main as grade } from './grade.mjs';
+import { main as gradeRuns } from './grade.mjs';
 
 const HERE = import.meta.dirname;
 const ROOT = resolve(HERE, '../../..');
-const TOOLS = 'Read,Grep,Glob,Write,Edit,Agent,Bash(node *),Bash(git *)';
+const ALLOWED_TOOLS = 'Read,Grep,Glob,Write,Edit,Agent,Bash(node *),Bash(git *)';
 // user-off: no user settings, so no installed plugins, user hooks or output style; the login stays. bare needs an
 // API key and is only for the user's fallback.
 const ISOLATION = { 'user-off': ['--setting-sources', 'project,local'], bare: ['--bare'] };
 const USAGE =
-  'usage: node run.mjs --arm plain|base|full --runs <n> [--base <sha>] [--isolation user-off|bare] [--allow-dirty] [--dry-run]';
+  'usage: node run.mjs --arm plain|base|lean --runs <n> [--base <sha>] [--isolation user-off|bare] [--allow-dirty] [--dry-run]';
 const SIGNAL_EXITS = { SIGINT: 130, SIGTERM: 143, SIGHUP: 129 };
 const SESSION_VARS = ['CLAUDECODE', 'CLAUDE_EFFORT', 'CLAUDE_PID', 'OLDPWD'];
 // Paths into this repository (and so the answer key and earlier results): the shell's, and nix develop's and direnv's.
@@ -94,11 +94,11 @@ async function main(argv) {
   const { arm, isolation, base } = opts;
   const runs = Number(opts.runs);
   const dry = opts['dry-run'];
-  if (!['plain', 'base', 'full'].includes(arm) || !Number.isInteger(runs) || runs < 1 || !(isolation in ISOLATION)) {
+  if (!['plain', 'base', 'lean'].includes(arm) || !Number.isInteger(runs) || runs < 1 || !(isolation in ISOLATION)) {
     fail(USAGE);
   }
   if (base && arm !== 'base') fail('--base is for the base arm only');
-  if (opts['allow-dirty'] && arm !== 'full') fail('--allow-dirty is for the full arm only');
+  if (opts['allow-dirty'] && arm !== 'lean') fail('--allow-dirty is for the lean arm only');
 
   const git = which('git');
   const npm = which('npm');
@@ -124,8 +124,8 @@ async function main(argv) {
   const taken = dirs.filter((d) => existsSync(d));
   if (taken.length) fail(`move the earlier results away first: ${taken.join(', ')}`);
 
-  // The full arm's build comes from the working tree, so it must match the sha commit.txt records.
-  const dirty = arm === 'full' && gitOut('status', '--porcelain', '--', 'plugins', 'tools/harness-compiler') !== '';
+  // The lean arm's build comes from the working tree, so it must match the sha commit.txt records.
+  const dirty = arm === 'lean' && gitOut('status', '--porcelain', '--', 'plugins', 'tools/harness-compiler') !== '';
   if (dirty && !opts['allow-dirty']) {
     fail(
       'plugins/ or tools/harness-compiler/ has uncommitted changes the build would carry; commit them or pass --allow-dirty',
@@ -158,45 +158,49 @@ async function main(argv) {
     });
   }
 
-  function promptFor(page, pluginDir) {
-    if (arm === 'full') return `/flows:evaluate ${page} check all`;
+  function promptFor(seededDocumentPath, pluginDir) {
+    if (arm === 'lean') return `/flows:evaluate ${seededDocumentPath} check all`;
     const read = (name) => readFileSync(join(HERE, 'prompts', name), 'utf8').trim();
     return `${read(`${arm}.md`)}\n\n${read('page-format.md')}\n`
-      .replaceAll('<page>', page)
+      .replaceAll('<document>', seededDocumentPath)
       .replaceAll('<flow-root>', pluginDir);
   }
 
-  // The page (or the full arm's run folder) leaves the repo copy, so repo/ holds only what the run left in the code.
-  // Returns why the run folder is wrong, or ''.
+  // The evaluation page (or the lean arm's doc-check folder) leaves the repo copy, so repo/ holds only what the run
+  // left in the code. Returns why the run folder is wrong, or ''.
   function collect(repo, out) {
-    let page = join(repo, 'evaluation.md');
+    const evaluationPath = join(repo, 'evaluation.md');
+    let docCheckFolder = '';
     let problem = '';
-    if (arm === 'full') {
+    if (arm === 'lean') {
       const features = join(repo, 'docs', 'features');
       const folders = existsSync(features) ? readdirSync(features).filter((n) => n.startsWith('doc-check-')) : [];
-      if (folders.length !== 1) {
+      if (folders.length === 1) docCheckFolder = join(features, folders[0]);
+      else {
         problem = `expected one docs/features/doc-check-* folder, found ${folders.length}`;
         writeFileSync(join(out, 'doc-check.txt'), `${problem}\n`);
       }
-      page = folders.length === 1 ? join(features, folders[0]) : '';
     }
-    if (page && existsSync(page)) {
-      cpSync(page, arm === 'full' ? out : join(out, 'evaluation.md'), { recursive: true });
-      rmSync(page, { recursive: true });
+    const output = arm === 'lean' ? docCheckFolder : evaluationPath;
+    if (output && existsSync(output)) {
+      cpSync(output, arm === 'lean' ? out : join(out, 'evaluation.md'), { recursive: true });
+      rmSync(output, { recursive: true });
     }
     cpSync(repo, join(out, 'repo'), { recursive: true });
     return problem;
   }
 
-  // What the init event must list: plain loads nothing of flows; base and full load the checker, full also /evaluate.
+  // What the init event must list: plain loads nothing of flows; base loads the checker, lean /evaluate.
   function pluginCheck(init) {
     if (!init) return 'no init event';
     const commands = [...(init.skills ?? []), ...(init.slash_commands ?? [])];
     if (arm === 'plain') {
       return [...(init.agents ?? []), ...commands].some((n) => n.startsWith('flows:')) ? 'flows loaded' : 'ok';
     }
-    if (!init.agents?.includes('flows:spec-compliance-checker')) return 'flows:spec-compliance-checker missing';
-    if (arm === 'full' && !commands.includes('flows:evaluate')) return 'flows:evaluate missing';
+    if (arm === 'base' && !init.agents?.includes('flows:spec-compliance-checker')) {
+      return 'flows:spec-compliance-checker missing';
+    }
+    if (arm === 'lean' && !commands.includes('flows:evaluate')) return 'flows:evaluate missing';
     return 'ok';
   }
 
@@ -227,9 +231,9 @@ async function main(argv) {
       must(npm, ['run', 'build:harnesses'], baseTree);
       build = join(baseTree, '.claude-plugin', 'flows');
     } else {
-      if (arm === 'full') must(npm, ['run', 'build:harnesses'], ROOT);
+      if (arm === 'lean') must(npm, ['run', 'build:harnesses'], ROOT);
       sha = gitOut('rev-parse', 'HEAD');
-      if (arm === 'full') build = join(ROOT, '.claude-plugin', 'flows');
+      if (arm === 'lean') build = join(ROOT, '.claude-plugin', 'flows');
     }
     console.log(`commit: ${sha}${dry && arm === 'base' && !base ? ' (from the last fetch of origin/main)' : ''}`);
 
@@ -251,12 +255,12 @@ async function main(argv) {
     for (const [i, out] of dirs.entries()) {
       const run = join(temp, `run-${i + 1}`);
       const repo = join(run, 'repo');
-      const page = join(run, 'order-service.md');
+      const seededDocumentPath = join(run, 'order-service.md');
       must(process.execPath, [join(HERE, 'build-fixture.mjs'), repo], HERE);
-      if (!dry) cpSync(join(HERE, 'seeded-page.md'), page);
+      if (!dry) cpSync(join(HERE, 'seeded-document.md'), seededDocumentPath);
       const args = [
         '-p',
-        promptFor(page, pluginDir),
+        promptFor(seededDocumentPath, pluginDir),
         ...ISOLATION[isolation],
         '--output-format',
         'stream-json',
@@ -264,7 +268,7 @@ async function main(argv) {
         '--permission-mode',
         'acceptEdits',
         '--allowedTools',
-        TOOLS,
+        ALLOWED_TOOLS,
         '--add-dir',
         run,
         ...(pluginDir ? ['--plugin-dir', pluginDir] : []),
@@ -290,7 +294,7 @@ async function main(argv) {
         model: init?.model ?? null,
         ...(init?.effort !== undefined && { effort: init.effort }),
         pluginCheck: pluginCheck(init),
-        ...(arm === 'full' && { dirty }),
+        ...(arm === 'lean' && { dirty }),
       };
       const reasons = [
         exit !== 0 && `claude exited with ${exit}`,
@@ -322,7 +326,7 @@ async function main(argv) {
   for (const [dir, failed] of failures) console.log(JSON.stringify({ dir, failed }));
   const graded = dirs.filter((d) => !failures.has(d));
   const io = { readFile: readOrNull, exists: existsSync, out: console.log };
-  const status = graded.length ? grade([answers, ...graded], io) : 0;
+  const status = graded.length ? gradeRuns([answers, ...graded], io) : 0;
   return failures.size ? 1 : status;
 }
 

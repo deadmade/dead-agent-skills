@@ -59,7 +59,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   loopback. Every failure leaves Claude the original output. Read `docs/components/headroom-trim.md` before changing it.
 - `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
   Their notes are in `docs/components/packs.md`.
-- `tools/`: the installer, the harness compiler, upstream-sync, `evals/doc-vs-code/` (the hand-run seeded-page
+- `tools/`: the installer, the harness compiler, upstream-sync, `evals/doc-vs-code/` (the hand-run seeded-document
   measurement of /evaluate's doc-vs-code kind, never in CI) and four Rust packages in one root Cargo workspace:
   `web-mcp`, `ado-mcp`, `http-runner` and `browser-core`. The root `Cargo.toml` owns all dependency versions,
   package metadata, Clippy settings and the release profile; members inherit them and select their own features.
@@ -138,6 +138,9 @@ Read `docs/components/ci.md` for how a release is built and published.
   in a scratch worktree before chasing them.
 - On Windows with `core.autocrlf=true`, `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF (npm links it as
   the `harness-compiler` bin), so it shows as modified with no content change: `git checkout --` it, don't commit it.
+- The pre-commit hook runs the node tests with `GIT_DIR` and `GIT_INDEX_FILE` set: code that runs git on a repository
+  it creates drops every `GIT_*` variable (as `tools/evals/doc-vs-code/build-fixture.mjs` does), or its commits land
+  on the current branch and its `git init` sets `core.bare` in the main checkout.
 - Don't share `CARGO_TARGET_DIR` between worktrees: a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that
   built it, and web-mcp's integration tests start whichever server binary was built last.
 - mod tests: after a build, copy `plugins/default/hooks/*.test.*` into `.claude-plugin/dead-skills/hooks/` and run `claude plugin test .`

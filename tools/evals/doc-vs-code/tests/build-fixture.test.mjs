@@ -2,7 +2,7 @@
 // GIT_INDEX_FILE. Its git calls must still land in the new repository, never in the one that started it.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { startSync, which } from '../../../installer/system/proc.ts';
@@ -10,7 +10,7 @@ import { startSync, which } from '../../../installer/system/proc.ts';
 // Importing proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers would keep a kill from stopping the test run.
 for (const signal of ['SIGTERM', 'SIGHUP']) process.removeAllListeners(signal);
 
-const HERE = join(import.meta.dirname, '..');
+const EVAL_DIR = join(import.meta.dirname, '..');
 // This test runs inside the pre-commit hook too: its own git calls must not inherit the hook's GIT_* variables either.
 const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
 
@@ -29,7 +29,10 @@ test('the fixture is built in its own repository even when GIT_DIR and GIT_INDEX
     GIT_WORK_TREE: decoy,
   };
 
-  const built = startSync(process.execPath, [join(HERE, 'build-fixture.mjs'), dest], { cwd: HERE, env: hookEnv });
+  const built = startSync(process.execPath, [join(EVAL_DIR, 'build-fixture.mjs'), dest], {
+    cwd: EVAL_DIR,
+    env: hookEnv,
+  });
   assert.equal(built.status, 0, built.stderr);
 
   const decoyCommits = startSync(git, ['-C', decoy, 'rev-list', '--all'], { env }).stdout.trim();
@@ -37,5 +40,6 @@ test('the fixture is built in its own repository even when GIT_DIR and GIT_INDEX
   const decoyBare = startSync(git, ['-C', decoy, 'config', 'core.bare'], { env }).stdout.trim();
   assert.equal(decoyBare, 'false', 'a git init reached the calling repository and made it bare');
   const commits = startSync(git, ['-C', dest, 'rev-list', '--count', 'HEAD'], { env }).stdout.trim();
-  assert.equal(commits, '6');
+  const { claims } = JSON.parse(readFileSync(join(EVAL_DIR, 'answers.json'), 'utf8'));
+  assert.equal(Number(commits), 1 + claims.filter((c) => c.plant === 'stale-evidence').length);
 });

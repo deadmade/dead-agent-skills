@@ -30,9 +30,9 @@ code itself and writes `docs/features/doc-check-<slug>/evaluation.md` from `refe
 templates sit in `template:`, so each needs every section a step `writes` (`## Skipped`).
 
 The doc-vs-code kind is lean, with no subagents, because a plain model with one careful prompt already scored 39-40 of
-40 on the seeded page, and the agent-based spec-compliance procedure matched it on the first seed at about eight times
-the cost ([measurement.md](../features/evaluate-doc-vs-code/measurement.md)). That measurement lives in
-`tools/evals/doc-vs-code/`: a seeded page with an answer key, a fixture repository, a runner and a grader. It bills
+40 on the seeded document, and the agent-based spec-compliance procedure matched it on the first seed at about eight
+times the cost ([measurement.md](../features/evaluate-doc-vs-code/measurement.md)). That measurement lives in
+`tools/evals/doc-vs-code/`: a seeded document with an answer key, a fixture repository, a runner and a grader. It bills
 model calls, so it is run by hand and never in CI; its [README](../../tools/evals/doc-vs-code/README.md) says how,
 starting with `node tools/evals/doc-vs-code/run.mjs --arm plain --runs 3 --dry-run`.
 

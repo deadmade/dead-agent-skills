@@ -44,11 +44,13 @@ Sort the input first. Without an argument, ask for one in one line.
 
 - A local file or pasted document text: the doc-vs-code kind.
 - A tool's name, with or without a purpose: the tool kind.
-- A link: read it. A page saying how this project behaves or should behave: the doc-vs-code kind. A tool, a library
-  or an article about one: the tool kind. Unclear: ask which in one line, before the run starts.
+- A link: read it. A document saying how this project behaves or should behave: the doc-vs-code kind. A tool, a
+  library or an article about one: the tool kind. A link that can't be opened: the tool kind. Unclear: ask which in
+  one line, before the run starts.
 
 The doc-vs-code kind's argument is `<file or link> [code path] [check all | check <N>]`, and it follows
-[references/doc-vs-code.md](references/doc-vs-code.md) instead of everything below.
+[references/doc-vs-code.md](references/doc-vs-code.md) instead of everything below. After a compaction, re-read
+references/doc-vs-code.md and go on from the todo list's open step.
 
 The tool kind's argument is a URL, an article's URL or a tool's name, then an optional purpose. Everything after a URL
 is the purpose; without a URL, the first phrase is the name and the rest, if any, the purpose.

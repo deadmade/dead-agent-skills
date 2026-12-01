@@ -12,7 +12,7 @@ export function normalise(text) {
     .replace(/[“”„]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, '-')
-    .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\[([^[\]]*)\]\([^()]*\)/g, '$1')
     .replace(/\\([!-/:-@[-`{-~])/g, '$1')
     .replace(/\|/g, ' ')
     .replace(/[*_`]/g, '')
@@ -20,28 +20,40 @@ export function normalise(text) {
     .trim();
 }
 
-// `## REQ-01: name`, then `Location:`, `Found by:` and the `>` lines of the quote, up to the next heading.
+// `## REQ-01: name`, then the `>` lines of the quote, up to the next heading of any level.
+const REQUIREMENT = /^##\s+(REQ-\d+)(?=[\s:]|$)/;
+// Any heading, or a bold line naming a requirement, ends the one before it.
+const BOUNDARY = /^(#{1,6}\s|(\*\*|__)\W*req[-_\s]?\d)/i;
+
 export function parseRequirements(md) {
   const found = [];
   let current;
   for (const line of md.split(/\r?\n/)) {
-    if (/^#{1,2}\s/.test(line)) {
-      const id = /^##\s+(REQ-[^\s:]+)/.exec(line)?.[1];
-      current = id && { id, location: '', foundBy: '', quote: [] };
+    if (BOUNDARY.test(line)) {
+      const id = REQUIREMENT.exec(line)?.[1];
+      current = id && { id, quote: [] };
       if (current) found.push(current);
-    } else if (current) {
-      const field = /^(Location|Found by):\s*(.*)$/.exec(line);
-      if (field) current[field[1] === 'Location' ? 'location' : 'foundBy'] = field[2].trim();
-      else if (line.startsWith('>')) current.quote.push(line.replace(/^>\s?/, ''));
-    }
+    } else if (current && line.startsWith('>')) current.quote.push(line.replace(/^>\s?/, ''));
   }
   return found.map((r) => ({ ...r, quote: r.quote.join(' ').trim() }));
 }
 
 export function quoteProblems(requirementsMd, documentMd) {
   const doc = normalise(documentMd);
-  const seen = new Set();
   const problems = [];
+  // A requirement in another form would otherwise be skipped silently, and its quote never checked.
+  let inRequirement = false;
+  requirementsMd.split(/\r?\n/).forEach((line, i) => {
+    const id = `line ${i + 1}`;
+    if (BOUNDARY.test(line)) {
+      inRequirement = REQUIREMENT.test(line);
+      if (!inRequirement && /\breq[-_\s]?\d/i.test(line))
+        problems.push({ id, problem: 'not a "## REQ-NN" heading', quote: line });
+    } else if (line.startsWith('>') && !inRequirement) {
+      problems.push({ id, problem: 'quote outside a requirement', quote: line });
+    }
+  });
+  const seen = new Set();
   for (const { id, quote } of parseRequirements(requirementsMd)) {
     if (seen.has(id)) problems.push({ id, problem: 'duplicate id', quote });
     seen.add(id);

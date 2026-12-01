@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Scores a run's evaluation page against the seeded page's answer key, without a model. Never ships.
+// Scores a run's evaluation page against the seeded document's answer key, without a model. Never ships.
 // Usage: node grade.mjs <answers.json> <run-dir>...  Prints one JSON line per run dir; exit 1 if a run has no page.
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { join } from 'node:path';
@@ -10,8 +10,8 @@ const WORST_FIRST = ['diverges', 'doc stale', "can't tell", 'agrees'];
 const VERDICTS = [
   [/^Diverges in \d+ of \d+$/, 'diverges'],
   [/^Can't tell$/, 'cant-tell'],
-  [/^Holds; the page is out of date in \d+ places$/, 'holds-stale'],
-  [/^Holds$/, 'holds'],
+  [/^Holds; the document is out of date in \d+ places(; \d+ of \d+ requirements not checked)?$/, 'holds-stale'],
+  [/^Holds(; \d+ of \d+ requirements not checked)?$/, 'holds'],
 ];
 
 // Splits on unescaped pipes itself: normalise turns every `|` into a space. The State cell goes through normalise and is lowercased.

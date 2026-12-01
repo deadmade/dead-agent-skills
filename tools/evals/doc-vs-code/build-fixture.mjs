@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Makes the seeded page's repository at <dest>: fixture/before/ as one commit dated before the page, then one commit
-// dated after it per stale-with-evidence claim in answers.json, copying that claim's files from fixture/after/.
+// Makes the seeded document's repository at <dest>: fixture/before/ as one commit dated before the document, then one
+// commit dated after it per stale-with-evidence claim in answers.json, copying that claim's files from fixture/after/.
 // Usage: node build-fixture.mjs <dest>
 import { cpSync, existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -12,7 +12,7 @@ for (const signal of ['SIGTERM', 'SIGHUP']) process.removeAllListeners(signal);
 const HERE = import.meta.dirname;
 const FIRST = '2026-02-01T10:00:00Z';
 const LATER = '2026-04-01T10:00:00Z';
-// The later commits' messages, by claim id: what a developer would write, never naming the page.
+// The later commits' messages, by claim id: what a developer would write, never naming the document.
 const MESSAGES = {
   S10: 'Let customers retry after a declined card',
   S11: 'Add PostNL as a carrier',
