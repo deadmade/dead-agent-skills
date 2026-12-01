@@ -17,6 +17,8 @@ test('the claude under test keeps the login and drops the calling session', () =
     OLDPWD: '/repo',
     CLAUDE_CODE_ENTRYPOINT: 'cli',
     CLAUDE_CODE_CHILD_NOTES_DIR: '/notes',
+    CLAUDE_CODE_MESSAGING_TOKEN: 'session',
+    CLAUDE_AGENT_SDK_VERSION: '1.0',
   };
   assert.deepEqual(claudeEnv({ ...login, ...session }), login);
 });
