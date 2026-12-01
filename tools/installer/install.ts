@@ -357,6 +357,7 @@ const retiredBins = removeAll(retiredCopies(binEntries, process.platform, inUse)
 if (retiredBins.removed.length)
   done.push(`deleted old copies the plugins now carry: ${retiredBins.removed.join(', ')}`);
 for (const f of retiredBins.busy) done.push(`${f} is still running: close Claude Code and rerun to delete`);
+for (const f of retiredBins.failed) failures.push(`could not delete the old copy ${f}; delete it yourself`);
 const node = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
 if (node) failures.push(node);
 if (clean) done.push(...clearTargets(CONFIG));

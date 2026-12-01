@@ -15,5 +15,5 @@ export async function saveSelfConfigured(plugin: string, values: Record<string, 
   const name = nameOf(plugin);
   const r = await claude(JSON.stringify(values), 'plugin', 'configure', plugin, '--values-stdin');
   if (r.ok) done.push(`${name}: saved ${Object.keys(values).join(', ')}`);
-  else failures.push(`${name}: could not save its settings; run /plugin configure ${plugin} in Claude Code`);
+  else failures.push(`${name}: could not save its settings (${r.err}); run /plugin configure ${plugin} in Claude Code`);
 }

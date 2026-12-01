@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, join } from 'node:path';
+import { nodeProblem } from '../core/binaries.ts';
 import { claude, cmdArg, hostNode, onPath, safeArg, startSync, which } from './proc.ts';
 
 const M = 'dead-claude-skills';
@@ -113,6 +114,13 @@ test('hostNode: a shell that fails gives no path, one that hangs times out', { s
   assert.deepEqual(hostNode('linux', fakeShell('echo /x/node\nexit 1').file), { timedOut: false, path: undefined });
   // A builtin loop: the clean environment has no PATH, so `sleep` may not be found.
   assert.equal(hostNode('linux', fakeShell('while :; do :; done').file, 200).timedOut, true);
+});
+
+test('hostNode stops a hung interactive shell, which ignores SIGTERM, and says it took too long', { skip: WIN }, () => {
+  const started = Date.now();
+  const r = hostNode('linux', fakeShell("exec /bin/sh -ic 'while :; do :; done'").file, 300);
+  assert.ok(Date.now() - started < 5000, `returned after ${Date.now() - started} ms`);
+  assert.match(nodeProblem(r, 'linux')!, /took too long/);
 });
 
 test('hostNode runs /bin/sh as a login shell when SHELL is unset', { skip: WIN }, () => {

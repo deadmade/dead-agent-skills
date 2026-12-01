@@ -76,7 +76,8 @@ export function hostNode(platform: string, shell: string | undefined, timeout = 
   const env = Object.fromEntries(
     ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TERM'].flatMap((k) => (process.env[k] ? [[k, process.env[k]]] : [])),
   );
-  const r = startSync(shell || '/bin/sh', ['-lic', 'command -v node'], { timeout, env });
+  // SIGKILL: an interactive shell ignores SIGTERM, spawnSync's default, so the timeout would never end it.
+  const r = startSync(shell || '/bin/sh', ['-lic', 'command -v node'], { timeout, env, killSignal: 'SIGKILL' });
   const lines = r.status === 0 ? (r.stdout ?? '').split(/\r?\n/).map((l) => l.trim()) : [];
   return { path: lines.filter((l) => isAbsolute(l)).at(-1), timedOut: errCode(r.error) === 'ETIMEDOUT' };
 }

@@ -54,9 +54,26 @@ test('removeAll deletes the listed files and folders and skips a path that is no
   writeFileSync(file, 'x');
   mkdirSync(join(folder, 'inner'), { recursive: true });
   const gone = join(dir, 'http-runner');
-  assert.deepEqual(removeAll([file, folder, gone]), { removed: [file, folder], busy: [] });
+  assert.deepEqual(removeAll([file, folder, gone]), { removed: [file, folder], busy: [], failed: [] });
   assert.ok(!existsSync(file) && !existsSync(folder));
 });
+
+test(
+  'removeAll reports a file it may not delete instead of throwing',
+  { skip: process.platform === 'win32' || process.getuid?.() === 0 },
+  () => {
+    const locked = join(mkdtempSync(join(tmpdir(), 'dcs-remove-')), 'locked');
+    mkdirSync(locked);
+    const file = join(locked, 'web-mcp');
+    writeFileSync(file, 'x');
+    chmodSync(locked, 0o555);
+    try {
+      assert.deepEqual(removeAll([file]), { removed: [], busy: [], failed: [`${file} (EACCES)`] });
+    } finally {
+      chmodSync(locked, 0o755);
+    }
+  },
+);
 
 test(
   'a failed backup throws, so nothing gets deleted',
