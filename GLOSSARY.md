@@ -117,12 +117,29 @@ file, an evaluation page, the chat). /tidy runs one agent instead of other skill
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
 **Evaluation page**:
-The one page /evaluate writes, ending in an adoption verdict; with the `prior-art.md` beside it, it is that run's whole record.
+The one page /evaluate writes: for a tool it ends in an **Adoption verdict**, with the `prior-art.md` beside it; for a
+document it opens with a **Page verdict** over one **Requirement state** per requirement, with the saved document and
+the requirement list beside it. Either way it is that run's whole record.
 _Avoid_: report, radar entry
 
 **Adoption verdict**:
 Adopt, try or skip, for one tool in one project.
 _Avoid_: ring, rating, score, run verdict
+
+**Requirement state**:
+Agrees, diverges, doc stale or can't tell: how one requirement of a document compares with the code. Doc stale needs
+evidence newer than the document that the code's behaviour is intended.
+_Avoid_: row state (a **Row** is a line `rows` returns), status, compliance verdict, tob verdict
+
+**Page verdict**:
+The one line that sums up the **Requirement states** of a document's **Evaluation page**: diverges in N of M, can't
+tell, holds with the document out of date, or holds, decided by a fixed rule.
+_Avoid_: adoption verdict, run verdict, score
+
+**Seeded document**:
+A made-up document with planted claims and an answer key, checked against a made-up codebase to measure a doc-vs-code
+pass against a plain model.
+_Avoid_: seeded page, test page, benchmark, eval fixture (the fixture is the code it is checked against)
 
 **Flow step**:
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every
