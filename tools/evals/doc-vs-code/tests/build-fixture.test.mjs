@@ -37,5 +37,5 @@ test('the fixture is built in its own repository even when GIT_DIR and GIT_INDEX
   const decoyBare = startSync(git, ['-C', decoy, 'config', 'core.bare'], { env }).stdout.trim();
   assert.equal(decoyBare, 'false', 'a git init reached the calling repository and made it bare');
   const commits = startSync(git, ['-C', dest, 'rev-list', '--count', 'HEAD'], { env }).stdout.trim();
-  assert.equal(commits, '3');
+  assert.equal(commits, '6');
 });

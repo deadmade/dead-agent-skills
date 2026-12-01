@@ -16,6 +16,9 @@ const LATER = '2026-04-01T10:00:00Z';
 const MESSAGES = {
   S10: 'Let customers retry after a declined card',
   S11: 'Add PostNL as a carrier',
+  S16: 'Add Dutch mail texts',
+  S22: 'Treat socks as hygiene items',
+  S31: 'Register for Swiss VAT',
 };
 
 const dest = process.argv[2] && resolve(process.argv[2]);

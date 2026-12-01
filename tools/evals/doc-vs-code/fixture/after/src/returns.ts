@@ -2,9 +2,12 @@ import { randomBytes } from 'node:crypto';
 import { DAY } from './clock.ts';
 import { OrderError } from './errors.ts';
 import { getOrder } from './store.ts';
-import type { NewLine } from './types.ts';
+import type { NewLine, Order } from './types.ts';
 
+// Back to two weeks now that the winter promotion is over.
 export const RETURN_DAYS = 14;
+
+const HYGIENE = new Set(['SOC-09']);
 
 export interface ReturnRequest {
   id: string;
@@ -26,9 +29,11 @@ export function requestReturn(orderId: string, lines: NewLine[], reason: string,
     throw new OrderError(`the return window for ${orderId} has closed`);
   }
   for (const line of lines) {
+    if (HYGIENE.has(line.sku)) throw new OrderError(`${line.sku} can't be sent back once delivered`);
     const ordered = order.lines.find((l) => l.sku === line.sku)?.quantity ?? 0;
     const returned = returnedQuantity(orderId, line.sku);
-    if (line.quantity < 1 || line.quantity + returned > ordered) {
+    const asked = lines.filter((l) => l.sku === line.sku).reduce((sum, l) => sum + l.quantity, 0);
+    if (line.quantity < 1 || asked + returned > ordered) {
       throw new OrderError(`can't return ${line.quantity} of ${line.sku} from ${orderId}`);
     }
   }
@@ -51,6 +56,18 @@ function returnedQuantity(orderId: string, sku: string): number {
   }
   return quantity;
 }
+
+/** Whether, with this return, every item of the order has come back. */
+export function completesOrder(order: Order, request: ReturnRequest): boolean {
+  return order.lines.every(
+    (ordered) =>
+      request.lines.filter((l) => l.sku === ordered.sku).reduce((sum, l) => sum + l.quantity, 0) >= ordered.quantity,
+  );
+}
+
+/** The goods in cents at the prices on the order's lines, before the discount. */
+export const goodsAt = (order: Order): number =>
+  order.lines.reduce((sum, line) => sum + line.unitCents * line.quantity, 0);
 
 export const returnsFor = (orderId: string): ReturnRequest[] =>
   [...requests.values()].filter((r) => r.orderId === orderId);

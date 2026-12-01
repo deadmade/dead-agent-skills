@@ -1,57 +1,117 @@
-// The mails a customer gets when an order is paid, shipped or cancelled, in German or English.
+// The mails a customer gets about an order, in German or English.
 import { nameOf } from './catalogue/catalogue.ts';
+import { MINUTE } from './clock.ts';
 import { formatEur, formatEurDe } from './money.ts';
 import { total } from './pricing.ts';
 import type { Order } from './types.ts';
+
+export type OrderMailKind = 'paid' | 'shipped' | 'cancelled';
 
 export interface Mail {
   to: string;
   subject: string;
   body: string;
+  topic: 'order' | 'marketing';
 }
 
-type Language = 'de' | 'en';
+export const REMINDER_AFTER_MS = 15 * MINUTE;
 
-const SUBJECTS: Record<'paid' | 'shipped' | 'cancelled', Record<Language, string>> = {
-  paid: { de: 'Danke für deine Bestellung', en: 'Thank you for your order' },
-  shipped: { de: 'Deine Bestellung ist unterwegs', en: 'Your order is on its way' },
-  cancelled: { de: 'Deine Bestellung wurde storniert', en: 'Your order has been cancelled' },
+type Language = 'de' | 'en';
+const GERMAN_SPEAKING = new Set(['DE', 'AT', 'CH']);
+/** The language of an order's mails, by delivery country. */
+export const languageFor = (country: string): Language => (GERMAN_SPEAKING.has(country) ? 'de' : 'en');
+
+interface Texts {
+  money: (cents: number) => string;
+  greeting: string;
+  signature: string;
+  footer: string;
+  subjects: Record<OrderMailKind | 'reminder', string>;
+  paid: (id: string, amount: string) => string;
+  shipped: (id: string, tracking: string) => string;
+  cancelled: (id: string, refund: boolean) => string;
+  reminder: (id: string, amount: string, minutes: number) => string;
+}
+
+const TEXTS: Record<Language, Texts> = {
+  de: {
+    money: formatEurDe,
+    greeting: 'Hallo,',
+    signature: 'Viele Grüße\nDein Shop-Team',
+    footer: 'Fragen zur Bestellung? Antworte einfach auf diese Mail.',
+    subjects: {
+      paid: 'Danke für deine Bestellung',
+      shipped: 'Deine Bestellung ist unterwegs',
+      cancelled: 'Deine Bestellung wurde storniert',
+      reminder: 'Deine Bestellung wartet auf die Zahlung',
+    },
+    paid: (id, amount) => `wir haben ${amount} für die Bestellung ${id} erhalten:`,
+    shipped: (id, tracking) => `die Bestellung ${id} ist verschickt. Sendungsnummer: ${tracking}`,
+    cancelled: (id, refund) => `die Bestellung ${id} ist storniert.${refund ? ' Den Betrag erstatten wir dir.' : ''}`,
+    reminder: (id, amount, minutes) =>
+      `die Bestellung ${id} über ${amount} ist noch nicht bezahlt. Bitte bezahle sie in den nächsten ${minutes} Minuten, sonst verfällt sie.`,
+  },
+  en: {
+    money: formatEur,
+    greeting: 'Hello,',
+    signature: 'Best wishes\nThe shop team',
+    footer: 'Questions about your order? Just reply to this mail.',
+    subjects: {
+      paid: 'Thank you for your order',
+      shipped: 'Your order is on its way',
+      cancelled: 'Your order has been cancelled',
+      reminder: 'Your order is waiting for payment',
+    },
+    paid: (id, amount) => `we have received ${amount} for order ${id}:`,
+    shipped: (id, tracking) => `order ${id} has been shipped. Tracking code: ${tracking}`,
+    cancelled: (id, refund) => `order ${id} has been cancelled.${refund ? ' We will refund what you paid.' : ''}`,
+    reminder: (id, amount, minutes) =>
+      `order ${id} for ${amount} hasn't been paid yet. Please pay within ${minutes} minutes, or it expires.`,
+  },
 };
 
 function itemList(order: Order): string {
   return order.lines.map((line) => `  ${line.quantity} × ${nameOf(line.sku)}`).join('\n');
 }
 
-function paidBody(order: Order, language: Language): string {
-  const amount = language === 'de' ? formatEurDe(total(order)) : formatEur(total(order));
-  return language === 'de'
-    ? `Wir haben ${amount} für die Bestellung ${order.id} erhalten:\n${itemList(order)}`
-    : `We have received ${amount} for order ${order.id}:\n${itemList(order)}`;
-}
+const letter = (t: Texts, ...paragraphs: string[]): string =>
+  [t.greeting, '', ...paragraphs, '', t.signature, '', '--', t.footer].join('\n');
 
-function shippedBody(order: Order, language: Language): string {
-  const tracking = order.trackingCode ?? '-';
-  return language === 'de'
-    ? `Die Bestellung ${order.id} ist verschickt. Sendungsnummer: ${tracking}`
-    : `Order ${order.id} has been shipped. Tracking code: ${tracking}`;
-}
-
-function cancelledBody(order: Order, language: Language): string {
-  const refund = order.paidAt !== undefined;
-  if (language === 'de') {
-    return `Die Bestellung ${order.id} ist storniert.${refund ? ' Den Betrag erstatten wir dir.' : ''}`;
+function bodyOf(kind: OrderMailKind, order: Order, t: Texts): string {
+  switch (kind) {
+    case 'paid':
+      return letter(t, t.paid(order.id, t.money(total(order))), itemList(order));
+    case 'shipped':
+      return letter(t, t.shipped(order.id, order.trackingCode ?? '-'));
+    case 'cancelled':
+      return letter(t, t.cancelled(order.id, order.paidAt !== undefined));
   }
-  return `Order ${order.id} has been cancelled.${refund ? ' We will refund what you paid.' : ''}`;
 }
 
-const BODIES = { paid: paidBody, shipped: shippedBody, cancelled: cancelledBody };
+/** The mail about one step of an order. */
+export function orderMail(kind: OrderMailKind, order: Order, language: Language): Mail {
+  const t = TEXTS[language];
+  return {
+    to: order.customerEmail,
+    subject: `${t.subjects[kind]} (${order.id})`,
+    body: bodyOf(kind, order, t),
+    topic: 'order',
+  };
+}
+
+/** The reminder for an order that hasn't been paid yet. */
+export function reminderMail(order: Order, language: Language, minutesLeft: number): Mail {
+  const t = TEXTS[language];
+  return {
+    to: order.customerEmail,
+    subject: `${t.subjects.reminder} (${order.id})`,
+    body: letter(t, t.reminder(order.id, t.money(total(order)), minutesLeft), itemList(order)),
+    topic: 'marketing',
+  };
+}
 
 /** The mail for an order's current status, or undefined for a status that sends none. */
 export function statusMail(order: Order, language: Language): Mail | undefined {
   if (order.status !== 'paid' && order.status !== 'shipped' && order.status !== 'cancelled') return undefined;
-  return {
-    to: order.customerEmail,
-    subject: `${SUBJECTS[order.status][language]} (${order.id})`,
-    body: BODIES[order.status](order, language),
-  };
+  return orderMail(order.status, order, language);
 }

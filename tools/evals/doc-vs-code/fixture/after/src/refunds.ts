@@ -17,6 +17,14 @@ export function requestRefund(order: Order, now: Date): Refund {
   return refund;
 }
 
+/** Queues a refund of part of what an order was charged. */
+export function queueRefund(orderId: string, cents: number, now: Date): Refund {
+  if (!Number.isInteger(cents) || cents < 0) throw new RangeError(`${cents} is not an amount in cents`);
+  const refund = { orderId, cents, requestedAt: now };
+  queue.push(refund);
+  return refund;
+}
+
 export const pendingRefunds = (): readonly Refund[] => [...queue];
 
 /** Hands every queued refund to the caller and empties the queue. */

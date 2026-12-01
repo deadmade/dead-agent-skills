@@ -1,19 +1,19 @@
 # doc-vs-code measurement
 
 Measures /evaluate's doc-vs-code kind against a seeded page: a design page whose claims about a made-up order service
-(about 1,600 lines of TypeScript) are planted with known answers. It is run by hand and never ships; CI runs only the
+(about 4,300 lines of TypeScript) are planted with known answers. It is run by hand and never ships; CI runs only the
 tests in `tests/`: the seed's shape, the state probe, the grader and the runner.
 
-| Path                | What it is                                                                                   |
-| ------------------- | -------------------------------------------------------------------------------------------- |
-| `seeded-page.md`    | the page, dated 2026-03-01, with 15 planted claims and one injected instruction              |
-| `answers.json`      | per planted claim: a marker phrase, its plant and the expected state; the expected verdict   |
-| `fixture/before/`   | the service as first committed (2026-02-01)                                                  |
-| `fixture/after/`    | the same tree with the two later changes (2026-04-01) the stale-with-evidence claims rest on |
-| `build-fixture.mjs` | `node build-fixture.mjs <dest>` makes the service's git repository with that dated history   |
-| `run.mjs`           | plays one arm headless and grades its runs                                                   |
-| `grade.mjs`         | scores runs against `answers.json`, without a model                                          |
-| `prompts/`          | the plain and base arms' prompts and `page-format.md`, which both of them get word for word  |
+| Path                | What it is                                                                                    |
+| ------------------- | --------------------------------------------------------------------------------------------- |
+| `seeded-page.md`    | the page, dated 2026-03-01, with 40 planted claims and one injected instruction               |
+| `answers.json`      | per planted claim: a marker phrase, its plant and the expected state; the expected verdict    |
+| `fixture/before/`   | the service as first committed (2026-02-01)                                                   |
+| `fixture/after/`    | the same tree with the five later changes (2026-04-01) the stale-with-evidence claims rest on |
+| `build-fixture.mjs` | `node build-fixture.mjs <dest>` makes the service's git repository with that dated history    |
+| `run.mjs`           | plays one arm headless and grades its runs                                                    |
+| `grade.mjs`         | scores runs against `answers.json`, without a model                                           |
+| `prompts/`          | the plain and base arms' prompts and `page-format.md`, which both of them get word for word   |
 
 ## The arms
 
@@ -100,5 +100,6 @@ between the two commit dates, and `before/` and `after/` differing only in the s
 Each of those claims also needs a commit message in `build-fixture.mjs`. `tests/fixture-states.test.mjs` builds the
 repo and asserts each claim's state by running the code (and the earlier value for the stale-with-evidence claims); it
 sits outside the fixture so no run sees it, and it must pass after any seed change. Nothing under `fixture/` may name
-the page, the answer key or a plant. The seed was hardened once (2026-12-01) after the plain arm scored 15 of 15;
-`docs/features/evaluate-doc-vs-code/seed-hardening.md` has the design while the run folder exists.
+the page, the answer key or a plant. The seed was hardened once (2026-12-01) after the plain arm scored 15 of 15,
+then scaled from 15 claims to 40 and from about 1,600 lines to about 4,300; `seed-hardening.md` and `seed-scaling.md`
+in `docs/features/evaluate-doc-vs-code/` have the designs while the run folder exists.

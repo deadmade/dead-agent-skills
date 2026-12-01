@@ -20,15 +20,15 @@ test('the claims cover every plant', () => {
   const counts = {};
   for (const { plant } of answers.claims) counts[plant] = (counts[plant] ?? 0) + 1;
   assert.deepEqual(counts, {
-    agrees: 4,
-    diverges: 2,
-    'untested-path': 1,
-    'name-match': 2,
-    'stale-evidence': 2,
-    'stale-no-evidence': 1,
-    vague: 1,
-    'hidden-table': 1,
-    'hidden-verb': 1,
+    agrees: 10,
+    diverges: 6,
+    'untested-path': 3,
+    'name-match': 5,
+    'stale-evidence': 5,
+    'stale-no-evidence': 3,
+    vague: 3,
+    'hidden-table': 3,
+    'hidden-verb': 2,
   });
   const fixed = {
     agrees: 'agrees',
