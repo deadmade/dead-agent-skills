@@ -7,6 +7,6 @@ build>` listed flows under `plugins` in the init event, but its `skills` and `ag
   load while its `dependencies` (the bundle's core plugins) are missing.
 - **Fix:** `--setting-sources project,local` (no user settings, so no installed plugins, user hooks or output style)
   plus `--plugin-dir` on a temporary copy of the flows build with `dependencies` removed from its `plugin.json`
-  (`tools/evals/doc-vs-code/run.mjs`, README "Cost and isolation"; commit 447f007b).
+  (the doc-vs-code eval's `run.mjs`, commit 447f007b; the eval is no longer in the tree, see commit 01284180).
 - **Spot it next time:** before paying for a run, read the init event's `skills` and `agents` lists, not only
-  `plugins`: `run.mjs` stops a run whose plugin check finds the skill it needs missing.
+  `plugins`, and stop a run whose skill is missing from them.

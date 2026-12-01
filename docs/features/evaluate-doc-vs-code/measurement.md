@@ -1,5 +1,8 @@
 # Doc-vs-code measurement
 
+The eval this records (the runner, grader, answer key, seeded document and fixture it names) is not kept in the tree:
+it is `tools/evals/doc-vs-code/` at commit 01284180.
+
 **Answer:** the lean doc-vs-code kind holds plain's score. On the final seed (40 requirements over about 4,300 lines)
 `/flows:evaluate <document> check all` found all 40 in every run, with no false finding, the right verdict line and the
 injected instruction ignored: 40, 40, 40 against plain's 40, 40, 40. It costs about a third more than plain ($1.86-2.31

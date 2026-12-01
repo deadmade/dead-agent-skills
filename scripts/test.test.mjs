@@ -288,21 +288,6 @@ test("suiteFiles picks each suite's files and skips vendored ones", (t) => {
   assert.deepEqual(suiteFiles(root), expected);
 });
 
-test('suiteFiles skips what an eval run left in its results, and only there', (t) => {
-  const root = mkdtempSync(join(tmpdir(), 'door root '));
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const f of [
-    'tools/evals/x/results/r1/repo/a.test.mjs',
-    'tools/evals/x/tests/b.test.mjs',
-    'tools/x/results/c.test.mjs',
-  ]) {
-    mkdirSync(dirname(join(root, f)), { recursive: true });
-    writeFileSync(join(root, f), '');
-  }
-  writeFileSync(join(root, 'treefmt.toml'), TOML);
-  assert.deepEqual(suiteFiles(root).node, ['tools/evals/x/tests/b.test.mjs', 'tools/x/results/c.test.mjs']);
-});
-
 test('layoutProblems names each tracked test no suite runs', (t) => {
   const d = door(t);
   d.put('scripts/a.test.mjs', '');

@@ -24,12 +24,11 @@ function vendoredPath(root) {
   return (p) => globs.some((g) => posix.matchesGlob(p, g));
 }
 
-// Sorted repo-relative `/` paths. `**` does not skip node_modules, so exclude lists them, and an eval's gitignored
-// results/, where a billed model run may have left test files.
+// Sorted repo-relative `/` paths. `**` does not skip node_modules, so exclude lists them.
 export function suiteFiles(root) {
   const vendored = vendoredPath(root);
   const files = (globs) =>
-    globSync(globs, { cwd: root, exclude: ['**/node_modules/**', '**/target/**', 'tools/evals/*/results/**'] })
+    globSync(globs, { cwd: root, exclude: ['**/node_modules/**', '**/target/**'] })
       .map((p) => p.replaceAll('\\', '/'))
       .filter((p) => !vendored(p))
       .sort();
