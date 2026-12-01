@@ -19,6 +19,23 @@ frontmatter (`/tidy` has none), plus its steps' and host wording's `uses`, names
 `dependencies` and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts
 are stale.
 
+## /evaluate
+
+`/evaluate` has two kinds, sorted first in its Start. The tool kind (a URL, an article or a tool's name) runs the phases
+in `skills/evaluate/SKILL.md` and ends on adopt, try or skip without asking anything. The doc-vs-code kind (a file or a
+link saying how this project behaves) follows `skills/evaluate/references/doc-vs-code.md` instead: the session lists the
+document's claims with verbatim quotes, `scripts/quotes.mjs` checks every quote against the saved text, it asks once
+above about 10 claims (unless the argument says `check all` or `check <N>`), checks each claim in the code itself and
+writes `docs/features/doc-check-<slug>/evaluation.md` from `references/doc-evaluation-template.md`. Both templates sit
+in `template:`, so each needs every section a step `writes` (`## Skipped`).
+
+The doc-vs-code kind is lean, with no subagents, because a plain model with one careful prompt already scored 39-40 of
+40 on the seeded page, and the agent-based spec-compliance procedure matched it on the first seed at about eight times
+the cost ([measurement.md](../features/evaluate-doc-vs-code/measurement.md)). That measurement lives in
+`tools/evals/doc-vs-code/`: a seeded page with an answer key, a fixture repository, a runner and a grader. It bills
+model calls, so it is run by hand and never in CI; its [README](../../tools/evals/doc-vs-code/README.md) says how,
+starting with `node tools/evals/doc-vs-code/run.mjs --arm plain --runs 3 --dry-run`.
+
 ## /review-code
 
 `/review-code` replaced `/test-audit`, `/doc-audit`, `/harden`, `/self-review` and `/verify` (their method text is in

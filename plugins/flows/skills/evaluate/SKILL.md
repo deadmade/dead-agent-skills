@@ -1,15 +1,16 @@
 ---
 name: evaluate
-description: "Answer 'is this tool useful here?' for a tool you came across: read a URL, an article or a tool's name, work out what it could do for this project, gather prior art, check the sources, and end on adopt, try or skip in one page. Reads only: it never installs or runs the tool, and it never stops to ask once the run has started. Use for /evaluate <url or tool name> [purpose]."
+description: "Two kinds. For a tool you came across, answer 'is this tool useful here?': read a URL, an article or a tool's name, work out what it could do for this project, gather prior art, check the sources, and end on adopt, try or skip in one page; this kind reads only, never installs or runs the tool, and never stops to ask once the run has started. For a document (a file or a link) that says how this project behaves, check its claims against the code, one row per claim with the code line and the quote, under one verdict; this kind asks once when there are more than about 10 claims. Use for /evaluate <url or tool name> [purpose] or /evaluate <file or link> [code path] [check all | check <N>]."
 disable-model-invocation: true
-argument-hint: 'A URL, an article or a tool name, then optionally what you would want it for'
-template: skills/evaluate/references/evaluation-template.md
+argument-hint: 'A URL, an article or a tool name, or a document (a file or a link) to check against the code'
+template: skills/evaluate/references/evaluation-template.md, skills/evaluate/references/doc-evaluation-template.md
 ---
 
 # evaluate
 
-You read about a tool and want to know whether it belongs in this project. This flow answers in one unattended run and
-one page: adopt, try or skip.
+Two kinds, sorted in Start. The tool kind: you read about a tool and want to know whether it belongs in this project.
+This flow answers in one unattended run and one page: adopt, try or skip. The doc-vs-code kind checks a document's
+claims against the code and ends on one page too.
 
 [step: phases]
 
@@ -21,12 +22,13 @@ one page: adopt, try or skip.
 
 This flow adds:
 
-- Never stop to ask anything between the start and the page. The one question is a missing argument, before the run
-  starts. What the run can't find out goes on the page as assumed or unknown.
-- The run only reads. It never installs, builds or runs the tool.
-- **The verdicts.** **Adopt**: add it now. It fills a real gap that nothing here covers, is released and maintained, and
-  its licence suits this project. **Try**: useful, but reading can't settle it. **Skip**: it doesn't fit, duplicates
-  something here, or is too risky.
+- The tool kind never stops to ask anything between the start and the page. The one question is a missing argument,
+  before the run starts. What the run can't find out goes on the page as assumed or unknown.
+- The tool kind's run only reads. It never installs, builds or runs the tool.
+- The doc-vs-code kind asks once, as its reference says, and writes only its run folder.
+- **The tool kind's verdicts.** **Adopt**: add it now. It fills a real gap that nothing here covers, is released and
+  maintained, and its licence suits this project. **Try**: useful, but reading can't settle it. **Skip**: it doesn't
+  fit, duplicates something here, or is too risky.
 - Three rules keep the verdicts honest:
   - A case that depends on something only a trial in this project could show (performance here, or a stack no source covers) is a try, never an adopt.
   - Any of these caps the verdict at try: an unknown tool licence, release or activity; a Security fact that is unknown or rests only on the tool's own pages; no source outside its project that mentions the tool; a skipped or failed source check on the facts an adopt rests on. A fact fails when the check marks it `not supported` or `couldn't open`.
@@ -38,17 +40,25 @@ This flow adds:
 
 ## Start
 
-The argument is a URL, an article's URL or a tool's name, then an optional purpose. Everything after a URL is the
-purpose; without a URL, the first phrase is the name and the rest, if any, the purpose. Without an argument, ask for one
-in one line.
+Sort the input first. Without an argument, ask for one in one line.
 
-/evaluate keeps no flow.md: its record is the page, written from
+- A local file or pasted text: the doc-vs-code kind.
+- A link: read it. A page saying how this project behaves or should behave: the doc-vs-code kind. A tool, a library
+  or an article about one: the tool kind. Unclear: ask which in one line, before the run starts.
+
+The doc-vs-code kind's argument is `<file or link> [code path] [check all | check <N>]`, and it follows
+[references/doc-vs-code.md](references/doc-vs-code.md) instead of everything below.
+
+The tool kind's argument is a URL, an article's URL or a tool's name, then an optional purpose. Everything after a URL
+is the purpose; without a URL, the first phrase is the name and the rest, if any, the purpose.
+
+The tool kind keeps no flow.md: its record is the page, written from
 [references/evaluation-template.md](references/evaluation-template.md), and the `prior-art.md` beside it. Wherever a rule
 above says flow.md, the page stands in.
 
-The run's folder is `docs/features/evaluate-<tool>/`, under the Git work tree's top level when there is one, decided once
-the tool is known: `<slug>` in the steps below means `evaluate-<tool>`, and `<tool>` is the tool's canonical name in kebab
-case, the repository name when it has one, in lowercase letters, digits and hyphens only.
+The tool kind's run folder is `docs/features/evaluate-<tool>/`, under the Git work tree's top level when there is one,
+decided once the tool is known: `<slug>` in the steps below means `evaluate-<tool>`, and `<tool>` is the tool's
+canonical name in kebab case, the repository name when it has one, in lowercase letters, digits and hyphens only.
 
 ## Phase 1: Identify
 
