@@ -39,5 +39,20 @@ Move a row that didn't survive, keeping its E-number, to a **Didn't survive** li
 that sank it. The evidence table overrides the linked search reports. Redraw an option a row that didn't survive
 was for or against, or show it as unverified.
 
-There is one round of votes: a row an option picks up later reads `not voted`. On resume, of the rows the candidates
-name, vote only those still reading `source check:`.
+## Round two
+
+Grilling can add rows, and a row an option picks up after round one gets `not voted` at the end of its `checked` cell,
+after any `source check:` verdict, which Tally still counts (`source check: confirmed, not voted`). Before the report's
+gate, two fresh verifiers, started as under Verifiers, vote once on the rows whose `checked` cell ends in `not voted`
+that a `Picked:` option lists for or against it. Skip a row whose source is this repository (a file:line read or a
+command run here); it stays `not voted`. Tally and Apply hold unchanged.
+
+A row that didn't survive round two sends its picked option back to grilling once. There is no round three: rows added
+in that re-grill read `not voted (added after round two)` and are listed at the gate.
+
+As soon as the vote is applied, before any re-grill, record under **Evidence** how many rows round two voted and how
+many didn't survive.
+
+On resume, of the rows the candidates name, round one votes only those still reading `source check:` alone. Round two
+votes only the rows it would vote (listed by a `Picked:` option, not from this repository) whose `checked` cell still
+ends in `not voted`, never `not voted (added after round two)`, and doesn't run again once its record exists.

@@ -1,8 +1,0 @@
-{
-  "description": "Checks agent work through verified artifacts, independent extractions and cold reviews. Used by the default bundle and flows.",
-  "author": {
-    "name": "deadmade",
-    "url": "https://github.com/deadmade"
-  },
-  "license": "MIT"
-}

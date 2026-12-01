@@ -52,8 +52,8 @@ nothing, the map comes from `pstack-picks:how` alone.
 
 <!-- runs: `pstack-picks:why` · output: the decisions behind it, in the scratch file -->
 
-One `pstack-picks:why` run whose question names the two or three choices in the map that look strangest. Add to its
-code anchor the repo's decision records: `docs/adr/`, and the `docs/features/*/` flow.md, spec and plan that touch the
+One `pstack-picks:why` run whose question names the two or three choices in the map that look strangest. Point it also
+at the repo's decision records: `docs/adr/`, and the `docs/features/*/` flow.md, spec and plan that touch the
 target. Cite the commit, PR, ADR or doc for each; "unknown" is an answer. Add it to the scratch file, under the map.
 
 ## Phase 3: Lesson

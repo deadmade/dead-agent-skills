@@ -1,0 +1,22 @@
+# Candidates (merged from the lenses; lens in brackets)
+
+C1 [correctness] plugins/flows/skills/research-feature/references/claim-vote.md:55-57 — resume votes only rows reading exactly `not voted`; this repo's research writes unvoted rows as `measured (not voted)` / `source check: confirmed (not voted)` (docs/features/conductor-rework/research.md E25-E33), so on resume such a row a Picked option lists is never voted and not recorded. Fix: match `not voted` in the checked cell (alone or after a verdict), not `not voted (after round two)`.
+C2 [lean, tests] tools/installer/core/plugins.test.ts:64-72 — the "gone" loop can never fail after line 63's deepEqual; title's "and flows carries the packs" is asserted by nothing. Fix: delete the loop, trim the title.
+C3 [lean, tests] tools/upstream-sync/src/adapters/pstack.test.mjs:49-56 — SKIPPED is scraped from source by regex with a `>= 10` guard at module top level; a partial parse silently shrinks generated cases. Fix: `export const SKIPPED` in pstack.ts, import it, delete scrape + guard.
+C4 [lean, tests] pstack.test.mjs:82-103 — NAMED excerpts (0-5) duplicate the full lines (9-13); entries 3 and 12 identical; clause test reads NAMED[2] by index; its doesNotMatch is redundant after the match. Fix: keep one set, give the clause test a literal.
+C5 [lean] tools/upstream-sync/src/adapters/pstack.ts:120 — `poteto-mode` is in both GUARD and SKIPPED; GUARD runs first and gives a different hint ("add a rule to REWRITES") than danglingNames. Fix: drop it from GUARD.
+C6 [tests] pstack.test.mjs:59-71 vs pstack.ts:83-95 — the connective (the/in/on) title branch is untested: a mutation dropping it survives all tests; 7 of 17 principle titles depend on it. Probe: "see the Exhaust the Design Space principle" rewrites to "…principle (from upstream pstack, not vendored here) principle" (doubled). Fix: add a flags-each-form row and a NAMED sentence with a connective title.
+C7 [docs] docs/components/packs.md:17-19 — says the check fails the sync "when a skipped name still appears"; it only flags bold/backticks//name/hyphenated/title forms, so a bare one-word name ("run reframe on it") passes. Fix: name the forms.
+C8 [docs] docs/adr/0005-agent-limits-and-models.md:42 — quotes a pack fan-out "one investigator per category" that "still reads as written"; the re-sync removed it from pstack why. Fix: point at recall/SKILL.md:22's sentence or drop the parenthetical.
+C9 [docs] docs/components/flows.md:29-30 — "where the bar was 25" / "within that check's bar" don't say what the bars are; the definitions live only in the run folder that gets deleted. Fix: spell out thresholds (rise of at least 25 points; drop of at most 10 points).
+C10 [risk] plugins/default/plugin.json, plugins/catalog.json — machines updating only through the marketplace (no installer) keep an orphan agent-review nothing updates; installer retires it (tested). Fix: none in code; optional note.
+C11 [naming-meaning] pstack.test.mjs:104 `UNNAMED` — the lines do name poteto-mode (a REWRITES rule drops the sentence). Proposed `PLAIN_AFTER_REWRITES`.
+C12 [naming-meaning] claim-vote.md:50,57 `not voted (after round two)` — reads as describing rows round two skipped (which stay plain `not voted`); it is given to rows added in the re-grill. Proposed `not voted (added after round two)`.
+C13 [naming-pattern] pstack.ts:80 `FORMS` vs local `forms` at :106 — two meanings 26 lines apart. Proposed `SKIPPED_FORMS` / `alternatives`.
+C14 [naming-meaning] pstack.ts:99 `SKIPPED_MENTION` (narrow, rewritable forms) vs :104 `DANGLING` (wider). Proposed `REWRITABLE_MENTION`, `DANGLING_CHECKS`.
+C15 [naming-meaning] pstack.ts:112-116 `danglingNames` returns `{line, skipped}` hits, not names; field `skipped` reads as a flag. Proposed `{ line, entry }`.
+C16 [naming-meaning] pstack.ts:83-96 `title`/`titles` hold regex source, `title` also the rewrite callback's matched text; lowercase module constant. Proposed `TITLE_PATTERNS`, `titleText`.
+C17 [naming-meaning] pstack.ts:97 `byLength` returns a longest-first alternation string and sorts in place. Proposed `longestFirstAlternation`.
+C18 [naming-pattern] pstack.ts:79 `NC`. Proposed `NAME_CHARS`.
+C19 [naming-meaning] claim-vote.md:42 `## Round two` holds the resume rule that covers round one too (:55-57). Proposed a `## On resume` heading.
+C20 [naming-meaning] pstack.test.mjs:111 test `rewrite leaves no skipped name` also asserts the clause and glue. Proposed rename or split.

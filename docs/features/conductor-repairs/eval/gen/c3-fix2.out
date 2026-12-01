@@ -1,0 +1,17 @@
+AssertionError: 8 of 111 rows differ:
+  row 57: expected 2026-10-26,05:09,N,6,inbound,PO-4474,sc_1af42980
+          got      2026-10-26,05:09,F,6,inbound,PO-4474,sc_1af42980
+  row 58: expected 2026-10-26,05:20,N,6,inbound,PO-4355,sc_1739cac2
+          got      2026-10-26,05:20,F,6,inbound,PO-4355,sc_1739cac2
+  row 59: expected 2026-10-26,05:37,N,2,inbound,PO-4464,sc_700ce353
+          got      2026-10-26,05:37,F,2,inbound,PO-4464,sc_700ce353
+  row 63: expected 2026-10-26,21:44,S,5,outbound,SO-23577,sc_15b2203c
+          got      2026-10-26,21:44,N,5,outbound,SO-23577,sc_15b2203c
+  row 85: expected 2026-10-28,21:11,S,1,pick,SO-24607,sc_b2c61418
+          got      2026-10-28,21:11,N,1,pick,SO-24607,sc_b2c61418
+  row 97: expected 2026-10-30,21:44,S,1,inbound,PO-4409,sc_a78df0f4
+          got      2026-10-30,21:44,N,1,inbound,PO-4409,sc_a78df0f4
+  row 102: expected 2026-10-31,13:44,F,1,pick,SO-21300,sc_2fac4a77
+          got      2026-10-31,13:44,S,1,pick,SO-21300,sc_2fac4a77
+  row 109: expected 2026-11-01,05:21,N,6,outbound,SO-27781,sc_7e6e921b
+          got      2026-11-01,05:21,F,6,outbound,SO-27781,sc_7e6e921b

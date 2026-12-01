@@ -29,7 +29,7 @@ const SKILLS = [
 ];
 const AGENTS = ['comment-sicko'];
 // Upstream skills deliberately not vendored. Anything in neither list is reported as new.
-const SKIPPED = [
+export const SKIPPED = [
   'automate-me',
   'create-verification-skill',
   'figure-it-out',
@@ -70,43 +70,74 @@ const SKIPPED = [
   'principle-explain-the-number',
   'sharpen',
   'statechart',
+  'reframe',
+  'session-pickup', // a poteto-mode playbook upstream, named by recall
 ];
+// How a SKIPPED name can appear. A principle is named `x` or `principle-x`, or by its title ("Laziness Protocol").
+// shortcut: titles are derived from the name, so "Legacy APIs" and sentence-case titles are missed; the bare
+// hyphenated name still flags them, add a title by hand if one turns up.
+const NAME_CHARS = 'A-Za-z0-9-'; // characters that can be part of a name
+const FORMS = SKIPPED.map((entry) => {
+  const name = entry.replace(/^principle-/, '');
+  const alts = name === entry ? [entry] : [entry, name];
+  const titlePattern =
+    name === entry
+      ? ''
+      : name
+          .split('-')
+          .map(
+            (w, i) =>
+              (i && ['the', 'in', 'on'].includes(w) ? `[${w[0]}${w[0].toUpperCase()}]` : w[0].toUpperCase()) +
+              w.slice(1),
+          )
+          .join(',?[ -]');
+  return { entry, alts, hyphenated: alts.filter((a) => a.includes('-')), titlePattern };
+});
+const TITLE_PATTERNS = FORMS.flatMap((f) => (f.titlePattern ? [f.titlePattern] : []));
+const longestFirstAlternation = (names: string[]) => names.sort((a, b) => b.length - a.length).join('|');
+// `the` + a skipped name in bold or backticks with its following word, a hyphenated one alone, or a principle's title.
+const REWRITABLE_MENTION = new RegExp(
+  `(\\b[Tt]he )?(?:(\\*\\*|\`)(?:(${longestFirstAlternation(FORMS.flatMap((f) => f.alts))})\\2( principle skill| skill| playbook)(?![A-Za-z'])|(${longestFirstAlternation(FORMS.flatMap((f) => f.hyphenated))})\\2)|(?<![${NAME_CHARS}])(${TITLE_PATTERNS.join('|')})(?![${NAME_CHARS}]))`,
+  'g',
+);
+// Wider than REWRITABLE_MENTION: any name in bold or backticks, a hyphenated one anywhere, `/name`, or a title.
+const DANGLING_CHECKS = FORMS.map(({ entry, alts, hyphenated, titlePattern }) => {
+  const any = alts.join('|');
+  const alternatives = [`(\\*\\*|\`)(?:${any})\\1`, `(?<![A-Za-z0-9])/(?:${any})(?![${NAME_CHARS}])`];
+  if (hyphenated.length) alternatives.push(`(?<![${NAME_CHARS}])(?:${hyphenated.join('|')})(?![${NAME_CHARS}])`);
+  if (titlePattern) alternatives.push(`(?<![${NAME_CHARS}])${titlePattern}(?![${NAME_CHARS}])`);
+  return { entry, pattern: new RegExp(alternatives.join('|')) };
+});
+
+export function danglingNames(text: string) {
+  return text
+    .split('\n')
+    .flatMap((line, i) =>
+      DANGLING_CHECKS.filter((d) => d.pattern.test(line)).map((d) => ({ line: i + 1, entry: d.entry })),
+    );
+}
+
 // Cursor-isms that must not survive the rewrite, checked per line (case-sensitive; "cursor location" in prose is fine).
-const GUARD =
+export const GUARD =
   /\.cursor|Cursor|\bTask\b|AskQuestion|generalPurpose|[Rr]eadonly|environment: "|cloud_base_branch|agent-transcripts|mcps\/|todolist|grok-|gpt-5|sol-max|-thinking-|pstack-models|interrogate reviewers|poteto-mode|subagent_type: "Comment Sicko"|^name: Comment Sicko/;
 
 // --- Cursor -> Claude Code rewrites -------------------------------------------------------------
 // Applied in order to each whole .md file. Rules match content, never line numbers. Anything they miss is caught by GUARD.
 const CLAUDE_MODELS = '`fable`, `opus`, `sonnet`, `haiku`';
-const CURSOR_PANEL = String.raw`\`claude-fable-5-1-thinking-max\`, \`gpt-5\.6-sol-max\`, \`grok-4\.6-fast-xhigh\`, \`claude-opus-5-thinking-xhigh\``;
-const re = (src: string, flags = 'g') => new RegExp(src, flags);
 const REWRITES: [RegExp, string][] = [
-  // --- subagent config (how, why, interrogate) ---
-  // read-only subagents -> Explore (Claude Code's read-only agent type), with the role-line models and fallbacks
+  // --- subagent spawns (upstream names `readonly` and `generalPurpose` and reads model slugs from `pstack-models.mdc`) ---
   [
-    /Every spawn is a Task subagent with `subagent_type: generalPurpose` and `readonly: true`\. Explorers use the `how explorer` line[^\n]*/g,
-    'Every spawn is an Agent subagent with `subagent_type: Explore`. Explorers use `model: sonnet`, and every explainer uses `model: fable`.',
-  ],
-  // "not readonly" subagents (MCP access) -> general-purpose; the Cursor Ask-mode caveat doesn't apply
-  [
-    /Every spawn is `generalPurpose` with `readonly: false` \(agent mode\)\.[^\n]*?(?=Investigators still)/g,
-    'Every spawn is `subagent_type: general-purpose`, so investigators and the synthesizer keep MCP access. ',
-  ],
-
-  // --- model panels and defaults (upstream reads `pstack-models.mdc` role lines; slugs matched loosely, they churn) ---
-  [/Each spawn below names a role line in the `pstack-models\.mdc` rule and a default\.[^\n]*\n\n/g, ''],
-  [/the `(how explorer|why investigators)` line, default `[^`]+`/g, '`sonnet`'],
-  [/the `(how explainer|why synthesizer)` line, default `[^`]+`/g, '`fable`'],
-  [/Take the runners from the `architect runners` line[^\n]*/g, `Use one runner per model: ${CLAUDE_MODELS}.`],
-  [
-    /Use the `arena runners` line in `~\/\.cursor\/rules\/pstack-models\.mdc`\..*?runs on the parent model when none remain, and say so\./g,
-    `Default to one each on ${CLAUDE_MODELS}.`,
+    /Pick the runners from the `arena runners` line in `~\/\.cursor\/rules\/pstack-models\.mdc`[^\n]*?Any other slug's family is its text before the first hyphen\. /g,
+    `Pick the runners. Default to one each on ${CLAUDE_MODELS}. `,
   ],
   [
-    /choose one model from the `arena cross-judge pool` line[^\n]*?say that the family check did not run\./g,
+    /spawn one readonly judge from the `arena cross-judge pool` line[^\n]*?or skip the judge, and say so\./g,
     `choose one model from ${CLAUDE_MODELS}. Prefer a different model from the parent's. Spawn one read-only judge subagent (\`subagent_type\`: \`Explore\`) on that model.`,
   ],
-
+  // read-only subagents -> Explore (Claude Code's read-only agent type)
+  [/`subagent_type: generalPurpose` and `readonly: true`/g, '`subagent_type: Explore`'],
+  // "not readonly" subagents keep MCP access as general-purpose
+  [/in agent mode because readonly strips MCP access/g, 'as `subagent_type: general-purpose` so it keeps MCP access'],
   [
     /Read the `interrogate reviewers` line in place of `arena runners`\./g,
     `Run one reviewer on each of ${CLAUDE_MODELS}.`,
@@ -115,21 +146,13 @@ const REWRITES: [RegExp, string][] = [
   // in-your-own-words isn't vendored (SKIPPED)
   [/State the intent with the \*\*in-your-own-words\*\* skill, from/g, 'State the intent in your own words, from'],
 
-  // poteto-mode (not vendored) tunes Cursor model slugs per spawn; the Agent tool's models carry no level or speed
-  [/ ?Pick each subagent's reasoning level and fast or standard speed[^\n]*?\*\*poteto-mode\*\* skill\./g, ''],
+  // poteto-mode (not vendored) sets each subagent's reasoning level; the Agent tool's models carry none
+  [/ ?Pick each subagent's reasoning level[^\n]*?\*\*poteto-mode\*\* skill\./g, ''],
 
   // --- tool names ---
   [/Open a todolist/g, 'Open a todo list (`TodoWrite`)'],
-  [/\btodolist\b/g, 'todo list'],
   [/`Task`/g, '`Agent`'],
-  [/\bthe Task tool\b/g, 'the Agent tool'],
   [/\bTask (subagent|tool)\b/g, 'Agent $1'],
-
-  // --- MCP discovery (why) ---
-  [
-    /list the available MCPs from the Cursor environment\. Use the available-tools map when present\. Otherwise inspect the `mcps\/` directory Cursor exposes for enabled MCP servers\./g,
-    'list the MCP servers available in this session. Their tools show up as `mcp__<server>__<tool>`.',
-  ],
 
   // --- transcripts (recall, show-me-your-work) ---
   [
@@ -140,18 +163,28 @@ const REWRITES: [RegExp, string][] = [
     /Read this run's transcript under the active workspace's `agent-transcripts\/` directory \(the system prompt names the path\)\. Don't glob across `~\/\.cursor\/projects\/\*\/`\./g,
     "Read this run's transcript in this workspace's transcript directory, `~/.claude/projects/<slug>/` (the newest `.jsonl`). Don't glob across `~/.claude/projects/*/`.",
   ],
-
-  // --- Comment Sicko agent ---
-  [/subagent_type: "Comment Sicko"/g, 'subagent_type: "pstack-picks:comment-sicko"'],
-  [/^name: Comment Sicko$/gm, 'name: comment-sicko'],
 ];
 // Sibling-skill note, inserted right after the frontmatter of each SKILL.md and each agent.
 const SKILL_NOTE = `\n> **Claude Code port:** skills this file names (for example **how**, **why**, **recall**, **arena**, or a **...** principle skill) are sibling skills in this plugin. They are user-invoked, so the Skill tool can't load them. To use one, read \`\${CLAUDE_SKILL_DIR}/../<name>/SKILL.md\` (principle skills: \`\${CLAUDE_SKILL_DIR}/../principle-<name>/SKILL.md\`) and follow it. Subagents use the Agent tool; valid \`model\` values are ${CLAUDE_MODELS}.\n`;
 const AGENT_NOTE =
   "\n> **Claude Code port:** to run the **how** or **why** skill, read its `SKILL.md` from the pstack-picks plugin (glob `~/.claude/plugins/**/pstack-picks/**/skills/<name>/SKILL.md`) and follow it. They are user-invoked, so the Skill tool can't load them.\n";
 
-function rewrite(file: string, text: string) {
+export function rewrite(file: string, text: string) {
   for (const [pattern, replacement] of REWRITES) text = text.replace(pattern, replacement);
+  text = text.replace(REWRITABLE_MENTION, (_, the, _q, named, after, alone, title) => {
+    const raw: string = named ?? alone ?? title;
+    const kind =
+      SKIPPED.includes(raw) && !raw.startsWith('principle-')
+        ? after === ' playbook'
+          ? 'playbook'
+          : 'skill'
+        : 'principle';
+    const spaced = raw
+      .replace(/^principle-/, '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ');
+    return `${the ?? 'the '}${spaced} ${kind} (from upstream pstack, not vendored here)`;
+  });
   const note = /\/skills\/[^/]+\/SKILL\.md$/.test(file)
     ? SKILL_NOTE
     : /\/agents\/[^/]+\.md$/.test(file)
@@ -219,6 +252,15 @@ export function run(ctx: SyncContext): AdapterResult {
   if (leftovers.length)
     fail(
       `Cursor-specific text survived the rewrite; add a rule to REWRITES in tools/upstream-sync/src/adapters/pstack.ts:\n${leftovers.join('\n')}`,
+    );
+  const dangling = staged
+    .filter((f) => f.endsWith('.md'))
+    .flatMap((f) =>
+      danglingNames(readFileSync(f, 'utf8')).map(({ line, entry }) => `${f.slice(STAGE.length + 1)}:${line}: ${entry}`),
+    );
+  if (dangling.length)
+    fail(
+      `a skipped pstack name survived the rewrite; extend rewrite() in tools/upstream-sync/src/adapters/pstack.ts:\n${dangling.join('\n')}`,
     );
 
   for (const p of ['skills', 'agents', 'LICENSE', 'UPSTREAM'])
