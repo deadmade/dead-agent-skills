@@ -59,7 +59,8 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   loopback. Every failure leaves Claude the original output. Read `docs/components/headroom-trim.md` before changing it.
 - `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
   Their notes are in `docs/components/packs.md`.
-- `tools/`: the installer, the harness compiler, upstream-sync and four Rust packages in one root Cargo workspace:
+- `tools/`: the installer, the harness compiler, upstream-sync, `evals/doc-vs-code/` (the hand-run seeded-page
+  measurement of /evaluate's doc-vs-code kind, never in CI) and four Rust packages in one root Cargo workspace:
   `web-mcp`, `ado-mcp`, `http-runner` and `browser-core`. The root `Cargo.toml` owns all dependency versions,
   package metadata, Clippy settings and the release profile; members inherit them and select their own features.
   There is one root `Cargo.lock` and `target/`. Use `-p <package>` to build or test one member. Nothing in the
