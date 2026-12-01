@@ -33,8 +33,8 @@ rerun.
   would still need a second mechanism.
 - **A plain path with `binPath` defaulting to the shipped file.** Rejected: Claude Code doesn't expand
   `${CLAUDE_PLUGIN_ROOT}` inside a setting's default (measured on 2.1.332).
-- **The installer keeps its own copy of every tool** (ADR 0012). Dropped for the shipped tools on Claude Code, which
-  were stale after almost every merge.
+- **The installer keeps its own copy of every tool** (ADR 0012). Dropped on Claude Code for web-mcp, ado-mcp,
+  http-runner and agent-browser, which were stale after almost every merge; the installer keeps its own uv.
 
 ## Consequences
 

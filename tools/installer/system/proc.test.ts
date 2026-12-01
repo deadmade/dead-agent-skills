@@ -119,6 +119,8 @@ test(
     const failed = hostNode('linux', fakeShell('echo /x/node\nexit 1').file);
     assert.deepEqual(failed, { timedOut: false, path: undefined, ran: false });
     assert.match(nodeProblem(failed, 'linux')!, /^node: not checked/);
+    // An rc file that exits 0 before the probe runs never prints its marker.
+    assert.deepEqual(hostNode('linux', fakeShell('exit 0').file), { timedOut: false, path: undefined, ran: false });
     const missing = hostNode('linux', fakeShell(`echo ${PROBED}`).file);
     assert.deepEqual(missing, { timedOut: false, path: undefined, ran: true });
     assert.match(nodeProblem(missing, 'linux')!, /not on the PATH/);
