@@ -13,7 +13,10 @@ pstack-picks vendors pstack's own `unslop` and `technical-writing`, so the pstac
 siblings; `npm run sync -- apply pstack-picks --ref <hash>` syncs one commit, given as a full 40-character hash, instead of
 upstream's default branch; its entry in `tools/upstream-sync/src/sources.ts` checks the number of vendored skills (18),
 so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
-its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack to get past it.
+its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack to get past it. Mentions of the skills in
+`SKIPPED` are rewritten as plain text saying they aren't vendored, and a second, wider check (`danglingNames`) fails the
+sync when a skipped name still appears in bold or backticks, as `/name`, as a hyphenated name, or as a principle's
+title; a bare one-word name in running text passes.
 
 tob's spec checker ships as flows' own agent, `plugins/flows/agents/spec-compliance-checker.md` (vendored by the `tob`
 sync adapter), because a pack's agents don't load.
@@ -37,7 +40,9 @@ doesn't know.
 `npm test` (check-repo) fails when a sentence an `overrides` marker quotes is gone from its pack. Run it after a pack
 sync and fix the marker or the conductor text in the same PR. It sees only quoted sentences, so also read a superpowers
 sync's `brainstorming` diff against `build-feature`: v7.0.2 added a chat approval that would bypass its Gate 1, and no
-quote covered it.
+quote covered it. Text that describes a pack skill without quoting it goes stale the same way: the pstack sync to
+43fc4fd cut `why` to one paragraph while `steps/ground-code.toml` and `skills/understand/SKILL.md` still described its
+old investigation, so grep flows' steps and skills for each skill a sync rewrites.
 
 ## The vendored language and database plugins
 

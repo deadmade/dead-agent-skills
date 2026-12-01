@@ -1,0 +1,1 @@
+A proof that doesn't come out as stated sends the run back to Phase 3: the failed fix is reverted (the test kept) before its gate reopens. The second failed proof stops instead and goes to the user with both attempts, their commands and output.

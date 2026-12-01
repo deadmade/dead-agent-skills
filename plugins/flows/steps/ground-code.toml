@@ -17,7 +17,7 @@ text = '''
     When they return nothing, go on with the next bullet.
   - Then `pstack-picks:how` on those subsystems (fallback: 1–3 {{explore}}).
   - `pstack-picks:why` only for the concern the work moves or the user asks about, with that concern as its
-    question: one `why` run is pstack's full investigation, not a quick lookup.
+    question: it answers from the commit and PR record for that concern.
   - Read the domain docs that `<flow-root>/packs/mattpocock-picks/skills/setup-matt-pocock-skills/domain.md` lists
     (the glossary and the ADRs).
 '''

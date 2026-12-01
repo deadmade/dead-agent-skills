@@ -2,7 +2,6 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Source } from './types.ts';
-import { run as agent_review } from './adapters/agent-review.ts';
 import { run as csharp } from './adapters/csharp.ts';
 import { run as hallmark } from './adapters/hallmark.ts';
 import { run as mattpocock } from './adapters/mattpocock.ts';
@@ -302,22 +301,6 @@ export function sources(ROOT: string): Source[] {
         include: (skill) => `add \`${skill}\` to \`SKILLS\` (its agents and workflows to \`AGENTS\`/\`WORKFLOWS\`)`,
         overlap: 'review-code, superpowers and the other picks',
       },
-    },
-    {
-      name: 'agent-review',
-      adapter: agent_review,
-      paths: ['plugins/shared/agent-review'],
-      check: () => {
-        const d = 'plugins/shared/agent-review';
-        json(`${d}/plugin.json`);
-        exists(`${d}/skills/agent-review/SKILL.md`, { nonEmpty: true });
-        assert(
-          read(`${d}/skills/agent-review/SKILL.md`).includes('disable-model-invocation: true'),
-          'agent-review must stay explicitly invoked',
-        );
-        return { sha: upstream(`${d}/UPSTREAM`) };
-      },
-      ...commitPr('agent-review', 'the agent-review skill', 'captivus/agent-review'),
     },
   ];
 }
