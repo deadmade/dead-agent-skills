@@ -44,7 +44,6 @@ export interface Hook {
   http?: string; // a local endpoint that receives the payload
   args?: string[]; // extra arguments for `script`
   tools?: HookTool[]; // for tool.starting / tool.completed
-  paths?: string[]; // glob filters for file.write / file.edit hooks
   required: boolean;
   background: boolean;
   timeoutSeconds?: number;
@@ -103,7 +102,6 @@ export interface Manifest {
   extensions: Extension[];
   themes: Theme[];
   instructions?: string; // a Markdown file of standing instructions, inside the plugin
-  embeds: string[]; // plugins whose skills a target without dependency installs must carry itself
 }
 
 export interface CatalogEntry {

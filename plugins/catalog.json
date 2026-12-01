@@ -9,14 +9,14 @@
   {
     "name": "flows",
     "source": "plugins/flows",
-    "resources": ["skills", "references", "packs", "agents", "hooks/prose.mjs"],
-    "dependencies": ["dead-skills", "graphify", "web-mcp"],
+    "resources": ["skills", "references", "packs", "agents"],
+    "dependencies": ["dead-skills", "serena", "web-mcp"],
     "targets": ["claude-code", "codex"]
   },
   {
-    "name": "graphify",
-    "source": "plugins/shared/graphify",
-    "resources": ["skills"],
+    "name": "serena",
+    "source": "plugins/shared/serena",
+    "resources": [],
     "dependencies": [],
     "targets": ["claude-code", "codex"]
   },
@@ -77,6 +77,13 @@
     "targets": ["claude-code", "codex"]
   },
   {
+    "name": "http-runner",
+    "source": "plugins/opt-in/mcp/http-runner",
+    "resources": ["skills"],
+    "dependencies": [],
+    "targets": ["claude-code", "codex"]
+  },
+  {
     "name": "atlassian",
     "description": "Atlassian MCP integration for Jira and Confluence.",
     "source": {
@@ -90,13 +97,6 @@
   {
     "name": "nix-lsp",
     "source": "plugins/opt-in/implementation/nix-lsp",
-    "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code"]
-  },
-  {
-    "name": "md-pane",
-    "source": "plugins/opt-in/md-pane",
     "resources": [],
     "dependencies": [],
     "targets": ["claude-code"]

@@ -13,7 +13,7 @@ test('neutral catalog preserves names, default and dependency closure without na
     [
       'dead-skills',
       'flows',
-      'graphify',
+      'serena',
       'hallmark',
       'rust-skills',
       'csharp-skills',
@@ -22,14 +22,15 @@ test('neutral catalog preserves names, default and dependency closure without na
       'shop',
       'mcp-github',
       'mcp-azure',
+      'http-runner',
       'atlassian',
     ],
   );
   assert.equal(selectTarget(all, 'claude-code').plugins.length, 15);
   assert.deepEqual(portableSelection(all, []), ['dead-skills']);
-  assert.deepEqual(portableSelection(all, ['flows']), ['dead-skills', 'flows', 'graphify', 'web-mcp']);
-  assert.deepEqual(portableSelection(all, ['flows', 'flows']), ['dead-skills', 'flows', 'graphify', 'web-mcp']);
-  assert.throws(() => portableSelection(all, ['md-pane']), /Unknown portable/);
+  assert.deepEqual(portableSelection(all, ['flows']), ['dead-skills', 'flows', 'serena', 'web-mcp']);
+  assert.deepEqual(portableSelection(all, ['flows', 'flows']), ['dead-skills', 'flows', 'serena', 'web-mcp']);
+  assert.throws(() => portableSelection(all, ['nix-lsp']), /Unknown portable/);
   assert.throws(() => portableSelection(all, ['unknown']), /Unknown portable/);
 });
 test('dependency validation rejects unknown references, cycles and duplicate identities', () => {

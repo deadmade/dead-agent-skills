@@ -96,7 +96,7 @@ _Avoid_: pin file, lockfile (it does not lock a tool's own dependencies)
 **Our copy**:
 The copy of a tool in the installer's bin folder (`<config>/bin`, `~/.claude/bin` by default; the Codex step uses its own
 bin folder for agent-browser) that the installer downloaded and that the plugin's settings point at. A copy elsewhere on
-PATH is never used, except by the Codex step, which looks on PATH first for web-mcp and ado-mcp, and for agent-browser
+PATH is never used, except by the Codex step, which looks on PATH first for web-mcp, ado-mcp and http-runner, and for agent-browser
 only where no build is pinned.
 _Avoid_: managed copy, local copy
 
@@ -105,7 +105,7 @@ _Avoid_: managed copy, local copy
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
 build and research flows; /review-code, /understand, /evaluate and /learn keep their own (an audit file, a scratch
-file, an evaluation page, the chat).
+file, an evaluation page, the chat). /tidy runs one agent instead of other skills, and its record is its report in the chat.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
 **Evaluation page**:
@@ -120,6 +120,12 @@ _Avoid_: ring, rating, score, run verdict
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every
 conductor that names it. It reads the same in each.
 _Avoid_: step (alone; a pipeline step is something else), partial, include, snippet
+
+**Naming rubric**:
+The one file, `plugins/flows/references/naming.md`, that says what makes a new name bad (domain, pattern, meaning,
+plan text) and what evidence a naming finding cites. Plan review's Naming angle and `/review-code`'s naming lenses read
+it. Its Naming tail is the closing reporting rules of a naming reviewer's prompt.
+_Avoid_: naming guide, style guide
 
 **Host token**:
 A placeholder in flows text that the build replaces with the wording one harness needs, such as its question tool or
@@ -175,26 +181,6 @@ _Avoid_: stealth, webdriver mode
 A search that types its query into the search box of the engine's result page already open in its tab and presses
 Enter, instead of loading a result URL.
 _Avoid_: reuse, follow-up URL
-
-**Writing skill**:
-The one standard for prose Claude writes for a person, based on Williams and Bizup's _Style_; flows' `writing` skill.
-_Avoid_: style guide, unslop
-
-**Conversation shorthand**:
-A label only the session that coined it understands, such as a grill question number or a review round number.
-_Avoid_: tag, reference
-
-**Prose check**:
-flows' code-only `PostToolUse` hook on each Write or Edit of a Markdown file: it flags conversation shorthand in the
-new text, with no model call. `FLOWS_PROSE_CHECK=off` turns it off.
-_Avoid_: linter, lint, model check
-
-**Copyedit pass**:
-The copyedit step (`plugins/flows/steps/copyedit.toml`), which runs the `writing` skill's copyedit
-(`references/copyedit.md`) on a spec, plan, research report or audit report before its gate: a fresh editor revises it
-for a reader who wasn't in the conversation, by the `writing` skill (Williams and Bizup's _Style_), and code checks that
-nothing was lost. A refused edit leaves the document as it was, and the gate says so.
-_Avoid_: review, rewrite, polish
 
 ## headroom-trim
 
@@ -297,3 +283,29 @@ _Avoid_: listing, record, result, ad (an ad is what a Row may describe)
 What the `shop` skill holds for one shop: the address pattern of its search and notes on reading it (which parts of the
 address are filters, what a blocked page looks like). It holds no selectors except one `item` hint where the guess ranks the wrong group.
 _Avoid_: adapter, parser, scraper
+
+## http-runner
+
+**Request file**:
+A `.http` file the agent writes in VS Code REST Client's format, holding the requests for one API.
+_Avoid_: collection, script
+
+**Chain**:
+The named requests a request refers to, which run before it on every call.
+_Avoid_: dependency, flow
+
+**Saved reply**:
+One real exchange with an API, kept in the project with its credentials masked; the only source for test fixtures.
+_Avoid_: sample, recording, cassette
+
+**Login page**:
+The local page the server opens by itself, where the user types a login. The agent never learns its address.
+_Avoid_: setup page, form
+
+**Confirmed host**:
+A host name the user has approved on the login page; http-runner sends to no other.
+_Avoid_: allowed host, sandbox URL
+
+**Typed value**:
+Something the user entered on the login page, kept for one confirmed host and masked wherever it appears.
+_Avoid_: env var, credential (a typed value can be a plain user name)

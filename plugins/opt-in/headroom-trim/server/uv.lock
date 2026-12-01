@@ -322,7 +322,7 @@ wheels = [
 
 [[package]]
 name = "headroom-ai"
-version = "0.43.1"
+version = "0.45.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "ast-grep-cli" },
@@ -338,13 +338,13 @@ dependencies = [
     { name = "tomlkit" },
     { name = "truststore" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/56/3c/596d8c291db976aa812ccc169b31b0b1e53b774c5357ea59aec60ce93709/headroom_ai-0.43.1.tar.gz", hash = "sha256:9cc0780aea3f9ba5918739b280dbe21fad6a6151f947801ad9574cb0450906c9", size = 3545870, upload-time = "2026-11-05T19:48:31.077Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/32/07/e9412179a76a5db08aee1160f4bfce027a41c978527723c6ca14804add44/headroom_ai-0.45.0.tar.gz", hash = "sha256:98702fcc5dae57592d71166aed035b2269e1875863febfca8a2a1fae8bae8e9d", size = 3645403, upload-time = "2026-11-22T01:36:45.478Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/69/4b/04f0a326de5939a1edb435db647ba1ab91c941fe724c337491097e80eed6/headroom_ai-0.43.1-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:a35c3bbbe13b8f46abb5e7007d710ce6916c4f028d72fe9e57cba62c7fc9367a", size = 15683774, upload-time = "2026-11-05T19:48:15.206Z" },
-    { url = "https://files.pythonhosted.org/packages/fe/02/0b426d6b9506437f380047f90d95bbb3e4622f942b10a4b243cea479c8c4/headroom_ai-0.43.1-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:91d100d88d960b9c8110487cde6c71da635653d0b02f66acacdd6d58a5ccee65", size = 15679342, upload-time = "2026-11-05T19:48:18.497Z" },
-    { url = "https://files.pythonhosted.org/packages/e9/9b/4fae8fd0a0f3403c9c9e0a36fd5cd48bb80729d0e7713afc73cb0a4233c2/headroom_ai-0.43.1-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:12bf1314ff0b3d6f0860b41578422b77949203a93c14bec9f692c7e5b36a862f", size = 15673874, upload-time = "2026-11-05T19:48:22.982Z" },
-    { url = "https://files.pythonhosted.org/packages/d5/88/5a473fbf45b7df0d71fe286106f6a9a7cfac704a45d4f62bd0810672ef3e/headroom_ai-0.43.1-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:2e9cd1a9aab42f60b00a9f7c8a85cf82815b51b1989179e5fdd40ddd09915d6e", size = 15851102, upload-time = "2026-11-05T19:48:26.008Z" },
-    { url = "https://files.pythonhosted.org/packages/39/ad/11228dc80b4244cef1d442df05c7be51505d132dacc75a2dfb2e0d424b2e/headroom_ai-0.43.1-cp310-abi3-win_amd64.whl", hash = "sha256:25c744b5149bf8271317c3c932206aec9e7a7054d9c11d5018e301d2711c63d3", size = 15802839, upload-time = "2026-11-05T19:48:28.677Z" },
+    { url = "https://files.pythonhosted.org/packages/30/81/47813dbd1591c3fc72dd430a293adbc1c913b198849b27eba2bb361d94fe/headroom_ai-0.45.0-cp310-abi3-macosx_10_12_x86_64.whl", hash = "sha256:8a7d039f3f99664b9f8518e1dcb966363d67c75e33a8f28e08c8f2ebc50f2f19", size = 15785361, upload-time = "2026-11-22T01:36:32.181Z" },
+    { url = "https://files.pythonhosted.org/packages/f5/38/1530981783c165d4350a5aee0556662ea6459d8edebbc64466acb26f7861/headroom_ai-0.45.0-cp310-abi3-macosx_11_0_arm64.whl", hash = "sha256:3b7f9ee266039ab5a8b10c5da5868f9b640f1f949d34005dc26362be526a5165", size = 15779304, upload-time = "2026-11-22T01:36:35.343Z" },
+    { url = "https://files.pythonhosted.org/packages/15/8b/8ee31bb6164670f91734b6580422bf2fb5e50517df9494c383afa6a3e459/headroom_ai-0.45.0-cp310-abi3-manylinux_2_28_aarch64.whl", hash = "sha256:61bf883957bcd81d3f0ca08f2e0d1af6828fd710ec7dad2a07efe7998b7eb17b", size = 15775410, upload-time = "2026-11-22T01:36:37.73Z" },
+    { url = "https://files.pythonhosted.org/packages/26/bc/aee4580f537985e7b9fa03b5ef2300f9e03828455c457e660911c25e2d6e/headroom_ai-0.45.0-cp310-abi3-manylinux_2_28_x86_64.whl", hash = "sha256:75c386fb9d9124ea9259a61567ffa46128759f2695691459c6e7d751f9d4c2ca", size = 15952938, upload-time = "2026-11-22T01:36:40.59Z" },
+    { url = "https://files.pythonhosted.org/packages/46/c1/7f37945c519f6d6663f9e93f490416473f31fb089f04a78b3619548b009d/headroom_ai-0.45.0-cp310-abi3-win_amd64.whl", hash = "sha256:9ddcf12e6a70c73525783a7db31b7261a612215e47dcedec2e94d72260aa2648", size = 15895937, upload-time = "2026-11-22T01:36:43.164Z" },
 ]
 
 [[package]]
@@ -356,7 +356,7 @@ dependencies = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "headroom-ai", specifier = "==0.43.1" }]
+requires-dist = [{ name = "headroom-ai", specifier = "==0.45.0" }]
 
 [[package]]
 name = "hf-xet"

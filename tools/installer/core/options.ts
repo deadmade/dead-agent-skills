@@ -61,13 +61,13 @@ export const CATEGORIES: Page[] = [
     id: 'mcp',
     title: 'Integrations',
     blurb: 'MCP servers for the services you work with.',
-    keys: ['mcp-github', 'mcp-azure', 'atlassian'],
+    keys: ['mcp-github', 'mcp-azure', 'http-runner', 'atlassian'],
   },
   {
     id: 'tools',
     title: 'Tools',
-    blurb: 'Plugins that bring their own binary, pane or window.',
-    keys: ['graphify', 'web-mcp', 'headroom-trim', 'web-builtins-off', 'md-pane'],
+    blurb: 'Plugins that bring their own binary or window.',
+    keys: ['serena', 'web-mcp', 'headroom-trim', 'web-builtins-off'],
   },
   {
     id: 'system',

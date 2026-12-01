@@ -41,15 +41,15 @@ test('opt-ins from the real manifests', () => {
       ...[
         'csharp-skills',
         'flows',
-        'graphify',
         'hallmark',
         'headroom-trim',
+        'http-runner',
         'mcp-azure',
         'mcp-github',
-        'md-pane',
         'nix-lsp',
         'postgres',
         'rust-skills',
+        'serena',
         'shop',
         'web-mcp',
       ].map((n) => `${n}@${M}`),
@@ -60,14 +60,14 @@ test('opt-ins from the real manifests', () => {
 
 test('bundle ids resolve bare names to our marketplace; flows carries the packs, so the bundle has none', () => {
   const ids = bundleIds(bundle);
-  assert.ok(ids.includes(`dead-skills@${M}`) && ids.includes(`claude-security@${O}`));
-  for (const gone of [`superpowers@${M}`, `ponytail@${M}`, `code-review@${O}`]) assert.ok(!ids.includes(gone), gone);
+  assert.ok(ids.includes(`dead-skills@${M}`) && ids.includes(`agent-review@${M}`));
+  for (const gone of [`superpowers@${M}`, `ponytail@${M}`, `code-review@${O}`, `security-guidance@${O}`, `claude-security@${O}`]) assert.ok(!ids.includes(gone), gone);
 });
 
 test('token plugins', () => {
   assert.equal(needsToken(json('.claude-plugin/mcp-github/.claude-plugin/plugin.json')), true);
   assert.equal(needsToken(json('.claude-plugin/mcp-azure/.claude-plugin/plugin.json')), true);
-  assert.equal(needsToken(json('.claude-plugin/graphify/.claude-plugin/plugin.json')), false);
+  assert.equal(needsToken(json('.claude-plugin/serena/.claude-plugin/plugin.json')), false);
 });
 
 test('select installs, deselect uninstalls, token plugins hand off', () => {
@@ -101,9 +101,10 @@ test('foreign plugins and marketplaces spare ours and the official plugins we us
 
 test('retired plugins are ours but no longer in the marketplace', () => {
   const managed = [...bundleIds(bundle), ...optIns(marketplace, bundle)];
-  assert.deepEqual(retiredPlugins([`dev-feature@${M}`, `md-pane@${M}`, `code-review@${O}`, 'x@y'], managed), [
-    `dev-feature@${M}`,
-  ]);
+  assert.deepEqual(
+    retiredPlugins([`dev-feature@${M}`, `graphify@${M}`, `serena@${M}`, `code-review@${O}`, 'x@y'], managed),
+    [`dev-feature@${M}`, `graphify@${M}`],
+  );
 });
 
 test('a flow-cockpit install is retired once the real catalog no longer lists it', () => {
@@ -154,8 +155,8 @@ test("flows' dependencies are marketplace or official plugins", () => {
 
 test('outdated compares our shipped versions only, once per id, never downgrading', () => {
   const rows = [
-    { id: `md-pane@${M}`, version: '0.1.0', scope: 'user' },
-    { id: `md-pane@${M}`, version: '0.1.0', scope: 'project' },
+    { id: `headroom-trim@${M}`, version: '0.1.0', scope: 'user' },
+    { id: `headroom-trim@${M}`, version: '0.1.0', scope: 'project' },
     { id: `feature-flow@${M}`, version: '0.1.1' },
     { id: `graphify@${M}`, version: '29c78da38ecf' },
     { id: `hallmark@${M}`, version: '0.2.0' },
@@ -163,14 +164,14 @@ test('outdated compares our shipped versions only, once per id, never downgradin
     { id: `code-review@${O}`, version: '1.0.0' },
   ];
   const shipped = {
-    'md-pane': '0.1.1',
+    'headroom-trim': '0.1.1',
     'feature-flow': '0.1.1',
     graphify: '0.1.1',
     hallmark: '0.1.1',
     'code-review': '9.9.9',
   };
   assert.deepEqual(outdated(rows, shipped), [
-    { id: `md-pane@${M}`, from: '0.1.0', to: '0.1.1' },
+    { id: `headroom-trim@${M}`, from: '0.1.0', to: '0.1.1' },
     { id: `graphify@${M}`, from: '29c78da38ecf', to: '0.1.1' },
   ]);
 });
