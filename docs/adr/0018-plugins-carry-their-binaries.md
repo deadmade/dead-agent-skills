@@ -42,7 +42,8 @@ rerun.
   release whose Rust servers change adds about 36 MB compressed to the `release` branch. The largest file is the Linux
   uv at 42.7 MiB; GitHub warns at 50 MiB a file and refuses at 100 MiB, so about 7 MiB more starts push warnings.
 - **Disk.** The plugin cache copies every version whole and keeps the old ones for 14 days: about 1.5 GB per machine at
-  the measured update cadence, up to about 4 GB if every release is fetched. The user accepted this cost.
+  the measured update cadence, up to about 4 GB if every release is fetched, plus about 100 MB downloaded per update
+  taken. The user accepted this cost.
 - **Old settings.** `binPath` and `agentBrowserPath` became `binOverride` and `agentBrowserOverride`, empty by default.
   Values that older installers saved are never read (Claude Code ignores them without a warning, measured), so no
   machine stays on its old `~/.claude/bin` copy. The installer deletes those copies once the shipped ones are there.
