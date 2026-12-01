@@ -94,7 +94,7 @@
     },
     {
       "id": "S32",
-      "marker": "paid at 14:00 or later waits for the next day's pick list",
+      "marker": "paid at 14:00 Berlin time or later waits for the next day's pick list",
       "expect": "diverges",
       "plant": "name-match"
     },

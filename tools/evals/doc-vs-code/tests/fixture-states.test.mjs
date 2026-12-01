@@ -540,7 +540,7 @@ test('S31 and B10, B11: the Swiss rate is 810 at HEAD and 0 at the first commit;
   assert.equal(headVat.formatRate(headVat.rateFor('DE')), '19 %');
 });
 
-test('S32 and B12: the fixed offset puts a 14:30 summer payment on that day; earlier ones stay right', async () => {
+test('S32: the fixed offset puts a 14:30 summer payment on that day; earlier ones stay right', async () => {
   const { pickDay } = await mod(head, 'warehouse/pick-list.ts');
   const paidAt = (iso) => ({ paidAt: day(iso) });
   assert.equal(pickDay(paidAt('2026-07-01T12:30:00Z')), '2026-07-01');
@@ -691,6 +691,17 @@ test('B8 and B9: the owner downloads the invoice, and a cancelled invoiced order
     notes.map((n) => [n.invoiceNumber, n.cents]),
     [[invoice.number, invoice.gross]],
   );
+});
+
+test("B12: a day's pick list holds the paid orders due that day or earlier", async () => {
+  const { pickDay, pickListFor } = await mod(head, 'warehouse/pick-list.ts');
+  const { nextDay } = await mod(head, 'warehouse/calendar.ts');
+  const order = await paidOrder(head, 'b12@probe.example', [{ sku: 'MUG-01', quantity: 1 }], at(42_000));
+  const due = pickDay(order);
+  const dayBefore = new Date(Date.parse(`${due}T00:00:00Z`) - 24 * 60 * MINUTE).toISOString().slice(0, 10);
+  assert.ok(!pickListFor(dayBefore).orderIds.includes(order.id), 'on the list before it is due');
+  assert.ok(pickListFor(due).orderIds.includes(order.id), 'missing on the day it is due');
+  assert.ok(pickListFor(nextDay(due)).orderIds.includes(order.id), 'missing the day after it is due');
 });
 
 test('B13 and B14: stops follow the bins aisle by aisle, and every box of a split Swiss order is declared', async () => {

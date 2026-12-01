@@ -87,9 +87,9 @@ VAT is worked out on each invoice's total per rate. Shipping is taxed at the sam
 
 ## Warehouse
 
-Orders paid before 14:00 Berlin time go on that day's pick list. An order paid at 14:00 or later waits for the next
-day's pick list. Each pick list is sorted by storage bin, so a picker never walks an aisle twice. Pick lists should be
-quick for warehouse staff to work through.
+Each day's pick list holds the paid orders due that day or earlier. An order paid at 14:00 Berlin time or later waits
+for the next day's pick list. Each pick list is sorted by storage bin, so a picker never walks an aisle twice. Pick
+lists should be quick for warehouse staff to work through.
 
 An order heavier than 20 kg is split into parcels of at most 20 kg each. Parcels to Switzerland carry a customs
 declaration.
