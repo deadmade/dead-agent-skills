@@ -127,18 +127,19 @@ deleted, so it grows; delete it by hand if you like.
 
 Pick it in the installer (see the [main README](../../../README.md)).
 
-The `web-mcp` binary ships with the plugin, and so does agent-browser beside it. Node must be on PATH: the plugin starts
-the binary through a small Node script. To try your own build, make one with
+On Claude Code the `web-mcp` binary ships with the plugin, and so does agent-browser beside it. Node must be on PATH:
+the plugin starts the binary through a small Node script. To try your own build, make one with
 `cargo build --release --locked -p web-mcp --bin web-mcp` (or `nix build .#web-mcp`) and set `binOverride` to it with
 `/plugin configure web-mcp`; `agentBrowserOverride` does the same for agent-browser. Empty means the shipped one. A
 plugin built from a checkout (`npm run build:harnesses`) has the script but no binaries, so it starts only with
-`binOverride` set.
+`binOverride` set. On Codex the installer downloads the binary and registers it with Codex by absolute path: no Node,
+no `binOverride`.
 
 - **A browser**: found as described above; the installer needs no Docker. If you accept the `web-builtins-off`
   toggle, WebSearch and WebFetch are denied, but only once the window can open (see above).
 - **agent-browser** (for `browser`, `rows` and `fetch`'s fallback): upstream's release binary for the version pinned in
   `tools/installer/assets/tools.json` (checked against the sha256 pinned there; the weekly `sync.yml` bumps both),
-  shipped beside `web-mcp`. The installer runs `agent-browser install` for the browser on every run, so a failed
+  shipped beside `web-mcp` on Claude Code. The installer runs `agent-browser install` for the browser on every run, so a failed
   browser download is retried. Without it, `browser`, `rows` and the fallback fail with an install hint; plain
   `fetch` still works.
 - **The window**: `search`, `browser`, `rows` and the fetch fallback all need it, so they need a search folder, a browser from

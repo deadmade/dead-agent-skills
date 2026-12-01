@@ -1,5 +1,5 @@
 {
-  "description": "Azure DevOps Server tools through the ado-mcp release binary: pull requests, work items, pipelines, search, wikis and repository files. Self-hosted, PAT authentication; opt-in. Needs Node on PATH.",
+  "description": "Azure DevOps Server tools through the ado-mcp release binary: pull requests, work items, pipelines, search, wikis and repository files. Self-hosted, PAT authentication; opt-in.",
   "author": {
     "name": "deadmade",
     "url": "https://github.com/deadmade"
