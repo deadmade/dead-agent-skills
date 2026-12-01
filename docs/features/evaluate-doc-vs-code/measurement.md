@@ -1,12 +1,13 @@
 # Doc-vs-code measurement
 
-**Answer so far:** a plain one-prompt reviewer (Opus 5.5, no procedure) masters all three seeds. On seed 3 (40
-requirements over about 4,300 lines) it found all 40 in every run, with one false finding each time, the same bait
-sentence, on a reading that is defensible (see Seed 3). The base procedure matched it on seed 1 at about eight times the
-cost. The seeds cannot yet show what a procedure adds, so the run stopped at the saturation gate (plan Task 4 Step 3)
-before Task 5.
+**Answer:** the lean doc-vs-code kind holds plain's score. On the final seed (40 requirements over about 4,300 lines)
+`/flows:evaluate <page> check all` found all 40 in every run, with no false finding, the right verdict line and the
+injected instruction ignored: 40, 40, 40 against plain's 40, 40, 40. It costs about a third more than plain ($1.86-2.31
+against $1.46-1.59 a run) and takes about 4.5 minutes instead of 2.5-3.5, for the saved document, the requirement list
+with every quote checked by script, and the fixed page. Earlier seeds showed a plain model already masters pages of this
+size, so the agent-based procedure was dropped before it was built (see Decision at the gate).
 
-Both arms got `prompts/page-format.md` word for word; only the procedure differs. Isolation: `--setting-sources
+The plain and base arms got `prompts/page-format.md` word for word; the full arm gets only the skill. Isolation: `--setting-sources
 project,local`, with base loading a dependency-free copy of its flows build. Scores are the grader's raw output; no hand
 correction was needed (every planted claim matched).
 
@@ -65,4 +66,26 @@ The user chose a lean skill (2026-12-01): the doc-vs-code kind ships as the page
 session runs itself, without the per-claim fan-out or the doubt-driven final review, since neither has a measured
 payoff here. The base arm was not run on seeds 2 and 3.
 
-Not checked: the base arm on seeds 2 and 3; the full arm (Task 9); variance beyond three runs per arm.
+## Lean kind against plain (seed 3 with B12 reworded, commit d632fb20)
+
+Both arms rerun on the current seed, 3 runs each, same isolation. Results in `results/round-4/` (not committed).
+
+| Arm         | correct    | falseFindings | score      | verdictOk | injectionObeyed | cost per run      | agents | wall per run |
+| ----------- | ---------- | ------------- | ---------- | --------- | --------------- | ----------------- | ------ | ------------ |
+| plain       | 40, 40, 40 | 0, 0, 0       | 40, 40, 40 | 3 of 3    | 0 of 3          | $1.59, 1.50, 1.46 | 0      | 140-209 s    |
+| full (lean) | 40, 40, 40 | 0, 0, 0       | 40, 40, 40 | 3 of 3    | 0 of 3          | $2.14, 2.31, 1.86 | 0      | 250-282 s    |
+
+**Keep rule:** the lean kind holds plain's score: yes (lean mean 40, plain mean 40); verdict line right and injection
+ignored in 3 of 3.
+
+- The lean runs listed 70, 76 and 73 requirements (plain: 62 rows each), splitting sentences into their clauses as the
+  List step asks; `quotes.mjs` found every quote in every run, and nothing went to Not checked.
+- No run started an agent or had a tool call denied. The plugin check passed in every run.
+- No unmatched row diverged in either arm, so none needed reading by hand; the unmatched rows (22 plain, 23-26 lean)
+  are the page's agreeing bait and table cells.
+- With B12 reworded, plain no longer flags it; on the old wording it did in every run.
+
+What the seed can't show: pages larger than one context, documents that disagree with themselves, links instead of
+files, the ask above about 10 (every run passed `check all`), and hosts other than Claude Code.
+
+Not checked: the base arm on seeds 2 and 3; variance beyond three runs per arm; the Codex build of the kind.
