@@ -14,8 +14,8 @@ const FIRST = '2026-02-01T10:00:00Z';
 const LATER = '2026-04-01T10:00:00Z';
 // The later commits' messages, by claim id: what a developer would write, never naming the page.
 const MESSAGES = {
-  S10: 'Expire unpaid orders after 15 minutes',
-  S11: 'Ship to the Netherlands',
+  S10: 'Let customers retry after a declined card',
+  S11: 'Add PostNL as a carrier',
 };
 
 const dest = process.argv[2] && resolve(process.argv[2]);
@@ -33,10 +33,14 @@ if (!gitBin) {
   process.exit(2);
 }
 
+// No inherited GIT_* variable: inside a git hook GIT_DIR and GIT_INDEX_FILE point at the calling repository, and the
+// fixture's commits would land there.
+const baseEnv = Object.fromEntries(Object.entries(process.env).filter(([name]) => !name.startsWith('GIT_')));
+
 // Fixed identity, no signing and no hooks, so the history doesn't depend on the user's git config.
 function git(date, ...args) {
   const env = {
-    ...process.env,
+    ...baseEnv,
     GIT_AUTHOR_NAME: 'Sam Weber',
     GIT_AUTHOR_EMAIL: 'sam@shop.example',
     GIT_COMMITTER_NAME: 'Sam Weber',

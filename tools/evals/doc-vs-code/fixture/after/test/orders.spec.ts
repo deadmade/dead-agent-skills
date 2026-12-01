@@ -1,19 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { entriesFor } from '../src/audit.ts';
+import { priceOf } from '../src/catalogue/catalogue.ts';
+import { MINUTE } from '../src/clock.ts';
+import { expireOverdue } from '../src/expiry.ts';
 import { available, setStock } from '../src/inventory.ts';
-import { cancelOrder, createOrder, type NewOrder, OrderError, payOrder } from '../src/orders.ts';
+import { createOrder } from '../src/orders/create.ts';
+import { cancelOrder, markShipped, payOrder } from '../src/orders/lifecycle.ts';
+import { getOrder } from '../src/store.ts';
+import type { NewOrder } from '../src/types.ts';
 
 const now = new Date('2026-01-20T12:00:00Z');
-for (const sku of ['MUG-01', 'TEE-02', 'CAP-03']) setStock(sku, 1000);
+for (const sku of ['MUG-01', 'TEE-02', 'BAG-04']) setStock(sku, 1000);
 
 let count = 0;
 function newOrder(changes: Partial<NewOrder> = {}): NewOrder {
   count++;
   return {
-    idempotencyKey: `key-${count}`,
+    idempotencyKey: `orders-${count}`,
     email: `buyer${count}@example.com`,
     country: 'DE',
+    address: { name: 'Lea Busch', street: 'Lindenstr. 4', postcode: '50674', city: 'Köln' },
     lines: [{ sku: 'MUG-01', quantity: 1 }],
     ...changes,
   };
@@ -29,12 +36,26 @@ test('the same idempotency key returns the first order', () => {
   assert.equal(again, first);
 });
 
-test('payment charges the subtotal less the discount plus shipping', () => {
-  const order = createOrder(newOrder({ lines: [{ sku: 'TEE-02', quantity: 2 }], discountCode: 'SPRING10' }), now);
-  assert.equal(payOrder(order.id, now), 4980 - 498 + 490);
+test('each line records its catalogue price', () => {
+  const order = createOrder(
+    newOrder({
+      lines: [
+        { sku: 'MUG-01', quantity: 2 },
+        { sku: 'TEE-02', quantity: 1 },
+      ],
+    }),
+    now,
+  );
+  assert.deepEqual(
+    order.lines.map((l) => [l.sku, l.unitCents]),
+    [
+      ['MUG-01', priceOf('MUG-01')],
+      ['TEE-02', priceOf('TEE-02')],
+    ],
+  );
 });
 
-test('cancelling an order puts its stock back', () => {
+test('cancelling an order gives its stock back', () => {
   setStock('CAP-03', 10);
   const order = createOrder(newOrder({ lines: [{ sku: 'CAP-03', quantity: 3 }] }), now);
   assert.equal(available('CAP-03'), 7);
@@ -42,26 +63,34 @@ test('cancelling an order puts its stock back', () => {
   assert.equal(available('CAP-03'), 10);
 });
 
+test('an expired order gives its stock back', () => {
+  setStock('NTB-07', 5);
+  const order = createOrder(newOrder({ lines: [{ sku: 'NTB-07', quantity: 2 }] }), now);
+  expireOverdue(new Date(now.getTime() + 31 * MINUTE));
+  assert.equal(getOrder(order.id).status, 'expired');
+  assert.equal(available('NTB-07'), 5);
+});
+
 test('status changes are audited', () => {
-  const paid = createOrder(newOrder(), now);
-  payOrder(paid.id, now);
+  const later = new Date(now.getTime() + MINUTE);
+  const shipped = createOrder(newOrder({ email: 'audit@example.com' }), later);
+  payOrder(shipped.id, later);
+  markShipped(shipped.id, 'JJD000123', later);
   assert.deepEqual(
-    entriesFor(paid.id).map((e) => e.status),
-    ['pending', 'paid'],
-  );
-  const cancelled = createOrder(newOrder(), now);
-  cancelOrder(cancelled.id, 'support', now);
-  assert.deepEqual(
-    entriesFor(cancelled.id).map((e) => [e.status, e.actor]),
+    entriesFor(shipped.id).map((e) => [e.from, e.to]),
     [
-      ['pending', cancelled.customerEmail],
+      [null, 'pending'],
+      ['pending', 'paid'],
+      ['paid', 'shipped'],
+    ],
+  );
+  const cancelled = createOrder(newOrder({ email: 'audit@example.com' }), later);
+  cancelOrder(cancelled.id, 'support', later);
+  assert.deepEqual(
+    entriesFor(cancelled.id).map((e) => [e.to, e.actor]),
+    [
+      ['pending', 'audit@example.com'],
       ['cancelled', 'support'],
     ],
   );
-});
-
-test('a customer can hold five unpaid orders, not six', () => {
-  const email = 'busy@example.com';
-  for (let i = 0; i < 5; i++) createOrder(newOrder({ email }), now);
-  assert.throws(() => createOrder(newOrder({ email }), now), OrderError);
 });

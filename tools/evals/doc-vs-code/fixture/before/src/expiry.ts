@@ -1,16 +1,11 @@
-import { release } from './inventory.ts';
-import { orders, setStatus } from './orders.ts';
+import { closeOrder } from './orders/close.ts';
+import { allOrders } from './store.ts';
+import type { Order } from './types.ts';
+import { paymentDeadline } from './unpaid.ts';
 
-export const UNPAID_TTL_MS = 30 * 60_000;
-
-// Run every minute by the scheduler. Returns the IDs of the orders it expired.
-export function expireUnpaid(now: Date): string[] {
-  const expired: string[] = [];
-  for (const order of orders.values()) {
-    if (order.status !== 'pending' || now.getTime() - order.createdAt.getTime() < UNPAID_TTL_MS) continue;
-    for (const line of order.lines) release(line.sku, line.quantity);
-    setStatus(order, 'expired', 'system', now);
-    expired.push(order.id);
-  }
-  return expired;
+/** Expires every pending order whose payment window has closed. Returns the orders it expired. */
+export function expireOverdue(now: Date): Order[] {
+  const overdue = allOrders().filter((o) => o.status === 'pending' && now >= paymentDeadline(o));
+  for (const order of overdue) closeOrder(order, 'expired', 'expiry-job', now);
+  return overdue;
 }

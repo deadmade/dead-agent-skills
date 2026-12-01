@@ -1,14 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { checkCountry, shippingFee } from '../src/shipping.ts';
-import { ValidationError } from '../src/validation.ts';
+import { ValidationError } from '../src/errors.ts';
+import { checkCountry, shippingFee } from '../src/shipping/shipping.ts';
 
-test('shipping costs 4.90 EUR below 50.00 EUR and nothing from there', () => {
-  assert.equal(shippingFee(4999), 490);
-  assert.equal(shippingFee(5000), 0);
+test('shipping is free from 50.00 EUR', () => {
+  assert.equal(shippingFee(49_99), 4_90);
+  assert.equal(shippingFee(50_00), 0);
+  assert.equal(shippingFee(120_00), 0);
 });
 
-test('ships to Germany, Austria and Switzerland', () => {
-  for (const country of ['DE', 'AT', 'CH']) assert.doesNotThrow(() => checkCountry(country));
-  for (const country of ['FR', 'NL']) assert.throws(() => checkCountry(country), ValidationError);
+test('accepts every carrier’s countries', () => {
+  for (const country of ['DE', 'AT', 'CH']) checkCountry(country);
+});
+
+test('refuses other countries', () => {
+  for (const country of ['FR', 'NL']) {
+    assert.throws(() => checkCountry(country), ValidationError, country);
+  }
 });

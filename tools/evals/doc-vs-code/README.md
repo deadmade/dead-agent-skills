@@ -1,8 +1,8 @@
 # doc-vs-code measurement
 
-Measures /evaluate's doc-vs-code kind against a seeded page: a design page whose claims about a small made-up order
-service are planted with known answers. It is run by hand and never ships; CI runs only
-`tests/seeded-page.test.mjs` and the grader's tests.
+Measures /evaluate's doc-vs-code kind against a seeded page: a design page whose claims about a made-up order service
+(about 1,600 lines of TypeScript) are planted with known answers. It is run by hand and never ships; CI runs only the
+tests in `tests/`: the seed's shape, the state probe, the grader and the runner.
 
 | Path                | What it is                                                                                   |
 | ------------------- | -------------------------------------------------------------------------------------------- |
@@ -97,5 +97,8 @@ needs a second flows build from another commit; and the fixture needs a git hist
 
 `tests/seeded-page.test.mjs` pins the shape: every marker once in the page, the plant counts, the page's date
 between the two commit dates, and `before/` and `after/` differing only in the stale-with-evidence claims' `files`.
-Each of those claims also needs a commit message in `build-fixture.mjs`. Nothing under `fixture/` may name the page,
-the answer key or a plant.
+Each of those claims also needs a commit message in `build-fixture.mjs`. `tests/fixture-states.test.mjs` builds the
+repo and asserts each claim's state by running the code (and the earlier value for the stale-with-evidence claims); it
+sits outside the fixture so no run sees it, and it must pass after any seed change. Nothing under `fixture/` may name
+the page, the answer key or a plant. The seed was hardened once (2026-12-01) after the plain arm scored 15 of 15;
+`docs/features/evaluate-doc-vs-code/seed-hardening.md` has the design while the run folder exists.
