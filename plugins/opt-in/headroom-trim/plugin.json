@@ -1,5 +1,5 @@
 {
-  "description": "Shrinks every tool result with headroom's no-ML lossy compression before Claude reads it, through a local trim server that runs offline. Needs uv, which the installer downloads. Opt-in.",
+  "description": "Shrinks every tool result with headroom's no-ML lossy compression before Claude reads it, through a local trim server that runs offline. uv ships with the plugin. Opt-in.",
   "author": {
     "name": "deadmade",
     "url": "https://github.com/deadmade"
