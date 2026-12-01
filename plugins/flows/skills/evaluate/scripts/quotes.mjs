@@ -6,15 +6,17 @@ import { fileURLToPath } from 'node:url';
 
 // What a page export or a copy-paste changes without changing the words: both sides go through this before comparing.
 export function normalise(text) {
+  // shortcut: drops every *, _ and backtick, not only emphasis, so foo_bar equals foobar; upgrade if a real quote needs them
   return text
     .normalize('NFKC')
     .replace(/[“”„]/g, '"')
     .replace(/[‘’]/g, "'")
     .replace(/[–—]/g, '-')
     .replace(/\[([^\]]*)\]\([^)]*\)/g, '$1')
+    .replace(/\\([!-/:-@[-`{-~])/g, '$1')
     .replace(/\|/g, ' ')
     .replace(/[*_`]/g, '')
-    .replace(/[ \s]+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 

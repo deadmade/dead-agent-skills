@@ -34,6 +34,11 @@ test('a table cell and link text are forgiven', () => {
   assert.deepEqual(quoteProblems(reqs(req('REQ-01', 'Retry limit three')), doc), []);
 });
 
+test('a Markdown backslash escape is forgiven', () => {
+  const doc = 'max\\_retries is 3';
+  assert.deepEqual(quoteProblems(reqs(req('REQ-01', 'max_retries is 3')), doc), []);
+});
+
 test('a changed word is not in the document', () => {
   const doc = 'Retries three times then stops';
   const problems = quoteProblems(reqs(req('REQ-01', 'Retries four times')), doc);
