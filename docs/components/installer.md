@@ -18,9 +18,9 @@ Claude step downloads only its own uv, which installs serena and runs `uv sync`,
 agent-browser in `~/.claude/bin`, with their `.old-*` and `.tmp-*` leftovers, once their plugin is not installed or its
 installed folder carries them (`retiredCopies`; until then a summary line asks for a rerun). It checks that node is on
 the PATH Claude Code gets
-(`hostNode`: the login shell's on Linux; on Windows only its own, a weak check since npx's node is always on it), because the servers start
-through a Node script. A login shell that fails or takes over 10 s gets a "not checked" or "took too long" line
-instead of "missing". Without node, Claude Code's error names `stdio`, not node. The Codex step is unchanged: it
+(`hostNode`: the login shell's on Linux; on Windows only its own, a weak check since npx's node is always on it), because the plugins'
+hooks are Node scripts. A login shell that fails or takes over 10 s gets a "not checked" or "took too long" line
+instead of "missing". The Codex step is unchanged: it
 downloads the binaries and registers them by absolute path, so Codex needs a rerun for new ones.
 
 No runtime npm dependencies: Node's standard library only (`typescript` and `@types/node` are devDependencies, for

@@ -4,27 +4,11 @@
     "name": "deadmade",
     "url": "https://github.com/deadmade"
   },
-  "config": {
-    "binOverride": {
-      "type": "string",
-      "title": "web-mcp binary",
-      "description": "Path to your own build. Empty: the shipped one.",
-      "default": ""
-    },
-    "agentBrowserOverride": {
-      "type": "string",
-      "title": "agent-browser binary",
-      "description": "Path to your own build. Empty: the agent-browser beside the web-mcp that runs, then PATH.",
-      "default": ""
-    }
-  },
   "mcpServers": {
     "web": {
-      "command": "node",
-      "args": ["${plugin.root}/libexec/run-binary.mjs", "web-mcp", "${config.binOverride}"],
+      "command": "${plugin.root}/libexec/web-mcp",
       "env": {
-        "CLAUDE_PROJECT_DIR": "${project.dir}",
-        "WEB_MCP_AGENT_BROWSER": "${config.agentBrowserOverride}"
+        "CLAUDE_PROJECT_DIR": "${project.dir}"
       }
     }
   }

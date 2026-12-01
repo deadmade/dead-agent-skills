@@ -6,18 +6,15 @@
   "tools": {
     "web-mcp": {
       "source": "release",
-      "plugin": "web-mcp",
-      "key": "binOverride"
+      "plugin": "web-mcp"
     },
     "ado-mcp": {
       "source": "release",
-      "plugin": "mcp-azure",
-      "key": "binOverride"
+      "plugin": "mcp-azure"
     },
     "http-runner": {
       "source": "release",
-      "plugin": "http-runner",
-      "key": "binOverride"
+      "plugin": "http-runner"
     },
     "agent-browser": {
       "source": "github",

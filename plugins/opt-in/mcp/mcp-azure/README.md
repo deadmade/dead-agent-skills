@@ -80,9 +80,8 @@ auto and bypass modes, and allow rules don't skip it. In `dontAsk` mode writes a
 
 ## Install
 
-On Claude Code the `ado-mcp` binary ships with the plugin. Node must be on PATH: the plugin starts the binary through a
-small Node script. On Codex the installer downloads the binary and registers it with Codex by absolute path: no Node, no
-`binOverride`.
+On Claude Code the `ado-mcp` binary ships with the plugin, which starts it directly. On Codex the installer downloads
+the binary and registers it with Codex by absolute path.
 
 The installer, with mcp-azure ticked, asks for the collection URL (e.g. `https://tfs.company/tfs/DefaultCollection`)
 and the PAT (hidden) unless both are saved already, installs the plugin and saves them. Enter keeps a value already
@@ -94,9 +93,7 @@ By hand:
     /plugin install mcp-azure@dead-claude-skills
     /plugin configure mcp-azure
 
-To try your own build, make one with `cargo build --release` in `tools/ado-mcp` (or `nix build .#ado-mcp`) and set
-`binOverride` to it. Empty means the shipped one. A plugin built from a checkout (`npm run build:harnesses`) has the
-script but no binaries, so it starts only with `binOverride` set.
+A plugin built from a checkout (`npm run build:harnesses`) has no binaries, so its server doesn't start.
 
 The PAT needs Code (Read & Write), Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki
 (Read) and Test Management (Read). `search` uses the Code, Work Items and Wiki scopes. The PAT is stored as a
@@ -118,8 +115,7 @@ sensitive setting and is only ever sent to the collection URL.
 
 Before `ado-mcp`, mcp-azure ran `@tiberriver256/mcp-server-azure-devops` through `npx`. Now:
 
-- On Claude Code there is nothing to download: `ado-mcp` ships with the plugin. A `binPath` saved by an older installer is ignored; set
-  `binOverride` to run your own build.
+- On Claude Code there is nothing to download: `ado-mcp` ships with the plugin. A `binPath` saved by an older installer is ignored.
 - The server is now called `ado`, so old `mcp__plugin_mcp-azure_azure-devops-server__*` allow rules no longer match.
   Remove them and allow the new reads.
 - The `ado_api_version` and `ado_default_project` settings are gone; saved values are ignored. The collection URL

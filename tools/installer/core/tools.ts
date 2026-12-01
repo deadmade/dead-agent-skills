@@ -4,11 +4,10 @@ import { posix, win32 } from 'node:path';
 import { RELEASES, newer, semver } from './release.ts';
 
 // Our own build for the installer's version, built per platform by .github/workflows/crates-build.yml and attached to the
-// vX.Y.Z release by release.yml. plugin: the plugin that uses it; key: that plugin's userConfig key for its path.
+// vX.Y.Z release by release.yml. plugin: the plugin that uses it, whose Claude package carries it at release.
 interface ReleaseTool {
   source: 'release';
   plugin: string;
-  key: string;
 }
 // An upstream GitHub release, pinned by version and sha256 (kept current by tools/upstream-sync). raw: the file is the
 // binary, not an archive; inner: the binary's path in the archive. plugin: the Claude package that carries it at release.
@@ -131,13 +130,6 @@ export function retiredCopies(entries: string[], platform: string, stillOnOldCop
   const names = MOVED_TO_PLUGINS.filter((n) => !stillOnOldCopy.includes(n)).join('|');
   const ours = new RegExp(`^(${names})${platform === 'win32' ? '\\.exe' : ''}(\\.(old|tmp)-.+)?$`);
   return names ? entries.filter((e) => ours.test(e)) : [];
-}
-
-// The release tool `plugin` uses, as [name, entry].
-export function toolOfPlugin(plugin: string): [string, ReleaseTool] {
-  const found = Object.entries(TOOLS.tools).find(([, t]) => t.source === 'release' && t.plugin === plugin);
-  if (!found) throw new Error(`no release tool for plugin ${plugin}`);
-  return found as [string, ReleaseTool];
 }
 
 // The argument `uv tool install` takes for the pypi tool `name`, unquoted as no shell is involved.

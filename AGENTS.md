@@ -108,9 +108,9 @@ So `node tools/installer/install.ts` from a checkout downloads the binaries of t
 the latest; an end-to-end run of the Codex step needs a copy with the latest tag's version stamped in.
 
 The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
-`release.yml`, ADR 0018). A local build has only the launch shim, `libexec/run-binary.mjs`, so a local folder
-marketplace, which runs plugins from that folder, starts their servers only with `binOverride` set. Codex still gets
-its binaries from the installer.
+`release.yml`, ADR 0018), and each server's `command` is that binary's path, `${plugin.root}/libexec/<name>`, with no
+extension and no node. A local build has no binaries, so a local folder marketplace, which runs plugins from that
+folder, can't start their servers. Codex still gets its binaries from the installer.
 
 For a release you choose:
 

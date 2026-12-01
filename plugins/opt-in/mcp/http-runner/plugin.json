@@ -4,18 +4,9 @@
     "name": "deadmade",
     "url": "https://github.com/deadmade"
   },
-  "config": {
-    "binOverride": {
-      "type": "string",
-      "title": "http-runner binary",
-      "description": "Path to your own build. Empty: the shipped one.",
-      "default": ""
-    }
-  },
   "mcpServers": {
     "http": {
-      "command": "node",
-      "args": ["${plugin.root}/libexec/run-binary.mjs", "http-runner", "${config.binOverride}"]
+      "command": "${plugin.root}/libexec/http-runner"
     }
   }
 }

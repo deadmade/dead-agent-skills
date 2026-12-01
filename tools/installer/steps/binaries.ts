@@ -1,5 +1,5 @@
 // The plugins whose binaries Claude Code's packages carry (libexec/), and mcp-azure's settings the installer asked for
-// itself (SELF_CONFIGURED in core/config.ts). Nothing here downloads: binOverride is the user's own build, never set here.
+// itself (SELF_CONFIGURED in core/config.ts). Nothing here downloads.
 import { nameOf } from '../core/plugins.ts';
 import { MARKETPLACE } from '../core/release.ts';
 import { done, failures } from '../context.ts';

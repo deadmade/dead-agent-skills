@@ -100,12 +100,6 @@ A **Tool** that the release distribution carries inside the plugin that runs it,
 platforms. It arrives and updates with that plugin on Claude Code, so its version always matches the plugin's.
 _Avoid_: bundled binary, vendored binary
 
-**Launch shim**:
-The Node script `libexec/run-binary.mjs` that a Claude Code package starts each **Shipped tool** server through. It runs
-the path set in the plugin's override setting, or else the binary for this OS beside it. The build copies it into the
-package; only a release adds the binaries.
-_Avoid_: wrapper, launcher (headroom-trim's **Launcher** is another script)
-
 **Our copy**:
 The copy of a **Tool** that the installer downloads for its own use or for Codex: the uv it installs serena and runs
 `uv sync` with, in its bin folder (`<config>/bin`, `~/.claude/bin` by default), and the binaries its Codex step
