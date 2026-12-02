@@ -7,7 +7,7 @@ Claude proposes and recommends; you decide.
 
 | Command                                          | Job                                                             | Runs                                                                                                                                                                                                                                                                                                                                                                                                                                         | Ends in                                           |
 | ------------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
-| `/understand <topic>`                            | learn a codebase, subsystem or concept                          | serena, pstack `how` and `why`, mattpocock `teach` in learning style (you write the key lines)                                                                                                                                                                                                                                                                                                                                               | terms in GLOSSARY.md                              |
+| `/understand <topic>`                            | learn a codebase, subsystem or concept                          | pstack `how` and `why`, mattpocock `teach` in learning style (you write the key lines)                                                                                                                                                                                                                                                                                                                                                       | terms in GLOSSARY.md                              |
 | `/build-feature <what>`                          | a new feature with a design                                     | prior art, `brainstorming`, `grilling` + `domain-modeling`, `writing-plans`, plan review (naming included), execute                                                                                                                                                                                                                                                                                                                          | `/review-code`, `/learn`                          |
 | `/research-feature <question>`                   | research a design question before building                      | frame, papers and engineering sources (web-mcp, paper-lookup), source check, a claim vote on what the options rest on, `grilling` on the options; no build, no benchmark                                                                                                                                                                                                                                                                     | a decision report, then `/build-feature`          |
 | `/evaluate <url, name or document>`              | is this tool useful here? does the code do what a doc says?     | a tool (`<url or name> [purpose]`): identifies it, reads the project, prior art, source check; reads only, never runs the tool. A document (`<file or link> [code path] [check all\|check <N>]`): lists its claims with verbatim quotes and checks the quotes with a script, asks once above about 10 claims, opens the code for each claim and cites the lines                                                                              | one page: adopt, try or skip; or a row per claim  |
@@ -39,7 +39,6 @@ build-feature
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
 ├ pstack-picks: architect, arena, blast-radius, how, interrogate, principle-boundary-discipline, principle-redesign-from-first-principles, why
-├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 ├ superpowers: brainstorming, executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees, writing-plans
 └ web-mcp: fetch, search
 
@@ -48,7 +47,6 @@ evaluate
 ├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
-├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 └ web-mcp: fetch, search
 
 fix
@@ -65,12 +63,11 @@ implement
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, interrogate, why
-├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 ├ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees
 └ web-mcp: fetch
 
 learn
-├ claude-code: Explore (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ claude-code: WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
 ├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills
 ├ pstack-picks: recall
@@ -84,7 +81,6 @@ refactor
 ├ mattpocock-picks: codebase-design, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
 ├ pstack-picks: blast-radius, how, interrogate, principle-boundary-discipline, principle-redesign-from-first-principles, why
-├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 ├ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees, writing-plans
 └ web-mcp: fetch
 
@@ -95,11 +91,10 @@ research-feature
 ├ mattpocock-picks: grilling, setup-matt-pocock-skills
 ├ paper-lookup: paper-lookup
 ├ pstack-picks: how, why
-├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 └ web-mcp: fetch, search
 
 review-code
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ claude-code: AskUserQuestion (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
 ├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ mattpocock-picks: grilling, improve-codebase-architecture
@@ -117,7 +112,6 @@ understand
 ├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills, teach
 ├ pstack-picks: how, why
-├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 └ web-mcp: fetch
 
 upgrade
@@ -127,7 +121,6 @@ upgrade
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: blast-radius, how, interrogate, why
-├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 ├ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, test-driven-development, using-git-worktrees, writing-plans
 └ web-mcp: fetch
 ```

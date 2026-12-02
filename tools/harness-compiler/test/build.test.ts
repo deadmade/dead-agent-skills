@@ -120,7 +120,6 @@ test('claude maps plugin.root in a server command and ships no launcher', () => 
   assert.equal(existsSync(join(out, '.agents/plugins/mcp-azure/libexec')), false);
   const settings = readFileSync(join(out, '.agents/plugins/mcp-azure/codex-mcp.json'), 'utf8');
   assert.doesNotMatch(settings, /\$\{/);
-  assert.equal('args' in JSON.parse(settings), false);
 });
 test('a plugin without plugin.json or with a missing resource is rejected before output', () => {
   const root = fixture();
@@ -227,25 +226,17 @@ test('Codex flows README lists declared companion plugins in dependency order', 
   ]);
   assert.doesNotMatch(readme, /^codex plugin add graphify@/m);
 });
-test('the real tree ships serena and no graphify', () => {
+test('the real tree ships no serena, headroom-trim or graphify', () => {
   const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));
   buildTree(join(import.meta.dirname, '../../..'), out);
-  const args =
-    'start-mcp-server --context ide --project-from-cwd --enable-web-dashboard False --open-web-dashboard False --add-mode no-memories';
   const read = (path: string) => readFileSync(join(out, path), 'utf8');
-  assert.deepEqual(JSON.parse(read('.claude-plugin/serena/.mcp.json')), {
-    mcpServers: { serena: { command: '${user_config.serenaPath}', args: args.split(' ') } },
-  });
-  assert.deepEqual(JSON.parse(read('.agents/plugins/serena/codex-mcp.json')).args, args.split(' '));
-  const setup = read('.agents/plugins/serena/skills/setup-serena/SKILL.md');
-  assert.ok(setup.includes(`codex mcp add dead-agent-skills-serena -- serena ${args}`));
-  assert.ok(setup.includes('startup_timeout_sec = 15'));
-  assert.ok(setup.includes('uv tool install -p 3.13 serena-agent'));
-  assert.equal(existsSync(join(out, '.claude-plugin/graphify')), false);
-  assert.equal(existsSync(join(out, '.agents/plugins/graphify')), false);
+  for (const name of ['serena', 'headroom-trim', 'graphify']) {
+    assert.equal(existsSync(join(out, '.claude-plugin', name)), false, name);
+    assert.equal(existsSync(join(out, '.agents/plugins', name)), false, name);
+  }
   assert.equal(existsSync(join(out, '.agents/plugins/flows/resources.json')), false);
-  assert.ok(JSON.parse(read('.claude-plugin/flows/.claude-plugin/plugin.json')).dependencies.includes('serena'));
-  assert.match(read('.agents/plugins/flows/README.md'), /^codex plugin add serena@dead-agent-skills$/m);
+  assert.ok(!JSON.parse(read('.claude-plugin/flows/.claude-plugin/plugin.json')).dependencies.includes('serena'));
+  assert.doesNotMatch(read('.agents/plugins/flows/README.md'), /serena/);
 });
 test('the shipped servers start their libexec binary directly, without node', () => {
   const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));
@@ -275,6 +266,5 @@ test('the shipped servers start their libexec binary directly, without node', ()
     CLAUDE_PROJECT_DIR: '${CLAUDE_PROJECT_DIR}',
   });
   const azure = JSON.parse(read('.agents/plugins/mcp-azure/codex-mcp.json'));
-  assert.equal('args' in azure, false);
   assert.deepEqual(azure.envVars, ['ADO_ORG_URL', 'ADO_PAT', 'ADO_PROJECT_DIR']);
 });

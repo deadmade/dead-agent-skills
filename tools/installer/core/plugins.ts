@@ -99,51 +99,8 @@ export function pluginInstallPath(installed: any, id: string): string | undefine
   return (entries.find((e) => e?.scope === 'user') ?? entries[0])?.installPath;
 }
 
-// The uv arguments and environment that build headroom-trim's server (root: the plugin's install path, data: its data
-// folder): `sync` and the tiktoken vocabulary fetch (no headroom import, so no telemetry). env is added to the process's.
-export function trimServerCommands(root: string, data: string) {
-  const server = join(root, 'server');
-  return {
-    sync: ['sync', '--locked', '--project', server],
-    tiktoken: [
-      'run',
-      '--locked',
-      '--project',
-      server,
-      'python',
-      '-c',
-      "import tiktoken; tiktoken.get_encoding('o200k_base')",
-    ],
-    env: {
-      UV_PROJECT_ENVIRONMENT: join(data, 'venv'),
-      TIKTOKEN_CACHE_DIR: join(data, 'tiktoken'),
-      PYTHONDONTWRITEBYTECODE: '1', // no __pycache__ in the plugin's install folder
-    },
-  };
-}
-
-// The shell's environment minus what would point uv or Python elsewhere, plus ours (the launcher drops the same).
-export const trimServerEnv = (env: Record<string, string | undefined>, ours: Record<string, string>) => ({
-  ...Object.fromEntries(Object.entries(env).filter(([k]) => !/^(UV_|PYTHON|VIRTUAL_ENV$)/i.test(k))),
-  ...ours,
-});
-
-// The port of the installed headroom-trim's trim server (`id`'s hooks.json, read by readJson), or undefined.
-export function trimServerPort(installed: any, id: string, readJson: (file: string) => any): number | undefined {
-  const root = pluginInstallPath(installed, id);
-  return root === undefined ? undefined : hookPort(readJson(join(root, 'hooks', 'hooks.json')));
-}
-
 // The folder Claude Code keeps for a plugin's data (CLAUDE_PLUGIN_DATA): the id with @ replaced by -.
 export const pluginDataDir = (config: string, id: string) => join(config, 'plugins', 'data', id.replace('@', '-'));
-
-// The port of a plugin's PostToolUse http hook (hooks/hooks.json), or undefined when there is none.
-export function hookPort(hooksJson: any): number | undefined {
-  const hooks: any[] = (hooksJson?.hooks?.PostToolUse ?? []).flatMap((g: any) => g?.hooks ?? []);
-  const url = hooks.find((h) => h?.type === 'http')?.url;
-  const port = /^http:\/\/127\.0\.0\.1:(\d+)\//.exec(url ?? '')?.[1];
-  return port ? Number(port) : undefined;
-}
 
 export const foreignMarketplaces = (names: string[]) => names.filter((n) => n !== MARKETPLACE && n !== OFFICIAL);
 

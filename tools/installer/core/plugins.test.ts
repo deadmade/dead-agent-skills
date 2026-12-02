@@ -19,10 +19,6 @@ import {
   withDependencies,
   pluginInstallPath,
   pluginDataDir,
-  hookPort,
-  trimServerCommands,
-  trimServerEnv,
-  trimServerPort,
   BUNDLE,
   type Marketplace,
   type PluginJson,
@@ -42,14 +38,12 @@ test('opt-ins from the real manifests', () => {
         'csharp-skills',
         'flows',
         'hallmark',
-        'headroom-trim',
         'http-runner',
         'mcp-azure',
         'mcp-github',
         'nix-lsp',
         'postgres',
         'rust-skills',
-        'serena',
         'shop',
         'web-mcp',
       ].map((n) => `${n}@${M}`),
@@ -65,7 +59,7 @@ test('bundle ids are the bundle alone: it lists no dependencies', () => {
 test('token plugins', () => {
   assert.equal(needsToken(json('.claude-plugin/mcp-github/.claude-plugin/plugin.json')), true);
   assert.equal(needsToken(json('.claude-plugin/mcp-azure/.claude-plugin/plugin.json')), true);
-  assert.equal(needsToken(json('.claude-plugin/serena/.claude-plugin/plugin.json')), false);
+  assert.equal(needsToken(json('.claude-plugin/web-mcp/.claude-plugin/plugin.json')), false);
 });
 
 test('select installs, deselect uninstalls, token plugins hand off', () => {
@@ -104,7 +98,7 @@ test('retired plugins are ours but no longer in the marketplace', () => {
       [`agent-review@${M}`, `dev-feature@${M}`, `graphify@${M}`, `serena@${M}`, `code-review@${O}`, 'x@y'],
       managed,
     ),
-    [`agent-review@${M}`, `dev-feature@${M}`, `graphify@${M}`],
+    [`agent-review@${M}`, `dev-feature@${M}`, `graphify@${M}`, `serena@${M}`],
   );
 });
 
@@ -156,8 +150,8 @@ test("flows' dependencies are marketplace or official plugins", () => {
 
 test('outdated compares our shipped versions only, once per id, never downgrading', () => {
   const rows = [
-    { id: `headroom-trim@${M}`, version: '0.1.0', scope: 'user' },
-    { id: `headroom-trim@${M}`, version: '0.1.0', scope: 'project' },
+    { id: `web-mcp@${M}`, version: '0.1.0', scope: 'user' },
+    { id: `web-mcp@${M}`, version: '0.1.0', scope: 'project' },
     { id: `feature-flow@${M}`, version: '0.1.1' },
     { id: `graphify@${M}`, version: '29c78da38ecf' },
     { id: `hallmark@${M}`, version: '0.2.0' },
@@ -165,14 +159,14 @@ test('outdated compares our shipped versions only, once per id, never downgradin
     { id: `code-review@${O}`, version: '1.0.0' },
   ];
   const shipped = {
-    'headroom-trim': '0.1.1',
+    'web-mcp': '0.1.1',
     'feature-flow': '0.1.1',
     graphify: '0.1.1',
     hallmark: '0.1.1',
     'code-review': '9.9.9',
   };
   assert.deepEqual(outdated(rows, shipped), [
-    { id: `headroom-trim@${M}`, from: '0.1.0', to: '0.1.1' },
+    { id: `web-mcp@${M}`, from: '0.1.0', to: '0.1.1' },
     { id: `graphify@${M}`, from: '29c78da38ecf', to: '0.1.1' },
   ]);
 });
@@ -230,62 +224,9 @@ test('pluginInstallPath reads Claude Code installed_plugins.json', () => {
   assert.equal(pluginInstallPath({ plugins: { 'a@b': [{ scope: 'local', installPath: '/l' }] } }, 'a@b'), '/l');
 });
 
-test('trimServerCommands: the sync and tiktoken command lines and the env', () => {
-  const c = trimServerCommands('/root', '/data');
-  const server = join('/root', 'server');
-  assert.deepEqual(c.sync, ['sync', '--locked', '--project', server]);
-  assert.deepEqual(c.tiktoken.slice(0, 7), ['run', '--locked', '--project', server, 'python', '-c', c.tiktoken[6]]);
-  assert.match(c.tiktoken[6], /^import tiktoken; tiktoken\.get_encoding\('o200k_base'\)$/);
-  assert.deepEqual(c.env, {
-    UV_PROJECT_ENVIRONMENT: join('/data', 'venv'),
-    TIKTOKEN_CACHE_DIR: join('/data', 'tiktoken'),
-    PYTHONDONTWRITEBYTECODE: '1',
-  });
-});
-
-test('trimServerEnv drops UV_*, PYTHON* and VIRTUAL_ENV from the shell, then adds ours', () => {
-  const env = {
-    PATH: '/bin',
-    UV_PYTHON: '3.9',
-    uv_index_url: 'x',
-    UV_PROJECT_ENVIRONMENT: '/elsewhere',
-    PYTHONPATH: '/p',
-    PythonHome: '/ph',
-    VIRTUAL_ENV: '/v',
-    VIRTUAL_ENV_PROMPT: 'kept',
-    MYUV_X: 'kept',
-    UNSET: undefined,
-  };
-  assert.deepEqual(trimServerEnv(env, { UV_PROJECT_ENVIRONMENT: '/d/venv' }), {
-    PATH: '/bin',
-    VIRTUAL_ENV_PROMPT: 'kept',
-    MYUV_X: 'kept',
-    UNSET: undefined,
-    UV_PROJECT_ENVIRONMENT: '/d/venv',
-  });
-});
-
-test('trimServerPort: the hook port of the installed copy, undefined when not installed or unreadable', () => {
-  const installed = { plugins: { 'headroom-trim@m': [{ scope: 'user', installPath: '/ht' }] } };
-  const hooks = json('.claude-plugin/headroom-trim/hooks/hooks.json');
-  const read = (p: string) => (p === join('/ht', 'hooks', 'hooks.json') ? hooks : undefined);
-  assert.equal(trimServerPort(installed, 'headroom-trim@m', read), 47811);
-  assert.equal(trimServerPort(installed, 'other@m', read), undefined);
-  assert.equal(
-    trimServerPort(installed, 'headroom-trim@m', () => undefined),
-    undefined,
-  );
-});
-
 test('pluginDataDir replaces @ with - in the id', () => {
   assert.equal(
     pluginDataDir('/c', 'headroom-trim@dead-claude-skills'),
     join('/c', 'plugins', 'data', 'headroom-trim-dead-claude-skills'),
   );
-});
-
-test('hookPort reads the PostToolUse http hook url of the real hooks.json', () => {
-  assert.equal(hookPort(json('.claude-plugin/headroom-trim/hooks/hooks.json')), 47811);
-  assert.equal(hookPort({}), undefined);
-  assert.equal(hookPort({ hooks: { PostToolUse: [{ hooks: [{ type: 'http', url: 'nope' }] }] } }), undefined);
 });

@@ -65,7 +65,7 @@ export function nodeProblem(
   return 'node: not on the PATH your login shell gives Claude Code, which runs the plugin hooks with it: install Node.js (NixOS: add nodejs to home.packages), then open a new terminal';
 }
 
-// `<tool> --version` may print a name prefix ("agent-browser 0.39.1", "uv 0.13.6 (…)"); undefined when no version is in it.
+// `<tool> --version` may print a name prefix ("agent-browser 0.39.1", "nixd 2.6.4 (…)"); undefined when no version is in it.
 export const versionIn = (out: string | undefined) => /(\d+\.\d+\.\d+)/.exec(out ?? '')?.[1];
 
 // The newest `chrome-<a>.<b>.<c>.<d>` among a browsers folder's entries, compared numerically (upstream sorts the names

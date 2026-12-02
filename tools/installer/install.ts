@@ -58,14 +58,7 @@ import {
   tryJson,
 } from './context.ts';
 import { installAgentBrowser } from './steps/agent-browser.ts';
-import {
-  HEADROOM_TRIM,
-  installSerena,
-  installUv,
-  prepareTrimServer,
-  stopTrimServer,
-  uninstallGraphify,
-} from './steps/uv.ts';
+import { cleanHeadroomTrimLeftovers, cleanUvLeftovers } from './steps/leftovers.ts';
 import { HTTP_RUNNER, MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/binaries.ts';
 import { applyCcstatusline } from './steps/ccstatusline.ts';
 import { confirmClean } from './steps/clean.ts';
@@ -284,9 +277,8 @@ const installedJson: Record<string, { auto?: boolean }[]> = installedFile?.plugi
 plan.install.push(...selected.filter((id) => opts.includes(id) && installedJson[id]?.some((e) => e.auto)));
 // The packs flows carries, one folder each beside its .claude-plugin/: none may stay installed as a plugin.
 const packs = readdirSync(join(PKG, manifestPath(manifest, FLOWS)!, '..', '..', 'packs'));
-// On Windows a running trim server holds files in the data folder Claude Code deletes on uninstall.
-if (plan.uninstall.includes(HEADROOM_TRIM))
-  await stopTrimServer(installedFile, 'Claude Code may leave part of its data folder behind');
+// headroom-trim's server and data folder go first: on Windows a running server holds files there.
+await cleanHeadroomTrimLeftovers(CONFIG);
 await applyPlugins({
   install: plan.install,
   remove: plan.uninstall,
@@ -317,29 +309,7 @@ const webBuiltinsOff = webBuiltinsDecision({
   installed: has(WEB_MCP),
   healthy: browser.works,
 });
-const withSerena = selected.some((id) => nameOf(id) === 'serena');
-const graphifyRetired = retired.includes(`graphify@${MARKETPLACE}`);
-let uv: string | undefined;
-if (selected.includes(HEADROOM_TRIM) || withSerena) {
-  uv = await installUv();
-  if (uv && selected.includes(HEADROOM_TRIM)) await prepareTrimServer(uv);
-  const serenaPath = uv && withSerena ? installSerena(uv) : undefined;
-  if (serenaPath) {
-    const r = await claude(
-      JSON.stringify({ serenaPath }),
-      'plugin',
-      'configure',
-      `serena@${MARKETPLACE}`,
-      '--values-stdin',
-    );
-    if (r.ok) done.push(`serena: serenaPath is ${serenaPath}`);
-    else
-      failures.push(
-        `serena: could not set serenaPath (${r.err}); set it to ${serenaPath} with /plugin configure serena`,
-      );
-  }
-}
-if (graphifyRetired) uninstallGraphify([uv, toolPath(BIN_DIR, 'uv', process.platform)]);
+cleanUvLeftovers(toolPath(BIN_DIR, 'uv', process.platform));
 
 const toggles = {
   statusLine: on('ccstatusline'),

@@ -67,7 +67,7 @@ export const CATEGORIES: Page[] = [
     id: 'tools',
     title: 'Tools',
     blurb: 'Plugins that bring their own binary or window.',
-    keys: ['serena', 'web-mcp', 'headroom-trim', 'web-builtins-off'],
+    keys: ['web-mcp', 'web-builtins-off'],
   },
   {
     id: 'system',
@@ -113,8 +113,6 @@ export function unavailable(key: string, platform: string, arch: string, version
   const name = nameOf(key);
   if (platform === 'win32' && name === 'nix-lsp') return 'nixd is not available on Windows';
   if (name === 'web-builtins-off') return unavailable(`web-mcp@${MARKETPLACE}`, platform, arch, version);
-  if (name === 'headroom-trim' && !resolveTool('uv', platform, arch, version))
-    return `no uv build for ${platform}-${arch}`;
   const bin = Object.entries(TOOLS.tools).find(([, t]) => t.source === 'release' && t.plugin === name)?.[0];
   if (bin && !resolveTool(bin, platform, arch, version)) return `no ${bin} build for ${platform}-${arch}`;
   return undefined;

@@ -1,6 +1,5 @@
 // The one list of what runs: each suite, its test files and how it starts. It uses only the Node standard library and
 // tools/installer/system/proc.ts, because crates.yml runs it without `npm ci`.
-import { createHash } from 'node:crypto';
 import { copyFileSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, posix } from 'node:path';
@@ -12,7 +11,6 @@ import { startSync, which } from '../tools/installer/system/proc.ts';
 const GLOBS = {
   node: ['{scripts,tools}/**/*.test.{ts,mjs}', 'plugins/**/*.test.mjs'],
   mods: ['plugins/**/*.test.{ts,tsx}'],
-  python: ['plugins/opt-in/headroom-trim/server/tests/test*.py'],
 };
 
 // Whether a repo-relative `/` path is vendored: treefmt.toml's excludes name every vendored path.
@@ -32,7 +30,7 @@ export function suiteFiles(root) {
       .map((p) => p.replaceAll('\\', '/'))
       .filter((p) => !vendored(p))
       .sort();
-  return { node: files(GLOBS.node), mods: files(GLOBS.mods), python: files(GLOBS.python) };
+  return { node: files(GLOBS.node), mods: files(GLOBS.mods) };
 }
 
 export const isTestName = (path) => /\.test\.|^test_.*\.py$|_test\.py$/.test(posix.basename(path));
@@ -123,29 +121,6 @@ const SUITES = {
     }
     return { commands };
   },
-  python: ({ root }) => {
-    const file = which('uv');
-    if (!file) return { notRun: 'uv not on PATH' };
-    // server/ ships as a resource, so the venv and .pyc files stay out of the tree, one venv per checkout.
-    const venv = join(
-      tmpdir(),
-      `dead-agent-skills-trim-venv-${createHash('sha256').update(root).digest('hex').slice(0, 8)}`,
-    );
-    return {
-      commands: [
-        {
-          file,
-          args: ['run', '--locked', 'python', '-m', 'unittest', 'discover', '-s', 'tests'],
-          cwd: 'plugins/opt-in/headroom-trim/server',
-          env: {
-            ...process.env,
-            UV_PROJECT_ENVIRONMENT: process.env.UV_PROJECT_ENVIRONMENT || venv,
-            PYTHONDONTWRITEBYTECODE: '1',
-          },
-        },
-      ],
-    };
-  },
   rust: ({ packages, each }) => {
     const file = which('cargo');
     if (!file) return { notRun: 'cargo not on PATH' };
@@ -166,7 +141,7 @@ const SUITES = {
 };
 
 const USAGE =
-  'usage: node scripts/test.mjs [--strict] [--list] [--packages a,b] [--each-package] [repo|node|mods|python|rust ...]';
+  'usage: node scripts/test.mjs [--strict] [--list] [--packages a,b] [--each-package] [repo|node|mods|rust ...]';
 
 function usage(message) {
   console.error(`${message}\n${USAGE}`);

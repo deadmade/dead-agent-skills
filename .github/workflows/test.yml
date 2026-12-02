@@ -39,11 +39,6 @@ jobs:
         with:
           node-version-file: package.json
 
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
-        if: needs.changes.outputs.node == 'true'
-        with:
-          enable-cache: true
-
       - name: Claude Code, for plugin validate and plugin test
         if: needs.changes.outputs.node == 'true'
         run: npm install -g @anthropic-ai/claude-code@2.1.316
@@ -54,9 +49,7 @@ jobs:
       # The repo suite builds the native distributions (gitignored) that the later suites and steps read.
       - name: Repo checks and tests
         if: needs.changes.outputs.node == 'true'
-        env:
-          UV_PROJECT_ENVIRONMENT: ${{ runner.temp }}/trim-venv
-        run: node scripts/test.mjs --strict repo node mods python
+        run: node scripts/test.mjs --strict repo node mods
 
       - name: Installer and upstream-sync typecheck
         if: needs.changes.outputs.node == 'true'

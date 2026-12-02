@@ -1,5 +1,8 @@
 # Python runs through an installer-managed uv
 
+Status: superseded. headroom-trim and serena, the only Python this served, were removed on 2026-12-02, and uv
+with them; the installer now only deletes its old uv copy (`steps/leftovers.ts`).
+
 Amended by [ADR 0018](0018-plugins-carry-their-binaries.md): headroom-trim carries its own uv in `libexec/`, which its
 launcher runs first; the installer's copy still installs serena and runs `uv sync`.
 

@@ -216,11 +216,7 @@ test("test files and fixtures route like their component, at today's path and in
       'plugins/default/tests/register.test.ts',
       'plugins/default/hooks/register.tsx',
     ],
-    [
-      'plugins/opt-in/headroom-trim/hooks/launcher.test.mjs',
-      'plugins/opt-in/headroom-trim/tests/launcher.test.mjs',
-      'plugins/opt-in/headroom-trim/hooks/launcher.mjs',
-    ],
+    ['plugins/default/hooks/rules.test.mjs', 'plugins/default/tests/rules.test.mjs', 'plugins/default/hooks/rules.mjs'],
   ]) {
     assert.deepEqual(selectChecks([today]), selectChecks([source]), today);
     assert.deepEqual(selectChecks([moved]), selectChecks([source]), moved);

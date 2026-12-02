@@ -14,7 +14,7 @@ test('host selection is explicit, validated and deduplicated', () => {
     assert.throws(() => selectedAgents(flags));
 });
 test('portable flow dependencies exclude Claude UI and maintenance plugins', () => {
-  assert.deepEqual(portableSelection(definitions, ['flows']), ['dead-skills', 'flows', 'serena', 'web-mcp']);
+  assert.deepEqual(portableSelection(definitions, ['flows']), ['dead-skills', 'flows', 'web-mcp']);
   assert.throws(() => portableSelection(definitions, ['nix-lsp']));
 });
 test('Codex discovery rejects unknown formats and excludes other marketplaces', () => {
@@ -58,7 +58,7 @@ test('MCP environment forwarding edits only the native server table', () => {
   const raw =
     '# keep\nmodel = "chosen"\n[mcp_servers.dead-agent-skills-mcp-azure]\ncommand = "node"\n[mcp_servers.foreign]\nurl = "https://example.com"\n';
   const next = mcpEnvironment(raw, 'dead-agent-skills-mcp-azure', ['TOKEN']);
-  assert.ok(next.includes('env_vars = ["TOKEN"]'));
+  assert.ok(next.includes('[mcp_servers.dead-agent-skills-mcp-azure]\nenv_vars = ["TOKEN"]\ncommand = "node"'));
   assert.ok(next.startsWith('# keep\nmodel = "chosen"'));
   assert.ok(next.endsWith('[mcp_servers.foreign]\nurl = "https://example.com"\n'));
   assert.equal(mcpEnvironment(next, 'dead-agent-skills-mcp-azure', ['TOKEN']), next);
