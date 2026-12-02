@@ -61,9 +61,6 @@ still over the cap (placeholders longer than what they replace, astral character
 then by the excess, and after that the page is left out and only the notes remain. The Source line shortens a URL over
 300 characters. `lookup wayback` with `at` uses the same rendering at 30,000.
 
-headroom-trim (`plugins/opt-in/headroom-trim/`) rewrites tool results before Claude reads them and may move or drop
-the markers; that was not measured.
-
 ## fetch
 
 The plain request sends `Accept-Language: en-US,en;q=0.9`, matching the browser's `--lang=en-US`. A 429 or 503 is

@@ -10,7 +10,7 @@ interface ReleaseTool {
   plugin: string;
 }
 // An upstream GitHub release, pinned by version and sha256 (kept current by tools/upstream-sync). raw: the file is the
-// binary, not an archive; inner: the binary's path in the archive. plugin: the Claude package that carries it at release.
+// binary, not an archive holding it at its root. plugin: the Claude package that carries it at release.
 interface GithubTool {
   source: 'github';
   plugin?: string;
@@ -18,18 +18,12 @@ interface GithubTool {
   tagPrefix: string;
   version: string;
   raw?: boolean;
-  files: Record<string, { file: string; inner?: string; sha256: string }>;
+  files: Record<string, { file: string; sha256: string }>;
 }
-// A Python package that `uv tool install --upgrade` installs, unpinned. python: the version uv runs it with.
-interface PypiTool {
-  source: 'pypi';
-  package: string;
-  python?: string;
-}
-export type Tool = ReleaseTool | GithubTool | PypiTool;
+export type Tool = ReleaseTool | GithubTool;
 
 // What to download for a tool on this machine. sha256: the URL of the checksum file beside a release asset; digest: a
-// pinned hex hash. exe: the binary's path in the archive, or its file name when raw.
+// pinned hex hash. exe: the binary's file name, at the archive's root unless raw.
 export interface Asset {
   file: string;
   url: string;
@@ -72,7 +66,7 @@ export function resolveTool(
       file: entry.file,
       url,
       digest: entry.sha256,
-      exe: entry.inner ?? exeName(name, platform),
+      exe: exeName(name, platform),
       ...(tool.raw && { raw: true }),
     };
   }
@@ -95,7 +89,7 @@ export function planTool({
   return supported ? 'download' : 'unsupported';
 }
 
-// Where tool `name` goes in binDir on `platform`: loose, never at the archive's inner path.
+// Where tool `name` goes in binDir on `platform`.
 export const toolPath = (binDir: string, name: string, platform: string) =>
   platform === 'win32' ? win32.join(binDir, exeName(name, platform)) : posix.join(binDir, name);
 
@@ -103,8 +97,8 @@ export const toolPath = (binDir: string, name: string, platform: string) =>
 export const shippedToolPath = (pluginDir: string, name: string, platform: string) =>
   toolPath((platform === 'win32' ? win32 : posix).join(pluginDir, 'libexec'), name, platform);
 
-// The tools earlier installers put in ~/.claude/bin that Claude Code's plugins now carry instead. uv isn't one: the
-// installer still runs its own copy, for serena and headroom-trim's uv sync.
+// The tools earlier installers put in ~/.claude/bin that Claude Code's plugins now carry instead. The old uv copy isn't
+// one: steps/leftovers.ts deletes it once the uv tools below are gone.
 const MOVED_TO_PLUGINS = ['web-mcp', 'ado-mcp', 'http-runner', 'agent-browser'];
 
 // The tools earlier installers put in ~/.claude/bin whose plugin is installed but doesn't carry them yet (a release
@@ -132,9 +126,9 @@ export function retiredCopies(entries: string[], platform: string, stillOnOldCop
   return names ? entries.filter((e) => ours.test(e)) : [];
 }
 
-// The argument `uv tool install` takes for the pypi tool `name`, unquoted as no shell is involved.
-export function pypiSpec(name: string) {
-  const tool = TOOLS.tools[name];
-  if (tool?.source !== 'pypi') throw new Error(`${name} is not a pypi tool`);
-  return tool.package;
-}
+// The uv tools that retired plugins installed (graphify's CLI, serena), by package name.
+const LEFTOVER_UV_TOOLS = ['graphifyy', 'serena-agent'];
+
+// Which of LEFTOVER_UV_TOOLS `uv tool list` shows: each starts a line as `<package> v<version>`.
+export const listedLeftoverUvTools = (list: string) =>
+  LEFTOVER_UV_TOOLS.filter((name) => list.split(/\r?\n/).some((line) => line.startsWith(`${name} `)));

@@ -20,15 +20,15 @@ test('parses selected source and reporting URL', () => {
 test('validates flags, revision overrides and extra arguments', () => {
   const ref = 'a'.repeat(40);
   assert.equal(parseCommand(['preview', 'pstack-picks', '--ref', ref]).ref, ref);
-  assert.equal(parseCommand(['apply', '--github-output', 'uv']).githubOutput, true);
+  assert.equal(parseCommand(['apply', '--github-output', 'agent-browser']).githubOutput, true);
   for (const args of [
-    ['apply', 'uv', '--ref', ref],
+    ['apply', 'agent-browser', '--ref', ref],
     ['preview', 'pstack-picks', '--ref'],
     ['preview', 'pstack-picks', '--ref', 'main'],
     ['list', '--unknown'],
-    ['apply', 'uv', 'extra'],
-    ['preview', 'uv', '--github-output'],
-    ['failed', 'uv', 'file:///tmp/run'],
+    ['apply', 'agent-browser', 'extra'],
+    ['preview', 'agent-browser', '--github-output'],
+    ['failed', 'agent-browser', 'file:///tmp/run'],
   ])
     assert.throws(() => parseCommand(args));
 });

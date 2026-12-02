@@ -84,10 +84,10 @@ _Avoid_: source of truth, manifest
 ## Installer
 
 **Tool**:
-A program a plugin runs that its text doesn't hold: one of our release binaries, an upstream binary pinned by hash, or a
-Python tool installed through uv. Each is one entry in the tool manifest. On Claude Code the binaries a plugin starts are
-**Shipped tools**; the installer puts the rest on a machine, and every binary for Codex.
-_Avoid_: dependency, package (alone), binary (a tool installed through uv is not one)
+A program a plugin runs that its text doesn't hold: one of our release binaries or an upstream binary pinned by hash.
+Each is one entry in the tool manifest. On Claude Code the binaries a plugin starts are
+**Shipped tools**; the installer downloads every binary for Codex.
+_Avoid_: dependency, package (alone)
 
 **Tool manifest**:
 `tools/installer/assets/tools.json`: the one file that says where each tool comes from, its version, the plugin that
@@ -101,12 +101,17 @@ platforms. It arrives and updates with that plugin on Claude Code, so its versio
 _Avoid_: bundled binary, vendored binary
 
 **Our copy**:
-The copy of a **Tool** that the installer downloads for its own use or for Codex: the uv it installs serena and runs
-`uv sync` with, in its bin folder (`<config>/bin`, `~/.claude/bin` by default), and the binaries its Codex step
-registers. A **Shipped tool** on Claude Code is never an **Our copy**. A copy elsewhere on PATH is never used, except by
+The copy of a **Tool** that the installer downloads for Codex: the binaries its Codex step registers, in
+`<codex home>/dead-agent-skills/bin`. A **Shipped tool** on Claude Code is never an **Our copy**. A copy elsewhere on PATH is never used, except by
 the Codex step, which looks on PATH first for web-mcp, ado-mcp and http-runner, and for agent-browser only where no
 build is pinned.
 _Avoid_: managed copy, local copy
+
+**Retired plugin**:
+A plugin of ours that the marketplace no longer lists, which machines may still have installed, with what it left
+there (a data folder, uv tools, an old uv copy). The installer uninstalls it and cleans what it left
+(`steps/leftovers.ts`).
+_Avoid_: deprecated plugin, removed plugin
 
 ## Flows
 
@@ -206,21 +211,6 @@ _Avoid_: stealth, webdriver mode
 A search that types its query into the search box of the engine's result page already open in its tab and presses
 Enter, instead of loading a result URL.
 _Avoid_: reuse, follow-up URL
-
-## headroom-trim
-
-**Trim server**:
-The one local process per machine that shrinks tool results with headroom before Claude reads them, shared by every
-session and never connected to the network.
-_Avoid_: proxy, daemon, compression server
-
-**Launcher**:
-The script each session runs at its start to make sure a current trim server is running.
-_Avoid_: starter, bootstrap
-
-**Trim**:
-headroom's lossy shrinking of one tool result; what it cuts is gone for good.
-_Avoid_: compress (headroom's word for all of its modes), compact
 
 ## Harness compiler
 

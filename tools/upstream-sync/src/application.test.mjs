@@ -50,7 +50,7 @@ function fixture(t) {
 
 test('all registered sources validate the current tree and all adapters are represented', () => {
   const all = sources(ROOT);
-  assert.equal(new Set(all.map((s) => s.name)).size, 14);
+  assert.equal(new Set(all.map((s) => s.name)).size, 13);
   assert.equal(new Set(all.map((s) => s.adapter)).size, 10);
   for (const s of all) {
     for (const p of s.paths) assert.ok(existsSync(join(ROOT, p)), p);
@@ -58,8 +58,6 @@ test('all registered sources validate the current tree and all adapters are repr
     assert.ok(s.bodyFrom === 'adapter' || s.body);
   }
   assert.throws(() => source(ROOT, '../bad'), /unknown source/);
-  const uv = source(ROOT, 'uv');
-  assert.match(uv.title(uv.check({})), /^Pin uv to \d+\.\d+\.\d+$/);
 });
 
 test('preview excludes dirty files, includes binary/add/delete changes and removes worktree', (t) => {
@@ -172,50 +170,11 @@ const manifestFixture = () => ({
         'linux-x64': { file: 'agent-browser-linux-musl-x64', sha256: '2'.repeat(64) },
       },
     },
-    uv: {
-      source: 'github',
-      repo: 'astral-sh/uv',
-      tagPrefix: '',
-      version: '0.1.0',
-      files: {
-        'win32-x64': { file: 'uv-x86_64-pc-windows-msvc.zip', inner: 'uv.exe', sha256: '3'.repeat(64) },
-        'linux-x64': {
-          file: 'uv-x86_64-unknown-linux-musl.tar.gz',
-          inner: 'uv-x86_64-unknown-linux-musl/uv',
-          sha256: '4'.repeat(64),
-        },
-      },
-    },
-    serena: { source: 'pypi', package: 'serena-agent', version: '0.9.9' },
   },
 });
 const stringify = (manifest) => JSON.stringify(manifest, null, 2) + '\n';
 
-test('a pin bump writes the new version and hashes into one entry and leaves every other byte unchanged', (t) => {
-  const f = fixture(t);
-  f.write(MANIFEST, stringify(manifestFixture()));
-  f.commit();
-  const runner = (program) => {
-    assert.equal(program, 'gh');
-    return JSON.stringify({
-      tag_name: '1.2.3',
-      assets: [
-        { name: 'uv-x86_64-pc-windows-msvc.zip', digest: `sha256:${'a'.repeat(64)}` },
-        { name: 'uv-x86_64-unknown-linux-musl.tar.gz', digest: `sha256:${'b'.repeat(64)}` },
-      ],
-    });
-  };
-  const result = sync(f.repo, source(f.repo, 'uv'), f.dir, undefined, runner, () => {});
-  assert.equal(result.title, 'Pin uv to 1.2.3');
-  assert.equal(result.result.values.tag, '1.2.3');
-  const want = manifestFixture();
-  want.tools.uv.version = '1.2.3';
-  want.tools.uv.files['win32-x64'].sha256 = 'a'.repeat(64);
-  want.tools.uv.files['linux-x64'].sha256 = 'b'.repeat(64);
-  assert.equal(readFileSync(join(f.repo, MANIFEST), 'utf8'), stringify(want));
-});
-
-test('an agent-browser bump strips the tag prefix, writes its own hashes and leaves uv alone', (t) => {
+test('an agent-browser bump strips the tag prefix and writes its own hashes', (t) => {
   const f = fixture(t);
   f.write(MANIFEST, stringify(manifestFixture()));
   f.commit();
@@ -227,7 +186,9 @@ test('an agent-browser bump strips the tag prefix, writes its own hashes and lea
         { name: 'agent-browser-linux-musl-x64', digest: `sha256:${'d'.repeat(64)}` },
       ],
     });
-  sync(f.repo, source(f.repo, 'agent-browser'), f.dir, undefined, runner, () => {});
+  const result = sync(f.repo, source(f.repo, 'agent-browser'), f.dir, undefined, runner, () => {});
+  assert.equal(result.title, 'Pin agent-browser to 1.2.3');
+  assert.equal(result.result.values.tag, '1.2.3');
   const want = manifestFixture();
   want.tools['agent-browser'].version = '1.2.3';
   want.tools['agent-browser'].files['win32-x64'].sha256 = 'c'.repeat(64);
@@ -241,9 +202,9 @@ test('a missing digest still fails', (t) => {
   f.commit();
   assert.throws(
     () =>
-      createContext(f.repo, f.dir, '', undefined, () => JSON.stringify({ tag_name: '1.2.3', assets: [] })).syncPin({
+      createContext(f.repo, f.dir, '', undefined, () => JSON.stringify({ tag_name: 'v1.2.3', assets: [] })).syncPin({
         manifest: MANIFEST,
-        tool: 'uv',
+        tool: 'agent-browser',
       }),
     /digest/,
   );
@@ -294,22 +255,22 @@ test('GitHub issue operations deduplicate and successful reports close failures'
   assert.equal(calls.at(-1)[1], 'create');
   const reports = (...args) => {
     calls.push(args);
-    return args[1] === 'list' ? '[{"number":42,"title":"Sync uv failing"}]' : '';
+    return args[1] === 'list' ? '[{"number":42,"title":"Sync agent-browser failing"}]' : '';
   };
-  failed(reports, 'uv', 'https://example.com/run');
+  failed(reports, 'agent-browser', 'https://example.com/run');
   assert.equal(calls.at(-1)[1], 'comment');
-  passed(reports, 'uv', 'https://example.com/run');
+  passed(reports, 'agent-browser', 'https://example.com/run');
   assert.equal(calls.at(-1)[1], 'close');
   // A failed apply must invalidate earlier results before the destination check.
   const f = fixture(t);
   f.write(MANIFEST, '{}');
   f.commit();
   f.write(MANIFEST, 'dirty');
-  const uvdir = artifactDirectory('uv');
-  mkdirSync(uvdir, { recursive: true });
-  writeFileSync(join(uvdir, 'result.json'), '{}');
-  assert.throws(() => apply(f.repo, 'uv'), /local changes/);
-  assert.equal(existsSync(join(uvdir, 'result.json')), false);
+  const abdir = artifactDirectory('agent-browser');
+  mkdirSync(abdir, { recursive: true });
+  writeFileSync(join(abdir, 'result.json'), '{}');
+  assert.throws(() => apply(f.repo, 'agent-browser'), /local changes/);
+  assert.equal(existsSync(join(abdir, 'result.json')), false);
 });
 
 test('Postgres adapter records both local upstream revisions and preserves NOTICE', (t) => {

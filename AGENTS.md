@@ -39,10 +39,6 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   REST Client `.http` files and returns real replies with their secrets masked. Read `docs/components/http-runner.md`
   before changing it.
 - `plugins/opt-in/mcp/mcp-github/`: an MCP server config only.
-- `plugins/shared/serena/`: Serena's MCP server (symbol lookup over language servers) in its `ide` context, without
-  memories, onboarding or a dashboard, on both harnesses; it writes `.serena/` into each repository it
-  activates. flows pulls it in and its grounding step uses it. The installer installs `serena-agent` with its own uv on
-  either host and points `serenaPath` (Codex: the `codex mcp add` command) at that copy (ADR 0016).
 - `plugins/opt-in/hallmark/`: vendored frontend-design skill, on both harnesses. Nothing pulls it in.
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
   web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
@@ -53,10 +49,6 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   connect Atlassian through the official connector. It is the only url-sourced entry, deliberately unpinned. Because it is
   Codex-only, it never reaches `shippedVersions`, which reads a pinned url entry's version from its `ref` for the Claude
   marketplace only.
-- `plugins/opt-in/headroom-trim/`: trims tool results before Claude reads them, through a uv-run Python server on
-  loopback. Its launcher runs the plugin's own `libexec/uv` first, then the installer's in `<config>/bin`, then an
-  absolute PATH entry. Every failure leaves Claude the original output. Read `docs/components/headroom-trim.md` before
-  changing it.
 - `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
   Their notes are in `docs/components/packs.md`.
 - `tools/`: the installer, the harness compiler, upstream-sync and four Rust packages in one root Cargo workspace:
@@ -71,7 +63,8 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 - `tools/installer/`: the optional TypeScript installer. `install.ts` only runs the flow; new logic goes into `core/` (pure
   decisions) or `system/` (OS access) with a test next to it. No runtime npm dependencies. Node runs the `.ts` files as
   they are, so code uses only erasable syntax and imports name the `.ts` file. Programs start through `system/proc.ts`, never by
-  bare name. Read `docs/components/installer.md` before changing it.
+  bare name. What retired plugins left on a machine (headroom-trim's data folder, serena's and graphify's uv tools, the
+  old uv copy) is cleaned by `steps/leftovers.ts`. Read `docs/components/installer.md` before changing it.
 - `tools/upstream-sync/`: private TypeScript workspace for upstream vendoring, run with `npm run sync -- list`, `preview <source>`
   or `apply <source>`. Read `docs/components/packs.md` before changing it.
 - `scripts/`: repository validation, releases, flow dependency generation and mascot artwork; upstream syncing lives
@@ -89,7 +82,7 @@ When what's vendored or its license changes, update THIRD_PARTY.md.
 
 ## Dependency updates
 
-Dependabot (`.github/dependabot.yml`, weekly, one grouped PR per entry) keeps GitHub Actions, the root npm packages, the root `Cargo.lock` (workspace dependency versions included), the headroom-trim `uv.lock` and the diagrams skill's `package-lock.json` current. The root Cargo entry ignores `reqwest` and `azure_core` on purpose: they move only together with `azure_devops_rust_api` (see `docs/components/mcp-azure.md`). These are bumped by hand, because Dependabot can't read them: the Nix inputs (`flake.lock`), the `cisco-ai-skill-scanner` pin in the `scan-skills` script, and the Mermaid and marked versions the diagrams page loads from a CDN (constants in `plugins/flows/skills/diagrams/scripts/render.mjs`). The installer's `assets/tools.json` pins and the vendored packs have their own weekly `sync.yml`.
+Dependabot (`.github/dependabot.yml`, weekly, one grouped PR per entry) keeps GitHub Actions, the root npm packages, the root `Cargo.lock` (workspace dependency versions included), and the diagrams skill's `package-lock.json` current. The root Cargo entry ignores `reqwest` and `azure_core` on purpose: they move only together with `azure_devops_rust_api` (see `docs/components/mcp-azure.md`). These are bumped by hand, because Dependabot can't read them: the Nix inputs (`flake.lock`), the `cisco-ai-skill-scanner` pin in the `scan-skills` script, and the Mermaid and marked versions the diagrams page loads from a CDN (constants in `plugins/flows/skills/diagrams/scripts/render.mjs`). The installer's `assets/tools.json` pins and the vendored packs have their own weekly `sync.yml`.
 
 ## Versions and releases
 
@@ -172,8 +165,8 @@ Read `docs/components/ci.md` for how a release is built and published.
   rebuild.
 - `npm run scan-skills` (needs `pipx`) runs Cisco's skill-scanner, pinned in `package.json`, over every skill under `plugins/`
   and the composed flows conductors in `.claude-plugin/flows/skills/`; it fails on a high or critical finding. A
-  finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `uv` and `agent-browser` pin bumps (`scan: false` in `sources.ts`): they change binaries, not skills. Those binaries ship on the `release` branch with their licence files, so a bump's review checks the plugin's `LICENSE-*` file still matches upstream.
-- Component checks: the ado-mcp and headroom-trim server tests are in their `docs/components/` pages.
+  finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `agent-browser` pin bump (`scan: false` in `sources.ts`): it changes a binary, not skills. Those binaries ship on the `release` branch with their licence files, so a bump's review checks the plugin's `LICENSE-*` file still matches upstream.
+- Component checks: the ado-mcp server tests are in its `docs/components/` page.
 
 Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` job or relying on what CI runs.
 

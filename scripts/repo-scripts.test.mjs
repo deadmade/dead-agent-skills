@@ -115,7 +115,7 @@ test('releases require plugin/tool changes or shared build inputs', () => {
     'tools/web/web-mcp/tests/search.rs',
     'tools/ado-mcp/tests/fixtures/pr-threads.json',
     'plugins/flows/skills/diagrams/tests/check.test.mjs',
-    'plugins/opt-in/headroom-trim/server/tests/test_server.py',
+    'plugins/flows/skills/build-feature/tests/glance.test.mjs',
   ];
   for (const path of testsOnly) assert.equal(triggers([path]), false, path);
   assert.equal(triggers([...testsOnly, 'tools/web/web-mcp/src/search.rs']), true);

@@ -21,11 +21,9 @@ import { layoutProblems, suiteFiles } from './test.mjs';
 const REAL = fileURLToPath(new URL('..', import.meta.url));
 const WIN = process.platform === 'win32';
 const TOML = 'excludes = [\n  "plugins/vendored/**",\n]\n';
-// Each fake logs `<cwd> :: <args> :: <UV_PROJECT_ENVIRONMENT> <PYTHONDONTWRITEBYTECODE>` and fails when `fail` is in its cwd.
-const SH =
-  '#!/bin/sh\necho "$(pwd) :: $* :: $UV_PROJECT_ENVIRONMENT $PYTHONDONTWRITEBYTECODE" >> "$FAKE_LOG"\n[ -f fail ] && exit 1\nexit 0\n';
-const CMD =
-  '@echo off\r\n>> "%FAKE_LOG%" echo %cd% :: %* :: %UV_PROJECT_ENVIRONMENT% %PYTHONDONTWRITEBYTECODE%\r\nif exist fail exit /b 1\r\nexit /b 0\r\n';
+// Each fake logs `<cwd> :: <args>` and fails when `fail` is in its cwd.
+const SH = '#!/bin/sh\necho "$(pwd) :: $*" >> "$FAKE_LOG"\n[ -f fail ] && exit 1\nexit 0\n';
+const CMD = '@echo off\r\n>> "%FAKE_LOG%" echo %cd% :: %*\r\nif exist fail exit /b 1\r\nexit /b 0\r\n';
 // The fake claude logs `<cwd> :: <args> :: <its hooks/ and tests/ test files>` and fails when `fail` is in its cwd.
 // The cmd loop variable is %%x: cmd would also expand a %%f inside %%files%%.
 const CLAUDE_SH =
@@ -42,7 +40,7 @@ appendFileSync(process.env.FAKE_LOG, 'build :: ' + process.argv.slice(2).join(' 
 
 // A checkout with a space in its path: the door itself, the installer modules proc.ts loads, stubs for what it starts,
 // and fake tools in their own folder, which are the only thing on the child's PATH.
-function door(t, { modules = true, tools = ['uv', 'cargo'] } = {}) {
+function door(t, { modules = true, tools = ['cargo'] } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'door root '));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const put = (file, text) => {
@@ -62,7 +60,6 @@ function door(t, { modules = true, tools = ['uv', 'cargo'] } = {}) {
   if (modules) mkdirSync(join(root, 'node_modules'));
   put('treefmt.toml', TOML);
   put('plugins/catalog.json', '[]');
-  put('plugins/opt-in/headroom-trim/server/tests/test_x.py', '');
 
   const bin = join(root, 'fake tools');
   const logFile = join(root, 'log.txt');
@@ -75,7 +72,6 @@ function door(t, { modules = true, tools = ['uv', 'cargo'] } = {}) {
     writeFileSync(logFile, '');
     const env = Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PATH'));
     delete env.MSYSTEM;
-    delete env.UV_PROJECT_ENVIRONMENT;
     const r = spawnSync(process.execPath, [script, ...args], {
       cwd: join(root, 'scripts'),
       env: { ...env, PATH: bin, FAKE_LOG: logFile, ...extra },
@@ -90,31 +86,32 @@ function door(t, { modules = true, tools = ['uv', 'cargo'] } = {}) {
 
 test('a failing suite does not stop the next, and fails the run', (t) => {
   const d = door(t);
-  const r = d.run(['repo', 'python'], { REPO_EXIT: '1' });
+  const r = d.run(['repo', 'rust'], { REPO_EXIT: '1' });
   assert.equal(r.status, 1);
-  assert.equal(r.log.length, 2);
+  assert.equal(r.log.length, 3);
   assert.match(r.log[0], /^check-repo ::/);
-  assert.match(r.log[1], / :: run --locked python -m unittest discover -s tests :: /);
+  assert.match(r.log[1], / :: build --locked -p web-mcp --bin fake-agent-browser$/);
   assert.match(r.out, /^repo +failed/m);
-  assert.match(r.out, /^python +passed/m);
+  assert.match(r.out, /^rust +passed/m);
   if (WIN) return;
   // A killed child and one that cannot start have no exit status.
-  d.fake('uv', '#!/bin/sh\nkill -9 $$\n');
-  d.fake('cargo', '#!/nonexistent/sh\n');
-  const k = d.run(['python', 'rust']);
+  d.fake('cargo', '#!/bin/sh\nkill -9 $$\n');
+  const k = d.run(['rust']);
   assert.equal(k.status, 1);
-  const [py, rs] = k.out.trimEnd().split('\n').slice(-2);
-  assert.match(py, /^python +failed +killed by SIGKILL$/);
-  assert.match(rs, /^rust +failed +\S/);
+  assert.match(k.out.trimEnd().split('\n').at(-1), /^rust +failed +killed by SIGKILL$/);
+  d.fake('cargo', '#!/nonexistent/sh\n');
+  const n = d.run(['rust']);
+  assert.equal(n.status, 1);
+  assert.match(n.out.trimEnd().split('\n').at(-1), /^rust +failed +\S/);
 });
 
 test('a missing tool is NOT RUN, which fails only under --strict; a missing node_modules fails repo and node', (t) => {
   const d = door(t, { tools: [] });
-  const r = d.run(['python', 'mods']);
+  const r = d.run(['rust', 'mods']);
   assert.equal(r.status, 0);
-  assert.match(r.out, /^python +NOT RUN +uv not on PATH$/m);
+  assert.match(r.out, /^rust +NOT RUN +cargo not on PATH$/m);
   assert.match(r.out, /^mods +NOT RUN +claude not on PATH$/m);
-  assert.equal(d.run(['--strict', 'python']).status, 1);
+  assert.equal(d.run(['--strict', 'rust']).status, 1);
   assert.deepEqual(d.run(['--strict', 'repo']).log, ['check-repo :: --strict']);
 
   const bare = door(t, { modules: false });
@@ -164,22 +161,6 @@ test('the rust suite builds the fake, tests the packages together, then each one
   const f = d.run(['rust', '--packages', 'web-mcp,ado-mcp', '--each-package']);
   assert.equal(f.status, 1);
   assert.equal(f.log.length, 4);
-});
-
-test('the python suite runs in the server folder with its venv outside the tree', (t) => {
-  const uv = (d, extra) => {
-    const [cwd, args, env] = d.run(['python'], extra).log[0].split(' :: ');
-    return { cwd: cwd.replaceAll('\\', '/'), args, venv: env.slice(0, env.lastIndexOf(' ')), bytecode: env.slice(-1) };
-  };
-  const d = door(t);
-  const a = uv(d);
-  assert.ok(a.cwd.endsWith('headroom-trim/server'));
-  assert.equal(a.args, 'run --locked python -m unittest discover -s tests');
-  assert.ok(!a.venv.startsWith(d.root));
-  assert.notEqual(a.venv, uv(door(t)).venv);
-  assert.equal(a.bytecode, '1');
-  const set = join(d.root, 'my venv');
-  assert.equal(uv(d, { UV_PROJECT_ENVIRONMENT: set }).venv, set);
 });
 
 test('the mods suite tests each package in a temp copy with its tests copied in', (t) => {
@@ -265,7 +246,6 @@ test("suiteFiles picks each suite's files and skips vendored ones", (t) => {
     'tools/x/b.test.ts',
     'plugins/p/hooks/c.test.mjs',
     'plugins/p/hooks/d.test.ts',
-    'plugins/opt-in/headroom-trim/server/tests/test_x.py',
     'plugins/vendored/e.test.mjs',
     'tools/x/f.test.js',
     'plugins/p/g.test.cjs',
@@ -279,7 +259,6 @@ test("suiteFiles picks each suite's files and skips vendored ones", (t) => {
   const expected = {
     node: ['plugins/p/hooks/c.test.mjs', 'scripts/a.test.mjs', 'tools/x/b.test.ts'],
     mods: ['plugins/p/hooks/d.test.ts'],
-    python: ['plugins/opt-in/headroom-trim/server/tests/test_x.py'],
   };
   writeFileSync(join(root, 'treefmt.toml'), TOML);
   assert.deepEqual(suiteFiles(root), expected);
@@ -296,7 +275,6 @@ test('layoutProblems names each tracked test no suite runs', (t) => {
     'docs/b.test.mjs',
     'scripts/c_test.py',
     'plugins/vendored/d.test.cjs',
-    'plugins/opt-in/headroom-trim/server/tests/test_x.py',
     'scripts/a.mjs',
   ];
   assert.deepEqual(layoutProblems(d.root, tracked), [

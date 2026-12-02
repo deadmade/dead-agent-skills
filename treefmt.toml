@@ -21,8 +21,6 @@ excludes = [
   "tools/web/web-mcp/tests/fixtures/**",
   # Licence texts of the binaries the release ships, byte for byte.
   "plugins/shared/web-mcp/LICENSE-agent-browser",
-  "plugins/opt-in/headroom-trim/LICENSE-uv-MIT",
-  "plugins/opt-in/headroom-trim/LICENSE-uv-APACHE",
   ".pre-commit-config.yaml",
   # npm writes it.
   "package-lock.json",

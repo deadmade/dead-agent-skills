@@ -1,5 +1,8 @@
 # Serena replaces graphify
 
+Status: superseded. serena was removed on 2026-12-02 as not worth its cost; flows grounds code with pstack `how`,
+fallback Explore agents. The installer uninstalls its `serena-agent` (`steps/leftovers.ts`).
+
 flows' grounding asks where a symbol is defined, who calls it and what uses it. graphify answered those from a
 knowledge graph built per repository, and nudged towards it with `tool.starting` hooks. cartobench, the user's own
 deterministic benchmark (no model in the loop, a SCIP-derived answer key, 15 repositories in five languages), ranked

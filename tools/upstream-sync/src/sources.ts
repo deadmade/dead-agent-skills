@@ -88,26 +88,6 @@ export function sources(ROOT: string): Source[] {
         `upstream's LICENSE.\n${CC}`,
     },
     {
-      name: 'uv',
-      adapter: pins,
-      argument: 'uv',
-      paths: ['tools/installer/assets/tools.json'],
-      scan: false,
-      check: () => {
-        const { version: tag, files } = JSON.parse(read('tools/installer/assets/tools.json')).tools.uv;
-        assert(/^\d+\.\d+\.\d+$/.test(tag), `tools.json pins no semver uv: ${tag}`);
-        for (const key of ['win32-x64', 'linux-x64'])
-          assert(/^[0-9a-f]{64}$/.test(files?.[key]?.sha256 ?? ''), `tools.json has no uv sha256 for ${key}`);
-        return { tag };
-      },
-      title: ({ tag }) => `Pin uv to ${tag}`,
-      body: ({ tag }) =>
-        `Bumps tools/installer/assets/tools.json to https://github.com/astral-sh/uv/releases/tag/${tag}\n` +
-        `and pins its Windows and Linux archives' sha256. The headroom-trim plugin carries this uv on Claude Code, and\n` +
-        `the installer downloads it for serena and uv sync. Check that plugins/opt-in/headroom-trim/LICENSE-uv-MIT and\n` +
-        `LICENSE-uv-APACHE still match upstream's.\n${CC}`,
-    },
-    {
       name: 'csharp-skills',
       adapter: csharp,
       paths: ['plugins/opt-in/implementation/csharp-skills'],

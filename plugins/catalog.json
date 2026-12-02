@@ -10,14 +10,7 @@
     "name": "flows",
     "source": "plugins/flows",
     "resources": ["skills", "references", "packs", "agents"],
-    "dependencies": ["dead-skills", "serena", "web-mcp"],
-    "targets": ["claude-code", "codex"]
-  },
-  {
-    "name": "serena",
-    "source": "plugins/shared/serena",
-    "resources": [],
-    "dependencies": [],
+    "dependencies": ["dead-skills", "web-mcp"],
     "targets": ["claude-code", "codex"]
   },
   {
@@ -98,13 +91,6 @@
     "name": "nix-lsp",
     "source": "plugins/opt-in/implementation/nix-lsp",
     "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code"]
-  },
-  {
-    "name": "headroom-trim",
-    "source": "plugins/opt-in/headroom-trim",
-    "resources": ["server"],
     "dependencies": [],
     "targets": ["claude-code"]
   }

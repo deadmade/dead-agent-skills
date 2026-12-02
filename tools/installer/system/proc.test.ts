@@ -10,7 +10,7 @@ const M = 'dead-claude-skills';
 const WIN = process.platform === 'win32';
 
 test('safeArg rejects shell metacharacters', () => {
-  assert.equal(safeArg(`serena@${M}`), `serena@${M}`);
+  assert.equal(safeArg(`web-mcp@${M}`), `web-mcp@${M}`);
   for (const bad of ['a&b', '%PATH%', 'a"b', 'a b']) assert.throws(() => safeArg(bad));
 });
 

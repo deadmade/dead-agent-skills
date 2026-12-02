@@ -4,9 +4,9 @@ import { done, failures } from '../context.ts';
 import { TOOLS, toolPath } from '../core/tools.ts';
 import { ensureTool, type ToolIo } from './tools.ts';
 
-const pinned = (TOOLS.tools.uv as { version: string }).version;
+const pinned = (TOOLS.tools['agent-browser'] as { version: string }).version;
 const binDir = '/bin-dir';
-const uvPath = toolPath(binDir, 'uv', 'linux');
+const abPath = toolPath(binDir, 'agent-browser', 'linux');
 
 beforeEach(() => {
   done.length = 0;
@@ -30,30 +30,30 @@ function io(ours: string | undefined, answer = true) {
 
 test('a github tool that is missing: asks once, downloads, returns the path with changed true', async () => {
   const t = io(undefined);
-  assert.deepEqual(await ensureTool('uv', t.fake), { path: uvPath, changed: true });
-  assert.deepEqual(t.asked, [`Download uv ${pinned} (upstream's release binary) to ${uvPath}?`]);
-  assert.deepEqual(t.downloaded, [`uv ${uvPath}`]);
-  assert.deepEqual(done, [`uv: installed ${pinned} at ${uvPath}`]);
+  assert.deepEqual(await ensureTool('agent-browser', t.fake), { path: abPath, changed: true });
+  assert.deepEqual(t.asked, [`Download agent-browser ${pinned} (upstream's release binary) to ${abPath}?`]);
+  assert.deepEqual(t.downloaded, [`agent-browser ${abPath}`]);
+  assert.deepEqual(done, [`agent-browser: installed ${pinned} at ${abPath}`]);
   assert.deepEqual(failures, []);
 });
 
 test('a github tool older than the pin is upgraded', async () => {
   const t = io('0.0.1');
-  assert.equal((await ensureTool('uv', t.fake))?.changed, true);
-  assert.deepEqual(done, [`uv: upgraded to ${pinned} at ${uvPath}`]);
+  assert.equal((await ensureTool('agent-browser', t.fake))?.changed, true);
+  assert.deepEqual(done, [`agent-browser: upgraded to ${pinned} at ${abPath}`]);
 });
 
-test('a declined prompt: no download, undefined, one failure line ending in io.off', async () => {
+test('a declined prompt: no download, undefined, one failure line', async () => {
   const t = io(undefined, false);
-  assert.equal(await ensureTool('uv', { ...t.fake, off: 'serena stays as it is' }), undefined);
+  assert.equal(await ensureTool('agent-browser', t.fake), undefined);
   assert.deepEqual(t.downloaded, []);
-  assert.deepEqual(failures, ['uv: install skipped by you; serena stays as it is']);
+  assert.deepEqual(failures, ['agent-browser: install skipped by you']);
 });
 
 test('ours at or above the pin: no prompt, no download, changed false', async () => {
   for (const ours of [pinned, '99.0.0']) {
     const t = io(ours);
-    assert.deepEqual(await ensureTool('uv', t.fake), { path: uvPath, changed: false });
+    assert.deepEqual(await ensureTool('agent-browser', t.fake), { path: abPath, changed: false });
     assert.deepEqual([t.asked, t.downloaded, done, failures], [[], [], [], []]);
   }
 });
@@ -74,9 +74,9 @@ test('agent-browser downloads its raw binary to <binDir>/agent-browser(.exe)', a
 
 test('no build for this platform: undefined and one failure line', async () => {
   const t = io(undefined);
-  const darwin = { ...t.fake, platform: 'darwin', arch: 'arm64', off: 'stays off' };
-  assert.equal(await ensureTool('uv', darwin), undefined);
-  assert.deepEqual(failures, ['uv: no pinned build for darwin-arm64 in tools/installer/assets/tools.json; stays off']);
+  const darwin = { ...t.fake, platform: 'darwin', arch: 'arm64' };
+  assert.equal(await ensureTool('agent-browser', darwin), undefined);
+  assert.deepEqual(failures, ['agent-browser: no pinned build for darwin-arm64 in tools/installer/assets/tools.json']);
   assert.deepEqual([t.asked, t.downloaded], [[], []]);
 });
 
@@ -85,6 +85,6 @@ test('a failed download is one failure line', async () => {
   t.fake.download = async () => {
     throw new Error('checksum mismatch');
   };
-  assert.equal(await ensureTool('uv', { ...t.fake, off: 'stays off' }), undefined);
-  assert.deepEqual(failures, [`uv ${pinned}: checksum mismatch; stays off`]);
+  assert.equal(await ensureTool('agent-browser', t.fake), undefined);
+  assert.deepEqual(failures, [`agent-browser ${pinned}: checksum mismatch`]);
 });

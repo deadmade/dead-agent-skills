@@ -171,7 +171,7 @@
         inherit (pre-commit) shellHook;
         buildInputs = pre-commit.enabledPackages;
         # What tools/upstream-sync/src/adapters/*.ts and the workflows use besides stdenv, and the Rust toolchain for the crates.
-        packages = with pkgs; [git gh nodejs_26 uv python3 cargo rustc clippy rustfmt rust-analyzer];
+        packages = with pkgs; [git gh nodejs_26 python3 cargo rustc clippy rustfmt rust-analyzer];
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };
     });

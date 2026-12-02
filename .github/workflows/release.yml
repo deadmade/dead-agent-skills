@@ -5,7 +5,7 @@ name: Release
 # pushed any other way publishes nothing. Each merge cuts a patch here (stamped on a commit off main, so main is never
 # pushed to); a release you choose is `npm run release -- minor` pushed to main with its tag, which this run then
 # releases. The run checks the repo, builds web-mcp, ado-mcp and http-runner from the tag, places them and the pinned
-# agent-browser and uv in the Claude Code packages (scripts/place-binaries.mjs), publishes the release, and commits the
+# agent-browser in the Claude Code packages (scripts/place-binaries.mjs), publishes the release, and commits the
 # native distributions (gitignored on main) onto the release branch. Only
 # plugin/tool sources and shared build inputs trigger a release; CI, docs, tests (any `tests/` folder) and analysis artifacts alone do not.
 on:
@@ -178,7 +178,7 @@ jobs:
 
           installer.tgz: the installer, built to JS.
 
-          On Claude Code the plugins on the release branch carry their binaries (web-mcp, ado-mcp, http-runner, agent-browser and uv, for Windows and Linux x64).
+          On Claude Code the plugins on the release branch carry their binaries (web-mcp, ado-mcp, http-runner and agent-browser, for Windows and Linux x64).
           web-mcp-*, ado-mcp-*, http-runner-*: the same servers for Windows and Linux x64, which the installer's Codex step downloads, and for an install by hand."
 
   # The branch the installer points the marketplace at (RELEASE_BRANCH in tools/installer/core/release.ts): Claude Code's
