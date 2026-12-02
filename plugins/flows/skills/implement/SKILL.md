@@ -3,7 +3,7 @@ name: implement
 description: "Implement a ticket or an approved plan as given; it never plans and never changes a plan. Read and check the input, confirm it at one gate, build it test-first (a ticket in this session, a plan through superpowers), then /review-code and /learn. A ticket that leaves a design decision open goes to /build-feature. Use for /implement [ticket, plan, or a /build-feature run's slug past Gate 2]; no argument resumes."
 disable-model-invocation: true
 argument-hint: "Path to a ticket or an approved plan, or a /build-feature run's slug"
-template: references/build-template.md, skills/build-feature/references/flow-template.md
+template: references/build-template.md, references/flow-template.md
 ---
 
 # implement

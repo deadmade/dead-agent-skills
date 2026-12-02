@@ -4,7 +4,7 @@ description: "Build a feature through the whole skill chain: ground in the code 
 disable-model-invocation: true
 argument-hint: "What do you want to build (or a run's slug, or a research.md)?"
 uses: superpowers:brainstorming, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:architect, pstack-picks:arena, pstack-picks:blast-radius, ponytail:ponytail-review
-template: skills/build-feature/references/flow-template.md
+template: references/flow-template.md
 ---
 
 # build-feature
@@ -23,7 +23,7 @@ This flow adds:
 
 - Nothing is planned before Gate 1 and nothing is built before Gate 2.
 - Every claim about another project or a library cites a source fetched in this session (rules in
-  [references/prior-art.md](references/prior-art.md)).
+  [prior-art.md](../../references/prior-art.md)).
 
 **A missing piece** (a plugin or a pack file this flow uses):
 
@@ -31,7 +31,7 @@ This flow adds:
 
 ## Start or resume
 
-`flow: feature`, template: [references/flow-template.md](references/flow-template.md). A flow.md with no `flow:` line
+`flow: feature`, template: [flow-template.md](../../references/flow-template.md). A flow.md with no `flow:` line
 is an older run of this conductor: treat it as `feature`.
 
 An argument that hands over an approved research report (`docs/features/<slug>/research.md`, from
@@ -133,7 +133,7 @@ Write `plan.md` from the approved spec.
 
 <!-- runs: reviewer subagents per plan-review.md · output: revised plan -->
 
-Follow [references/plan-review.md](references/plan-review.md): four reviewer subagents with different angles, then
+Follow [plan-review.md](../../references/plan-review.md): four reviewer subagents with different angles, then
 you synthesize and screen. Fit uses pstack `blast-radius`, and the Simpler angle is ponytail `ponytail-review`.
 Present the findings, each with options and a recommendation. The user decides each one; you edit the plan, and the
 spec too if a decision changes it (say so: that edit reopens Gate 1 for that item, recorded on its Gate line).
