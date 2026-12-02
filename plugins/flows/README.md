@@ -41,7 +41,8 @@ build-feature
 ├ pstack-picks: architect, arena, blast-radius, how, interrogate, principle-boundary-discipline, principle-redesign-from-first-principles, why
 ├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
 ├ superpowers: brainstorming, executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees, writing-plans
-└ web-mcp: fetch, search
+├ web-mcp: fetch, search
+└ write-spec: write-spec
 
 evaluate
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)

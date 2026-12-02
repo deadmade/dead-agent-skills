@@ -3,7 +3,7 @@ name: build-feature
 description: "Build a feature through the whole skill chain: ground in the code and in how other projects solve it, brainstorm with options, grill the spec with domain docs and ADRs, write the plan, evaluate it adversarially, then execute, verify and finish. Two approval gates, no lock. Use for /build-feature [what to build]; no argument resumes the active feature, a run's slug resumes that run, and an approved research.md from /research-feature starts a run from that report."
 disable-model-invocation: true
 argument-hint: "What do you want to build (or a run's slug, or a research.md)?"
-uses: superpowers:brainstorming, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:architect, pstack-picks:arena, pstack-picks:blast-radius, ponytail:ponytail-review
+uses: superpowers:brainstorming, write-spec:write-spec, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:architect, pstack-picks:arena, pstack-picks:blast-radius, ponytail:ponytail-review
 template: references/flow-template.md
 ---
 
@@ -55,7 +55,7 @@ Phase 2 starts with questions, so the report has time to land. Write a short sum
 
 ## Phase 2: Brainstorm
 
-<!-- runs: superpowers `brainstorming`, the seam question · output: spec -->
+<!-- runs: superpowers `brainstorming`, write-spec, the seam question · output: spec -->
 
 Follow superpowers `brainstorming` with the feature request. Hand it the grounding as context it already has. These
 change it:
@@ -91,6 +91,31 @@ change it:
   stands in for the builder check. Gate 1 still applies.
 - **Spike.** A spike the user agrees to is allowed. Record it in flow.md as throwaway: it isn't building, it doesn't
   pass Gate 2, and keeping its code goes through the plan like any other code.
+- **Spec shape.** brainstorming asks every question; write-spec only shapes the text. When the spec draft is written
+  (brainstorming's, or your own under **Skip**), read write-spec at `<packs>/write-spec/skills/write-spec/SKILL.md`
+  and follow its PRD Structure and Acceptance Criteria guidance for these sections only, in this order: `## Summary`
+  (one or two sentences on what the user gets; write-spec has no such section), `## Problem`, `## Goals`
+  (`- G<n> <goal>`), `## Non-goals` and `## Requirements`, split into `### P0`, `### P1` and `### P2`, each
+  requirement `- **R<n>** <what the user gets>` with indented `- Given …, when …, then …` lines. P0 to P2 rank what
+  this run builds, all of it: P0 must work for the feature to be worth having, P1 makes it good, P2 is the polish
+  last. Anything not built in this run is a non-goal, never a P2. Nothing else goes in: no user stories, success
+  metrics, timeline, open questions or technical notes. Skip its own interview (the questions were brainstorming's),
+  its connector step and its follow-up offers; open questions go to the grill and the chat, and Gate 1 is the review.
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Future Considerations (P2): Explicitly out of scope for v1 but we want to design in a way that supports them later." -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "P2s are architectural insurance — they guide design decisions even though you are not building them now." -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Ask the user what they want to spec." -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Ask the user for the following. Be conversational — do not dump all questions at once." -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Constraints: Technical constraints, timeline, regulatory requirements, dependencies" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "If these tools are not connected, work entirely from what the user provides." -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Produce a structured PRD with these sections." -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "User Stories: Standard format" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Success Metrics: Leading indicators (change quickly) and lagging indicators (change over time), with specific targets" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Open Questions: Unresolved questions tagged with who needs to answer (engineering, design, legal, data)" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Timeline Considerations: Hard deadlines, dependencies, and phasing" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Ask the user if any sections need adjustment" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Offer to create follow-up artifacts (design brief, engineering ticket breakdown, stakeholder pitch)" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Note any technical considerations or constraints" -->
+  <!-- overrides write-spec/skills/write-spec/SKILL.md: "Write acceptance criteria in Given/When/Then format or as a checklist:" -->
 - **Exit.** Once the spec is written (for a project, with the builder check folded in), stop: Gate 1 is the user's
   review of it, after the grill. Don't invoke `writing-plans`, even though brainstorming's hard gate says to. Link the
   spec in flow.md and go to Phase 3.
