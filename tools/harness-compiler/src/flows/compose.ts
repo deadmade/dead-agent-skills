@@ -198,7 +198,11 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
         return token.text.replaceAll('\r\n', '\n');
       });
 
-    const dropped = new Set([keys.get('uses')?.line, keys.get('template')?.line].flatMap((n) => (n ? [n - 1] : [])));
+    const dropped = new Set(
+      [keys.get('uses')?.line, keys.get('template')?.line, keys.get('handoff')?.line].flatMap((n) =>
+        n ? [n - 1] : [],
+      ),
+    );
     const usesPhases = lines.slice(end).includes('[step: phases]');
     const phases: { n: string; name: string; runs: string; output: string; gate: boolean; at: number }[] = [];
     let current: (typeof phases)[number] | undefined;
@@ -235,7 +239,8 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
             return resolve(`| ${p.n} ${p.name} | ${p.runs} | ${output} |`, rel, p.at);
           }),
           '',
-          `phases: ${[...phases.map((p) => p.name.toLowerCase()), 'done'].join(' | ')}`,
+          // A handoff phase (`handoff:` in the frontmatter) is a key this conductor writes and another one runs.
+          `phases: ${[...phases.map((p) => p.name.toLowerCase()), ...list(keys.get('handoff')?.value), 'done'].join(' | ')}`,
         ]
       : [];
 

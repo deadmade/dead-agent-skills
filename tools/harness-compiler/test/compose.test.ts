@@ -353,6 +353,17 @@ test('strips uses and template from frontmatter', () => {
   );
 });
 
+test('lists a handoff phase on the phases line and strips its key', () => {
+  const conductor = FLOW['skills/f/SKILL.md'].replace(
+    'uses: superpowers:writing-plans\n',
+    'uses: superpowers:writing-plans\nhandoff: execute, finish\n',
+  );
+  const built = compose({ ...FLOW, 'skills/f/SKILL.md': conductor }).files.get('skills/f/SKILL.md') ?? '';
+  assert.match(built, /^phases: read \| grill \| plan \| execute \| finish \| done$/m);
+  assert.doesNotMatch(built, /handoff/);
+  assert.doesNotMatch(built, /^\| \d+ (Execute|Finish) /m);
+});
+
 test('computes uses', () => {
   const { uses } = compose(
     {
