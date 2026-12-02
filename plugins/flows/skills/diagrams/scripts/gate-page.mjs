@@ -15,7 +15,8 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parseFilesBlock } from './files-block.mjs';
+import { layers, parse } from '../../../scripts/glance.mjs';
+import { MARKER, parseFilesBlock } from './files-block.mjs';
 
 const SPEC = 'spec.md';
 const PLAN = 'plan.md';
@@ -428,6 +429,53 @@ function checkDrift(spec, plan, data, rows, problems) {
       problems.push(`${PLAN}:${row.line}: "${row.kind}" is not a wiring kind (${KINDS.join(', ')})`);
 }
 
+// Gate 2's tasks: the tasks in glance's build order with the requirements each delivers, every requirement with
+// the tasks that deliver it (one with none is marked on the page, not failed), and each task file once with its tasks.
+// A file's first task (in build order) says what the tree must hold before the plan runs. A move is the plan's
+// Delete of the old path and Create of the new one, so each path is checked as that. A file no line of the Design
+// section's Files fence names is marked on the page, not failed.
+function readTasks(text, req, entries, root, problems) {
+  let rows;
+  try {
+    rows = layers(parse(text.replace(/\r\n?/g, '\n')).tasks);
+  } catch (e) {
+    problems.push(`${PLAN}: ${e.message}`);
+    return undefined;
+  }
+  const known = new Set(req.map((r) => r.id));
+  const listed = new Set(entries.flatMap((e) => [e.path, e.from ?? e.path]));
+  const files = new Map();
+  const tasks = rows.flatMap((row, i) =>
+    row.map((t) => {
+      for (const id of t.delivers ?? [])
+        if (!known.has(id)) problems.push(`${PLAN}: Task ${t.id} delivers ${id}, which ${SPEC} doesn't have`);
+      for (const { verb, path } of t.entries) {
+        const at = `${PLAN}: Task ${t.id}`;
+        if (!path) {
+          problems.push(`${at}: a ${verb} item has no backticked path`);
+          continue;
+        }
+        if (!files.has(path)) {
+          files.set(path, { path, marker: MARKER[verb], tasks: [], listed: listed.has(path) });
+          checkPath(problems, root, at, path, verb === 'Create');
+        }
+        const f = files.get(path);
+        if (!f.tasks.includes(t.id)) f.tasks.push(t.id);
+      }
+      return { id: t.id, title: t.title, layer: i + 1, depends: t.depends, delivers: t.delivers ?? [] };
+    }),
+  );
+  return {
+    list: tasks,
+    cover: req.map((r) => ({
+      id: r.id,
+      t: r.t,
+      tasks: tasks.filter((t) => t.delivers.includes(r.id)).map((t) => t.id),
+    })),
+    files: [...files.values()].sort((a, b) => a.path.localeCompare(b.path)),
+  };
+}
+
 // What one gate page shows, read from the two documents; throws one Error naming every problem found.
 export function pageData(spec, plan, { gate, root }) {
   if (gate !== 1 && gate !== 2) throw new Error(`the gate is 1 or 2, not ${gate}`);
@@ -450,6 +498,7 @@ export function pageData(spec, plan, { gate, root }) {
     files: design.files,
     graph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
   };
+  if (gate === 2) data.tasks = readTasks(plan, s.req, design.entries, root, problems);
   checkDrift(spec, plan, data, design.rows, problems);
   // the label check needs every arrow routed; until then the routing problems stand alone
   if (boxes.length && edges.every((e) => e.route))
@@ -610,6 +659,8 @@ svg.is-col .tag { font-size: calc(9px * var(--k)); }
 .where span { white-space: nowrap; }
 .pr .q { color: var(--body); }
 .pr .a { font-weight: 500; }
+.miss .k, .miss .q, .miss .x { color: var(--risk); }
+.mk { display: inline-block; width: 1.5em; font: 500 12.5px var(--mono); color: var(--dim); }
 
 .end { margin-top: 56px; align-items: baseline; }
 
@@ -912,73 +963,160 @@ function client(DATA) {
   const li = (k, html) => h('li', { class: 'li' }, h('span', { class: 'k' }, k), h('span', { html }));
   const parts = [];
 
-  const ng = DATA.nongoals.length;
-  parts.push(
-    row(
-      '',
-      'Goals and non-goals',
-      `${DATA.goals.length} goals · ${ng} non-goals`,
-      h(
-        'ul',
-        { class: 'ids c-l' },
-        DATA.goals.map((g) => li(g.id, fmt(g.t))),
-      ),
-      h(
-        'ul',
-        { class: 'ids ng c-r' },
-        DATA.nongoals.map((t) => li('not', fmt(t))),
-      ),
-    ),
-  );
-
-  // requirements grouped by priority; each group fills its left column first, rows share their tops
-  const groups = {};
-  DATA.req.forEach((r) => (groups[r.p] ||= []).push(r));
-  parts.push(
-    row(
-      '',
-      'What you get',
-      nOf(DATA.req.length, 'requirement'),
-      h(
-        'div',
-        { class: 'c-full sub' },
-        Object.entries(groups).map(([p, rs]) => {
-          const half = Math.ceil(rs.length / 2);
-          return h(
-            'div',
-            { class: `grp sub ${p.toLowerCase()}`, style: 'grid-column: 1 / -1' },
-            h('h3', {}, h('b', {}, p), h('span', {}, String(rs.length))),
-            h(
-              'div',
-              { class: 'rq sub' },
-              rs.map(({ id, t, ac }, i) => {
-                const a = h(
-                  'article',
-                  {
-                    class: 'req li',
-                    style: `grid-column: ${i < half ? '1 / 6' : '6 / -1'}; grid-row: ${(i % half) + 1}`,
-                  },
-                  h('span', { class: 'k' }, id),
-                  h('div', {}, h('p', { class: 'rt', html: fmt(t) }), h('p', { class: 'ac', html: gwt(ac) })),
-                );
-                return a;
-              }),
-            ),
-          );
-        }),
-      ),
-    ),
-  );
-
   // a long path breaks after a slash, never inside a name; the file itself reads darker than its folder
-  const where = (p) => {
+  const where = (p, col) => {
     const segs = esc(p).split('/'),
       fn = segs.pop();
     return h('code', {
-      class: 'where x',
+      class: `where ${col}`,
       html: segs.map((x) => `<span>${x}/</span><wbr>`).join('') + `<span class="fn">${fn}</span>`,
     });
   };
+
+  if (!DATA.tasks) {
+    const ng = DATA.nongoals.length;
+    parts.push(
+      row(
+        '',
+        'Goals and non-goals',
+        `${DATA.goals.length} goals · ${ng} non-goals`,
+        h(
+          'ul',
+          { class: 'ids c-l' },
+          DATA.goals.map((g) => li(g.id, fmt(g.t))),
+        ),
+        h(
+          'ul',
+          { class: 'ids ng c-r' },
+          DATA.nongoals.map((t) => li('not', fmt(t))),
+        ),
+      ),
+    );
+
+    // requirements grouped by priority; each group fills its left column first, rows share their tops
+    const groups = {};
+    DATA.req.forEach((r) => (groups[r.p] ||= []).push(r));
+    parts.push(
+      row(
+        '',
+        'What you get',
+        nOf(DATA.req.length, 'requirement'),
+        h(
+          'div',
+          { class: 'c-full sub' },
+          Object.entries(groups).map(([p, rs]) => {
+            const half = Math.ceil(rs.length / 2);
+            return h(
+              'div',
+              { class: `grp sub ${p.toLowerCase()}`, style: 'grid-column: 1 / -1' },
+              h('h3', {}, h('b', {}, p), h('span', {}, String(rs.length))),
+              h(
+                'div',
+                { class: 'rq sub' },
+                rs.map(({ id, t, ac }, i) => {
+                  const a = h(
+                    'article',
+                    {
+                      class: 'req li',
+                      style: `grid-column: ${i < half ? '1 / 6' : '6 / -1'}; grid-row: ${(i % half) + 1}`,
+                    },
+                    h('span', { class: 'k' }, id),
+                    h('div', {}, h('p', { class: 'rt', html: fmt(t) }), h('p', { class: 'ac', html: gwt(ac) })),
+                  );
+                  return a;
+                }),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+  } else {
+    const P = DATA.tasks;
+    const nl = Math.max(...P.list.map((t) => t.layer));
+    parts.push(
+      row(
+        '',
+        'Tasks',
+        `${nOf(P.list.length, 'task')} · ${nOf(nl, 'layer')}`,
+        h(
+          'div',
+          { class: 'c-full sub' },
+          Array.from({ length: nl }, (_, i) => {
+            const ts = P.list.filter((t) => t.layer === i + 1);
+            return h(
+              'div',
+              { class: 'grp sub', style: 'grid-column: 1 / -1' },
+              h('h3', {}, h('b', {}, `Layer ${i + 1}`), h('span', {}, String(ts.length))),
+              h(
+                'ul',
+                { class: 'pairs sub', style: 'grid-column: 1 / -1' },
+                ts.map((t) =>
+                  h(
+                    'li',
+                    { class: 'pr dec sub', style: 'grid-column: 1 / -1' },
+                    h(
+                      'span',
+                      { class: 'm li' },
+                      h('span', { class: 'k' }, t.id),
+                      h('span', { class: 'q', html: fmt(t.title) }),
+                    ),
+                    h(
+                      'span',
+                      { class: 'where x' },
+                      (t.delivers.length ? t.delivers.join(', ') : 'prep') +
+                        (t.depends.length ? ` · after ${t.depends.join(', ')}` : ''),
+                    ),
+                  ),
+                ),
+              ),
+            );
+          }),
+        ),
+      ),
+    );
+    const delivered = P.cover.filter((c) => c.tasks.length).length;
+    parts.push(
+      row(
+        '',
+        'Coverage',
+        `${delivered} of ${P.cover.length} delivered`,
+        h(
+          'ul',
+          { class: 'pairs c-full sub' },
+          P.cover.map((c) =>
+            h(
+              'li',
+              { class: `pr dec sub${c.tasks.length ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
+              h('span', { class: 'm li' }, h('span', { class: 'k' }, c.id), h('span', { class: 'q', html: fmt(c.t) })),
+              h('span', { class: 'where x' }, c.tasks.length ? `Task ${c.tasks.join(', ')}` : 'no task delivers it'),
+            ),
+          ),
+        ),
+      ),
+    );
+    const unlisted = P.files.filter((f) => !f.listed).length;
+    parts.push(
+      row(
+        '',
+        'Files',
+        unlisted ? `${P.files.length} · ${unlisted} not in the Design` : String(P.files.length),
+        h(
+          'ul',
+          { class: 'pairs c-full sub' },
+          P.files.map((f) =>
+            h(
+              'li',
+              { class: `pr sub${f.listed ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
+              h('span', { class: 'm' }, h('span', { class: 'mk' }, f.marker), where(f.path, '')),
+              h('span', { class: 'where x' }, f.tasks.join(', ') + (f.listed ? '' : " · not in the Design's Files")),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   if (DATA.mustNotChange.length)
     parts.push(
       row(
@@ -993,7 +1131,7 @@ function client(DATA) {
               'li',
               { class: 'pr sub', style: 'grid-column: 1 / -1' },
               h('span', { class: 'm', html: fmt(what) }),
-              where(w),
+              where(w, 'x'),
             ),
           ),
         ),
@@ -1022,25 +1160,26 @@ function client(DATA) {
     );
 
   const F = DATA.files;
-  parts.push(
-    h(
-      'footer',
-      { class: 'row end' },
-      h('div', { class: 'lab' }, h('h2', {}, 'Files')),
+  if (!DATA.tasks)
+    parts.push(
       h(
-        'p',
-        { class: 'files' },
-        h('b', {}, String(F.add)),
-        ' new',
-        h('span', { class: 'sep' }, '·'),
-        h('b', {}, String(F.change)),
-        ' changed',
-        h('span', { class: 'sep' }, '·'),
-        h('b', {}, String(F.remove)),
-        ' removed',
+        'footer',
+        { class: 'row end' },
+        h('div', { class: 'lab' }, h('h2', {}, 'Files')),
+        h(
+          'p',
+          { class: 'files' },
+          h('b', {}, String(F.add)),
+          ' new',
+          h('span', { class: 'sep' }, '·'),
+          h('b', {}, String(F.change)),
+          ' changed',
+          h('span', { class: 'sep' }, '·'),
+          h('b', {}, String(F.remove)),
+          ' removed',
+        ),
       ),
-    ),
-  );
+    );
   $('#doc').replaceChildren(...parts);
 
   /* ---------- start ---------- */

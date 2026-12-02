@@ -488,3 +488,122 @@ test('the CLI writes the page from the working directory; on a problem it writes
     process.chdir(cwd);
   }
 });
+
+// The fixture plan with tasks below its Design section.
+const withTasks = (...items) => `${PLAN.trimEnd()}\n\n## Tasks\n\n${items.join('\n')}`;
+const task = (id, { delivers, depends = 'none', files }) =>
+  [
+    `### Task ${id}: Task ${id}`,
+    '',
+    '**Does:** x',
+    ...(delivers ? [`**Delivers:** ${delivers}`] : []),
+    `**Depends on:** ${depends}`,
+    '**Adds:** nothing new',
+    '**Size:** ~1',
+    '',
+    '**Files:**',
+    '',
+    ...files,
+    '',
+    '- [ ] step',
+    '',
+  ].join('\n');
+
+test('the Gate 2 page lists tasks in build order, what each delivers and each file once with its task ids', () => {
+  const plan = withTasks(
+    task('2', { delivers: 'R2', depends: 'Task 1', files: ['- Modify: `a.txt`'] }),
+    task('1', { delivers: 'R1, R3', files: ['- Create: `b.txt`', '- Modify: `a.txt`'] }),
+  );
+  const root = rootFor(PLAN);
+  writeFileSync(join(root, 'a.txt'), 'a\n');
+  const { tasks: p } = pageData(SPEC, plan, { gate: 2, root });
+  assert.deepEqual(
+    p.list.map((t) => [t.id, t.layer, t.delivers]),
+    [
+      ['1', 1, ['R1', 'R3']],
+      ['2', 2, ['R2']],
+    ],
+  );
+  assert.deepEqual(
+    p.cover.slice(0, 4).map((c) => [c.id, c.tasks]),
+    [
+      ['R1', ['1']],
+      ['R2', ['2']],
+      ['R3', ['1']],
+      ['R4', []],
+    ],
+  );
+  assert.deepEqual(p.files, [
+    { path: 'a.txt', marker: '~', tasks: ['1', '2'], listed: false },
+    { path: 'b.txt', marker: '+', tasks: ['1'], listed: false },
+  ]);
+  const document = dom(gatePage(SPEC, plan, { gate: 2, root }));
+  assert.deepEqual(
+    [...document.querySelectorAll('#doc h2')].map((h) => h.textContent),
+    ['Tasks', 'Coverage', 'Files', 'Must not change', 'Decided'],
+  );
+  assert.equal(
+    document.querySelectorAll('#doc .miss').length,
+    16,
+    'R4-R17 undelivered, a.txt and b.txt not in the Design',
+  );
+  // each row spans the section's whole subgrid, so a task's title is not squeezed into one twelfth of it
+  const taskRows = document.querySelectorAll('#doc .grp ul.pairs > li');
+  assert.equal(taskRows.length, 2);
+  for (const el of [...document.querySelectorAll('#doc .grp ul.pairs'), ...document.querySelectorAll('#doc li.pr')])
+    assert.equal(el.getAttribute('style'), 'grid-column: 1 / -1', el.textContent);
+});
+
+test("the Gate 2 page marks a task file that the Design section's Files fence doesn't list", () => {
+  const plan = withTasks(
+    task('1', { delivers: 'R1', files: ['- Modify: `plugins/flows/README.md`', '- Create: `b.txt`'] }),
+  );
+  const root = rootFor(PLAN);
+  assert.deepEqual(
+    pageData(SPEC, plan, { gate: 2, root }).tasks.files.map((f) => [f.path, f.listed]),
+    [
+      ['b.txt', false],
+      ['plugins/flows/README.md', true],
+    ],
+  );
+  const document = dom(gatePage(SPEC, plan, { gate: 2, root }));
+  const files = [...document.querySelectorAll('#doc section')].find(
+    (s) => s.querySelector('h2').textContent === 'Files',
+  );
+  assert.equal(files.querySelector('.cnt').textContent, '2 · 1 not in the Design');
+  assert.deepEqual(
+    [...files.querySelectorAll('li.miss .where.x')].map((x) => x.textContent),
+    ["1 · not in the Design's Files"],
+  );
+});
+
+test('the Gate 2 page lists a moved file as the Delete and the Create the plan gives, and checks both paths', () => {
+  const plan = withTasks(
+    task('1', { delivers: 'R1', files: ['- Delete: `a.txt`', '- Create: `d/a.txt`'] }),
+    task('2', { delivers: 'R2', depends: 'Task 1', files: ['- Modify: `d/a.txt`'] }),
+  );
+  const root = rootFor(PLAN);
+  writeFileSync(join(root, 'a.txt'), 'a\n');
+  assert.deepEqual(pageData(SPEC, plan, { gate: 2, root }).tasks.files, [
+    { path: 'a.txt', marker: '-', tasks: ['1'], listed: false },
+    { path: 'd/a.txt', marker: '+', tasks: ['1', '2'], listed: false },
+  ]);
+  assert.throws(() => pageData(SPEC, plan, { gate: 2, root: rootFor(PLAN) }), {
+    message: /^plan\.md: Task 1: a\.txt does not exist$/m,
+  });
+});
+
+test('the Gate 2 page fails on a requirement spec.md lacks, a created file that exists and a changed one that does not', () => {
+  const plan = withTasks(task('1', { delivers: 'R99', files: ['- Create: `a.txt`', '- Modify: `c.txt`'] }));
+  const root = rootFor(PLAN);
+  writeFileSync(join(root, 'a.txt'), 'a\n');
+  assert.throws(
+    () => pageData(SPEC, plan, { gate: 2, root }),
+    (e) => {
+      assert.match(e.message, /^plan\.md: Task 1 delivers R99, which spec\.md doesn't have$/m);
+      assert.match(e.message, /^plan\.md: Task 1: a\.txt already exists$/m);
+      assert.match(e.message, /^plan\.md: Task 1: c\.txt does not exist$/m);
+      return true;
+    },
+  );
+});
