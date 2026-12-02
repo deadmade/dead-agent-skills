@@ -86,7 +86,79 @@ function readSpec(text, problems) {
   };
 }
 
-// plan.md's Design section: the wiring map's rows, the decisions and the files fence.
+const BOX = /^([a-z][\w-]*)\s+@(\d+),(\d+)\s+([^|{]*[^|{\s])(?:\s*\|\s*([^{]*[^{\s]))?(?:\s*\{([^}]*)\})?$/;
+const ARROW = /^([a-z][\w-]*)\s*->\s*([a-z][\w-]*)(?:\s*:\s*([^{]*[^{\s]))?(?:\s*\{([^}]*)\})?$/;
+const STAGE = /^stage\s+(\d+):\s*(\S.*)$/;
+const FLAGS = { box: ['key', 'new', 'gone', 'db'], arrow: ['new', 'gone', 'hot'] };
+
+// D8: the Design section's `flow` fence, one box, arrow or stage caption per line; any other line is a problem that
+// names its plan.md line.
+function readFlow(part, problems) {
+  const flow = { boxes: [], edges: [], stages: [] };
+  const block = fence(part, 'flow');
+  if (!block) {
+    problems.push(`${PLAN}: ### Flow has no \`flow\` fence`);
+    return flow;
+  }
+  const flags = (text, kind, line) => {
+    const out = { stage: 0 };
+    for (const flag of (text ?? '')
+      .split(',')
+      .map((f) => f.trim())
+      .filter(Boolean)) {
+      const n = flag.match(/^stage (\d+)$/);
+      if (n) out.stage = Number(n[1]);
+      else if (FLAGS[kind].includes(flag)) out[flag] = true;
+      else
+        problems.push(`${PLAN}:${line}: "${flag}" is not a ${kind} flag (${[...FLAGS[kind], 'stage N'].join(', ')})`);
+    }
+    return out;
+  };
+  block.lines.forEach((raw, i) => {
+    const line = block.at + i;
+    const text = raw.trim();
+    let m;
+    if (!text) return;
+    if ((m = text.match(STAGE))) flow.stages.push({ n: Number(m[1]), caption: m[2], line });
+    else if ((m = text.match(BOX)))
+      flow.boxes.push({
+        id: m[1],
+        col: Number(m[2]),
+        row: Number(m[3]),
+        t: m[4],
+        sub: m[5],
+        ...flags(m[6], 'box', line),
+        line,
+      });
+    else if ((m = text.match(ARROW)))
+      flow.edges.push({ from: m[1], to: m[2], label: m[3], ...flags(m[4], 'arrow', line), line });
+    else problems.push(`${PLAN}:${line}: not a box, arrow or stage line: ${text}`);
+  });
+  const byId = new Map();
+  const bySpot = new Map();
+  for (const b of flow.boxes) {
+    const spot = `${b.col},${b.row}`;
+    if (byId.has(b.id)) problems.push(`${PLAN}:${b.line}: box ${b.id} is already on line ${byId.get(b.id).line}`);
+    else if (!b.col || !b.row) problems.push(`${PLAN}:${b.line}: box ${b.id}: columns and rows count from 1`);
+    else if (bySpot.has(spot))
+      problems.push(`${PLAN}:${b.line}: box ${b.id} is on @${spot}, where ${bySpot.get(spot).id} is`);
+    byId.set(b.id, b);
+    bySpot.set(spot, b);
+  }
+  for (const e of flow.edges)
+    for (const id of [e.from, e.to])
+      if (!byId.has(id)) problems.push(`${PLAN}:${e.line}: arrow ${e.from} -> ${e.to}: no box ${id}`);
+  flow.stages
+    .sort((a, b) => a.n - b.n)
+    .forEach((s, i) => s.n !== i + 1 && problems.push(`${PLAN}:${s.line}: stage ${s.n} should be stage ${i + 1}`));
+  for (const item of [...flow.boxes, ...flow.edges])
+    if (item.stage > flow.stages.length)
+      problems.push(`${PLAN}:${item.line}: stage ${item.stage} has no \`stage ${item.stage}:\` line`);
+  if (!flow.boxes.length) problems.push(`${PLAN}:${block.at - 1}: the \`flow\` fence has no box`);
+  return flow;
+}
+
+// plan.md's Design section: the wiring map's rows, the decisions, the flow fence and the files fence.
 function readDesign(text, problems) {
   const design = sections(doc(text), 2).get('Design');
   if (!design) problems.push(`${PLAN}: no ## Design section`);
@@ -135,6 +207,7 @@ function readDesign(text, problems) {
     rows,
     entries,
     dec,
+    flow: readFlow(part('Flow'), problems),
     mustNotChange: rows.filter((r) => r.kind === 'must not change').map(({ where, what }) => ({ where, what })),
     files: { add: count('+'), change: count('~', '>'), remove: count('-') },
   };
@@ -147,5 +220,18 @@ export function pageData(spec, plan, { gate }) {
   const s = readSpec(spec, problems);
   const design = readDesign(plan, problems);
   if (problems.length) throw new Error(problems.join('\n'));
-  return { gate, ...s, mustNotChange: design.mustNotChange, dec: design.dec, files: design.files };
+  const { boxes, edges, stages } = design.flow;
+  const name = (id) => {
+    const b = boxes.find((x) => x.id === id);
+    return b?.gone ? `${b.t} (gone)` : b?.t;
+  };
+  const aria = `Flow. ${edges.map((e) => `${name(e.from)} ${e.label ?? 'to'} ${name(e.to)}`).join('. ')}.`;
+  return {
+    gate,
+    ...s,
+    mustNotChange: design.mustNotChange,
+    dec: design.dec,
+    files: design.files,
+    graph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
+  };
 }

@@ -51,3 +51,65 @@ test("Gate 1 reads this run's spec and Design section", () => {
   assert.equal(d.dec[0].q, 'Where does the how live before Gate 1?');
   assert.deepEqual(d.files, { add: 8, change: 37, remove: 0 });
 });
+
+// `text` with `extra` inserted after the first line that starts with `after`; returns it and the new line's number.
+function withLine(text, after, extra) {
+  const lines = text.split('\n');
+  const at = lines.findIndex((l) => l.startsWith(after)) + 1;
+  lines.splice(at, 0, extra);
+  return [lines.join('\n'), at + 1];
+}
+
+test('the flow fence gives the boxes on their grid spots, the arrows and the stage captions', () => {
+  const { graph } = data(SPEC, PLAN);
+  assert.deepEqual(
+    graph.boxes.map((b) => `${b.id}@${b.col},${b.row}`),
+    ['you@1,1', 'design@2,1', 'wiring@3,1', 'spec@2,2', 'page@3,2', 'chat@3,3', 'impl@4,3', 'old@5,3', 'shared@4,2'],
+  );
+  const box = Object.fromEntries(graph.boxes.map((b) => [b.id, b]));
+  assert.deepEqual(
+    [box.design.t, box.design.sub, box.design.key, box.design.stage],
+    ['/design-feature', 'renamed', true, 1],
+  );
+  assert.deepEqual([box.spec.new, box.spec.db, box.old.gone, box.old.t], [true, true, true, 'Execute, Finish']);
+  assert.deepEqual(
+    graph.edges.map((e) => `${e.from}>${e.to}:${e.label}`),
+    [
+      'you>design:starts',
+      'design>wiring:first',
+      'design>spec:then',
+      'wiring>page:renders',
+      'spec>page:renders',
+      'page>chat:asks',
+      'chat>impl:approved',
+      'old>impl:moves to',
+      'shared>impl:uses',
+    ],
+  );
+  assert.deepEqual(
+    graph.edges.filter((e) => e.hot || e.gone).map((e) => e.from),
+    ['chat', 'old'],
+  );
+  assert.equal(graph.stages.length, 5);
+  assert.equal(graph.stages[3], 'After Gate 2 the run stops at phase: execute, and /implement builds it.');
+});
+
+test('a flow line that is no box, arrow or stage fails the render with its plan.md line', () => {
+  const [plan, line] = withLine(PLAN, 'page   -> chat', 'page => chat');
+  assert.throws(() => data(SPEC, plan), {
+    message: new RegExp(`^plan\\.md:${line}: not a box, arrow or stage line: page => chat$`, 'm'),
+  });
+});
+
+test('an unknown flag, an arrow to no box and a stage with no caption each fail with their line', () => {
+  const [a, l1] = withLine(PLAN, 'chat    @3,3', 'extra   @1,3  Extra  {shiny}');
+  assert.throws(() => data(SPEC, a), { message: new RegExp(`^plan\\.md:${l1}: "shiny" is not a box flag`, 'm') });
+  const [b, l2] = withLine(PLAN, 'shared -> impl', 'ghost -> impl');
+  assert.throws(() => data(SPEC, b), {
+    message: new RegExp(`^plan\\.md:${l2}: arrow ghost -> impl: no box ghost$`, 'm'),
+  });
+  const [c, l3] = withLine(PLAN, 'shared -> impl', 'you -> design {stage 6}');
+  assert.throws(() => data(SPEC, c), {
+    message: new RegExp(`^plan\\.md:${l3}: stage 6 has no \`stage 6:\` line$`, 'm'),
+  });
+});
