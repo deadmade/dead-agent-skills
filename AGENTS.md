@@ -21,7 +21,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   (`rules.md`, a SessionStart hook), Context7 (`mcpServers` in `plugin.json`), Night City and the notifications. night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them, and `mergeSettings` moves a picked theme to its new id
   (`custom:dead-skills:night-city`: a plugin theme's id carries the plugin name). Read `docs/components/night-city.md` before changing Night City or the notifications.
-- `plugins/flows/`: the conductor skills (`/build-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
+- `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
   `/refactor`, `/review-code`, `/understand`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only
   skill in it that loads on its own. Each conductor except `/tidy` runs other plugins' skills in order; the rules the conductors share live
   once in `plugins/flows/steps/*.toml`, composed into each conductor at build time. Keep Claude-only names out of flows'

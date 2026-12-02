@@ -59,7 +59,7 @@ like hallmark, and tools such as [Serena](https://github.com/oraios/serena) for 
 passive lookups and a browser with an archive of everything it pulled, and
 [headroom-trim](plugins/opt-in/headroom-trim/README.md), which shrinks every tool result with headroom's offline compression before Claude reads it.
 
-The opt-in [flows](plugins/flows/README.md) plugin ties the rest together: conductor skills (`/build-feature`,
+The opt-in [flows](plugins/flows/README.md) plugin ties the rest together: conductor skills (`/design-feature`,
 `/fix`, `/review-code`, `/learn` and more), nearly all of which run the other plugins' skills in order,
 most with approval gates. Build and research flows keep a flow.md to resume from; /review-code keeps an audit file.
 They keep the number of agents small, ultracode included, and run each on a model suited to its job rather than the one you picked. Picking flows installs every plugin its conductors use.

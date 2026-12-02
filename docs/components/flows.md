@@ -2,7 +2,7 @@
 
 `plugins/flows/`, except its packs (see [packs.md](packs.md)).
 
-`plugins/flows/`: the conductor skills (`/build-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
+`plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
 `/refactor`, `/review-code`, `/understand`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order; the rules
 they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
@@ -48,6 +48,17 @@ drop that check allowed, but the principle cost more turns (3.4 against 9.3). So
 unchanged and the principle stays in `SKIPPED` in `tools/upstream-sync/src/adapters/pstack.ts`. Reopen it for a weaker
 session model, or if real `/fix` runs start reaching that stop (it fired in 0 of 11 recorded `/fix` runs).
 
+## /design-feature
+
+`/design-feature` ends at Gate 2: it sets `phase: execute` and `now: Waiting for you: /implement <slug>`, writes no
+code, and `/implement` builds the plan with the method on the Gate 2 line and finishes the run, `finish` included
+(`docs/adr/0019-design-runs-stop-at-the-plan.md`). `execute` and `finish` are handoff phases: the conductor's
+`handoff: execute, finish` frontmatter puts them on the composed `phases:` line before `done` (compose.ts), so the
+shared rule that `phase:` is a key from that line holds without an Execute or Finish phase. Runs keep `flow: feature`; a /design-feature run at `execute` or
+`finish` names `/implement <slug>` and stops. glance, plan-review.md, prior-art.md and flow-template.md, which other
+conductors use too, live in `scripts/` and `references/` at flows' root, and the build (checkBuilt in compose.ts)
+fails on a backticked `<flow-root>/…` path that doesn't resolve in a built package.
+
 ## /review-code
 
 `/review-code` replaced `/test-audit`, `/doc-audit`, `/harden`, `/self-review` and `/verify` (their method text is in
@@ -71,7 +82,7 @@ holds that line. `/tidy` is the one conductor without phases, because it keeps n
 flows also holds `skills/diagrams/` (`flows:diagrams`, the one flows skill Claude may load on its own; `flows-uses.mjs` treats only
 `disable-model-invocation: true` skills as conductors, so a `uses:` line may list it): `check.mjs` checks the `mermaid`
 and `files` blocks of a spec or plan, `render.mjs` writes it and its pictures as one HTML page, and `steps/gate.toml`
-has every gate that shows a spec or plan run both. The checker installs Mermaid, jsdom, web-tree-sitter and the
+has every gate that shows a spec or plan run both, except /design-feature's. The checker installs Mermaid, jsdom, web-tree-sitter and the
 grammars (JavaScript, TypeScript, Rust, C#, Python) from one `package.json` and `package-lock.json` beside `SKILL.md`
 into the user's cache folder, never into the plugin; tests that need them skip offline. `outline.mjs` reads each mapped
 file's real symbols with them. When the outlines can't be read at all (no npm,
@@ -79,3 +90,14 @@ offline, install or parse failure) the checker warns `not outlined: <reason>` on
 grammar gets no warning, only a note in its pane. The page's script is a template literal in `render.mjs`, so each
 backslash in its regexes is written twice (`/^[\\\\/]{2}/` produces `/^[\\/]{2}/`); the tests run the produced page's
 `safe` and `clean` source, so check the output, not the template.
+
+/design-feature's gates show the gate page instead: `gate-page.mjs` reads spec.md and plan.md's Design section and
+writes one self-contained HTML file, with no CDN, web font, npm install or child process. It shares the `files` fence
+parser and the verb-to-marker map with `check.mjs` through `files-block.mjs`, which imports nothing, and loads neither
+`check.mjs` nor `render.mjs`; a test follows every module it loads and fails on `node:child_process` or an npm
+package. It fails, naming the line (or the task), on a flow graph line it can't parse, an arrow through a box, an arrow
+label on a box, a requirement, goal, decision or must-not-change row the page would leave out, an id given twice, a
+wiring row of an unknown kind, and a wiring, files or task path that doesn't exist (or a new file or a move's new path
+that does). It is used only when spec.md has `## Requirements` and plan.md has `## Design`; an older run keeps the
+diagrams page. It has no symbol or Mermaid check; `/flows:diagrams` still runs both on request. Its input forms live
+once, in `skills/diagrams/references/gate-page.md`.

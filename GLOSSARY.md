@@ -159,7 +159,7 @@ _Avoid_: variable, placeholder (alone)
 
 **Design section**:
 The first section of a /design-feature run's plan.md, written before brainstorming asks anything: the wiring map, the
-Flow block, the files block, the seam lines and the decision list. Gate 1 approves it with the spec; tasks come after.
+flow graph, the files block, the seam lines and the decision list. Gate 1 approves it with the spec; tasks come after.
 _Avoid_: design doc, architecture section
 
 **Wiring map**:
@@ -167,14 +167,20 @@ The Design section's table of entry points, call sites, modules touched and beha
 `file:line`, drawn by agents from the code.
 _Avoid_: dependency map, code map
 
+**Flow graph**:
+The Design section's picture of the run: boxes on a grid, arrows and numbered stage captions, written as the `flow`
+fence under `### Flow`. The gate page draws it first and its player walks the stages.
+_Avoid_: Flow block, flow fence (that is its notation), graph (alone), flow (alone; a flow is the run record), step (a
+Flow step is a piece of conductor text)
+
 **Gate page**:
 The read-only page a /design-feature gate shows, built from spec.md and plan.md: the flow graph first, then what you
 get, what must not change and what is decided. Its decisions are asked in chat, never on the page.
 _Avoid_: diagrams page (that is /flows:diagrams' page, still used by other conductors), review page
 
-**Hand-off phase**:
-A phase key a conductor may write but never runs, because another conductor owns it: /design-feature ends at
-`execute`, which /implement runs.
+**Handoff phase**:
+A phase key a conductor puts on its `phases:` line (its `handoff:` frontmatter) but never runs, because another
+conductor owns it: /design-feature ends at `execute`, and /implement runs `execute` and `finish`.
 _Avoid_: parked phase, done
 
 ## web-mcp

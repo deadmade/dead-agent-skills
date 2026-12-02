@@ -159,7 +159,7 @@ License, Copyright its authors), with changed and added colors. Nothing is vendo
 
 ## agent-review
 
-The self-audit lines in `plugins/default/rules.md` and the review steps in review-code and build-feature are adapted from
+The self-audit lines in `plugins/default/rules.md` and the review steps in review-code and design-feature are adapted from
 the method of [captivus/agent-review](https://github.com/captivus/agent-review) (MIT License, Copyright (c) 2026 Corey
 Gallon).
 
