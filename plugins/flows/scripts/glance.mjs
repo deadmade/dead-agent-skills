@@ -2,7 +2,7 @@
 // Draws a plan's task graph and task table as plain text between `<!-- glance -->` markers at the top of plan.md.
 // With `--check` it prints the block and writes nothing, for a plan the run was given and must not change.
 // The field, `Depends` and comment rules below are this script's own; the diagrams skill reads a plan's Files lists
-// through the same parser.
+// through the same parser. An optional `**Delivers:**` line is parsed for the gate page and not drawn.
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -64,6 +64,16 @@ function depends(value) {
     else listing = false;
   }
   return out.length ? out : undefined;
+}
+
+// `**Delivers:**`: `none` (a prep task), or the requirement ids it names, `R8-R10` spelled out, each once; undefined
+// when it names none.
+function delivers(value) {
+  if (value.split(/[\s,.;()]+/)[0]?.toLowerCase() === 'none') return [];
+  const out = [];
+  for (const [, a, b] of value.matchAll(/\bR(\d+)(?:\s*[-–]\s*R?(\d+))?\b/g))
+    for (let n = Number(a); n <= Number(b ?? a); n++) out.push(`R${n}`);
+  return out.length ? [...new Set(out)] : undefined;
 }
 
 const isFence = (line) => /^\s*(```|~~~)/.test(line);
@@ -147,6 +157,11 @@ export function parse(text) {
     if (t.depends === undefined) throw new Error(`Task ${t.id}: **Depends on:** names no task ("${d}")`);
     t.does = field(t.lines, 'Does') ?? '';
     t.adds = field(t.lines, 'Adds');
+    const req = field(t.lines, 'Delivers');
+    if (req !== undefined) {
+      t.delivers = delivers(req);
+      if (!t.delivers) throw new Error(`Task ${t.id}: **Delivers:** names no requirement ("${req}")`);
+    }
     const size = field(t.lines, 'Size');
     const n = size?.match(/^~(\d+)(?:\s+lines?)?$/);
     if (size !== undefined && !n) throw new Error(`Task ${t.id}: **Size:** is not ~N ("${size}")`);
@@ -167,7 +182,8 @@ export function parse(text) {
   return { title, tasks: tasks.sort((a, b) => order(a.id, b.id)) };
 }
 
-function layers(tasks) {
+// The plan's tasks in build order, a row per depth, as glance draws them.
+export function layers(tasks) {
   const byId = new Map(tasks.map((t) => [t.id, t]));
   for (const t of tasks)
     for (const d of t.depends)

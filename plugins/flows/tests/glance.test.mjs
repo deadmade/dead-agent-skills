@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { glance, parse, run } from '../scripts/glance.mjs';
+import { glance, layers, parse, run } from '../scripts/glance.mjs';
 
 const task = (id, title, depends, { does = `does ${id}`, files = ['a.js'], adds = 'nothing new', size = '~10' } = {}) =>
   [
@@ -303,4 +303,40 @@ test('parse keeps each file with its verb', () => {
     { verb: 'Delete', path: 'f.js' },
   ]);
   assert.equal(task.files, 4);
+});
+
+const delivering = (value, id = 1) =>
+  task(id, 'a', 'none').replace('**Depends on:**', `**Delivers:** ${value}\n**Depends on:**`);
+
+test('layers gives the build order: each task one row after its deepest dependency', () => {
+  const { tasks } = parse(
+    plan(task(1, 'a', 'none'), task(2, 'b', 'Task 1'), task(3, 'c', 'none'), task(4, 'd', 'Task 2, Task 3')),
+  );
+  assert.deepEqual(
+    layers(tasks).map((row) => row.map((t) => t.id)),
+    [['1', '3'], ['2'], ['4']],
+  );
+});
+
+test('parse reads a Delivers line as requirement ids, a range spelled out', () => {
+  assert.deepEqual(parse(plan(delivering('R1, R3, R8-R10, R3'))).tasks[0].delivers, ['R1', 'R3', 'R8', 'R9', 'R10']);
+});
+
+test('Delivers is optional and leaves the block and --check as they are', () => {
+  const without = plan(task(1, 'a', 'none'));
+  assert.equal(parse(without).tasks[0].delivers, undefined);
+  assert.equal(block(plan(delivering('R2'))), block(without));
+  const dir = mkdtempSync(join(tmpdir(), 'glance-delivers-'));
+  writeFileSync(join(dir, 'plan.md'), without);
+  assert.equal(run(join(dir, 'plan.md'), true).code, 0);
+});
+
+test('Delivers none is an empty list, as Depends on none is', () => {
+  assert.deepEqual(parse(plan(delivering('None (prep for Task 2)'))).tasks[0].delivers, []);
+});
+
+test('a Delivers line that names no requirement throws naming the task', () => {
+  assert.throws(() => parse(plan(delivering('the parser'))), {
+    message: 'Task 1: **Delivers:** names no requirement ("the parser")',
+  });
 });
