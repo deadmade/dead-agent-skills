@@ -15,8 +15,9 @@ A checklist of the places a new vendored source touches. Tick each or say why no
 - [ ] Packs the conductors read live at `plugins/flows/packs/<pack>/`, not as a marketplace entry. Only a pack that
       brings tools (a binary, an MCP server, hooks) is its own plugin under `plugins/shared/` or `plugins/opt-in/`,
       with a marketplace entry and `plugin.json`.
-- [ ] A pack under `packs/` still carries its `.claude-plugin/plugin.json`: check-repo's version loop reads it, and
-      release versioning reads it. The installer ships the neutral `catalog/plugins.json` and generated packages.
+- [ ] A pack under `packs/` carries no `plugin.json`: it is a plain resource folder the compiler never loads as a
+      plugin (ADR 0015). Its upstream `LICENSE` and `UPSTREAM` stamp sit where its adapter writes them (the pack
+      root, or the skill folder for paper-lookup).
 - [ ] A pack skill is read by path (`<packs>/<pack>/skills/<name>/SKILL.md`), so add the pack to the **Packs** list in
       `plugins/flows/steps/run-rules.toml` (**Loading skills**).
 
