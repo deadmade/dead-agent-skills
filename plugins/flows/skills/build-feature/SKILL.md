@@ -165,13 +165,26 @@ decision was asked first. Tasks are written only after this gate.
 
 ## Phase 4: Plan
 
-<!-- runs: superpowers `writing-plans` · output: plan -->
+<!-- runs: superpowers `writing-plans` · output: plan tasks -->
 
-Write `plan.md` from the approved spec.
+Write the tasks into `plan.md`, below its Design section, from the approved spec and Design section. When writing a
+task shows the Design section is wrong (the code doesn't fit the wiring map, the Flow or the Files), stop, edit the
+Design section, and say so: that edit reopens Gate 1 for that item, recorded on its Gate line as
+`Reopened <date>: <why>`, and the gate page (gate 1) is built again and approved before the tasks go on. Unlike the
+gate step's phase reset, a Design-section reopen keeps `phase: plan` while the Design section is edited and Gate 1 is
+approved again.
+
+plan.md already exists: edit it, never recreate it. Its Design section stands in for writing-plans' header (Goal,
+Architecture, Tech Stack and Spec), so write no header; the tasks go below `## Design`.
+<!-- overrides superpowers/skills/writing-plans/SKILL.md: "Every plan MUST start with this header:" -->
 
 [step: before-you-write]
 
 [step: plan-shape]
+
+Every task also gets `**Delivers:** R<n>, …` right below its **Does:** line: the spec requirements it delivers. A
+pure-prep task leaves it out and says why in **Does:**. Gate 2's page marks a requirement no task delivers. The seam
+lines plan-shape copies are the Design section's **Seams**.
 
 [step: plan-check]
 
@@ -182,14 +195,25 @@ Write `plan.md` from the approved spec.
 Follow [plan-review.md](../../references/plan-review.md): four reviewer subagents with different angles, then
 you synthesize and screen. Fit uses pstack `blast-radius`, and the Simpler angle is ponytail `ponytail-review`.
 Present the findings, each with options and a recommendation. The user decides each one; you edit the plan, and the
-spec too if a decision changes it (say so: that edit reopens Gate 1 for that item, recorded on its Gate line).
+spec or the Design section too if a decision changes them (say so: that edit reopens Gate 1 for that item, recorded on
+its Gate line as `Reopened <date>: <why>`, and the gate page is built again for it). Write each finding into the
+Design section's **Decisions** as `- **D<n>** <question>` while it is open and add `→ <answer>` once decided, so the
+page counts what is open and lists what is decided. A new decision line that changes only tasks does not reopen
+Gate 1; one whose answer changes the wiring map, the Flow, the Files, the Seams or an earlier decision does. Unlike
+the gate step's phase reset, a Design-section reopen keeps `phase: evaluate` while the Design section is edited and
+Gate 1 is approved again.
 
 Optional, for a large or ambiguous design, offer before the review: pstack `architect` (sketch types and signatures
 first) or `arena` (several models draft the plan, best one wins). Only on the user's yes.
 
 **Gate 2, plan approved:** the plan and the execution method, in one answer. Before it, re-run glance on the edited plan
-(Phase 4). The gate message shows glance's block, the **Test seams** list and the
-findings, with plan.md linked rather than pasted. Approving the plan approves the seams.
+(Phase 4) and show the Gate 2 page (the gate page, gate 2). It shows the tasks in build order, which requirements each
+one delivers, the files one line each with their task ids, what must not change and what is decided. The message
+beside it shows glance's block and the **Test seams** list, with plan.md linked rather than pasted. Each plan-review
+finding still open and the execution method are asked in chat, with options and a recommendation. A finding's answer
+goes into the Design section's **Decisions** (Phase 5) before the page is built again; the execution method is not a
+design decision and goes only on the Gate 2 line as `execution:`, where /implement reads it. Approving the plan
+approves the seams.
 
 [step: gate]
 
