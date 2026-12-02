@@ -21,7 +21,7 @@ One entry point that runs the skills this marketplace already ships, in order, a
 
 This flow adds:
 
-- Nothing is planned before Gate 1 and nothing is built before Gate 2.
+- No task is written before Gate 1 (the Design section is, in Phase 1) and nothing is built before Gate 2.
 - Every claim about another project or a library cites a source fetched in this session (rules in
   [prior-art.md](../../references/prior-art.md)).
 
@@ -44,7 +44,7 @@ research run's. Phase 1 links the report as the prior art and reuses that run's 
 
 ## Phase 1: Ground
 
-<!-- runs: pstack `how`, a prior-art agent · output: grounding notes, prior-art report -->
+<!-- runs: pstack `how`, a prior-art agent · output: grounding notes, prior-art report, plan.md's Design section -->
 
 Ask nothing yet. In one message, start both:
 [step: ground-code]
@@ -52,6 +52,17 @@ Ask nothing yet. In one message, start both:
 
 Phase 2 starts with questions, so the report has time to land. Write a short summary of each into flow.md under
 **Grounding** and **Prior art** as they land, including the source check's counts.
+
+**Design section.** Once the codebase grounding is in (the prior-art report may still be running), write `plan.md`
+with only its `## Design` section, before brainstorming asks anything. Its `### Wiring map` names the entry points,
+call sites and modules the work touches, and the behaviour that must not change, each with `file:line`. Its
+`### Flow` is the flow graph the gate page draws first. Its `### Files` marks each touched file new, changed, removed or
+moved. Write all three in the forms `<flow-root>/skills/diagrams/references/gate-page.md` gives.
+`### Seams` and `### Decisions` start empty; Phases 2 and 3 fill them. Draw it from the code you read, not from
+memory, and link it in flow.md under **Artifacts** as `Plan: plan.md (Design section only until Gate 1)`.
+When plan.md already exists (a reopened Gate 1, or a resumed run), edit its `## Design` section in place and
+never recreate the file: it may already hold tasks that are not committed. glance and the plan check start in
+Phase 4, once plan.md has tasks: an edit to the Design section alone is not glance-checked.
 
 ## Phase 2: Brainstorm
 
@@ -61,11 +72,13 @@ Follow superpowers `brainstorming` with the feature request. Hand it the groundi
 change it:
 [step: seams]
 
+- Instead of the spec, as the step above says, seam lines go into plan.md's Design section under `### Seams`: the
+  spec says what users get.
 - The approaches message (**Options**, below) names the seam of each cross-cutting concern, so the user picks it with
   the approach.
-- **First message.** It ends with a question, never with the short design, even when nothing looks open: the report
+- **First message.** It ends with a question, never with the spec draft, even when nothing looks open: the report
   needs the time, and the approaches come from it. Approving a design in chat isn't Gate 1, which is the user's review
-  of the written spec.
+  of the written spec and the Design section.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If nothing is open when you write your first message and there's one sensible way, steps 1 to 3 happen in that message (see Your First Message)." -->
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Their approval covers the approach and the design: write the short design doc as approved and go on to the plan." -->
 - **Recon.** It may look further in the codebase when the grounding leaves a gap. It doesn't search the web: the web
@@ -83,7 +96,7 @@ change it:
 
 - **Size.** A quick task (everything that matters is in the request) doesn't need this flow: say so and offer to
   leave it. Only on the user's yes, set `phase: done` with a note and do the task. A small change stays in the flow:
-  its short design doc is the spec, and Gate 1, the seam lines, the plan's Global Constraints and the build stop all
+  its short spec draft is the spec, and Gate 1, the seam lines, the plan's Global Constraints and the build stop all
   apply. The user may skip the Grill for it; record that in flow.md.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "This is a quick, clear task. Do it, and say what you did." -->
 - **Skip.** If the user takes brainstorming's offer to skip the questions, brainstorming ends without a spec. Write it
@@ -117,28 +130,36 @@ change it:
   <!-- overrides write-spec/skills/write-spec/SKILL.md: "Note any technical considerations or constraints" -->
   <!-- overrides write-spec/skills/write-spec/SKILL.md: "Write acceptance criteria in Given/When/Then format or as a checklist:" -->
 - **Exit.** Once the spec is written (for a project, with the builder check folded in), stop: Gate 1 is the user's
-  review of it, after the grill. Don't invoke `writing-plans`, even though brainstorming's hard gate says to. Link the
-  spec in flow.md and go to Phase 3.
+  review of it and the Design section, after the grill. Don't invoke `writing-plans`, even though brainstorming's
+  hard gate says to. Revise plan.md's Design section (wiring map, Flow, files block, Decisions) to the chosen
+  approach before Gate 1. Link the spec in flow.md and go to Phase 3.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "4. Invoke the superpowers:writing-plans skill." -->
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "After the design doc is approved, the next step is the plan: invoke superpowers:writing-plans and no other skill." -->
 
 ## Phase 3: Grill
 
-<!-- runs: mattpocock `grilling` + `domain-modeling` · output: sharper spec, glossary, ADRs -->
+<!-- runs: mattpocock `grilling` + `domain-modeling` · output: sharper spec and Design section, glossary, ADRs -->
 
 Follow `grilling` and `domain-modeling` (both mattpocock-picks; this is what `grill-with-docs` does) on the spec.
 The design tree is the spec's open and assumed decisions; facts come from the code and the prior-art report, not
 from the user. Recommended answers are fine here.
 
 - The tree has one branch per cross-cutting concern: the seam question from Phase 2. Each answer is that concern's
-  seam line in the spec.
+  seam line, in the Design section's **Seams**.
 - Resolved terms go into `GLOSSARY.md` (or the one `GLOSSARY-MAP.md` points at) as they happen; ADRs only under
   domain-modeling's three conditions. Link them in flow.md. An ADR takes the next free number in `docs/adr/` on the
   base branch; check again when it is committed, since another branch may have taken that number meanwhile.
-- Fold every settled decision back into the spec. The spec is the single source the plan is written from.
+- Write every settled decision into the Design section's **Decisions** as `- **D<n>** <question> → <answer>`, and
+  fold what it changes for users into the spec. The spec holds no seam lines, decisions or file paths. A decision
+  still open stays in the list without an answer. The spec and the Design section are what the plan is written from.
+- Revise plan.md's Design section (wiring map, Flow, files block, Decisions) to the grill's answers before Gate 1.
 
-**Gate 1, spec approved:** when the frontier is empty, give a five-line summary of what changed in the spec and ask
-the user to approve the spec.
+**Gate 1, spec and Design section approved:** when the frontier is empty, ask each decision or question still open
+with {{ask-user}}, giving its options and your recommendation. Write each answer into the Design section's
+**Decisions** before the page is built. Then show the gate page (gate 1) beside a five-line summary of what changed,
+and ask the user to approve spec.md and plan.md's Design section in one answer. The page is read-only: it holds no
+answers or controls and only counts what is still open, which at Gate 1 is nothing by design: every open
+decision was asked first. Tasks are written only after this gate.
 
 [step: gate]
 

@@ -36,7 +36,7 @@ now: <one plain sentence: where the run stands and what comes next>
 <!-- One line per gate: `- Gate <n>, <what>: <date>[, <extra>]`. The date stays empty while the gate is open; a
 reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution: subagent-driven | native`. -->
 
-- Gate 1, spec approved:
+- Gate 1, spec and Design section approved:
 - Gate 2, plan approved:
 
 ## Skipped
