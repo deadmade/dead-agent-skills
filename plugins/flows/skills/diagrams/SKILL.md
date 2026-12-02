@@ -1,6 +1,6 @@
 ---
 name: diagrams
-description: 'Draws a spec or plan as a few small pictures (Mermaid diagrams and a file map) and shows it as one rendered page. Use when a spec or plan is about to go to a gate, or for /flows:diagrams <file.md>: the checker rejects a broken picture first, so the user never sees one.'
+description: 'Draws a spec or plan as a few small pictures (Mermaid diagrams and a file map) and shows it as one rendered page; a /design-feature run whose spec.md has Requirements and whose plan.md has a Design section gets the gate page instead, built in-process with nothing installed or started. Use when a spec or plan is about to go to a gate, or for /flows:diagrams <file.md>: the checker rejects a broken picture first, so the user never sees one.'
 argument-hint: '<file.md>'
 ---
 
@@ -11,6 +11,13 @@ task needs, how to write them in the document's own markdown, and how to check a
 every picture before the user sees it, so a broken one never reaches a gate and you never need a screenshot to find
 out. The paths below go through `<flow-root>`, the flows plugin folder that this file sits in; run the scripts from
 the repository, because the checker compares file maps with the files there.
+
+## The gate page
+
+A /design-feature gate (a `docs/features/<slug>/spec.md` with a `## Requirements` section, whose plan.md has a
+`## Design` section) gets the gate page instead of the pictures below: follow
+`<flow-root>/skills/diagrams/references/gate-page.md` and skip the rest of this file except step 4 of **Steps**, which
+it uses to show the page. Every other gate, an older /design-feature run's included, reads on.
 
 ## Which pictures
 
@@ -68,6 +75,9 @@ Files. The outlines come from tree-sitter, for JavaScript and TypeScript, Rust, 
 compares the symbols with them: a `+` symbol that exists, or a `~`, `-` or `>` symbol that doesn't, is a warning.
 
 ## Steps
+
+A /design-feature gate whose spec.md has a `## Requirements` section and whose plan.md has a `## Design` section
+follows **The gate page** above instead of these steps, except step 4, which shows its page.
 
 1. Write the pictures into the document as you draft it.
 2. Check it, and fix the blocks until it exits 0. Each line names the block it is about:
