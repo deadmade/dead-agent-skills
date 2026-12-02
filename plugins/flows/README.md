@@ -149,7 +149,8 @@ the change don't.
 ## Packs
 
 flows carries the skill packs its conductors run, in `packs/`: superpowers, ponytail, mattpocock-picks, pstack-picks,
-tob-picks, paper-lookup and security-audit, each written there by its `tools/upstream-sync/src/adapters/*.ts`. The agent loads components only from a plugin's root, such as
+tob-picks, paper-lookup, security-audit and write-spec (Anthropic's, which /design-feature trims through override
+markers), each written there by its `tools/upstream-sync/src/adapters/*.ts`. The agent loads components only from a plugin's root, such as
 `skills/`, `agents/` and `hooks/hooks.json`, so nothing under `packs/` loads on its own; the conductors read a pack's
 skills by path (`<flow-root>/packs`, written `<packs>`). tob's spec checker is flows' own agent (`agents/spec-compliance-checker.md`),
 since a pack's agents don't load. `/review-code` vendors one agent too, pr-review-toolkit's `pr-test-analyzer`

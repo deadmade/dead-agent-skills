@@ -64,7 +64,7 @@ The opt-in [flows](plugins/flows/README.md) plugin ties the rest together: condu
 most with approval gates. Build and research flows keep a flow.md to resume from; /review-code keeps an audit file.
 They keep the number of agents small, ultracode included, and run each on a model suited to its job rather than the one you picked. Picking flows installs every plugin its conductors use.
 flows also carries the skill packs they read by path from `plugins/flows/packs/` (superpowers, ponytail, paper-lookup,
-Cloudflare's security-audit and the mattpocock, pstack and Trail of Bits picks). The packs are not plugins: nothing in them loads on its own, so
+Cloudflare's security-audit, Anthropic's write-spec and the mattpocock, pstack and Trail of Bits picks). The packs are not plugins: nothing in them loads on its own, so
 their skills, hooks and ponytail's band stay out of your sessions outside the conductors, and the installer removes
 old installs of them.
 
