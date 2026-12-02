@@ -334,6 +334,9 @@ function parseUses(items: string[], file: string, line: number): Uses {
 const BUDGET = 4500;
 const NODE = /\bnode\s+["`]?([^\s"`]+\.[cm]?js)\b/g;
 const LINK = /\]\(([^)\s#]*references\/[^)\s#]+)/g;
+// A backticked span, and a `<flow-root>/…` path inside one; the path ends at whitespace, a backtick, a quote or a bracket.
+const CODE_SPAN = /`[^`\n]+`/g;
+const FLOW_ROOT_PATH = /<flow-root>\/[^\s`'"()[\]]+/g;
 const PACK = /(?:<packs>|<flow-root>\/packs)\/([^\s/`'"()[\]]+)\/skills\/([^\s/`'"()[\]]+)/g;
 
 // Checks 5 to 8 and the Codex phrase check on the composed files as built; every finding is a problem.
@@ -361,6 +364,17 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
       for (const [, link] of line.matchAll(LINK))
         if (!/^\w+:/.test(link) && !existsSync(placed(link) ?? join(dest, rel, '..', link)))
           problem(`link ${link} does not resolve in the built tree`);
+      // Every backticked <flow-root> path resolves in this target's tree, so a path in a folder flows doesn't ship
+      // fails too. A path with a placeholder (`<name>`, `…`, `*`) is skipped, a folder counts, and a node command's
+      // script was checked above.
+      // shortcut: a path outside backticks or broken across a line isn't seen.
+      const scripts = new Set([...line.matchAll(NODE)].map(([, script]) => script));
+      for (const [span] of line.matchAll(CODE_SPAN))
+        for (const [raw] of span.matchAll(FLOW_ROOT_PATH)) {
+          const path = raw.replace(/[.,;:]+$/, '');
+          if (/[<>…*]/.test(path.slice('<flow-root>/'.length)) || scripts.has(path)) continue;
+          if (!existsSync(placed(path) ?? '')) problem(`${path} does not resolve in the built tree`);
+        }
       const phrases = target === 'codex' ? CLAUDE_ONLY.flatMap((p) => p.exec(line)?.[0] ?? []) : [];
       if (phrases.length) problem(`names Claude-only ${phrases.join(', ')}`);
     });

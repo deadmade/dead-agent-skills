@@ -425,6 +425,21 @@ test("checkBuilt: a node command or references link that doesn't resolve is a pr
   assert.deepEqual(checked({ ...files, 'skills/c/SKILL.md': 'See [r](references/r.md).\n' }).problems, []);
 });
 
+test("checkBuilt: a backticked <flow-root> path that doesn't resolve is a problem; placeholders and prose are not", () => {
+  const files = { 'references/r.md': 'R.\n', 'skills/c/run.mjs': '' };
+  const fine =
+    'Read `<flow-root>/references/r.md`, the folder `<flow-root>/references`, and run\n' +
+    '`node "<flow-root>/skills/c/run.mjs" "<doc>"`.\n' +
+    '`<flow-root>/skills/<name>/SKILL.md`, `<flow-root>/…`, `<flow-root>/*.md` and `<flow-root>` are not paths; <flow-root>/gone.md is prose.\n';
+  assert.deepEqual(checked({ ...files, 'skills/c/SKILL.md': fine }).problems, []);
+  const gone = checked({ ...files, 'skills/c/SKILL.md': 'A\nwith the prompt in `<flow-root>/references/gone.md`.\n' });
+  assert.deepEqual(gone.problems, [
+    '[claude-code] skills/c/SKILL.md:2: <flow-root>/references/gone.md does not resolve in the built tree',
+  ]);
+  const script = checked({ ...files, 'skills/c/SKILL.md': 'A\nRun `node "<flow-root>/gone.mjs" "<doc>"`.\n' });
+  assert.equal(script.problems.length, 1, 'a node command is reported once, by the node check');
+});
+
 test('checkBuilt: built text naming flow-rules is a problem', () => {
   for (const file of ['skills/c/SKILL.md', 'references/r.md']) {
     const { problems } = checked({ [file]: 'A\nAs the flow-rules say.\n' });
@@ -485,7 +500,10 @@ test("checkBuilt: a pack path in a conductor's text that isn't in its uses is a 
     'Read <packs>/superpowers/skills/writing-plans/SKILL.md and <packs>/<pack>/skills/<name>/SKILL.md.',
     'Then <packs>/ponytail/skills/ponytail/SKILL.md and `<flow-root>/packs/tob-picks/skills/sharp-edges/SKILL.md`.',
   ].join('\n');
-  const { problems } = checked({ 'skills/c/SKILL.md': usesFlow('superpowers:writing-plans', body) });
+  const { problems } = checked({
+    'skills/c/SKILL.md': usesFlow('superpowers:writing-plans', body),
+    'packs/tob-picks/skills/sharp-edges/SKILL.md': '',
+  });
   assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0], /skills\/c\/SKILL\.md:6: .*ponytail:ponytail/);
   assert.match(problems[1], /skills\/c\/SKILL\.md:6: .*tob-picks:sharp-edges/);
