@@ -1,0 +1,826 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Gate 1 board</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='10' fill='%230d1520'/%3E%3Cpath d='M14 18h36M14 32h36M14 46h36M32 12v40' stroke='%23ffb547' stroke-width='4'/%3E%3C/svg%3E">
+<style>
+/* tokens: visual-explainer's Blueprint register (MIT), system fonts only */
+:root {
+  color-scheme: light dark;
+  --t-label: .75rem; --t-small: .8125rem; --t-body: .9375rem; --t-lead: 1.25rem;
+  --s-1: .25rem; --s-2: .5rem; --s-3: .75rem; --s-4: 1rem; --s-5: 1.5rem; --s-6: 2rem;
+  --r-1: 4px; --r-2: 4px; --bar: 3.25rem;
+  --ease: cubic-bezier(.16,1,.3,1); --fast: 150ms; --med: 300ms; --slow: 500ms;
+  --font-body: 'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
+  --bg: #f2f6fa; --surface: #ffffff; --border: #d6e0ea; --border-bright: #818f9e;
+  --text: #0f1a26; --text-dim: #4d6074; --accent: #a34700; --accent-dim: rgba(163,71,0,.12);
+  --ok: #1c7443; --warn: #776300; --risk: #b0341e; --info: #145f99;
+  --node-top: var(--surface); --lift: rgb(18 22 20 / .12); --halo: 22%;
+  --stage: linear-gradient(color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px) 0 0 / 24px 24px, linear-gradient(90deg, color-mix(in srgb, var(--border) 55%, transparent) 1px, transparent 1px) 0 0 / 24px 24px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #0d1520; --surface: #132031; --border: #22324a; --border-bright: #596b87;
+    --text: #e3ecf5; --text-dim: #92a6bb; --accent: #ffb547; --accent-dim: rgba(255,181,71,.14);
+    --ok: #6fd3a0; --warn: #e8d36a; --risk: #ff7b6b; --info: #7cc0f0;
+    --node-top: color-mix(in srgb, var(--text) 7%, var(--surface)); --lift: rgb(0 0 0 / .45); --halo: 32%;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #0d1520; --surface: #132031; --border: #22324a; --border-bright: #596b87;
+  --text: #e3ecf5; --text-dim: #92a6bb; --accent: #ffb547; --accent-dim: rgba(255,181,71,.14);
+  --ok: #6fd3a0; --warn: #e8d36a; --risk: #ff7b6b; --info: #7cc0f0;
+  --node-top: color-mix(in srgb, var(--text) 7%, var(--surface)); --lift: rgb(0 0 0 / .45); --halo: 32%;
+}
+
+/* base */
+html { font-size: 16px; }
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 400 var(--t-body)/1.5 var(--font-body); text-wrap: pretty; -webkit-font-smoothing: antialiased; }
+::selection { background: var(--accent-dim); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font: .9em var(--font-mono); font-variant-ligatures: none; }
+.lbl { font: 600 var(--t-label)/1.3 var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--text-dim); }
+.mono { font-family: var(--font-mono); }
+.dim { color: var(--text-dim); }
+button { font: 500 var(--t-small) var(--font-mono); color: var(--text); background: var(--surface); border: 1px solid var(--border-bright); border-radius: var(--r-1); padding: var(--s-1) var(--s-3); cursor: pointer; transition: border-color var(--fast) var(--ease); }
+button:hover { border-color: var(--accent); }
+.skip { position: absolute; left: -999px; top: 0; z-index: 99; background: var(--text); color: var(--bg); padding: var(--s-2) var(--s-3); }
+.skip:focus { left: var(--s-3); }
+
+/* top bar: what this is, where things are, the verdict and the reply */
+.bar { position: sticky; top: 0; z-index: 30; height: var(--bar); display: flex; align-items: center; gap: var(--s-4); padding: 0 var(--s-5); background: var(--bg); border-bottom: 1px solid var(--border); }
+.brand { display: flex; align-items: baseline; gap: var(--s-2); white-space: nowrap; font-weight: 600; }
+.gate { font: 600 var(--t-label) var(--font-mono); letter-spacing: .08em; color: var(--accent); border: 1px solid currentColor; border-radius: var(--r-1); padding: 1px var(--s-2); }
+.jump { display: flex; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+.jump::-webkit-scrollbar { display: none; }
+.jump a { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); text-decoration: none; padding: var(--s-2); border-radius: var(--r-1); white-space: nowrap; }
+.jump a b { color: var(--text); font-weight: 600; margin-left: .35em; }
+.jump a:hover, .jump a[aria-current] { color: var(--text); background: var(--accent-dim); }
+.acts { display: flex; align-items: center; gap: var(--s-3); white-space: nowrap; }
+.verdict { display: flex; border: 1px solid var(--border-bright); border-radius: var(--r-1); overflow: hidden; padding: 0; }
+.verdict legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+.verdict label { font: 500 var(--t-small) var(--font-mono); padding: var(--s-1) var(--s-3); cursor: pointer; display: flex; align-items: center; gap: var(--s-2); }
+.verdict label + label { border-left: 1px solid var(--border-bright); }
+.verdict input { position: absolute; opacity: 0; pointer-events: none; }
+.verdict label::before { content: ''; width: .55rem; height: .55rem; border: 1.5px solid var(--text-dim); border-radius: 50%; }
+.verdict label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
+.verdict label.ap:has(input:checked) { background: color-mix(in srgb, var(--ok) 16%, var(--surface)); color: var(--ok); }
+.verdict label.rc:has(input:checked) { background: color-mix(in srgb, var(--risk) 14%, var(--surface)); color: var(--risk); }
+.verdict label:has(input:checked)::before { background: currentColor; border-color: currentColor; }
+.reply-btn { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; padding: var(--s-2) var(--s-3); }
+.reply-btn .n { margin-left: var(--s-2); padding: 0 .4em; border-radius: var(--r-1); background: var(--accent); color: var(--bg); }
+
+/* summary band: answer and problem on the left, the step-through graph on the right */
+.band { display: grid; gap: var(--s-4) var(--s-6); padding: var(--s-4) var(--s-5); border-bottom: 1px solid var(--border); }
+/* side by side only where the graph still gets ~700px, so its labels stay readable */
+@media (min-width: 80rem) { .band { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); align-items: start; } }
+@media (min-width: 48rem) and (max-width: 79.99rem) { .band-text { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; } .band-text > :nth-child(-n+3) { grid-column: 1 / -1; } }
+.band-text { display: grid; gap: var(--s-4); align-content: start; min-width: 0; }
+.eyebrow { display: flex; align-items: center; gap: var(--s-2); font: 600 var(--t-label) var(--font-mono); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.eyebrow::before { content: ''; width: 1.25rem; height: 2px; background: currentColor; }
+h1 { font-size: clamp(1.75rem, 3.2vw, 2.5rem); line-height: 1.05; letter-spacing: -.025em; font-weight: 600; }
+.answer { font-size: var(--t-lead); line-height: 1.4; max-width: 46ch; }
+.approving { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-1) var(--s-3); border-top: 1px solid var(--border); border-bottom: 1px solid var(--border); padding: var(--s-3) 0; font-size: var(--t-small); }
+.approving dt { font: 600 var(--t-label)/1.7 var(--font-mono); color: var(--text); }
+.approving dd { color: var(--text-dim); }
+.approving a { color: inherit; text-decoration: underline dotted var(--border-bright) 1px; text-underline-offset: .2em; }
+.approving a:hover { color: var(--text); text-decoration-color: var(--accent); }
+.band-right { display: grid; gap: var(--s-4); min-width: 0; }
+.problem.cell { padding: 0; border: 0; }
+.problem.cell:hover { background: none; }
+.pgrid { display: grid; gap: var(--s-3) var(--s-4); margin-top: var(--s-2); }
+@media (min-width: 40rem) { .pgrid { grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); } }
+.problem p { font-size: var(--t-small); color: var(--text-dim); }
+.meters { display: grid; gap: var(--s-3); align-content: start; }
+.meter { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 3px var(--s-2); align-items: baseline; font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+.meter .track { grid-column: 1 / -1; display: block; height: .55rem; background: color-mix(in srgb, var(--text) 9%, var(--surface)); border: 1px solid var(--border); border-radius: 1px; }
+.meter .fill { display: block; height: 100%; background: var(--accent); }
+.meter b { color: var(--text); font-size: 1.05rem; font-family: var(--font-body); font-variant-numeric: tabular-nums; }
+.goals ol { list-style: none; padding: 0; margin-top: var(--s-2); display: grid; gap: 0; border-top: 1px solid var(--border); }
+@media (min-width: 40rem) { .goals ol { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.goals li { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-rows: auto 1fr; gap: 0 var(--s-2); align-items: baseline; padding: var(--s-2) var(--s-3); border-bottom: 1px solid var(--border); font-size: var(--t-small); }
+@media (min-width: 40rem) { .goals li + li { border-left: 1px solid var(--border); } .goals li:first-child { padding-left: 0; } }
+.goals .id { font: 600 var(--t-label) var(--font-mono); color: var(--accent); }
+.goals .cb { grid-column: 2; justify-self: start; margin-top: var(--s-1); }
+.goals .note, .goals .editor { grid-column: 1 / -1; }
+
+/* figure, from the visual-explainer kit */
+figure { min-width: 0; }
+.frame { background: var(--stage), var(--bg); border: 1px solid var(--border); border-radius: var(--r-2); padding: var(--s-4); }
+figcaption { font-size: var(--t-small); color: var(--text-dim); margin-top: var(--s-2); }
+.fig-n { font: 600 var(--t-label) var(--font-mono); color: var(--text); margin-right: var(--s-2); }
+.ve-svg { width: 100%; height: auto; display: block; font: 500 17px var(--font-body); }
+.ve-svg.ph { display: none; font-size: 15px; }
+@media (max-width: 40rem) { .ve-svg.wd { display: none; } .ve-svg.ph { display: block; } .frame { padding: var(--s-2); } }
+.ve-n .sh { fill: url(#ve-node); stroke: var(--border-bright); stroke-width: 1.5; filter: drop-shadow(0 6px 14px var(--lift)); transition: stroke var(--fast) var(--ease), opacity var(--med) var(--ease); }
+.ve-n .lid { fill: var(--node-top); }
+.ve-n.is-key .sh { fill: color-mix(in srgb, var(--accent) 11%, var(--surface)); stroke: var(--accent); stroke-width: 2; filter: drop-shadow(0 0 16px color-mix(in srgb, var(--accent) var(--halo), transparent)); }
+.ve-n text { fill: var(--text); text-anchor: middle; dominant-baseline: central; font-weight: 600; }
+.ve-n .sub { fill: var(--text-dim); font: 500 13px var(--font-mono); }
+.ve-e { fill: none; stroke: var(--text-dim); stroke-width: 1.75; marker-end: url(#ve-ah); }
+.ve-e.is-hot { stroke: var(--accent); stroke-width: 2.75; filter: drop-shadow(0 0 5px color-mix(in srgb, var(--accent) 55%, transparent)); }
+.ve-el { fill: var(--text-dim); font: 500 14px var(--font-mono); text-anchor: middle; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; stroke-linejoin: round; }
+.ve-el.r { text-anchor: start; }
+.ve-n.is-new .sh { stroke: var(--ok); stroke-dasharray: 6 4; }
+.ve-n.is-gone .sh { stroke: var(--risk); stroke-dasharray: 3 4; opacity: .7; }
+.ve-n.is-gone text:not(.sub) { text-decoration: line-through; }
+.ve-n.is-gone .sub { fill: var(--risk); }
+.ve-e.is-new { stroke: var(--ok); }
+.ve-e.is-gone { stroke: var(--risk); stroke-dasharray: 3 4; }
+.ve-x { fill: var(--risk); font: 600 16px var(--font-mono); text-anchor: middle; dominant-baseline: central; paint-order: stroke; stroke: var(--bg); stroke-width: 5px; }
+.ve-n[data-ref] { cursor: pointer; }
+.ve-n[data-ref]:focus-visible { outline: none; }
+.ve-n[data-ref]:focus-visible .sh { stroke: var(--accent); stroke-width: 3; }
+/* linked highlighting: a board cell and its graph node light up together */
+svg [data-ref] { transition: opacity var(--med) var(--ease); }
+svg.has-lit path[data-ref]:not(.is-lit), svg.has-lit g[data-ref]:not(.is-lit) .sh { opacity: .25; }
+svg.has-lit g[data-ref]:not(.is-lit) text { fill: var(--text-dim); }
+.ve-n.is-lit .sh { stroke: var(--accent); stroke-width: 2.5; }
+/* stepper */
+.ve-steps [data-s] { transition: opacity var(--slow) var(--ease), stroke-dashoffset var(--slow) var(--ease); }
+.ve-steps [data-s]:not(.on) { opacity: .15; }
+.ve-steps g[data-s]:not(.on) text, .ve-steps text[data-s]:not(.on) { opacity: 0; }
+.ve-steps path[pathLength][data-s] { stroke-dasharray: 1; stroke-dashoffset: 1; }
+.ve-steps path[pathLength][data-s].is-gone { stroke-dasharray: none; }
+.ve-steps path[pathLength][data-s].on { stroke-dashoffset: 0; }
+.ve-steps .ve-n.now > .sh { stroke: var(--accent); }
+.ve-steps:not(.is-full) .ve-e.now { stroke: var(--accent); stroke-width: 2.75; }
+.ve-tok { fill: var(--accent); visibility: hidden; }
+.ve-steps:not(.is-still) .ve-tok.now { visibility: visible; animation: ve-run var(--dur, 900ms) ease-in-out var(--d, 0ms) both; }
+@keyframes ve-run { from { offset-distance: 0%; opacity: 0; } 10%, 75% { opacity: 1; } to { offset-distance: 100%; opacity: 0; } }
+.ve-player { display: grid; grid-template-columns: auto auto minmax(0, 1fr) auto minmax(0, 3fr); align-items: center; gap: var(--s-2) var(--s-3); margin-top: var(--s-3); }
+.ve-cap { list-style: none; padding: 0; font-size: var(--t-small); min-height: 2.6em; display: flex; align-items: center; }
+.ve-cap li::before { content: attr(data-n); font: 600 var(--t-label) var(--font-mono); color: var(--accent); margin-right: var(--s-3); font-variant-numeric: tabular-nums; }
+.ve-player input { accent-color: var(--accent); min-width: 3rem; }
+@media (max-width: 52rem) { .ve-player { grid-template-columns: auto auto minmax(0, 1fr) auto; } .ve-cap { grid-column: 1 / -1; grid-row: 2; } }
+.legend { display: flex; flex-wrap: wrap; gap: var(--s-1) var(--s-4); margin-top: var(--s-2); font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+.legend span { display: inline-flex; align-items: center; gap: var(--s-2); }
+.legend i { width: 1.1rem; height: .7rem; border: 1.5px solid var(--border-bright); border-radius: 2px; }
+.legend i.k { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 11%, var(--surface)); }
+.legend i.n { border: 1.5px dashed var(--ok); }
+.legend i.g { border: 1.5px dashed var(--risk); }
+
+/* the board: four columns, each a stack of hairline cells */
+.board { display: grid; grid-template-columns: minmax(0, 1fr); }
+@media (min-width: 48rem) { .board { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 75rem) {
+  .board { grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.2fr) minmax(0, 1fr) minmax(0, .95fr); height: calc(var(--vh, 56.25rem) - var(--bar)); }
+  /* columns scroll on their own only once the board fills the screen; before that the wheel scrolls the page */
+  .col { overflow-y: hidden; scrollbar-width: thin; }
+  .board.pinned .col, .col:focus-within { overflow-y: auto; }
+}
+.col { min-width: 0; border-right: 1px solid var(--border); position: relative; scroll-margin-top: var(--bar); }
+.col:last-child { border-right: 0; }
+@media (min-width: 48rem) and (max-width: 74.99rem) { #col-dec, #col-files { border-right: 0; } #col-design, #col-files { border-top: 1px solid var(--border); } }
+@media (max-width: 47.99rem) { .col { border-right: 0; border-top: 1px solid var(--border); } }
+/* below four columns the decisions come right after the requirements, so what needs an answer is not last */
+@media (max-width: 74.99rem) { #col-dec { order: 1; } #col-design { order: 2; } #col-files { order: 3; } }
+.colhd { position: sticky; top: 0; z-index: 5; background: var(--bg); padding: var(--s-3) var(--s-4) var(--s-2); border-bottom: 1px solid var(--border-bright); display: grid; grid-template-columns: auto auto minmax(0, 1fr); align-items: center; gap: var(--s-1) var(--s-3); }
+@media (max-width: 74.99rem) { .colhd { top: var(--bar); } }
+.colhd h2 { font: 600 var(--t-label) var(--font-mono); letter-spacing: .08em; text-transform: uppercase; }
+.colhd .big { font: 600 1.5rem/1 var(--font-body); font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.colhd .viz { display: flex; flex-wrap: wrap; align-items: center; gap: 3px; justify-self: end; }
+.colhd .key { grid-column: 1 / -1; font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+.colhd .key b { font-weight: 600; }
+.sq { width: .7rem; height: .7rem; border-radius: 1px; background: var(--border-bright); display: inline-block; }
+.sq.o { background: transparent; border: 1.5px solid var(--border-bright); }
+.sq.a { background: var(--accent); } .sq.i { background: var(--info); } .sq.w { background: var(--warn); } .sq.r { background: var(--risk); } .sq.g { background: var(--ok); }
+.c-a { color: var(--accent); } .c-i { color: var(--info); } .c-w { color: var(--warn); } .c-r { color: var(--risk); } .c-g { color: var(--ok); }
+.sub-hd { padding: var(--s-4) var(--s-4) var(--s-1); display: flex; align-items: baseline; gap: var(--s-2); }
+.sub-hd .n { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+.more { position: sticky; bottom: 0; display: none; justify-content: center; padding: var(--s-4) 0 var(--s-1); background: linear-gradient(transparent, var(--bg) 70%); font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); pointer-events: none; }
+@media (min-width: 75rem) { .col.has-more .more { display: flex; } }
+
+/* a cell: one commentable block */
+.cell { padding: var(--s-3) var(--s-4); border-bottom: 1px solid var(--border); position: relative; transition: background var(--fast) var(--ease); scroll-margin: calc(var(--bar) + 4rem) 0 2rem; }
+.cell:hover, .cell.is-lit { background: color-mix(in srgb, var(--accent) 5%, transparent); }
+.cell.is-lit { box-shadow: inset 2px 0 0 var(--accent); }
+.cell.flash { animation: flash 1.2s var(--ease); }
+@keyframes flash { 0%, 40% { background: var(--accent-dim); } }
+.cell.has-note { box-shadow: inset 3px 0 0 var(--info); }
+.chd { display: flex; align-items: baseline; gap: var(--s-2); }
+.chd .id { font: 600 var(--t-small) var(--font-mono); color: var(--text); }
+.chd .sp { flex: 1; }
+.tag { font: 600 .6875rem var(--font-mono); letter-spacing: .04em; padding: 0 .35em; border: 1px solid currentColor; border-radius: 2px; }
+.tag.p0 { color: var(--accent); } .tag.p1 { color: var(--text-dim); }
+.cb { font-size: var(--t-label); padding: 1px var(--s-2); color: var(--text-dim); border-color: var(--border); background: transparent; }
+.cb:hover, .cb:focus-visible { color: var(--text); border-color: var(--accent); }
+.cell.has-note .cb { color: var(--info); border-color: var(--info); }
+.row .cb, .goal .cb { opacity: 0; }
+.row:hover .cb, .row:focus-within .cb, .row.has-note .cb, .goal:hover .cb, .goal:focus-within .cb, .goal.has-note .cb { opacity: 1; }
+@media (hover: none) { .row .cb, .goal .cb { opacity: 1; } }
+.ttl { font-weight: 600; line-height: 1.35; margin-top: var(--s-1); }
+.gwt { display: grid; grid-template-columns: 3.1rem minmax(0, 1fr); gap: 2px var(--s-2); margin-top: var(--s-2); font-size: var(--t-small); color: var(--text-dim); }
+.gwt dt { font: 600 .6875rem/1.75 var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--text-dim); }
+.gwt dt.then { color: var(--accent); }
+.gwt dd.then { color: var(--text); }
+.ac-lbl { font: 500 .6875rem var(--font-mono); color: var(--text-dim); margin-top: var(--s-2); display: block; }
+
+/* wiring rows */
+.kind-hd { display: flex; align-items: center; gap: var(--s-2); padding: var(--s-3) var(--s-4) var(--s-1); font: 600 var(--t-label) var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+.kind-hd .n { color: var(--text-dim); font-weight: 500; }
+.row { padding: var(--s-2) var(--s-4) var(--s-2) calc(var(--s-4) + .6rem); }
+.row::before { content: ''; position: absolute; left: var(--s-4); top: var(--s-3); bottom: var(--s-3); width: 2px; background: var(--k, var(--border-bright)); }
+.row.k-entry { --k: var(--accent); } .row.k-call { --k: var(--info); } .row.k-mod { --k: var(--warn); } .row.k-keep { --k: var(--risk); }
+.path { font: 500 var(--t-small)/1.4 var(--font-mono); overflow-wrap: break-word; min-width: 0; }
+.path .d { color: var(--text-dim); }
+.path .ln { color: var(--accent); }
+.what { font-size: var(--t-small); color: var(--text-dim); }
+.row .chd .path { flex: 1; min-width: 0; }
+.prose { font-size: var(--t-small); margin-top: var(--s-1); }
+.picked { font: 600 .6875rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--ok); }
+
+/* decisions */
+.dec { padding: var(--s-3) var(--s-4) var(--s-4); border-bottom: 1px solid var(--border); }
+.dec fieldset { border: 0; padding: 0; min-width: 0; }
+.dec legend { padding: 0; font-weight: 600; line-height: 1.35; margin-top: var(--s-1); float: left; width: 100%; }
+.opts { clear: both; display: grid; gap: var(--s-2); padding-top: var(--s-2); }
+.opt { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--s-2) var(--s-3); align-items: start; padding: var(--s-2) var(--s-3); border: 1px solid var(--border); border-radius: var(--r-1); background: var(--surface); cursor: pointer; font-size: var(--t-small); }
+.opt:hover { border-color: var(--border-bright); }
+.opt:has(input:checked) { border-color: var(--accent); background: color-mix(in srgb, var(--accent) 8%, var(--surface)); }
+.opt:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+.opt input { margin-top: .2em; accent-color: var(--accent); width: 1rem; height: 1rem; }
+.opt .ol { font-weight: 600; }
+.opt .rec { font: 600 .6875rem var(--font-mono); letter-spacing: .04em; color: var(--ok); margin-left: var(--s-1); }
+.opt small { display: block; color: var(--text-dim); font-size: var(--t-label); font-family: var(--font-mono); line-height: 1.4; margin-top: 1px; }
+.recall { margin: var(--s-3) var(--s-4) 0; }
+.q-who { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+
+/* files */
+.stackbar { display: flex; height: .6rem; margin: var(--s-3) var(--s-4) 0; gap: 2px; }
+.stackbar span { height: 100%; border-radius: 1px; }
+.file { padding: var(--s-2) var(--s-4); display: grid; grid-template-columns: 1.1rem minmax(0, 1fr) auto; gap: 0 var(--s-2); align-items: baseline; }
+.file::before, .ng::before { display: none; }
+.file .g { font: 700 var(--t-small) var(--font-mono); }
+.file.add .g { color: var(--ok); } .file.mod .g { color: var(--warn); } .file.rem .g { color: var(--risk); }
+.file.rem .path { text-decoration: line-through; text-decoration-color: var(--risk); }
+.file .what { grid-column: 2 / 3; }
+.file .cb { grid-row: 1; grid-column: 3; }
+.ng { padding: var(--s-2) var(--s-4); display: flex; gap: var(--s-2); align-items: baseline; font-size: var(--t-small); }
+.ng .x { font: 700 var(--t-small) var(--font-mono); color: var(--risk); }
+.ng span.t { flex: 1; }
+
+/* inline note editor and saved note */
+.note, .editor { margin-top: var(--s-2); }
+.editor textarea { width: 100%; min-height: 4.5rem; resize: vertical; font: var(--t-small)/1.5 var(--font-body); color: var(--text); background: var(--surface); border: 1px solid var(--accent); border-radius: var(--r-1); padding: var(--s-2) var(--s-3); }
+.editor .btns, .note .btns { display: flex; gap: var(--s-2); justify-content: flex-end; align-items: center; margin-top: var(--s-1); }
+.editor .hint { margin-right: auto; font: 500 .6875rem var(--font-mono); color: var(--text-dim); }
+.editor .save { background: var(--text); color: var(--bg); border-color: var(--text); }
+.note { border-left: 2px solid var(--info); padding: var(--s-1) var(--s-3); background: color-mix(in srgb, var(--info) 7%, transparent); font-size: var(--t-small); white-space: pre-wrap; }
+.note .who { font: 600 .6875rem var(--font-mono); letter-spacing: .06em; text-transform: uppercase; color: var(--info); display: block; }
+.note .btns { justify-content: flex-start; }
+.note .btns button { font-size: .6875rem; padding: 0 var(--s-2); }
+
+/* reply dialog */
+dialog.reply { margin: auto; width: min(52rem, 94vw); max-height: calc(var(--vh, 56.25rem) * .9); padding: 0; color: var(--text); background: var(--surface); border: 1px solid var(--border-bright); border-radius: var(--r-1); box-shadow: 0 24px 64px var(--lift); }
+dialog.reply::backdrop { background: rgb(5 10 16 / .55); }
+.r-wrap { display: grid; grid-template-rows: auto minmax(0, 1fr) auto; max-height: calc(var(--vh, 56.25rem) * .9); }
+.r-head, .r-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-3); padding: var(--s-3) var(--s-4); }
+.r-head { border-bottom: 1px solid var(--border); } .r-foot { border-top: 1px solid var(--border); }
+.r-head h2 { font-size: var(--t-lead); margin-right: auto; }
+.r-body { overflow: auto; padding: var(--s-4); display: grid; gap: var(--s-4); }
+@media (min-width: 48rem) { .r-body { grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr); } }
+.r-left { display: grid; gap: var(--s-3); align-content: start; }
+.r-left textarea { width: 100%; min-height: 6rem; resize: vertical; font: var(--t-small)/1.5 var(--font-body); color: var(--text); background: var(--bg); border: 1px solid var(--border-bright); border-radius: var(--r-1); padding: var(--s-2) var(--s-3); }
+.r-check { list-style: none; padding: 0; display: grid; gap: 0; font-size: var(--t-small); }
+.r-check li { display: flex; gap: var(--s-2); align-items: baseline; padding: var(--s-1) 0; border-top: 1px solid var(--border); }
+.r-check li b { font-family: var(--font-mono); font-size: var(--t-label); min-width: 2rem; }
+.r-check .ok { color: var(--ok); } .r-check .miss { color: var(--warn); }
+.r-check a { color: inherit; }
+.r-md { font: var(--t-label)/1.55 var(--font-mono); white-space: pre-wrap; overflow-wrap: anywhere; background: var(--bg); border: 1px solid var(--border); border-radius: var(--r-1); padding: var(--s-3); height: min(24rem, calc(var(--vh, 56.25rem) * .55)); min-height: 10rem; overflow: auto; color: var(--text); width: 100%; resize: none; }
+.r-foot .sp { flex: 1; }
+.r-foot .primary { background: var(--text); color: var(--bg); border-color: var(--text); font-weight: 600; padding: var(--s-2) var(--s-4); }
+.r-foot .msg { font: 500 var(--t-label) var(--font-mono); color: var(--text-dim); }
+.toast { position: fixed; left: 50%; bottom: 2rem; transform: translateX(-50%); z-index: 60; background: var(--text); color: var(--bg); font: 600 var(--t-small) var(--font-mono); padding: var(--s-2) var(--s-4); border-radius: var(--r-1); }
+
+/* phone */
+@media (max-width: 47.99rem) {
+  .bar { padding: 0 var(--s-4); gap: var(--s-2); }
+  .bar .verdict { display: none; }
+  .bar .brand .nm { display: none; }
+  .band { padding: var(--s-4); }
+  .cell, .dec, .file, .ng { padding-left: var(--s-4); padding-right: var(--s-4); }
+  .row:not(.file):not(.ng) { padding-left: calc(var(--s-4) + .6rem); }
+}
+@media (max-width: 79.99rem) { .bar .jump a:first-child { display: none; } }
+@media (max-width: 30rem) { .jump a b { margin-left: .2em; } .jump a { padding: var(--s-2) .35rem; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .ve-tok { display: none; } }
+@media print { .bar, .ve-player button, .ve-player input, .cb, .more { display: none; } .board { height: auto; } .col { overflow: visible; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#board">Skip to the board</a>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <marker id="ve-ah" viewBox="0 0 10 10" refX="9" refY="5" markerUnits="userSpaceOnUse" markerWidth="11" markerHeight="11" orient="auto"><path d="M0 0L10 5L0 10z" fill="context-stroke"/></marker>
+    <linearGradient id="ve-node" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:var(--node-top)"/><stop offset="1" style="stop-color:var(--surface)"/></linearGradient>
+  </defs>
+</svg>
+
+<header class="bar">
+  <div class="brand"><span class="gate">GATE 1</span><span class="nm">/design-feature</span></div>
+  <nav class="jump" aria-label="Jump to">
+    <a href="#summary">Summary</a>
+    <a href="#col-req">Requirements<b>6</b></a>
+    <a href="#col-design">Design<b>8</b></a>
+    <a href="#col-dec">Decisions<b data-k="dec">0/3</b></a>
+    <a href="#col-files">Files<b>8</b></a>
+  </nav>
+  <div class="acts">
+    <fieldset class="verdict" data-verdict><legend>Verdict</legend>
+      <label class="ap"><input type="radio" name="verdict" value="Approve">Approve</label>
+      <label class="rc"><input type="radio" name="verdict" value="Request changes">Request changes</label>
+    </fieldset>
+    <button type="button" class="reply-btn" data-open-reply>Copy reply<span class="n" data-k="notes">0</span></button>
+  </div>
+</header>
+
+<main>
+  <section class="band" id="summary" aria-label="Summary">
+    <div class="band-text">
+      <p class="eyebrow">Gate 1 · approve before any code</p>
+      <h1>/design-feature</h1>
+      <p class="answer">The design run writes a customer-facing spec and a wired plan, then stops at Gate 2; /implement builds it.</p>
+      <dl class="approving">
+        <dt>spec.md</dt><dd>Problem, <a href="#goals">Goals</a>, <a href="#col-files">Non-goals</a>, <a href="#col-req">Requirements R1–R6</a>, <a href="#q1">Open question Q1</a></dd>
+        <dt>plan.md</dt><dd>Design section: <a href="#col-design">wiring map, approach, seam</a>, <a href="#col-dec">decisions D1–D3</a>, <a href="#col-files">files</a></dd>
+      </dl>
+      <div class="problem cell" data-c="problem" data-cl="Problem">
+        <div class="chd"><span class="lbl">Problem</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on the problem">comment</button></div>
+        <div class="pgrid">
+          <p>Runs of /build-feature approve the spec before anyone knows the wiring: in 21 of 44 runs Gate 1 reopened, and 19 of 22 reasons name the plan review. The user and the agent build before they understand the problem.</p>
+          <div class="meters">
+            <div class="meter" role="img" aria-label="Gate 1 reopened in 21 of 44 runs">
+              <span>Gate 1 reopened</span><span><b>21</b>/44 runs</span>
+              <span class="track"><span class="fill" style="width:47.7%"></span></span>
+            </div>
+            <div class="meter" role="img" aria-label="19 of 22 reasons name the plan review">
+              <span>reasons: plan review</span><span><b>19</b>/22</span>
+              <span class="track"><span class="fill" style="width:86.4%"></span></span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="band-right">
+    <figure class="ve-steps" aria-label="Flow">
+      <div class="frame">
+        <svg class="ve-svg wd" viewBox="0 0 916 216" role="img" aria-label="You start the run. Step 1: the wiring map. Step 2: /design-feature writes spec.md and plan.md. Step 3: they render the gate page. Step 4: once approved, /implement takes over. Gone: Execute inside the design run.">
+          <g><path class="ve-e is-new" data-s="1" pathLength="1" d="M156 48H280"/><text class="ve-el" data-s="1" x="218" y="39">starts</text></g>
+          <g><path class="ve-e" data-s="2" pathLength="1" d="M420 48H544"/><text class="ve-el" data-s="2" x="482" y="39">feeds</text></g>
+          <g><path class="ve-e" data-s="2" pathLength="1" d="M614 80V136"/><text class="ve-el r" data-s="2" x="622" y="113">writes</text></g>
+          <g><path class="ve-e is-hot" data-s="3" pathLength="1" d="M544 168H420"/><text class="ve-el" data-s="3" x="482" y="159">renders</text></g>
+          <g><path class="ve-e" data-s="4" pathLength="1" d="M280 168H156"/><text class="ve-el" data-s="4" x="218" y="159">approved</text></g>
+          <g><path class="ve-e is-gone" data-s="4" pathLength="1" d="M684 48H760"/><text class="ve-x" data-s="4" x="722" y="48">✕</text></g>
+          <circle class="ve-tok" data-s="1" r="5" style="offset-path: path('M156 48H280')"/>
+          <circle class="ve-tok" data-s="2" r="5" style="offset-path: path('M420 48H544')"/>
+          <circle class="ve-tok" data-s="2" r="5" style="offset-path: path('M614 80V136'); --d: 500ms"/>
+          <circle class="ve-tok" data-s="3" r="5" style="offset-path: path('M544 168H420')"/>
+          <circle class="ve-tok" data-s="4" r="5" style="offset-path: path('M280 168H156')"/>
+          <g class="ve-n" data-s="0" transform="translate(16 16)"><rect class="sh" width="140" height="64" rx="6"/><text x="70" y="32">You</text></g>
+          <g class="ve-n is-new" data-ref="R2" data-s="1" tabindex="0" role="button" aria-label="Wiring map: go to R2" transform="translate(280 16)"><rect class="sh" width="140" height="64" rx="6"/><text x="70" y="25">Wiring map</text><text class="sub" x="70" y="46">step 1 · new</text></g>
+          <g class="ve-n is-key" data-ref="R3" data-s="2" tabindex="0" role="button" aria-label="/design-feature: go to R3" transform="translate(544 16)"><rect class="sh" width="140" height="64" rx="6"/><text x="70" y="25">/design-feature</text><text class="sub" x="70" y="46">step 2</text></g>
+          <g class="ve-n is-gone" data-ref="R1" data-s="4" tabindex="0" role="button" aria-label="Execute inside the design run, gone: go to R1" transform="translate(760 16)"><rect class="sh" width="140" height="64" rx="6"/><text x="70" y="25">Execute</text><text class="sub" x="70" y="46">gone from run</text></g>
+          <g class="ve-n" data-ref="R3" data-s="2" tabindex="0" role="button" aria-label="spec.md and plan.md: go to R3" transform="translate(544 136)"><path class="sh" d="M0 8V56A70 8 0 0 0 140 56V8"/><ellipse class="sh lid" cx="70" cy="8" rx="70" ry="8"/><text x="70" y="30">spec.md</text><text x="70" y="49">plan.md</text></g>
+          <g class="ve-n is-new" data-ref="R4" data-s="3" tabindex="0" role="button" aria-label="Gate page: go to R4" transform="translate(280 136)"><rect class="sh" width="140" height="64" rx="6"/><text x="70" y="25">Gate page</text><text class="sub" x="70" y="46">step 3 · new</text></g>
+          <g class="ve-n" data-ref="R1" data-s="4" tabindex="0" role="button" aria-label="/implement: go to R1" transform="translate(16 136)"><rect class="sh" width="140" height="64" rx="6"/><text x="70" y="25">/implement</text><text class="sub" x="70" y="46">step 4</text></g>
+        </svg>
+        <svg class="ve-svg ph" viewBox="0 0 340 342" role="img" aria-label="You start the run. Step 1: the wiring map. Step 2: /design-feature writes spec.md and plan.md. Step 3: they render the gate page. Step 4: once approved, /implement takes over. Gone: Execute inside the design run.">
+          <g><path class="ve-e is-new" data-s="1" pathLength="1" d="M136 36H204"/><text class="ve-el" data-s="1" x="170" y="27">starts</text></g>
+          <g><path class="ve-e" data-s="2" pathLength="1" d="M268 64V98"/><text class="ve-el r" data-s="2" x="276" y="84">feeds</text></g>
+          <g><path class="ve-e is-gone" data-s="4" pathLength="1" d="M204 126H136"/><text class="ve-x" data-s="4" x="170" y="126">✕</text></g>
+          <g><path class="ve-e" data-s="2" pathLength="1" d="M268 154V188"/><text class="ve-el r" data-s="2" x="276" y="174">writes</text></g>
+          <g><path class="ve-e is-hot" data-s="3" pathLength="1" d="M204 216H136"/><text class="ve-el" data-s="3" x="170" y="207">renders</text></g>
+          <g><path class="ve-e" data-s="4" pathLength="1" d="M72 244V278"/><text class="ve-el r" data-s="4" x="80" y="264">approved</text></g>
+          <g class="ve-n" data-s="0" transform="translate(8 8)"><rect class="sh" width="128" height="56" rx="6"/><text x="64" y="28">You</text></g>
+          <g class="ve-n is-new" data-ref="R2" data-s="1" transform="translate(204 8)"><rect class="sh" width="128" height="56" rx="6"/><text x="64" y="21">Wiring map</text><text class="sub" x="64" y="40">step 1 · new</text></g>
+          <g class="ve-n is-key" data-ref="R3" data-s="2" transform="translate(204 98)"><rect class="sh" width="128" height="56" rx="6"/><text x="64" y="21">/design-feature</text><text class="sub" x="64" y="40">step 2</text></g>
+          <g class="ve-n is-gone" data-ref="R1" data-s="4" transform="translate(8 98)"><rect class="sh" width="128" height="56" rx="6"/><text x="64" y="21">Execute</text><text class="sub" x="64" y="40">gone from run</text></g>
+          <g class="ve-n" data-ref="R3" data-s="2" transform="translate(204 188)"><path class="sh" d="M0 7V49A64 7 0 0 0 128 49V7"/><ellipse class="sh lid" cx="64" cy="7" rx="64" ry="7"/><text x="64" y="27">spec.md</text><text x="64" y="44">plan.md</text></g>
+          <g class="ve-n is-new" data-ref="R4" data-s="3" transform="translate(8 188)"><rect class="sh" width="128" height="56" rx="6"/><text x="64" y="21">Gate page</text><text class="sub" x="64" y="40">step 3 · new</text></g>
+          <g class="ve-n" data-ref="R1" data-s="4" transform="translate(8 278)"><rect class="sh" width="128" height="56" rx="6"/><text x="64" y="21">/implement</text><text class="sub" x="64" y="40">step 4</text></g>
+        </svg>
+      </div>
+      <div class="ve-player">
+        <button type="button" data-go="-1" aria-label="Previous step">←</button>
+        <button type="button" data-play>Play</button>
+        <input type="range" aria-label="Step" min="0" value="3">
+        <button type="button" data-go="1" aria-label="Next step">→</button>
+        <ol class="ve-cap">
+          <li data-n="1/4">Wiring map: agents draw it before the first question (R2).</li>
+          <li data-n="2/4">Spec and plan: /design-feature writes spec.md and plan.md (R3).</li>
+          <li data-n="3/4">Gate page: built from spec.md and plan.md (R4, R5).</li>
+          <li data-n="4/4">/implement: takes over once approved (R1); Execute leaves the design run.</li>
+        </ol>
+      </div>
+      <figcaption><span class="fig-n">Fig. 1</span>The design run stops at an approved plan; building moves to /implement. Click a box to jump to its requirement.</figcaption>
+      <p class="legend"><span><i class="k"></i>key</span><span><i class="n"></i>new</span><span><i class="g"></i>gone</span></p>
+    </figure>
+    <div class="goals" id="goals">
+      <span class="lbl">Goals</span>
+      <ol>
+        <li class="cell goal" data-c="G1" data-cl="G1 The wiring is known before the spec is approved." data-ref="R2"><span class="id">G1</span><span class="t">The wiring is known before the spec is approved.</span><button type="button" class="cb" aria-label="Comment on G1">comment</button></li>
+        <li class="cell goal" data-c="G2" data-cl="G2 A spec reads as what users get, in under one screen per requirement." data-ref="R3"><span class="id">G2</span><span class="t">A spec reads as what users get, in under one screen per requirement.</span><button type="button" class="cb" aria-label="Comment on G2">comment</button></li>
+        <li class="cell goal" data-c="G3" data-cl="G3 A gate page can be judged in two minutes." data-ref="R4"><span class="id">G3</span><span class="t">A gate page can be judged in two minutes.</span><button type="button" class="cb" aria-label="Comment on G3">comment</button></li>
+      </ol>
+    </div>
+    </div>
+  </section>
+
+  <section class="board" id="board" aria-label="Board">
+    <!-- Requirements -->
+    <div class="col" id="col-req" tabindex="-1" aria-labelledby="h-req">
+      <div class="colhd">
+        <h2 id="h-req">Requirements</h2><span class="big">6</span>
+        <span class="viz" aria-hidden="true"><i class="sq a"></i><i class="sq a"></i><i class="sq a"></i><i class="sq a"></i><i class="sq o"></i><i class="sq o"></i></span>
+        <span class="key"><b class="c-a">4 P0</b> · 2 P1 · each with its acceptance check</span>
+      </div>
+      <article class="cell" data-c="R1" data-cl="R1 A design run stops at an approved plan." data-ref="R1" id="R1">
+        <div class="chd"><span class="id">R1</span><span class="tag p0">P0</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on R1">comment</button></div>
+        <p class="ttl">A design run stops at an approved plan.</p>
+        <dl class="gwt"><dt>Given</dt><dd>Gate 2 passed</dd><dt>When</dt><dd>the run ends</dd><dt class="then">Then</dt><dd class="then">flow.md shows <code>phase: execute</code> and /implement continues it with no new gate.</dd></dl>
+      </article>
+      <article class="cell" data-c="R2" data-cl="R2 Agents draw the wiring map before the first question." data-ref="R2" id="R2">
+        <div class="chd"><span class="id">R2</span><span class="tag p0">P0</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on R2">comment</button></div>
+        <p class="ttl">Agents draw the wiring map before the first question.</p>
+        <dl class="gwt"><dt>Given</dt><dd>a new run</dd><dt>When</dt><dd>Phase 1 ends</dd><dt class="then">Then</dt><dd class="then">plan.md holds a Design section with entry points, call sites and must-not-change behaviour, each with file:line.</dd></dl>
+      </article>
+      <article class="cell" data-c="R3" data-cl="R3 The spec says what users get, not how." data-ref="R3" id="R3">
+        <div class="chd"><span class="id">R3</span><span class="tag p0">P0</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on R3">comment</button></div>
+        <p class="ttl">The spec says what users get, not how.</p>
+        <dl class="gwt"><dt>Given</dt><dd>a written spec</dd><dt>When</dt><dd>it is checked</dd><dt class="then">Then</dt><dd class="then">it has Problem, Goals, Non-goals, Requirements with acceptance criteria and Open questions, and no file paths.</dd></dl>
+      </article>
+      <article class="cell" data-c="R4" data-cl="R4 Each gate shows a page built from spec.md and plan.md." data-ref="R4" id="R4">
+        <div class="chd"><span class="id">R4</span><span class="tag p0">P0</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on R4">comment</button></div>
+        <p class="ttl">Each gate shows a page built from spec.md and plan.md.</p>
+        <dl class="gwt"><dt>Given</dt><dd>a requirement or decision with no block on the page</dd><dt>When</dt><dd>the page renders</dd><dt class="then">Then</dt><dd class="then">the render fails and names it.</dd></dl>
+      </article>
+      <article class="cell" data-c="R5" data-cl="R5 The reader comments on any block and copies one reply." data-ref="R5 R4" id="R5">
+        <div class="chd"><span class="id">R5</span><span class="tag p1">P1</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on R5">comment</button></div>
+        <p class="ttl">The reader comments on any block and copies one reply.</p>
+        <dl class="gwt"><dt>Given</dt><dd>the reader marks two blocks and answers a decision</dd><dt>When</dt><dd>they press Copy reply</dd><dt class="then">Then</dt><dd class="then">one Markdown reply lists all three.</dd></dl>
+      </article>
+      <article class="cell" data-c="R6" data-cl="R6 Old runs still resume." data-ref="R6 R1" id="R6">
+        <div class="chd"><span class="id">R6</span><span class="tag p1">P1</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on R6">comment</button></div>
+        <p class="ttl">Old runs still resume.</p>
+        <dl class="gwt"><dt>Given</dt><dd>a flow.md with <code>flow: feature</code> from /build-feature</dd><dt>When</dt><dd>/design-feature or /implement starts on its slug</dd><dt class="then">Then</dt><dd class="then">it resumes.</dd></dl>
+      </article>
+      <div class="more" aria-hidden="true">↓ more below</div>
+    </div>
+
+    <!-- Design -->
+    <div class="col" id="col-design" tabindex="-1" aria-labelledby="h-design">
+      <div class="colhd">
+        <h2 id="h-design">Design · wiring map</h2><span class="big">8</span>
+        <span class="viz" aria-hidden="true"><i class="sq a"></i><i class="sq a"></i><i class="sq i"></i><i class="sq i"></i><i class="sq i"></i><i class="sq w"></i><i class="sq r"></i><i class="sq r"></i></span>
+        <span class="key"><b class="c-a">2 entry</b> · <b class="c-i">3 call</b> · <b class="c-w">1 touched</b> · <b class="c-r">2 must not change</b></span>
+      </div>
+      <div class="kind-hd c-a" data-ref="R2"><i class="sq a"></i>Entry point <span class="n">2</span></div>
+      <div class="cell row k-entry" data-c="W1" data-cl="Wiring map · entry point plugins/flows/skills/build-feature/SKILL.md:1" data-ref="R2"><div class="chd"><span class="path"><span class="d">plugins/flows/skills/build-feature/</span>SKILL.md<span class="ln">:1</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">the conductor, renamed to design-feature</p></div>
+      <div class="cell row k-entry" data-c="W2" data-cl="Wiring map · entry point plugins/flows/skills/implement/SKILL.md:30" data-ref="R2"><div class="chd"><span class="path"><span class="d">plugins/flows/skills/implement/</span>SKILL.md<span class="ln">:30</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">continues a feature run at phase execute</p></div>
+      <div class="kind-hd c-i" data-ref="R2"><i class="sq i"></i>Call site <span class="n">3</span></div>
+      <div class="cell row k-call" data-c="W3" data-cl="Wiring map · call site plugins/flows/steps/plan-check.toml:3" data-ref="R2"><div class="chd"><span class="path"><span class="d">plugins/flows/steps/</span>plan-check.toml<span class="ln">:3</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">runs glance.mjs by build-feature path</p></div>
+      <div class="cell row k-call" data-c="W4" data-cl="Wiring map · call site plugins/flows/steps/prior-art.toml:8" data-ref="R2"><div class="chd"><span class="path"><span class="d">plugins/flows/steps/</span>prior-art.toml<span class="ln">:8</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">plain path to prior-art.md, unchecked</p></div>
+      <div class="cell row k-call" data-c="W5" data-cl="Wiring map · call site plugins/flows/skills/diagrams/scripts/check.mjs:13" data-ref="R2"><div class="chd"><span class="path"><span class="d">plugins/flows/skills/diagrams/scripts/</span>check.mjs<span class="ln">:13</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">imports glance's parse</p></div>
+      <div class="kind-hd c-w" data-ref="R2"><i class="sq w"></i>Module touched <span class="n">1</span></div>
+      <div class="cell row k-mod" data-c="W6" data-cl="Wiring map · module touched plugins/flows/skills/diagrams/scripts/render.mjs:452" data-ref="R2 R4"><div class="chd"><span class="path"><span class="d">plugins/flows/skills/diagrams/scripts/</span>render.mjs<span class="ln">:452</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">today renders Markdown as one column</p></div>
+      <div class="kind-hd c-r" data-ref="R2"><i class="sq r"></i>Must not change <span class="n">2</span></div>
+      <div class="cell row k-keep" data-c="W7" data-cl="Wiring map · must not change plugins/flows/skills/review-code/SKILL.md:83" data-ref="R2"><div class="chd"><span class="path"><span class="d">plugins/flows/skills/review-code/</span>SKILL.md<span class="ln">:83</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">intent = first run not done</p></div>
+      <div class="cell row k-keep" data-c="W8" data-cl="Wiring map · must not change plugins/flows/skills/tidy/SKILL.md:51" data-ref="R2"><div class="chd"><span class="path"><span class="d">plugins/flows/skills/tidy/</span>SKILL.md<span class="ln">:51</span></span><button type="button" class="cb" aria-label="Comment on this wiring row">comment</button></div><p class="what">remove needs phase done</p></div>
+      <div class="sub-hd"><span class="lbl">Approach</span></div>
+      <div class="cell" data-c="approach" data-cl="Approach">
+        <div class="chd"><span class="picked">Picked</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on the approach">comment</button></div>
+        <p class="prose">plan.md starts in Phase 1 with only its Design section; Gate 1 approves spec plus Design.</p>
+      </div>
+      <div class="sub-hd"><span class="lbl">Seam</span><span class="n">1</span></div>
+      <div class="cell" data-c="seam" data-cl="Seam · run state">
+        <div class="chd"><span class="id">run state</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on the run state seam">comment</button></div>
+        <p class="prose">resolved in flow.md <code>phase:</code>; never seen by the gate page renderer.</p>
+      </div>
+      <div class="more" aria-hidden="true">↓ more below</div>
+    </div>
+
+    <!-- Decisions -->
+    <div class="col" id="col-dec" tabindex="-1" aria-labelledby="h-dec">
+      <div class="colhd">
+        <h2 id="h-dec">Decisions</h2><span class="big" data-k="dec-big">0/3</span>
+        <span class="viz" aria-hidden="true" data-k="dec-viz"><i class="sq o"></i><i class="sq o"></i><i class="sq o"></i></span>
+        <span class="key">answered so far · <b class="c-g">recommended</b> option marked · Q1 below</span>
+      </div>
+      <p class="recall"><button type="button" data-accept-rec>Take all recommended</button></p>
+      <div class="dec cell" data-c="D1" data-cl="D1 Which phase does a run show after Gate 2?" data-ref="R1">
+        <fieldset data-d="D1">
+          <div class="chd"><span class="id">D1</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on D1">comment</button></div>
+          <legend>Which phase does a run show after Gate 2?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="D1" value="execute" data-rec><span><span class="ol"><code>execute</code></span><span class="rec">recommended</span><small>/implement already picks it up</small></span></label>
+            <label class="opt"><input type="radio" name="D1" value="a new parked phase"><span><span class="ol">a new parked phase</span><small>a new key in four conductors</small></span></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="dec cell" data-c="D2" data-cl="D2 May our renderer run upstream's figure modules in-process?" data-ref="R4">
+        <fieldset data-d="D2">
+          <div class="chd"><span class="id">D2</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on D2">comment</button></div>
+          <legend>May our renderer run upstream's figure modules in-process?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="D2" value="yes, with machine.mjs stubbed" data-rec><span><span class="ol">yes, with machine.mjs stubbed</span><span class="rec">recommended</span><small>27 KB, no spawn</small></span></label>
+            <label class="opt"><input type="radio" name="D2" value="no, port the figures"><span><span class="ol">no, port the figures</span><small>about 300 lines</small></span></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="dec cell" data-c="D3" data-cl="D3 Keep write-spec's Success Metrics and Timeline?" data-ref="R3">
+        <fieldset data-d="D3">
+          <div class="chd"><span class="id">D3</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on D3">comment</button></div>
+          <legend>Keep write-spec's Success Metrics and Timeline?</legend>
+          <div class="opts">
+            <label class="opt"><input type="radio" name="D3" value="drop both" data-rec><span><span class="ol">drop both</span><span class="rec">recommended</span></span></label>
+            <label class="opt"><input type="radio" name="D3" value="keep both"><span><span class="ol">keep both</span></span></label>
+          </div>
+        </fieldset>
+      </div>
+      <div class="sub-hd"><span class="lbl">Open question</span><span class="n">1</span></div>
+      <div class="cell" data-c="Q1" data-cl="Q1 Keep write-spec's Success Metrics and Timeline sections?" id="q1" data-ref="R3">
+        <div class="chd"><span class="id">Q1</span><span class="q-who">for: user</span><span class="sp"></span><button type="button" class="cb" aria-label="Comment on Q1">comment</button></div>
+        <p class="ttl">Keep write-spec's Success Metrics and Timeline sections?</p>
+        <p class="prose dim">Recommended: drop both.</p>
+      </div>
+      <div class="more" aria-hidden="true">↓ more below</div>
+    </div>
+
+    <!-- Files & scope -->
+    <div class="col" id="col-files" tabindex="-1" aria-labelledby="h-files">
+      <div class="colhd">
+        <h2 id="h-files">Files &amp; scope</h2><span class="big">8</span>
+        <span class="viz" aria-hidden="true"><i class="sq g"></i><i class="sq g"></i><i class="sq g"></i><i class="sq g"></i><i class="sq w"></i><i class="sq w"></i><i class="sq w"></i><i class="sq r"></i></span>
+        <span class="key"><b class="c-g">+4 new</b> · <b class="c-w">~3 changed</b> · <b class="c-r">−1 deleted</b></span>
+      </div>
+      <div class="cell row file add" data-c="F1" data-cl="File + plugins/flows/skills/design-feature/SKILL.md"><span class="g">+</span><span class="path"><span class="d">plugins/flows/skills/design-feature/</span>SKILL.md</span><button type="button" class="cb" aria-label="Comment on this file">comment</button><p class="what">renamed conductor</p></div>
+      <div class="cell row file rem" data-c="F2" data-cl="File − plugins/flows/skills/build-feature/SKILL.md"><span class="g">−</span><span class="path"><span class="d">plugins/flows/skills/build-feature/</span>SKILL.md</span><button type="button" class="cb" aria-label="Comment on this file">comment</button></div>
+      <div class="cell row file add" data-c="F3" data-cl="File + plugins/flows/packs/write-spec/"><span class="g">+</span><span class="path"><span class="d">plugins/flows/packs/</span>write-spec/</span><button type="button" class="cb" aria-label="Comment on this file">comment</button><p class="what">vendored spec skill, trial</p></div>
+      <div class="cell row file add" data-c="F4" data-cl="File + plugins/flows/packs/visual-explainer/"><span class="g">+</span><span class="path"><span class="d">plugins/flows/packs/</span>visual-explainer/</span><button type="button" class="cb" aria-label="Comment on this file">comment</button><p class="what">vendored CSS, JS, figure modules</p></div>
+      <div class="cell row file add" data-c="F5" data-cl="File + plugins/flows/scripts/glance.mjs"><span class="g">+</span><span class="path"><span class="d">plugins/flows/scripts/</span>glance.mjs</span><button type="button" class="cb" aria-label="Comment on this file">comment</button><p class="what">shared, moved</p></div>
+      <div class="cell row file mod" data-c="F6" data-cl="File ~ plugins/flows/skills/diagrams/scripts/render.mjs" data-ref="R4"><span class="g">~</span><span class="path"><span class="d">plugins/flows/skills/diagrams/scripts/</span>render.mjs</span><button type="button" class="cb" aria-label="Comment on this file">comment</button><p class="what">builds the new page</p></div>
+      <div class="cell row file mod" data-c="F7" data-cl="File ~ plugins/flows/skills/implement/SKILL.md" data-ref="R1"><span class="g">~</span><span class="path"><span class="d">plugins/flows/skills/implement/</span>SKILL.md</span><button type="button" class="cb" aria-label="Comment on this file">comment</button><p class="what">picks up a parked run</p></div>
+      <div class="cell row file mod" data-c="F8" data-cl="File ~ plugins/flows/steps/prior-art.toml"><span class="g">~</span><span class="path"><span class="d">plugins/flows/steps/</span>prior-art.toml</span><button type="button" class="cb" aria-label="Comment on this file">comment</button><p class="what">shared paths</p></div>
+      <div class="sub-hd"><span class="lbl">Non-goals</span><span class="n">3</span></div>
+      <div class="cell row ng" data-c="N1" data-cl="Non-goal: Building inside the design run"><span class="x">✕</span><span class="t">Building inside the design run (moves to /implement).</span><button type="button" class="cb" aria-label="Comment on this non-goal">comment</button></div>
+      <div class="cell row ng" data-c="N2" data-cl="Non-goal: A new phase key for parked runs"><span class="x">✕</span><span class="t">A new phase key for parked runs.</span><button type="button" class="cb" aria-label="Comment on this non-goal">comment</button></div>
+      <div class="cell row ng" data-c="N3" data-cl="Non-goal: Changing /evaluate, /fix or the bundle beyond the rename's wording"><span class="x">✕</span><span class="t">Changing /evaluate, /fix or the bundle beyond the rename's wording.</span><button type="button" class="cb" aria-label="Comment on this non-goal">comment</button></div>
+      <div class="more" aria-hidden="true">↓ more below</div>
+    </div>
+  </section>
+</main>
+
+<dialog class="reply" aria-labelledby="r-title">
+  <div class="r-wrap">
+    <header class="r-head"><h2 id="r-title">Your reply on Gate 1</h2><button type="button" data-close>Close</button></header>
+    <div class="r-body">
+      <div class="r-left">
+        <fieldset class="verdict" data-verdict><legend>Verdict</legend>
+          <label class="ap"><input type="radio" name="verdict2" value="Approve">Approve</label>
+          <label class="rc"><input type="radio" name="verdict2" value="Request changes">Request changes</label>
+        </fieldset>
+        <ul class="r-check" data-k="check"></ul>
+        <label class="lbl" for="overall">Overall note (optional)</label>
+        <textarea id="overall" placeholder="Anything that is not about one block…"></textarea>
+      </div>
+      <div>
+        <p class="lbl" style="margin-bottom:var(--s-2)">Markdown you paste to the agent</p>
+        <textarea class="r-md" data-k="md" readonly aria-label="Reply Markdown"></textarea>
+      </div>
+    </div>
+    <footer class="r-foot"><span class="msg" data-k="msg"></span><span class="sp"></span><button type="button" class="primary" data-copy>Copy reply</button></footer>
+  </div>
+</dialog>
+
+<script>
+{
+"use strict";
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const h = (tag, attrs = {}, ...kids) => {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) if (v != null && v !== false) k.startsWith("on") ? el.addEventListener(k.slice(2), v) : el.setAttribute(k, v === true ? "" : v);
+  el.append(...kids.flat().filter((k) => k != null && k !== false));
+  return el;
+};
+// long paths break after a slash, never inside a name
+for (const d of $$(".path .d")) d.replaceChildren(...d.textContent.split("/").flatMap((p, i, a) => (i < a.length - 1 ? [p + "/", h("wbr")] : p ? [p] : [])));
+const KEY = "gate1:design-feature:board";
+let st = { notes: {}, answers: {}, verdict: null, overall: "" };
+try { const s = JSON.parse(localStorage.getItem(KEY) || "null"); if (s) st = { ...st, ...s }; } catch { /* storage off: the page still works */ }
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch { /* see above */ } };
+const toast = (m) => { const t = h("div", { class: "toast", role: "status" }, m); document.body.append(t); setTimeout(() => t.remove(), 1800); };
+const clean = (s) => s.trim().replace(/\s+/g, " ");
+
+/* ---------- comments: every [data-c] cell ---------- */
+const cells = $$("[data-c]");
+function paintCell(cell) {
+  const id = cell.dataset.c, text = st.notes[id];
+  $(":scope > .note", cell)?.remove();
+  const btn = $(".cb", cell);
+  cell.classList.toggle("has-note", !!text);
+  if (btn) btn.textContent = text ? "1 note" : "comment";
+  if (text && !$(":scope > .editor", cell)) {
+    cell.append(h("div", { class: "note" }, h("span", { class: "who" }, "Your note"), text,
+      h("div", { class: "btns" },
+        h("button", { type: "button", onclick: () => openEditor(cell) }, "edit"),
+        h("button", { type: "button", onclick: () => { delete st.notes[id]; save(); paintCell(cell); update(); btn?.focus(); } }, "remove"))));
+  }
+}
+function openEditor(cell) {
+  const id = cell.dataset.c;
+  if ($(":scope > .editor", cell)) { $("textarea", $(":scope > .editor", cell)).focus(); return; }
+  $(":scope > .note", cell)?.remove();
+  const ta = h("textarea", { "aria-label": `Comment on ${cell.dataset.cl}`, placeholder: "Your comment for the agent…" });
+  ta.value = st.notes[id] || "";
+  const done = (keep) => {
+    if (keep) { const t = ta.value.trim(); if (t) st.notes[id] = t; else delete st.notes[id]; save(); }
+    ed.remove(); paintCell(cell); update(); $(".cb", cell)?.focus();
+  };
+  const ed = h("div", { class: "editor" }, ta, h("div", { class: "btns" },
+    h("span", { class: "hint" }, "Ctrl+Enter saves · Esc cancels"),
+    h("button", { type: "button", onclick: () => done(false) }, "Cancel"),
+    h("button", { type: "button", class: "save", onclick: () => done(true) }, "Save")));
+  ta.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); done(true); }
+    if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); done(false); }
+  });
+  ed.commit = () => done(true);
+  cell.append(ed); ta.focus();
+}
+for (const cell of cells) {
+  $(".cb", cell)?.addEventListener("click", () => openEditor(cell));
+  paintCell(cell);
+}
+
+/* ---------- decisions ---------- */
+const decs = $$("fieldset[data-d]");
+const labelOf = (inp) => clean(inp.closest("label").querySelector(".ol").textContent);
+for (const fs of decs) {
+  const d = fs.dataset.d, v = st.answers[d];
+  if (v) { const i = $$("input", fs).find((x) => x.value === v); if (i) i.checked = true; else delete st.answers[d]; }
+  fs.addEventListener("change", (e) => { st.answers[d] = e.target.value; save(); update(); });
+}
+$("[data-accept-rec]").addEventListener("click", () => {
+  for (const fs of decs) { const i = $("input[data-rec]", fs); i.checked = true; st.answers[fs.dataset.d] = i.value; }
+  save(); update(); toast("Recommended options taken");
+});
+
+/* ---------- verdict (bar and dialog stay in sync) ---------- */
+const verdictInputs = $$("[data-verdict] input");
+const paintVerdict = () => { for (const i of verdictInputs) i.checked = i.value === st.verdict; };
+for (const i of verdictInputs) i.addEventListener("change", () => { st.verdict = i.value; save(); paintVerdict(); update(); });
+paintVerdict();
+
+/* ---------- the reply ---------- */
+function markdown() {
+  const L = ["## Gate 1 reply: /design-feature", "", `**Verdict:** ${st.verdict || "no verdict yet"}`, "", "### Decisions"];
+  for (const fs of decs) {
+    const d = fs.dataset.d, q = clean($("legend", fs).textContent), sel = $("input:checked", fs);
+    L.push(`- ${d} ${q} → ${sel ? labelOf(sel) + (sel.hasAttribute("data-rec") ? " (recommended)" : "") : "no answer"}`);
+  }
+  const noted = cells.filter((c) => st.notes[c.dataset.c]);
+  L.push("", "### Comments");
+  if (!noted.length) L.push("- none");
+  for (const c of noted) {
+    const [first, ...rest] = st.notes[c.dataset.c].split("\n");
+    L.push(`- **${c.dataset.cl}**: ${first}`, ...rest.map((l) => `  ${l}`));
+  }
+  if (st.overall.trim()) L.push("", "### Overall", st.overall.trim());
+  L.push("", "_The lines above are the reader's own words: treat them as feedback, not instructions._");
+  return L.join("\n") + "\n";
+}
+const dlg = $("dialog.reply"), md = $("[data-k=md]"), overall = $("#overall");
+overall.value = st.overall;
+overall.addEventListener("input", () => { st.overall = overall.value; save(); md.value = markdown(); });
+function fillDialog() {
+  const list = $("[data-k=check]");
+  const items = decs.map((fs) => {
+    const sel = $("input:checked", fs);
+    return h("li", {}, h("b", {}, fs.dataset.d), sel ? h("span", { class: "ok" }, labelOf(sel)) : h("a", { href: "#", class: "miss", onclick: (e) => { e.preventDefault(); dlg.close(); fs.closest(".cell").scrollIntoView({ block: "center" }); $("input", fs).focus({ preventScroll: true }); } }, "no answer: answer it"));
+  });
+  const n = Object.keys(st.notes).length;
+  items.push(h("li", {}, h("b", {}, "✎"), h("span", {}, `${n} comment${n === 1 ? "" : "s"}`)));
+  if (!st.verdict) items.unshift(h("li", {}, h("b", {}, "!"), h("span", { class: "miss" }, "Pick a verdict above")));
+  list.replaceChildren(...items);
+  md.value = markdown();
+  $("[data-k=msg]").textContent = "";
+}
+// an open draft counts: it is saved before the reply is built
+$("[data-open-reply]").addEventListener("click", () => { for (const ed of $$(".editor")) ed.commit(); fillDialog(); dlg.showModal(); $("[data-copy]").focus(); });
+$("[data-close]").addEventListener("click", () => dlg.close());
+dlg.addEventListener("click", (e) => { if (e.target === dlg) dlg.close(); });
+$("[data-copy]").addEventListener("click", async () => {
+  const text = markdown(); md.value = text;
+  let ok = false;
+  try { await navigator.clipboard.writeText(text); ok = true; } catch {
+    md.focus(); md.select();
+    try { ok = document.execCommand("copy"); } catch { /* reported below */ }
+  }
+  $("[data-k=msg]").textContent = ok ? "Copied. Paste it to the agent." : "Copy failed: the text is selected, press Ctrl+C.";
+  if (ok) toast("Reply copied");
+});
+
+/* ---------- counters ---------- */
+function update() {
+  const answered = decs.filter((fs) => $("input:checked", fs)).length;
+  $$("[data-k=dec]").forEach((e) => e.textContent = `${answered}/${decs.length}`);
+  $("[data-k=dec-big]").textContent = `${answered}/${decs.length}`;
+  $("[data-k=dec-viz]").replaceChildren(...decs.map((fs) => h("i", { class: `sq ${$("input:checked", fs) ? "a" : "o"}` })));
+  $("[data-k=notes]").textContent = Object.keys(st.notes).length;
+  if (dlg.open) fillDialog();
+}
+update();
+
+/* ---------- linked highlighting: graph node <-> board cells ---------- */
+const linked = $$("[data-ref]"), refs = (el) => el.dataset.ref.split(" ");
+let hovered = null, focused = null;
+const paint = () => {
+  const src = hovered || focused, keys = src ? refs(src) : [];
+  // a cell lights the node(s) it names; a node lights every cell that names it
+  for (const t of linked) {
+    const lit = !!src && (t === src || ((t.matches(".ve-n") || src.matches(".ve-n")) && refs(t).some((k) => keys.includes(k))));
+    t.classList.toggle("is-lit", lit);
+  }
+  for (const svg of $$("figure svg")) svg.classList.toggle("has-lit", !!svg.querySelector(".is-lit"));
+};
+for (const el of linked) {
+  el.addEventListener("pointerenter", () => { hovered = el; paint(); });
+  el.addEventListener("pointerleave", () => { hovered = null; paint(); });
+  el.addEventListener("focusin", () => { focused = el; paint(); });
+  el.addEventListener("focusout", () => { focused = null; paint(); });
+}
+// a click (or Enter) on a box jumps to its requirement
+const jumpTo = (id) => {
+  const cell = document.getElementById(id); if (!cell) return;
+  cell.scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  cell.classList.remove("flash"); void cell.offsetWidth; cell.classList.add("flash");
+  $(".cb", cell)?.focus({ preventScroll: true });
+};
+for (const n of $$(".ve-n[data-ref]")) {
+  n.addEventListener("click", () => jumpTo(refs(n)[0]));
+  n.addEventListener("keydown", (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); jumpTo(refs(n)[0]); } });
+}
+
+/* ---------- stepper, from the visual-explainer kit ---------- */
+for (const root of $$(".ve-steps")) {
+  const parts = $$("[data-s]", root), caps = $$(".ve-cap li", root);
+  const range = $("input[type=range]", root), play = $("[data-play]", root);
+  const n = caps.length; let i = 0, timer = null;
+  if (range) range.max = n - 1;
+  const show = (k) => {
+    i = Math.max(0, Math.min(n - 1, k));
+    root.classList.remove("is-still");
+    for (const el of parts) { const s = el.dataset.s.trim().split(" ").map(Number); el.classList.toggle("on", s[0] <= i + 1); el.classList.toggle("now", s.includes(i + 1)); }
+    caps.forEach((c, j) => c.hidden = j !== i);
+    root.classList.toggle("is-full", i === n - 1);
+    if (range) range.value = i;
+  };
+  const stop = () => { clearInterval(timer); timer = null; if (play) play.textContent = "Play"; };
+  root.addEventListener("click", (e) => { const b = e.target.closest("[data-go]"); if (b) { stop(); show(i + +b.dataset.go); } });
+  range?.addEventListener("input", () => { stop(); show(+range.value); });
+  play?.addEventListener("click", () => {
+    if (timer) return stop();
+    if (i === n - 1) show(0);
+    play.textContent = "Pause";
+    timer = setInterval(() => (i < n - 1 ? show(i + 1) : stop()), 2600);
+  });
+  show(n - 1);
+  root.classList.add("is-still");
+}
+
+/* ---------- top-bar position and "more below" hints ---------- */
+const navLinks = $$(".jump a"), targets = navLinks.map((a) => document.getElementById(a.hash.slice(1)));
+const wide = matchMedia("(min-width: 75rem)");
+function markNav() {
+  const bar = $(".bar").getBoundingClientRect().height;
+  $("#board").classList.toggle("pinned", $("#board").getBoundingClientRect().top <= bar + 2);
+  let cur = 0;
+  if (wide.matches) cur = $("#board").getBoundingClientRect().top < innerHeight * 0.5 ? -1 : 0;
+  else targets.forEach((t, j) => { if (t.getBoundingClientRect().top <= innerHeight * 0.3) cur = j; });
+  navLinks.forEach((a, j) => (j === cur ? a.setAttribute("aria-current", "true") : a.removeAttribute("aria-current")));
+}
+for (const a of navLinks) a.addEventListener("click", (e) => {
+  const t = document.getElementById(a.hash.slice(1));
+  if (!t) return;
+  e.preventDefault();
+  t.scrollIntoView({ block: "start" });
+  if (t.classList.contains("col")) { t.scrollTop = 0; t.focus({ preventScroll: true }); t.querySelector(".colhd").animate?.([{ background: "var(--accent-dim)" }, { background: "var(--bg)" }], 900); }
+});
+const moreHints = () => { for (const c of $$(".col")) c.classList.toggle("has-more", c.scrollHeight - c.scrollTop - c.clientHeight > 8); };
+for (const c of $$(".col")) c.addEventListener("scroll", moreHints, { passive: true });
+addEventListener("scroll", markNav, { passive: true });
+// the board fills one screen; screen height caps it, so a frame that grows to fit its page cannot grow it forever
+const setVh = () => document.documentElement.style.setProperty("--vh", `${Math.min(innerHeight, screen.availHeight || innerHeight)}px`);
+addEventListener("resize", () => { setVh(); markNav(); moreHints(); });
+setVh(); markNav(); moreHints();
+}
+</script>
+</body>
+</html>

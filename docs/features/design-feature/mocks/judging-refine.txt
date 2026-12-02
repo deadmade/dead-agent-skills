@@ -1,0 +1,87 @@
+    "judges": [
+      {
+        "winner": "instrument",
+        "scores": [
+          {
+            "key": "instrument",
+            "total": 56,
+            "best_idea": "One grid with two vertical edges and the ids (G/R/D/not) hung in the left margin, so every text line starts on the same edge, while v5's two-column overview stays intact.",
+            "notes": "Scored out of 70: refinement 8, graph 7, overview 8, requirements 8, dark 8, phone 8, faithfulness 9. It is the closest to v5. The structure is all there: Goals and Non-goals side by side, 'not' markers, 'Must not change' paths in a column, 'Decided' answers in a column, and R-ids with P badges stacked under them. The hairlines between rows are gone and section titles are in sentence case, which reads cleaner than v5's mono caps. The graph sits in a bordered panel with a thin inner rule above the play bar. Node labels render visibly smaller and lighter than v5's bold ones. The 'gone' node title turned from v5's red to grey strikethrough, with only the dashed border and 'GONE' tag still red. The large page is 2813px against v5's 2211, mostly from the 64px gaps between sections. Dark mode is clean and the phone layout matches v5's stacked graph. A text diff showed the same content as v5 and the only http string is the SVG namespace.",
+            "fixes": [
+              "Bring the graph back to hero scale: node labels render at about 13-14px regular weight, against v5's bold labels of roughly 19-25px. Raise the node text size and weight toward v5, and cut the empty padding at the top of the panel (about 40px above 'NEW') so the drawing fills the frame.",
+              "Make the 'gone' node title red again (Shared rules file / Execute). It now renders grey strikethrough, so the one removal on the page no longer stands out at a glance the way it does in v5 and swiss.",
+              "Drop the inner rule and footer strip around 'Play the N steps' inside the graph panel. That gives one frame and no extra line, which is the restraint this take promises.",
+              "Tighten the 64px gaps between sections to about 44-48px. The large page grew from 2211px to 2813px, and that hurts the overview the user values.",
+              "Make the section counts readable. The '4', '18 · 8 P0 · 6 P1 · 4 P2' and '7' beside the section titles are tiny and very faint. Bump them to about 12px at the dim colour, and move the 'Must not change' path column nearer the labels (it starts at the half line, leaving a wide gap after short labels such as 'today's allowed exceptions')."
+            ]
+          },
+          {
+            "key": "swiss",
+            "total": 53,
+            "best_idea": "Put 'Play the N steps' as a quiet text control in the left label column under 'Flow', and the P0/P1/P2 counts as a small legend under 'What you get'. Both move out of the content area, so the graph has no button strip under it.",
+            "notes": "Scored out of 70: refinement 8, graph 7, overview 7, requirements 8, dark 8, phone 8, faithfulness 7. A very clean 12-column page with no rules at all. The graph is unframed and starts at the content column. Requirements stay in two columns with the R-id and P inline before the title, and 'Decided' answers sit at the column 8 edge. It has a few faithfulness losses. Goals and Non-goals are now stacked, not side by side. Non-goals lost their 'not' marker and read as plain grey text. The 'gone' node (Execute / Shared rules file) is red but no longer struck through. A 'Flow' label was added. At 1440 large, the 'expanded' and 'resolved' edge labels sit tight against the box edges. The large page is 2696px against 2211. The phone and dark views were good, and the phone graph keeps its sub-labels.",
+            "fixes": []
+          },
+          {
+            "key": "editorial",
+            "total": 45,
+            "best_idea": "Group requirements under small P0 / P1 / P2 subheadings with counts, instead of repeating a priority badge on every row.",
+            "notes": "Scored out of 70: refinement 7, graph 6, overview 4, requirements 8, dark 7, phone 7, faithfulness 6. A centred 680px reading column with a 184px margin column for titles. Single requirements are comfortable to read, but the large page is 4505px at 1440, twice v5. The page stays clipped at 4000px in the preview, and the 18 requirements run in one long column, so the at-a-glance overview is gone. The graph sits on a rounded grey panel, but its node text is the smallest of the three, and wide empty margins flank the text block. The structure changed: requirements are regrouped by priority in one column, 'Must not change' paths moved under each label, Non-goal 'not' markers became dashes, and Goals and Non-goals are stacked. The headline wraps to 3 lines, and the 'in chat' note is squeezed into the narrow left column across 3 lines. On the small sample at 1440, the 'Sample content' footer floats alone far below 'Files'.",
+            "fixes": []
+          }
+        ],
+        "verdict": "Instrument wins: it is v5 with the clutter taken out, and nothing else changed. Content and structure are the same, and the two-column overview is still there. Sections are separated by space and a single alignment edge instead of hairlines, and it holds up in dark mode and on a phone. Its main weakness, shared by all three takes, is that the graph got smaller and lighter than v5's bold drawing. The user loves that graph, so restore its scale and the red 'gone' title. Swiss is a close second and the most minimal, but it stacks Goals and Non-goals, drops the 'not' markers and the strikethrough, and adds a 'Flow' label. Editorial reads well line by line but doubles the page length (4505px against 2211) and regroups the requirements, which breaks both the overview and faithfulness. I found no remote URLs in any file, only the SVG namespace."
+      },
+      {
+        "winner": "swiss",
+        "scores": [
+          {
+            "key": "swiss",
+            "total": 54,
+            "best_idea": "A 12-column grid with no rules at all. Section names sit in a left label column, content starts at column 3, and a second edge at column 8 lines up the right-hand requirements, the Must-not-change paths and the Decided answers. The graph sits unframed and runs out to the right edge as the main figure.",
+            "fixes": [
+              "Restore the line-through on the gone nodes ('Shared rules file' in the large sample, 'Execute' in the small one). The v6-swiss source has no line-through anywhere, so the node shows only as red text and reads as an alert rather than as removed. v5 and both other takes strike it.",
+              "Give non-goals a marker again. Their id column is empty, so they differ from goals only by a lighter grey. Alternatively, put Goals and Non-goals side by side on the column 3 and column 8 edges: at 1440, the space right of the Problem, Goals and Non-goals text (about x 1020 to 1370) is empty.",
+              "Move the 8 P0 / 6 P1 / 4 P2 legend out of the left column and onto the 'What you get 18' label line, as the 390 layout already does. At 1440 the three-row legend floats under the label as an orphan.",
+              "Put 'Play the 5 steps' at column 3, directly under the graph. Sitting under the 'Flow' label in the left column, it is two grid columns away from the drawing it plays.",
+              "Tighten the column 3 to column 8 measure where it causes wraps. 'checkUseNames' existence checks need the catalog, stay here' and 'Is the phase table drawn from the headings or written by hand?' wrap to a second line while the paths and answers column has room to spare. The 'Sample content' footnote also floats at column 8 with nothing above it."
+            ],
+            "notes": "Seen at 1440 light and dark (large and small) and at 390 light (large) and dark (small). It is the cleanest of the three: no hairlines, even 56px section gaps, and goals and non-goals grouped closer together. Its graph is the largest of the v6 takes and has no frame. Node labels went from v5's bold, roughly 18px text to regular weight, so the graph is calmer but less punchy than v5. The two-column requirements keep v5's at-a-glance overview, and inline 'R1 P0' ids keep every title on one edge. Dark mode has good contrast and no muddy greys. At 390 the graph stacks cleanly, and it keeps 'renamed conductor' and 'builds it', which v5 drops at phone width. Faithfulness losses: the strikethrough on gone nodes is gone, the non-goals lost their 'not' markers, the P badges became plain text, and a 'Flow' section label was added. No remote URLs (only the SVG xmlns). The page is 2696px tall at 1440, against 2211 for v5."
+          },
+          {
+            "key": "instrument",
+            "total": 51,
+            "best_idea": "Hanging ids: G, R and D ids and the 'not' markers sit in the margin, so every line of text starts on one edge. Goals and Non-goals stay side by side on the half line, which keeps v5's overview.",
+            "fixes": [
+              "Pull the hanging ids in. At 1440 they sit at about x 42, outside the header rule and the graph panel, which both start at x 80.",
+              "Darken the counts, the 'not' markers and the Must-not-change paths. They are very light grey at about 10px and close to illegible in light mode.",
+              "Remove the ruled strip under the graph for the Play button.",
+              "Make the graph's node text larger and heavier, closer to v5.",
+              "Use the empty space right of the headline and Problem, which are capped at about 760px."
+            ],
+            "notes": "The most faithful take. It keeps the strikethrough, the 'not' markers and P labels (stacked under the R ids), and goals and non-goals side by side. It keeps v5's structure with fewer rules. Defects: the hanging ids poke out past the page edge set by the header rule; the panel border and the strip rule above the Play button add two lines the Swiss take avoids; the graph is set in a smaller, lighter weight inside a frame; the greys are faint enough to be muddy. Dark mode is fine, but the panel border nearly disappears. The 390 layout is clean. 2813px tall at 1440."
+          },
+          {
+            "key": "editorial",
+            "total": 43,
+            "best_idea": "Requirements grouped under P0 8 / P1 6 / P2 4 subheads. Priority reads as structure instead of a badge on every row, and the large, generous reading type is the easiest to read one item at a time.",
+            "fixes": [
+              "Return to two requirement columns at desktop widths.",
+              "Make the graph's nodes larger.",
+              "Give the header metadata room so it doesn't wrap.",
+              "Close the gap above the footer note.",
+              "Restore the 'not' markers."
+            ],
+            "notes": "The page is 4505px tall at 1440, against 2211 for v5, and the single requirement column runs to about y 3400. You can't take in the requirements at a glance, which v5 let you do. The graph sits small inside a wide, rounded grey panel, so its nodes are drawn smaller than in v5. The header metadata is squeezed into a narrow column: '3 decisions and 2 questions are asked in chat' wraps to three lines. In the small sample, 'Sample content' floats about 80px below Files with nothing near it. The non-goal markers became dashes, and the P badges were replaced by group headings, which changes v5's structure. The gone edge is dashed instead of v5's solid red. Dark mode and 390 work but are long (6503px at 390)."
+          }
+        ],
+        "verdict": "Swiss wins. It is the cleanest refinement of v5: one 12-column grid, no hairlines, even spacing, and the largest unframed graph of the three takes. The two-column requirements and the column-8 edge keep v5's overview, and dark mode and 390 are solid. Its losses against v5 are small but real: the strikethrough is gone from the removed nodes, the non-goals lost their 'not' markers, the P legend floats in the label column and the Play control sits away from the graph. Instrument is the most faithful take, but it adds a panel frame and a strip rule, its hanging ids sit outside the page edge and its greys are faint. Editorial reads best one item at a time, but the single column doubles the page height and loses the at-a-glance overview. I didn't check 1920 widths or the step player mid-run."
+      }
+    ],
+    "totals": {
+      "instrument": 107,
+      "swiss": 107,
+      "editorial": 88
+    },
+    "win": "instrument",
+    "polished": "Paths:\n- /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/gate-v7-large.html\n- /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/gate-v7.html\n\nBoth files use the same code with different data. The data block is copied unchanged from v6-instrument. The only URL in either file is the SVG namespace string.\n\ncontentHeight at 1440: large is 2604px (v6-instrument 2813, v5 2211). Small is 1350px.\n\nChecked: three rounds at 1440 light and dark, plus 390. I also looked at 1600, at the step player paused on step 2 with transitions off (both samples), and at the end of the 390 page with the top part hidden.\n\n**What changed (v6-instrument to v7)**\n- **Grid:** one 12-column grid with no rules anywhere. Section names (16px/600) sit in a left label column, and each section's count sits under its name at 12px in the dim colour. Content starts at column 3. A second edge at column 8 lines up the right-hand requirements, the Must-not-change paths, the Decided answers and the footnote. Labels and content share a first baseline.\n- **Graph at hero scale, unframed and full width:**\n  - Node names are 18.5px/600 and the key box is 700 with a 1.75px dark border. Names shrink only when they don't fit, and the gone box's sub-line now shrinks too (it used to overflow).\n  - Edges are 1.25px with round joins, 8px arrowheads and 12px mono labels with a page-coloured halo. Corners are 5px and NEW/GONE tags are 10.5px.\n  - The drawing starts right under the Flow row, so the empty band above NEW is gone.\n- **Gone node:** the title is red again with a 1px strikethrough. The box has a dashed red border and a faint red tint, and its sub-line is red.\n- **Step player:** the button strip and inner rule are gone. \"Play the 5 steps\" is now a quiet text control on the Flow row at column 3. While playing, that row shows ← →, the step caption and the tick marks on the right.\n- **Requirements:** grouped under P0 / P1 / P2 subheads with counts (editorial graft), so no row has a badge. Each group is two columns that fill the left one first, and rows across the two columns share their tops. The words Given / when / then are slightly darker (colour only).\n- **Ids pulled in:** ids sit in a gutter at the start of column 3, and the text starts 2.5rem later. Nothing hangs outside the page edge.\n- **Darker small text:** ids, \"not\" markers, counts and paths now use the dim colour and are 12–12.5px. Each path shows its folder dim and its file name darker, which helps scanning.\n- **Spacing:** sections are 44px apart (was 64px). Within requirements, groups are 28px apart and rows 18px.\n- **Width:** the Problem text now runs from column 3 to about x 1030 at 1440, a 74ch limit (it was capped at about 760px). The headline is 30px/500, balanced over about column 10.\n- **Goals and non-goals:** they stay side by side under one label, \"Goals and non-goals\", with \"4 goals · 4 non-goals\" under it. This is the only wording change: the label column has one name per row.\n- **390:** a single column with names above their content. The graph uses its column layout. Each path wraps after a slash onto its own line under its meaning, and each Decided answer goes under its question.\n\n**Skipped or changed from the judge list**\n- **Path column \"nearer the labels\":** partly done. Paths now start at column 8 (x about 775), the shared second edge, instead of the half line. Short labels still leave a gap, but in exchange paths, requirements and answers share one edge.\n- **Space right of the headline:** partly used. Balanced two-line wrapping keeps the headline narrower than column 10, which reads better than one full line with a short orphan.\n- **Swiss \"Play\" in the label column under Flow:** changed. The control sits on the Flow row in the content column instead. Putting it in the label column would push the graph to columns 3–12 and shrink the node text below hero size.\n- **Swiss legend under \"What you get\":** dropped. The P0 / P1 / P2 subheads already show the counts, so the label column shows \"18 requirements\"."
