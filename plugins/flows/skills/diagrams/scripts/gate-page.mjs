@@ -2,8 +2,19 @@
 // Builds a /design-feature gate page, one self-contained HTML file, from spec.md and plan.md's Design section.
 // Gate 1 shows the spec and the Design section; Gate 2 adds the plan's tasks. Every check runs in this process:
 // nothing is installed, no browser opens and no other program starts.
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+// Run from the repository root: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html>
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { parseFilesBlock } from './files-block.mjs';
 
 const SPEC = 'spec.md';
@@ -445,4 +456,659 @@ export function pageData(spec, plan, { gate, root }) {
     data.graph.layouts = Object.fromEntries(Object.keys(GEOM).map((n) => [n, place(design.flow, n, problems)]));
   if (problems.length) throw new Error(problems.join('\n'));
   return data;
+}
+
+// The page's styles: one 12-column grid; colour means something or it is grey (amber asked in chat, green new, red gone).
+const CSS = `
+:root {
+  color-scheme: light dark;
+  --bg: #f6f6f4; --node: #fdfdfc; --line: #a3a9a5; --strong: #1a1c1b;
+  --text: #1a1c1b; --body: #353a37; --dim: #555b58; --faint: #858a87; --accent: #9a5800;
+  --ok: #1d7041; --risk: #b3361c;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16,1,.3,1);
+  --pad: clamp(16px, 5vw, 88px);
+  --cg: 32px;   /* column gap */
+  --sec: 44px;  /* between sections */
+  --gut: 2.5rem; /* id gutter inside a list */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0e0e; --node: #141716; --line: #59605d; --strong: #eceeed;
+    --text: #eceeed; --body: #c6ccc9; --dim: #a0a8a4; --faint: #737b77; --accent: #eaa53f;
+    --ok: #6cc592; --risk: #ee7d66;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button { font: inherit; color: inherit; }
+code { font-family: var(--mono); font-size: .86em; }
+strong { font-weight: 600; }
+:focus-visible { outline: 1px solid var(--text); outline-offset: 3px; border-radius: 2px; }
+ul { margin: 0; padding: 0; list-style: none; }
+p, h1, h2, h3 { margin: 0; }
+.wrap { max-width: 1600px; margin: 0 auto; padding: 0 var(--pad) 56px; }
+
+/* ---------- the grid ---------- */
+.row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); align-items: baseline; margin-top: var(--sec); }
+.lab { grid-column: 1 / 3; }
+.lab h2 { font: 600 16px/1.45 var(--sans); letter-spacing: -.005em; color: var(--text); }
+.lab .cnt { margin-top: 2px; font: 400 12px/1.5 var(--mono); color: var(--dim); }
+.c-full { grid-column: 3 / -1; }
+.c-read { grid-column: 3 / 10; }
+.c-l { grid-column: 3 / 8; }
+.c-r { grid-column: 8 / -1; }
+.sub { display: grid; grid-template-columns: subgrid; }
+
+/* ---------- header ---------- */
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 24px; padding-top: 24px;
+  font: 500 11px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.meta b { color: var(--text); font-weight: 600; }
+.meta .sl { margin: 0 8px; color: var(--faint); }
+.inchat { display: inline-flex; align-items: baseline; gap: 8px; letter-spacing: .02em; text-transform: none; font-size: 12px; color: var(--body); }
+.inchat::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); transform: translateY(-1px); }
+h1 { margin-top: 40px; grid-column: 1 / 11; font-size: 30px; line-height: 1.22; font-weight: 500; letter-spacing: -.022em; text-wrap: balance; max-width: 40em; }
+h1 code { font-size: .84em; letter-spacing: 0; }
+.top { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); }
+.top .meta { grid-column: 1 / -1; }
+.why { margin-top: 28px; grid-column: 1 / -1; }
+.why .body { grid-column: 3 / 10; font-size: 16px; line-height: 1.62; color: var(--body); text-wrap: pretty; max-width: 74ch; }
+.why .lab h2 { line-height: 1.62; }
+
+/* ---------- the drawing ---------- */
+.flow { row-gap: 12px; }
+.player { grid-column: 3 / -1; display: flex; align-items: baseline; gap: 4px 20px; flex-wrap: wrap; min-height: 22px; }
+.pbtn, .sq { white-space: nowrap; border: 0; background: none; cursor: pointer; padding: 0; color: var(--dim);
+  font: 500 13px/22px var(--sans); }
+.pbtn:hover, .sq:hover { color: var(--text); }
+.pbtn::before { content: ''; display: inline-block; vertical-align: 0; margin-right: 8px; border-style: solid; border-width: 4.5px 0 4.5px 7px; border-color: transparent transparent transparent currentColor; }
+.pbtn.is-on::before { width: 8px; height: 8px; border: 0; background: currentColor; vertical-align: 0; }
+.pbtn.is-all::before { display: none; }
+.sq { font: 500 14px/22px var(--mono); padding: 0 4px; }
+#stepnav { display: none; gap: 8px; }
+.stepcap { font-size: 13.5px; line-height: 22px; color: var(--body); min-width: 0; flex: 1 1 260px; }
+.stepcap .n { font: 500 12px var(--mono); color: var(--dim); margin-right: 12px; }
+.stepcap .rid { font: 600 12px var(--mono); color: var(--text); margin: 0 8px 0 16px; }
+.ticks { margin-left: auto; display: flex; visibility: hidden; gap: 4px; align-items: center; align-self: center; }
+.ticks i { width: 16px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--line) 45%, transparent); transition: background .3s; }
+.ticks i.on { background: var(--strong); }
+.plot { grid-column: 1 / -1; align-self: start; }
+.plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.edge { fill: none; stroke: var(--line); stroke-width: calc(1.25px * var(--k)); stroke-linejoin: round; marker-end: url(#ah); transition: stroke .2s, opacity .4s var(--ease); }
+.edge.is-gone { stroke: var(--risk); stroke-dasharray: calc(4px * var(--k)) calc(3px * var(--k)); marker-end: none; }
+.edge.is-moves { stroke: var(--faint); stroke-dasharray: calc(1.5px * var(--k)) calc(3.5px * var(--k)); stroke-linecap: round; marker-end: url(#ahf); }
+.edge.is-hot { stroke: var(--strong); marker-end: url(#ahs); }
+.edge.is-new { stroke: var(--ok); marker-end: url(#ahn); }
+.xm { stroke: var(--risk); stroke-width: calc(1.5px * var(--k)); stroke-linecap: round; fill: none; }
+.elab { fill: var(--dim); font: 400 calc(12px * var(--k)) var(--mono); letter-spacing: .01em; paint-order: stroke; stroke: var(--bg); stroke-width: calc(6px * var(--k)); stroke-linejoin: round; transition: opacity .4s var(--ease), fill .2s; }
+.node { transition: opacity .4s var(--ease); }
+.node .sh { fill: var(--node); stroke: var(--line); stroke-width: calc(1px * var(--k)); }
+.node .t { fill: var(--text); font: 600 calc(18.5px * var(--k)) var(--sans); letter-spacing: -.012em; text-anchor: middle; dominant-baseline: central; }
+.node .s { fill: var(--dim); font: 400 calc(12px * var(--k)) var(--mono); text-anchor: middle; dominant-baseline: central; }
+.tag { font: 600 calc(10.5px * var(--k)) var(--mono); letter-spacing: .12em; }
+.tag.new { fill: var(--ok); } .tag.gone { fill: var(--risk); }
+.node.is-key .sh { stroke: var(--strong); stroke-width: calc(1.75px * var(--k)); }
+.node.is-key .t { font-weight: 700; }
+.node.is-you .sh { fill: none; stroke-dasharray: calc(2px * var(--k)) calc(3px * var(--k)); }
+.node.is-you .t { font: 500 calc(15px * var(--k)) var(--mono); fill: var(--dim); }
+.node.is-gone .sh { fill: color-mix(in srgb, var(--risk) 5%, transparent); stroke: var(--risk); stroke-dasharray: calc(4px * var(--k)) calc(3px * var(--k)); }
+.node.is-gone .t { fill: var(--risk); font-weight: 600; font-size: calc(16px * var(--k)); text-decoration: line-through; text-decoration-thickness: 1px; }
+.node.is-gone .s { fill: var(--risk); opacity: .8; font-size: calc(11px * var(--k)); }
+svg.is-wide .node .t { font-size: calc(16px * var(--k)); }
+svg.is-wide .node.is-gone .t { font-size: calc(14.5px * var(--k)); }
+svg.is-col .node .t { font-size: calc(13.5px * var(--k)); }
+svg.is-col .node.is-gone .t { font-size: calc(12.5px * var(--k)); }
+svg.is-col .node.is-you .t { font-size: calc(12px * var(--k)); }
+svg.is-col .elab { font-size: calc(10.5px * var(--k)); }
+svg.is-col .node .s { font-size: calc(10px * var(--k)); }
+svg.is-col .tag { font-size: calc(9px * var(--k)); }
+.flow.is-step .ticks { visibility: visible; }
+.flow.is-step [data-s].off { opacity: .12; }
+.flow.is-step .node.now .sh { stroke: var(--strong); stroke-width: calc(1.75px * var(--k)); }
+.flow.is-step .edge.now { stroke: var(--strong); animation: draw .7s var(--ease) both; }
+.flow.is-step .elab.now { fill: var(--text); }
+.flow.is-step .node.is-gone.now .sh, .flow.is-step .edge.is-gone.now { stroke: var(--risk); animation: none; }
+.flow.is-step .edge.is-moves.now { stroke: var(--dim); animation: none; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.flow.is-step .edge.now:not(.is-gone):not(.is-moves) { stroke-dasharray: 1; }
+.tok { fill: var(--strong); visibility: hidden; }
+.flow.is-step .tok.now { visibility: visible; animation: run 1.1s ease-in-out .15s both; }
+@keyframes run { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+/* ---------- lists: an id in a gutter, text on the next edge ---------- */
+.li { display: grid; grid-template-columns: var(--gut) minmax(0, 1fr); align-items: baseline; }
+.li .k { font: 500 12px var(--mono); color: var(--dim); }
+.ids .li { padding: 4px 0; }
+.ids .li > span:last-child { max-width: 68ch; text-wrap: pretty; }
+.ids .li:first-child { padding-top: 0; }
+.ng .li > span:last-child { color: var(--body); }
+
+/* requirements: priority groups, two columns that share row tops */
+.grp + .grp { margin-top: 28px; }
+.grp h3 { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px;
+  font: 600 12px/1.45 var(--mono); letter-spacing: .04em; color: var(--text); }
+.grp h3 span { font-weight: 400; color: var(--dim); letter-spacing: 0; }
+.grp.p1 h3 b, .grp.p2 h3 b { font-weight: 600; }
+.rq { grid-column: 1 / -1; row-gap: 18px; }
+.req .k { font-weight: 600; color: var(--text); line-height: 1.45; }
+.req .k { padding-top: 1px; }
+.rt { font-weight: 500; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.ac { margin-top: 4px; font-size: 13.5px; line-height: 1.55; color: var(--dim); text-wrap: pretty; max-width: 66ch; }
+.ac code { font-size: 12px; color: var(--body); }
+.ac .w { color: var(--body); }
+
+/* must not change and decided: meaning on col 3, location or answer on col 8 */
+.pairs .pr { padding: 5px 0; align-items: baseline; }
+.pairs .pr:first-child { padding-top: 0; }
+.pr .m { grid-column: 1 / 6; }
+.pr .x { grid-column: 6 / -1; }
+.where { font: 400 12.5px/1.6 var(--mono); color: var(--dim); }
+.where .fn { color: var(--body); }
+.where span { white-space: nowrap; }
+.pr .q { color: var(--body); }
+.pr .a { font-weight: 500; }
+
+.end { margin-top: 56px; align-items: baseline; }
+
+.files { grid-column: 3 / 8; font: 500 12.5px/1.45 var(--mono); color: var(--dim); }
+.files b { color: var(--text); font-weight: 600; }
+.files .sep { color: var(--faint); margin: 0 8px; }
+.foot { grid-column: 8 / -1; font-size: 12px; color: var(--faint); }
+
+/* ---------- narrow: one column, names above their content ---------- */
+@media (max-width: 899px) {
+  :root { --sec: 40px; }
+  .row, .top, .sub { display: block; }
+  .lab { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  .lab .cnt { margin: 0; }
+  .meta { padding-top: 16px; }
+  h1 { margin-top: 28px; font-size: 22px; line-height: 1.28; }
+  .why { margin-top: 24px; }
+  .why .lab { margin-bottom: 4px; }
+  .why .body { font-size: 15px; }
+  .flow .lab { margin-bottom: 4px; }
+  .player { display: flex; margin-bottom: 16px; }
+  .c-r { margin-top: 24px; }
+  .rq > * + * { margin-top: 20px; }
+  .pairs .pr { padding: 8px 0; }
+  .pr .x { display: block; margin-top: 2px; }
+  .pr.dec .x { padding-left: var(--gut); }
+  .end .files { margin-bottom: 8px; }
+  .plot { overflow-x: auto; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .tok { display: none; } }
+`;
+
+// The page's markup; the script fills it from the data.
+const BODY = `<main class="wrap">
+  <header class="top">
+    <p class="meta"><span id="gateline"></span><span class="inchat" id="inchat"></span></p>
+    <h1 id="h1"></h1>
+    <div class="row why"><div class="lab"><h2>Problem</h2></div><p class="body" id="why"></p></div>
+  </header>
+  <section class="row flow" id="fig" aria-label="Flow">
+    <div class="lab"><h2>Flow</h2></div>
+    <div class="player" id="player">
+      <button type="button" class="pbtn" id="play"></button>
+      <span id="stepnav">
+        <button type="button" class="sq" id="prev" aria-label="Previous step">&larr;</button>
+        <button type="button" class="sq" id="next" aria-label="Next step">&rarr;</button>
+      </span>
+      <span class="stepcap" id="cap" aria-live="polite"></span>
+      <span class="ticks" id="ticks" aria-hidden="true"></span>
+    </div>
+    <div class="plot" id="plot"><svg id="g" role="img"></svg></div>
+  </section>
+  <div id="doc"></div>
+</main>`;
+
+// The page's script, run in the browser only: it draws the graph and its stage player and writes the reading part.
+// It uses nothing from this module's scope, since the page carries its source text.
+function client(DATA) {
+  /* ---------- helpers ---------- */
+  const $ = (q, r = document) => r.querySelector(q);
+  const esc = (t) =>
+    String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+  const fmt = (t) =>
+    esc(t)
+      .replace(/`([^`]+)`/g, '<code>$1</code>')
+      .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+  /* Given / when / then read as the criterion's spine */
+  const gwt = (t) => fmt(t).replace(/(^|, )(Given|when|then)\b/g, '$1<span class="w">$2</span>');
+  const nOf = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+  function h(tag, attrs, ...kids) {
+    const e = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs || {})) {
+      if (v == null || v === false) continue;
+      if (k === 'html') e.innerHTML = v;
+      else e.setAttribute(k, v);
+    }
+    for (const c of kids.flat(Infinity))
+      if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+    return e;
+  }
+  const NS = 'http://www.w3.org/2000/svg';
+  function s(tag, attrs, ...kids) {
+    const e = document.createElementNS(NS, tag);
+    for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
+    for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+    return e;
+  }
+
+  /* ---------- top ---------- */
+  const G = DATA.graph;
+  $('#gateline').innerHTML = `<b>Gate ${esc(DATA.gate)}</b><span class="sl">/</span>${esc(DATA.title)}`;
+  const openD = DATA.dec.filter((d) => d.a == null).length;
+  const inchat = $('#inchat');
+  if (openD) inchat.textContent = `${nOf(openD, 'decision')} ${openD === 1 ? 'is' : 'are'} asked in chat`;
+  else inchat.remove();
+  $('#h1').innerHTML = fmt(DATA.summary);
+  $('#why').innerHTML = fmt(DATA.problem);
+
+  /* ---------- graph: laid out on the grid; edges run in the gaps, never through a box.
+     Every stroke, label and arrowhead is sized in screen pixels (--k = user units per pixel),
+     so the drawing stays hairline-crisp whatever width it is scaled to. ---------- */
+  const svg = $('#g'),
+    fig = $('#fig'),
+    plot = $('#plot');
+  svg.setAttribute('aria-label', G.aria);
+  let layout = null,
+    lastW = 0;
+  const gone = new Set(G.boxes.filter((b) => b.gone).map((b) => b.id));
+  function draw(name) {
+    layout = name;
+    const L = G.layouts[name],
+      col = name === 'col';
+    // the phone layout keeps its own width and scrolls sideways where the screen is narrower; full and wide are picked
+    // only on a plot at least their width (pick), so in every layout a unit is at most one screen pixel
+    svg.style.width = col ? `${L.W}px` : '';
+    const cw = svg.getBoundingClientRect().width || plot.clientWidth || L.W;
+    const k = L.W / cw;
+    svg.style.setProperty('--k', k.toFixed(4));
+    svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+    svg.setAttribute('class', `is-${name}`);
+    const ms = 8 * k;
+    const mk = (id, fill) =>
+      s(
+        'marker',
+        {
+          id,
+          viewBox: '0 0 10 10',
+          refX: 10,
+          refY: 5,
+          markerUnits: 'userSpaceOnUse',
+          markerWidth: ms,
+          markerHeight: ms,
+          orient: 'auto',
+        },
+        s('path', { d: 'M0 1.5L10 5L0 8.5L1.6 5z', style: `fill:var(${fill})` }),
+      );
+    svg.replaceChildren(
+      s('defs', {}, mk('ah', '--line'), mk('ahf', '--faint'), mk('ahs', '--strong'), mk('ahn', '--ok')),
+    );
+    G.edges.forEach((edge, i) => {
+      const {
+        d,
+        label: [lx, ly, anchor],
+        mid: [mx, my],
+      } = L.e[i];
+      // a gone arrow from a gone box is work that moves; from any other box, a call that goes away
+      const cls = edge.gone
+        ? gone.has(edge.from)
+          ? 'is-moves'
+          : 'is-gone'
+        : edge.hot
+          ? 'is-hot'
+          : edge.new
+            ? 'is-new'
+            : '';
+      svg.append(s('path', { class: `edge ${cls}`, d, pathLength: edge.gone ? null : 1, 'data-s': edge.stage }));
+      if (cls === 'is-gone') {
+        const r = 4.5 * k;
+        svg.append(
+          s('path', {
+            class: 'xm',
+            d: `M${mx - r} ${my - r}l${2 * r} ${2 * r}M${mx + r} ${my - r}l${-2 * r} ${2 * r}`,
+            'data-s': edge.stage,
+          }),
+        );
+      }
+      if (edge.label)
+        svg.append(s('text', { class: 'elab', x: lx, y: ly, 'text-anchor': anchor, 'data-s': edge.stage }, edge.label));
+      if (!edge.gone)
+        svg.append(s('circle', { class: 'tok', r: 3 * k, 'data-s': edge.stage, style: `offset-path: path('${d}')` }));
+    });
+    const ty = -8 * k,
+      rx = 5 * k;
+    for (const B of G.boxes) {
+      const [x, y, w, hh] = L.n[B.id];
+      const g = s('g', { class: 'node', transform: `translate(${x} ${y})`, 'data-s': B.stage, 'data-id': B.id });
+      if (B.id === 'you') {
+        g.classList.add('is-you');
+        g.append(
+          s('rect', { class: 'sh', width: w, height: hh, rx: hh / 2 }),
+          s('text', { class: 't', x: w / 2, y: hh / 2 }, B.t),
+        );
+      } else {
+        const ry = Math.min(6 * k, hh / 8);
+        if (B.db) {
+          g.append(
+            s('path', { class: 'sh', d: `M0 ${ry}V${hh - ry}A${w / 2} ${ry} 0 0 0 ${w} ${hh - ry}V${ry}` }),
+            s('ellipse', { class: 'sh', cx: w / 2, cy: ry, rx: w / 2, ry }),
+          );
+        } else g.append(s('rect', { class: 'sh', width: w, height: hh, rx }));
+        // the name, and its one sub-line where the box has room for it
+        const rows = [['t', (col ? 18 : 26) * k]];
+        if (!col && B.sub) rows.push(['s', 18 * k]);
+        const off = B.db ? ry : 0;
+        let yy = (hh + off - rows.reduce((a, r) => a + r[1], 0)) / 2;
+        for (const [cl, rh] of rows) {
+          const cy = yy + rh / 2;
+          yy += rh;
+          g.append(s('text', { class: cl, x: w / 2, y: cy }, cl === 't' ? B.t : B.sub));
+        }
+        const tag = B.gone ? 'gone' : B.new ? 'new' : null;
+        if (tag) g.append(s('text', { class: `tag ${tag}`, x: 0, y: ty }, tag.toUpperCase()));
+        if (B.key) g.classList.add('is-key');
+        if (B.gone) {
+          g.classList.add('is-gone');
+          g.append(s('title', {}, `Gone: ${B.t}${B.sub ? `, ${B.sub}` : ''}`));
+        }
+      }
+      svg.append(g);
+    }
+    // a name wider than its box shrinks to fit, so no label spills over an edge
+    for (const B of G.boxes) {
+      const w = L.n[B.id][2];
+      for (const t of svg.querySelectorAll(`[data-id="${B.id}"] .t, [data-id="${B.id}"] .s`)) {
+        const room = w - 20 * k,
+          len = t.getComputedTextLength();
+        if (len > room) t.style.fontSize = `${((parseFloat(getComputedStyle(t).fontSize) * room) / len).toFixed(2)}px`;
+      }
+    }
+    showStage(stage, true);
+  }
+  const pick = (wd) => (wd >= G.layouts.full.W ? 'full' : wd >= G.layouts.wide.W ? 'wide' : 'col');
+
+  /* ---------- stage player: a quiet text control on the Flow row ---------- */
+  const STAGES = G.stages,
+    NSTAGE = STAGES.length;
+  let stage = 0,
+    timer = null;
+  const playBtn = $('#play'),
+    stepnav = $('#stepnav'),
+    cap = $('#cap'),
+    ticks = $('#ticks');
+  ticks.append(...STAGES.map(() => h('i', {})));
+  // an inline style, since the player's own display: flex would outrank the hidden attribute
+  if (!NSTAGE) $('#player').style.display = 'none';
+  function showStage(k, quiet) {
+    stage = k;
+    fig.classList.toggle('is-step', k > 0);
+    for (const el of svg.querySelectorAll('[data-s]')) {
+      const v = +el.dataset.s;
+      el.classList.toggle('off', k > 0 && v > k);
+      el.classList.toggle('now', k > 0 && v === k);
+      if (!quiet && el.classList.contains('now') && el.matches('.edge, .tok')) {
+        el.style.animation = 'none';
+        el.getBoundingClientRect();
+        el.style.animation = '';
+      }
+    }
+    [...ticks.children].forEach((t, i) => t.classList.toggle('on', k > 0 && i < k));
+    stepnav.style.display = k === 0 ? 'none' : 'inline-flex';
+    if (k > 0) cap.innerHTML = `<span class="n">${k}/${NSTAGE}</span>${fmt(STAGES[k - 1])}`;
+    else cap.textContent = '';
+    playBtn.textContent = timer ? 'Stop' : k > 0 ? 'Show all' : `Play the ${NSTAGE} steps`;
+    playBtn.classList.toggle('is-on', !!timer);
+    playBtn.classList.toggle('is-all', !timer && k > 0);
+  }
+  function stopPlay() {
+    clearInterval(timer);
+    timer = null;
+  }
+  playBtn.addEventListener('click', () => {
+    if (timer) {
+      stopPlay();
+      showStage(stage);
+      return;
+    }
+    if (stage > 0) {
+      showStage(0);
+      return;
+    }
+    let k = 1;
+    timer = setInterval(() => {
+      k++;
+      if (k > NSTAGE) {
+        stopPlay();
+        showStage(NSTAGE);
+        return;
+      }
+      showStage(k);
+    }, 2200);
+    showStage(1);
+  });
+  $('#prev').addEventListener('click', () => {
+    stopPlay();
+    showStage(Math.max(1, stage - 1));
+  });
+  $('#next').addEventListener('click', () => {
+    stopPlay();
+    showStage(Math.min(NSTAGE, stage + 1));
+  });
+
+  /* ---------- the reading part: one row per section, its name in the label column ---------- */
+  const row = (cls, name, count, ...content) =>
+    h(
+      'section',
+      { class: `row ${cls || ''}` },
+      h('div', { class: 'lab' }, h('h2', {}, name), count != null ? h('p', { class: 'cnt' }, count) : null),
+      content,
+    );
+  const li = (k, html) => h('li', { class: 'li' }, h('span', { class: 'k' }, k), h('span', { html }));
+  const parts = [];
+
+  const ng = DATA.nongoals.length;
+  parts.push(
+    row(
+      '',
+      'Goals and non-goals',
+      `${DATA.goals.length} goals · ${ng} non-goals`,
+      h(
+        'ul',
+        { class: 'ids c-l' },
+        DATA.goals.map((g) => li(g.id, fmt(g.t))),
+      ),
+      h(
+        'ul',
+        { class: 'ids ng c-r' },
+        DATA.nongoals.map((t) => li('not', fmt(t))),
+      ),
+    ),
+  );
+
+  // requirements grouped by priority; each group fills its left column first, rows share their tops
+  const groups = {};
+  DATA.req.forEach((r) => (groups[r.p] ||= []).push(r));
+  parts.push(
+    row(
+      '',
+      'What you get',
+      nOf(DATA.req.length, 'requirement'),
+      h(
+        'div',
+        { class: 'c-full sub' },
+        Object.entries(groups).map(([p, rs]) => {
+          const half = Math.ceil(rs.length / 2);
+          return h(
+            'div',
+            { class: `grp sub ${p.toLowerCase()}`, style: 'grid-column: 1 / -1' },
+            h('h3', {}, h('b', {}, p), h('span', {}, String(rs.length))),
+            h(
+              'div',
+              { class: 'rq sub' },
+              rs.map(({ id, t, ac }, i) => {
+                const a = h(
+                  'article',
+                  {
+                    class: 'req li',
+                    style: `grid-column: ${i < half ? '1 / 6' : '6 / -1'}; grid-row: ${(i % half) + 1}`,
+                  },
+                  h('span', { class: 'k' }, id),
+                  h('div', {}, h('p', { class: 'rt', html: fmt(t) }), h('p', { class: 'ac', html: gwt(ac) })),
+                );
+                return a;
+              }),
+            ),
+          );
+        }),
+      ),
+    ),
+  );
+
+  // a long path breaks after a slash, never inside a name; the file itself reads darker than its folder
+  const where = (p) => {
+    const segs = esc(p).split('/'),
+      fn = segs.pop();
+    return h('code', {
+      class: 'where x',
+      html: segs.map((x) => `<span>${x}/</span><wbr>`).join('') + `<span class="fn">${fn}</span>`,
+    });
+  };
+  if (DATA.mustNotChange.length)
+    parts.push(
+      row(
+        '',
+        'Must not change',
+        String(DATA.mustNotChange.length),
+        h(
+          'ul',
+          { class: 'pairs c-full sub' },
+          DATA.mustNotChange.map(({ where: w, what }) =>
+            h(
+              'li',
+              { class: 'pr sub', style: 'grid-column: 1 / -1' },
+              h('span', { class: 'm', html: fmt(what) }),
+              where(w),
+            ),
+          ),
+        ),
+      ),
+    );
+  const decided = DATA.dec.filter((d) => d.a != null);
+  if (decided.length)
+    parts.push(
+      row(
+        '',
+        'Decided',
+        String(decided.length),
+        h(
+          'ul',
+          { class: 'pairs c-full sub' },
+          decided.map(({ id, q, a }) =>
+            h(
+              'li',
+              { class: 'pr dec sub', style: 'grid-column: 1 / -1' },
+              h('span', { class: 'm li' }, h('span', { class: 'k' }, id), h('span', { class: 'q', html: fmt(q) })),
+              h('span', { class: 'a x', html: fmt(a) }),
+            ),
+          ),
+        ),
+      ),
+    );
+
+  const F = DATA.files;
+  parts.push(
+    h(
+      'footer',
+      { class: 'row end' },
+      h('div', { class: 'lab' }, h('h2', {}, 'Files')),
+      h(
+        'p',
+        { class: 'files' },
+        h('b', {}, String(F.add)),
+        ' new',
+        h('span', { class: 'sep' }, '·'),
+        h('b', {}, String(F.change)),
+        ' changed',
+        h('span', { class: 'sep' }, '·'),
+        h('b', {}, String(F.remove)),
+        ' removed',
+      ),
+    ),
+  );
+  $('#doc').replaceChildren(...parts);
+
+  /* ---------- start ---------- */
+  new ResizeObserver(([e]) => {
+    const wd = e.contentRect.width;
+    if (Math.abs(wd - lastW) < 1) return;
+    lastW = wd;
+    draw(pick(wd));
+  }).observe(plot);
+  lastW = plot.getBoundingClientRect().width;
+  draw(pick(lastW || 1000));
+}
+
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
+
+// The page: its styles and markup, its data as JSON (each `<` escaped, so no text closes the script) and the browser script.
+export function gatePage(spec, plan, options) {
+  const data = pageData(spec, plan, options);
+  return `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate ${data.gate} · ${esc(data.title)}</title>
+<style>${CSS}</style>
+</head>
+<body>
+${BODY}
+<script type="application/json" id="data">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>
+<script>(${client})(JSON.parse(document.getElementById('data').textContent));</script>
+</body>
+</html>
+`;
+}
+
+const USAGE = 'usage: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html>';
+
+// The CLI, run from the repository root: writes the page, or nothing with one line per document problem (1) or the
+// read or write error (3). The page is renamed into place only once written, so a failed run leaves no half page.
+export function run([gate, spec, plan, out, ...rest]) {
+  if (!['1', '2'].includes(gate) || !out || rest.length) return { code: 2, out: USAGE };
+  let texts;
+  try {
+    texts = [readFileSync(spec, 'utf8'), readFileSync(plan, 'utf8')];
+  } catch (e) {
+    return { code: 3, out: e.message };
+  }
+  let html;
+  try {
+    html = gatePage(...texts, { gate: Number(gate), root: process.cwd() });
+  } catch (e) {
+    return { code: 1, out: e.message };
+  }
+  const tmp = `${out}.${process.pid}.tmp`;
+  try {
+    mkdirSync(dirname(out), { recursive: true });
+    writeFileSync(tmp, html);
+    renameSync(tmp, out);
+    return { code: 0, out: `wrote ${out}` };
+  } catch (e) {
+    rmSync(tmp, { force: true });
+    return { code: 3, out: e.message };
+  }
+}
+
+// realpath: run through a symlinked folder, argv[1] keeps the link while import.meta.url resolves it.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const { code, out } = run(process.argv.slice(2));
+  (code ? console.error : console.log)(out);
+  process.exit(code);
 }

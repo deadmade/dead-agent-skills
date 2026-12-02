@@ -1,10 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { pageData } from '../scripts/gate-page.mjs';
+import { JSDOM } from 'jsdom';
+import { gatePage, pageData, run } from '../scripts/gate-page.mjs';
 
+const SKILL = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'gate-page');
 // This run's Gate 1 documents: spec.md, and plan.md's title and Design section.
 const SPEC = readFileSync(join(FIXTURES, 'spec.txt'), 'utf8');
@@ -330,4 +332,159 @@ test('a move whose new path already exists fails with its plan.md line', () => {
   assert.throws(() => pageData(SPEC, PLAN, { gate: 1, root }), {
     message: new RegExp(`^plan\\.md:${at}: plugins/flows/scripts/glance\\.mjs already exists$`, 'm'),
   });
+});
+
+// The page as a browser builds it: jsdom runs its script, with the resize observer stubbed and every text 10 wide.
+// Given a plot width, the graph's area is that wide (the svg as wide as its inline width, else the plot), and a box's
+// text measures its estimate at the drawn scale: a title 0.64 em of its layout's size, a second line 0.61 em of 12 px.
+function dom(html, plot) {
+  const errors = [];
+  const { document } = new JSDOM(html, {
+    runScripts: 'dangerously',
+    beforeParse(window) {
+      window.addEventListener('error', (e) => errors.push(e.message));
+      window.ResizeObserver = class {
+        observe() {}
+      };
+      window.SVGElement.prototype.getComputedTextLength = () => 10;
+      if (!plot) return;
+      window.Element.prototype.getBoundingClientRect = function () {
+        const width = this.id === 'g' ? parseFloat(this.style.width) || plot : this.id === 'plot' ? plot : 0;
+        return { x: 0, y: 0, top: 0, left: 0, right: width, bottom: 0, width, height: 0 };
+      };
+      window.SVGElement.prototype.getComputedTextLength = function () {
+        const svg = this.ownerSVGElement;
+        const px = { 'is-full': 18.5, 'is-wide': 16, 'is-col': 13.5 }[svg.getAttribute('class')];
+        const em = this.classList.contains('s') ? 0.61 * 12 : 0.64 * px;
+        return this.textContent.length * em * Number(svg.style.getPropertyValue('--k'));
+      };
+    },
+  }).window;
+  assert.deepEqual(errors, []);
+  return document;
+}
+const page = (spec, plan, gate = 1) => gatePage(spec, plan, { gate, root: rootFor(plan) });
+
+test('the Gate 1 page draws every box and arrow and gives each section its lines', () => {
+  const document = dom(page(SPEC, PLAN));
+  assert.equal(document.querySelectorAll('#g .node').length, 9);
+  assert.equal(document.querySelectorAll('#g .edge').length, 9);
+  assert.deepEqual(
+    [...document.querySelectorAll('#doc h2')].map((h) => h.textContent),
+    ['Goals and non-goals', 'What you get', 'Must not change', 'Decided', 'Files'],
+  );
+  assert.equal(document.querySelectorAll('#doc .req').length, 17);
+  assert.equal(document.querySelectorAll('#doc .pr.dec').length, 21);
+  assert.equal(document.querySelector('#inchat'), null, 'nothing is open, so nothing is asked in chat');
+});
+
+test('an open decision is counted as asked in chat and left out of Decided', () => {
+  const plan = PLAN.replace(/^(- \*\*D12\*\* [^\n]*?) → [^\n]*$/m, '$1');
+  assert.equal(pageData(SPEC, plan, { gate: 1, root: rootFor(plan) }).dec.find((d) => d.id === 'D12').a, null);
+  const document = dom(page(SPEC, plan));
+  assert.equal(document.querySelector('#inchat').textContent, '1 decision is asked in chat');
+  assert.equal(document.querySelectorAll('#doc .pr.dec').length, 20);
+  assert.ok(![...document.querySelectorAll('#doc .pr.dec')].some((d) => d.textContent.includes('D12')));
+});
+
+test('the page carries exactly the checked data, and no text in the documents can close its script', () => {
+  const html = page(SPEC, PLAN);
+  const embedded = JSON.parse(html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1]);
+  assert.deepEqual(embedded, JSON.parse(JSON.stringify(pageData(SPEC, PLAN, { gate: 1, root: rootFor(PLAN) }))));
+  const hostile = SPEC.replace('## Summary\n\n', '## Summary\n\n</script><b>x</b> ');
+  assert.equal(page(hostile, PLAN).split('</script>').length, 3);
+});
+
+// Every module the gate page loads, followed through its relative imports, with the specifiers each one imports.
+// R12 is about what runs when the script is loaded, so the check covers the whole graph, not gate-page.mjs alone.
+function moduleGraph(file, seen = new Map()) {
+  if (seen.has(file)) return seen;
+  const source = readFileSync(file, 'utf8');
+  const from = /^\s*(?:import|export)\b[^;'"]*?\bfrom\s*'([^']+)'|^\s*import\s*'([^']+)'|\bimport\(\s*'([^']+)'/gm;
+  const specs = [...source.matchAll(from)].map((m) => m[1] ?? m[2] ?? m[3]);
+  seen.set(file, specs);
+  for (const spec of specs) if (spec.startsWith('.')) moduleGraph(join(dirname(file), spec), seen);
+  return seen;
+}
+
+test('the page loads nothing from outside, and nothing the script loads can start a process or needs npm', () => {
+  const html = page(SPEC, PLAN);
+  assert.doesNotMatch(html, /<link|<script[^>]*\ssrc=|<img|<iframe|@import|@font-face|url\(\s*['"]?(?!#)/i);
+  assert.deepEqual(html.match(/https?:\/\/[^\s'"`)]+/g), ['http://www.w3.org/2000/svg']);
+  const graph = moduleGraph(join(SKILL, 'scripts', 'gate-page.mjs'));
+  const specs = [...graph.values()].flat();
+  assert.deepEqual(
+    specs.filter((s) => !s.startsWith('.') && !s.startsWith('node:')),
+    [],
+    'no npm package',
+  );
+  assert.ok(!specs.includes('node:child_process'), 'no module the page loads imports node:child_process');
+  for (const file of graph.keys()) assert.doesNotMatch(file, /[/\\](check|render|parse|outline)\.mjs$/);
+  assert.ok(graph.size > 1, 'the walk followed gate-page.mjs into files-block.mjs');
+});
+
+test('at any window width the graph is drawn at most one layout unit to a pixel: no label on a box, no title shrunk', () => {
+  const html = page(SPEC, PLAN);
+  const { layouts } = JSON.parse(html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1]).graph;
+  const seen = [];
+  // a phone, a tablet, a laptop, and the widest plot the page gives (1600 px less its padding)
+  for (const plot of [358, 900, 1300, 1424]) {
+    const svg = dom(html, plot).querySelector('#g');
+    const name = svg.getAttribute('class').slice(3);
+    const k = Number(svg.style.getPropertyValue('--k'));
+    seen.push(name);
+    assert.ok(k <= 1, `${plot} px: ${name} is drawn at ${k} units a pixel`);
+    const px = (name === 'col' ? 10.5 : 12) * k;
+    const halo = 3 * k;
+    const boxes = [...svg.querySelectorAll('.node')].map((g) => {
+      const [x, y] = g
+        .getAttribute('transform')
+        .match(/[\d.]+/g)
+        .map(Number);
+      return [x, y, ...layouts[name].n[g.dataset.id].slice(2), g.dataset.id];
+    });
+    for (const t of svg.querySelectorAll('.elab')) {
+      const w = t.textContent.length * 0.61 * px;
+      const x = Number(t.getAttribute('x')) - (t.getAttribute('text-anchor') === 'middle' ? w / 2 : 0) - halo;
+      const y = Number(t.getAttribute('y')) - 0.8 * px - halo;
+      const [W, H] = [w + 2 * halo, 1.05 * px + 2 * halo];
+      const on = boxes.find(([bx, by, bw, bh]) => x < bx + bw && bx < x + W && y < by + bh && by < y + H);
+      assert.equal(on, undefined, `${plot} px: the label ${t.textContent} sits on box ${on?.[4]}`);
+    }
+    const shrunk = [...svg.querySelectorAll('.node .t, .node .s')].filter((t) => t.style.fontSize);
+    assert.deepEqual(
+      shrunk.map((t) => t.textContent),
+      [],
+      `${plot} px`,
+    );
+  }
+  assert.deepEqual(seen, ['col', 'col', 'wide', 'full']);
+});
+
+test('the CLI writes the page from the working directory; on a problem it writes nothing and exits 1, 2 or 3', () => {
+  const dir = rootFor(PLAN);
+  writeFileSync(join(dir, 'spec.md'), SPEC);
+  writeFileSync(join(dir, 'plan.md'), PLAN);
+  writeFileSync(join(dir, 'bad.md'), withLine(PLAN, 'shared -> impl', 'you -> wiring')[0]);
+  const cwd = process.cwd();
+  process.chdir(dir);
+  try {
+    assert.deepEqual(run(['1', 'spec.md', 'plan.md', 'gate-1.html']), { code: 0, out: 'wrote gate-1.html' });
+    assert.match(readFileSync('gate-1.html', 'utf8'), /^<!doctype html>/);
+    const bad = run(['1', 'spec.md', 'bad.md', 'bad.html']);
+    assert.equal(bad.code, 1);
+    assert.match(bad.out, /arrow you -> wiring crosses box design/);
+    assert.equal(existsSync('bad.html'), false);
+    assert.equal(run(['3', 'spec.md', 'plan.md', 'x.html']).code, 2);
+    const missing = run(['1', 'spec.md', 'no-such.md', 'x.html']);
+    assert.equal(missing.code, 3, 'a file that cannot be read is not a document problem');
+    assert.match(missing.out, /no-such\.md/);
+    assert.deepEqual(run(['1', 'spec.md', 'plan.md', 'out/sub/gate-1.html']), {
+      code: 0,
+      out: 'wrote out/sub/gate-1.html',
+    });
+    assert.deepEqual(readdirSync('out/sub'), ['gate-1.html'], 'the folder is made and no temporary file is left');
+  } finally {
+    process.chdir(cwd);
+  }
 });
