@@ -1,15 +1,17 @@
 ---
-name: build-feature
-description: "Build a feature through the whole skill chain: ground in the code and in how other projects solve it, brainstorm with options, grill the spec with domain docs and ADRs, write the plan, evaluate it adversarially, then execute, verify and finish. Two approval gates, no lock. Use for /build-feature [what to build]; no argument resumes the active feature, a run's slug resumes that run, and an approved research.md from /research-feature starts a run from that report."
+name: design-feature
+description: "Design a feature through the skill chain: ground in the code and in how other projects solve it, draw the wiring, brainstorm with options, write the spec, grill it with domain docs and ADRs, write the plan and evaluate it adversarially. Two approval gates, no lock; it stops at the approved plan, which /implement builds. Use for /design-feature [what to design]; no argument resumes the active feature, a run's slug resumes that run, and an approved research.md from /research-feature starts a run from that report."
 disable-model-invocation: true
-argument-hint: "What do you want to build (or a run's slug, or a research.md)?"
+argument-hint: "What do you want to design (or a run's slug, or a research.md)?"
 uses: superpowers:brainstorming, write-spec:write-spec, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:architect, pstack-picks:arena, pstack-picks:blast-radius, ponytail:ponytail-review
 template: references/flow-template.md
+handoff: execute, finish
 ---
 
-# build-feature
+# design-feature
 
-One entry point that runs the skills this marketplace already ships, in order, and stops at two gates for the user.
+One entry point that runs the skills this marketplace already ships, in order, stops at two gates for the user and
+ends at the approved plan, which /implement builds.
 
 [step: phases]
 
@@ -21,7 +23,8 @@ One entry point that runs the skills this marketplace already ships, in order, a
 
 This flow adds:
 
-- No task is written before Gate 1 (the Design section is, in Phase 1) and nothing is built before Gate 2.
+- No task is written before Gate 1 (the Design section is, in Phase 1) and nothing is built in this
+  run: it ends at the approved plan, and /implement builds it.
 - Every claim about another project or a library cites a source fetched in this session (rules in
   [prior-art.md](../../references/prior-art.md)).
 
@@ -41,6 +44,14 @@ research run's. Phase 1 links the report as the prior art and reuses that run's 
 [step: state]
 
 [step: start]
+
+A run whose `phase:` is `execute` or `finish` is /implement's now: given its slug, name `/implement <slug>` and stop.
+Without an argument, skip such runs when you look for one to resume, as you skip `done` ones.
+
+A run resumed after `ground` that has no plan.md, or one without a `## Design` section, writes that section (Phase 1's
+form) from its **Grounding** before its next gate; if it is already past Gate 1, it also records
+`Reopened <date>: Design section added` on the Gate 1 line. Its gates show the gate page only if its spec.md also has
+`## Requirements`; an older spec keeps today's diagrams page.
 
 ## Phase 1: Ground
 
@@ -217,30 +228,6 @@ approves the seams.
 
 [step: gate]
 
-## Phase 6: Execute
-
-<!-- runs: superpowers `subagent-driven-development` or `executing-plans` · output: code, tests -->
-
-Build the plan Gate 2 approved, with the method it picked.
-
-[step: worktree]
-
-[step: builder-brief]
-
-[step: deviations]
-
-[step: execute]
-
-## Phase 7: Finish
-
-<!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
-
-/review-code and /learn run inline, by this rule:
-
-[step: call-conductor]
-
-[step: finish]
-
-[step: decide]
-
-[step: close]
+**After Gate 2** the run stops: set `phase: execute`, the handoff phase /implement runs, and
+`now: Waiting for you: /implement <slug>`, then end. This run writes no code; /implement builds the plan with the
+method on the Gate 2 line and finishes the run.

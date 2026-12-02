@@ -32,15 +32,15 @@ Installing flows installs every plugin below except `claude-code`, which names t
 <!-- uses:start -->
 
 ```text
-build-feature
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
+design-feature
+├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
 ├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
-├ pstack-picks: architect, arena, blast-radius, how, interrogate, principle-boundary-discipline, principle-redesign-from-first-principles, why
+├ pstack-picks: architect, arena, blast-radius, how, principle-boundary-discipline, principle-redesign-from-first-principles, why
 ├ serena: find_referencing_symbols, find_symbol, get_symbols_overview
-├ superpowers: brainstorming, executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees, writing-plans
+├ superpowers: brainstorming, writing-plans
 ├ web-mcp: fetch, search
 └ write-spec: write-spec
 
