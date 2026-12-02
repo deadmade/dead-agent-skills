@@ -1,14 +1,32 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
 import { pageData } from '../scripts/gate-page.mjs';
 
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'gate-page');
 // This run's Gate 1 documents: spec.md, and plan.md's title and Design section.
 const SPEC = readFileSync(join(FIXTURES, 'spec.txt'), 'utf8');
 const PLAN = readFileSync(join(FIXTURES, 'plan.txt'), 'utf8');
-const data = (spec, plan) => pageData(spec, plan, { gate: 1 });
+// A temporary repository holding, 2000 lines each, every file the plan's Design section names as existing: wiring rows
+// other than `new file` and `upstream` ones, and the files fence's `~`, `-` and `>` sources. The path checks then pass on
+// the fixture whatever the real tree holds by now.
+function rootFor(plan) {
+  const dir = mkdtempSync(join(tmpdir(), 'gate-page-'));
+  const paths = [...plan.matchAll(/^\| ([a-z ]+?) +\| `([^`]+)`/gm)]
+    .filter(([, kind, where]) => kind !== 'new file' && !where.startsWith('upstream '))
+    .map(([, , where]) => where.split(':')[0]);
+  const block = plan.match(/^```files\n([\s\S]*?)^```$/m)?.[1] ?? '';
+  paths.push(...[...block.matchAll(/^[~>-] (\S+)/gm)].map((m) => m[1]));
+  for (const path of paths) {
+    mkdirSync(dirname(join(dir, path)), { recursive: true });
+    writeFileSync(join(dir, path), 'x\n'.repeat(2000));
+  }
+  return dir;
+}
+const data = (spec, plan) => pageData(spec, plan, { gate: 1, root: rootFor(plan) });
+const lineOf = (text, needle) => text.split('\n').findIndex((l) => l.includes(needle)) + 1;
 
 test("Gate 1 reads this run's spec and Design section", () => {
   const d = data(SPEC, PLAN);
@@ -210,5 +228,106 @@ test('a label that would sit on a box fails the render, naming the arrow, its pl
   const line = plan.split('\n').indexOf(`a -> b: ${label}`) + 1;
   assert.throws(() => data(spec, plan), {
     message: new RegExp(`^plan\\.md:${line}: arrow a -> b: its label overlaps box c in the full layout$`, 'm'),
+  });
+});
+
+test('a requirement or goal the page would leave out fails the render and names it', () => {
+  const spec = `${SPEC.trimEnd()}\n\n### P3\n\n- **R18** A wish for later.\n  - Given a, when b, then c.\n`.replace(
+    '## Non-goals\n\n',
+    '## Non-goals\n\n- G5 A goal filed under the non-goals.\n',
+  );
+  assert.throws(
+    () => data(spec, PLAN),
+    (e) => {
+      assert.match(e.message, new RegExp(`^spec\\.md:${lineOf(spec, '**R18**')}: R18 has no line on the page$`, 'm'));
+      assert.match(e.message, new RegExp(`^spec\\.md:${lineOf(spec, '- G5')}: G5 has no line on the page$`, 'm'));
+      return true;
+    },
+  );
+});
+
+test('a missing path, a line past its file end or a new path that exists fails with its plan.md line', () => {
+  const root = rootFor(PLAN);
+  const plan = PLAN.replace('`plugins/flows/steps/state.toml:7`', '`plugins/flows/steps/no-such.toml:7`');
+  mkdirSync(join(root, 'plugins/flows/skills/diagrams/scripts'), { recursive: true });
+  writeFileSync(join(root, 'plugins/flows/skills/diagrams/scripts/gate-page.mjs'), '');
+  writeFileSync(join(root, 'plugins/flows/steps/gate.toml'), 'one\ntwo\n');
+  assert.throws(
+    () => pageData(SPEC, plan, { gate: 1, root }),
+    (e) => {
+      const at = (needle) => `^plan\\.md:${lineOf(plan, needle)}: `;
+      assert.match(
+        e.message,
+        new RegExp(`${at('no-such.toml')}plugins/flows/steps/no-such\\.toml does not exist$`, 'm'),
+      );
+      assert.match(e.message, new RegExp(`${at('| new file')}\\S+/gate-page\\.mjs already exists$`, 'm'));
+      assert.match(
+        e.message,
+        new RegExp(`${at('+ plugins/flows/skills/diagrams/scripts/gate-page.mjs')}\\S+ already exists$`, 'm'),
+      );
+      assert.match(e.message, /^plan\.md:\d+: plugins\/flows\/steps\/gate\.toml has no line 18 \(it has 2\)$/m);
+      return true;
+    },
+  );
+});
+
+test('an id written in another shape, a repeated id and an unknown wiring kind each fail the render', () => {
+  const spec = SPEC.replace('- G2 ', '- **G2** ').replace('- **R3** ', '- R3 ');
+  const row = '| must not change | `plugins/flows/steps/state.toml:7`';
+  let [plan] = withLine(PLAN, row, '| Must not change | `a.txt:1` | x | R4 |');
+  [plan] = withLine(plan, row, '| entry pont | `a.txt:1` | x | R1 |');
+  [plan] = withLine(plan, '- **D17**', '- **D3** Asked twice? → Yes.');
+  assert.throws(
+    () => data(spec, plan),
+    (e) => {
+      assert.match(e.message, new RegExp(`^spec\\.md:${lineOf(spec, '- **G2**')}: G2 has no line on the page$`, 'm'));
+      assert.match(e.message, new RegExp(`^spec\\.md:${lineOf(spec, '- R3 ')}: R3 has no line on the page$`, 'm'));
+      assert.match(
+        e.message,
+        new RegExp(`^plan\\.md:${lineOf(plan, '| Must not change')}: a\\.txt:1 has no line on the page$`, 'm'),
+      );
+      assert.match(
+        e.message,
+        new RegExp(`^plan\\.md:${lineOf(plan, '| entry pont')}: "entry pont" is not a wiring kind`, 'm'),
+      );
+      assert.match(
+        e.message,
+        new RegExp(
+          `^plan\\.md:${lineOf(plan, 'Asked twice')}: D3 is already on line ${lineOf(plan, '- **D3** ')}$`,
+          'm',
+        ),
+      );
+      return true;
+    },
+  );
+});
+
+test('two must-not-change rows citing one line both pass, and the same row given twice fails', () => {
+  const row = '| must not change | `plugins/flows/steps/state.toml:7`';
+  const [plan] = withLine(PLAN, row, `${row} | Another rule on that line. | R3 |`);
+  assert.deepEqual(
+    data(SPEC, plan)
+      .mustNotChange.filter((m) => m.where.endsWith('state.toml:7'))
+      .map((m) => m.what.split(' ')[0]),
+    ['`phase:`', 'Another'],
+  );
+  const [twice] = withLine(
+    PLAN,
+    row,
+    PLAN.split('\n').find((l) => l.startsWith(row)),
+  );
+  const at = lineOf(PLAN, row);
+  assert.throws(() => data(SPEC, twice), {
+    message: new RegExp(`^plan\\.md:${at + 1}: plugins/flows/steps/state\\.toml:7 is already on line ${at}$`, 'm'),
+  });
+});
+
+test('a move whose new path already exists fails with its plan.md line', () => {
+  const root = rootFor(PLAN);
+  mkdirSync(join(root, 'plugins/flows/scripts'), { recursive: true });
+  writeFileSync(join(root, 'plugins/flows/scripts/glance.mjs'), '');
+  const at = lineOf(PLAN, '-> plugins/flows/scripts/glance.mjs');
+  assert.throws(() => pageData(SPEC, PLAN, { gate: 1, root }), {
+    message: new RegExp(`^plan\\.md:${at}: plugins/flows/scripts/glance\\.mjs already exists$`, 'm'),
   });
 });

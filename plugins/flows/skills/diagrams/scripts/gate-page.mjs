@@ -2,6 +2,8 @@
 // Builds a /design-feature gate page, one self-contained HTML file, from spec.md and plan.md's Design section.
 // Gate 1 shows the spec and the Design section; Gate 2 adds the plan's tasks. Every check runs in this process:
 // nothing is installed, no browser opens and no other program starts.
+import { existsSync, readFileSync, statSync } from 'node:fs';
+import { isAbsolute, join } from 'node:path';
 import { parseFilesBlock } from './files-block.mjs';
 
 const SPEC = 'spec.md';
@@ -337,13 +339,92 @@ function place(flow, name, problems) {
   return { W: cols * bw + (cols - 1) * gx, H: TOP + rows * bh + (rows - 1) * gy + 8, n, e };
 }
 
+// One path against the repository at `root`: a new one must not exist yet; any other must, with every line cited.
+function checkPath(problems, root, at, path, isNew, lines = []) {
+  if (isAbsolute(path) || path.split('/').includes('..')) {
+    problems.push(`${at}: ${path} is not a path in the repository`);
+    return;
+  }
+  const file = join(root, path);
+  if (isNew) {
+    if (existsSync(file)) problems.push(`${at}: ${path} already exists`);
+    return;
+  }
+  if (!existsSync(file)) {
+    problems.push(`${at}: ${path} does not exist`);
+    return;
+  }
+  const last = Math.max(0, ...lines);
+  if (!last || !statSync(file).isFile()) return;
+  const text = readFileSync(file, 'utf8');
+  const count = text.split('\n').length - (text.endsWith('\n') ? 1 : 0);
+  if (last > count) problems.push(`${at}: ${path} has no line ${last} (it has ${count})`);
+}
+
+// R13: each wiring row's path, with the lines it cites, and each files-fence path exist; a `new file` row, a `+` line
+// and a `>` line's new path name one that doesn't yet. A row about another repository (`upstream <repo>@<sha> <path>`)
+// is not checked.
+function checkPaths({ rows, entries }, root, problems) {
+  for (const row of rows) {
+    if (row.where.startsWith('upstream ')) continue;
+    const m = row.where.match(/^([^\s:]+)(?::(\d[\d,-]*))?$/);
+    if (!m) problems.push(`${PLAN}:${row.line}: "${row.where}" is not a path or path:line`);
+    else {
+      const lines = (m[2] ?? '').split(/[,-]/).filter(Boolean).map(Number);
+      checkPath(problems, root, `${PLAN}:${row.line}`, m[1], row.kind === 'new file', lines);
+    }
+  }
+  for (const e of entries) {
+    checkPath(problems, root, `${PLAN}:${e.line}`, e.from ?? e.path, e.marker === '+');
+    if (e.marker === '>') checkPath(problems, root, `${PLAN}:${e.line}`, e.path, true);
+  }
+}
+
+// The wiring map's kinds; a row of any other kind fails the render (a misspelt `must not change` would vanish).
+const KINDS = ['entry point', 'call site', 'module touched', 'must not change', 'new file'];
+
+// R9: each requirement, goal, decision and must-not-change row, found again line by line with patterns looser than
+// the parsers' (bold or not, any case), must have its line in the page's data, so an item the parser skipped fails the
+// render instead of vanishing. A repeated id and a wiring row of an unknown kind fail too. A must-not-change row is
+// keyed on its where and what, so two rows citing one line are two rows; its message names the where.
+function checkDrift(spec, plan, data, rows, problems) {
+  const design = sections(doc(plan), 2).get('Design') ?? { lines: [], at: 1 };
+  // each match as [key, name, line]
+  const find = ({ lines, at }, re, key = (m) => [m[1], m[1]]) =>
+    lines.flatMap((l, i) => {
+      const m = l.match(re);
+      return m ? [[...key(m), at + i]] : [];
+    });
+  const must = /^\|\s*must[\s-]*not[\s-]*change\s*\|\s*`?([^`|]*?)`?\s*\|((?:[^|\\]|\\.)*)\|/i;
+  const whereWhat = (m) => [`${m[1]} ${plain(m[2].trim().replace(/\\\|/g, '|'))}`, m[1]];
+  const id = (letter) => new RegExp(`^\\s*[-*]\\s+(?:\\*\\*)?(${letter}\\d+)\\b`);
+  const checks = [
+    [SPEC, find(doc(spec), id('R')), data.req.map((r) => r.id)],
+    [PLAN, find(design, id('D')), data.dec.map((d) => d.id)],
+    [PLAN, find(design, must, whereWhat), data.mustNotChange.map((m) => `${m.where} ${m.what}`)],
+  ];
+  if (data.gate === 1) checks.push([SPEC, find(doc(spec), id('G')), data.goals.map((g) => g.id)]);
+  for (const [file, found, shown] of checks) {
+    const first = new Map();
+    for (const [key, name, line] of found) {
+      if (!shown.includes(key)) problems.push(`${file}:${line}: ${name} has no line on the page`);
+      else if (first.has(key)) problems.push(`${file}:${line}: ${name} is already on line ${first.get(key)}`);
+      if (!first.has(key)) first.set(key, line);
+    }
+  }
+  for (const row of rows)
+    if (!KINDS.includes(row.kind))
+      problems.push(`${PLAN}:${row.line}: "${row.kind}" is not a wiring kind (${KINDS.join(', ')})`);
+}
+
 // What one gate page shows, read from the two documents; throws one Error naming every problem found.
-export function pageData(spec, plan, { gate }) {
+export function pageData(spec, plan, { gate, root }) {
   if (gate !== 1 && gate !== 2) throw new Error(`the gate is 1 or 2, not ${gate}`);
   const problems = [];
   const s = readSpec(spec, problems);
   const design = readDesign(plan, problems);
   routeArrows(design.flow, problems);
+  checkPaths(design, root, problems);
   const { boxes, edges, stages } = design.flow;
   const name = (id) => {
     const b = boxes.find((x) => x.id === id);
@@ -358,6 +439,7 @@ export function pageData(spec, plan, { gate }) {
     files: design.files,
     graph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
   };
+  checkDrift(spec, plan, data, design.rows, problems);
   // the label check needs every arrow routed; until then the routing problems stand alone
   if (boxes.length && edges.every((e) => e.route))
     data.graph.layouts = Object.fromEntries(Object.keys(GEOM).map((n) => [n, place(design.flow, n, problems)]));
