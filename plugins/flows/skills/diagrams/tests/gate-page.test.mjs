@@ -113,3 +113,102 @@ test('an unknown flag, an arrow to no box and a stage with no caption each fail 
     message: new RegExp(`^plan\\.md:${l3}: stage 6 has no \`stage 6:\` line$`, 'm'),
   });
 });
+
+// A smallest spec and plan whose Design section's flow fence holds `flow`.
+function mini(flow) {
+  const spec = [
+    '# Mini: spec',
+    '',
+    '## Summary',
+    '',
+    'S.',
+    '',
+    '## Problem',
+    '',
+    'P.',
+    '',
+    '## Goals',
+    '',
+    '- G1 Goal.',
+    '',
+    '## Non-goals',
+    '',
+    '- None.',
+    '',
+    '## Requirements',
+    '',
+    '### P0',
+    '',
+    '- **R1** Req.',
+    '  - Given a, when b, then c.',
+    '',
+  ].join('\n');
+  const plan = [
+    '# Mini: plan',
+    '',
+    '## Design',
+    '',
+    '### Wiring map',
+    '',
+    '| kind | where | what | req |',
+    '| --- | --- | --- | --- |',
+    '| entry point | `a.txt:1` | x | R1 |',
+    '',
+    '### Flow',
+    '',
+    '```flow',
+    ...flow,
+    '```',
+    '',
+    '### Files',
+    '',
+    '```files',
+    '~ a.txt  x',
+    '```',
+    '',
+    '### Decisions',
+    '',
+    '- **D1** Q? → A.',
+    '',
+  ].join('\n');
+  return [spec, plan];
+}
+
+test('an arrow that would cross a box fails the render, naming the arrow and its plan.md line', () => {
+  const [plan, line] = withLine(PLAN, 'shared -> impl', 'you -> wiring: skips');
+  assert.throws(() => data(SPEC, plan), {
+    message: new RegExp(`^plan\\.md:${line}: arrow you -> wiring crosses box design$`, 'm'),
+  });
+});
+
+test('an arrow bends once on the side with no box in the way, and the phone layout turns the grid', () => {
+  const [spec, plan] = mini(['a @1,1 A', 'x @2,1 X', 'b @2,2 B', 'a -> b: goes']);
+  const { layouts } = data(spec, plan).graph;
+  assert.equal(layouts.full.e[0].d, 'M90 124V254H277');
+  assert.equal(layouts.col.e[0].d, 'M112 53H219V109');
+  // this run's graph: full fits the widest plot the page gives (1424 px), wide a 1440 px window's plot (1296 px)
+  const fixture = data(SPEC, PLAN).graph.layouts;
+  assert.deepEqual(
+    [fixture.full.W, fixture.full.H, fixture.wide.W, fixture.col.W, fixture.col.H],
+    [1390, 492, 1206, 590, 442],
+  );
+});
+
+test('on the phone a box fits its title and a column gap fits the widest label across it', () => {
+  // turned on its side, a above b becomes a left of b, one gap apart
+  const [spec, plan] = mini(['a @1,1 A box with a long title', 'b @1,2 B', 'a -> b: a long label']);
+  const { n } = data(spec, plan).graph.layouts.col;
+  assert.deepEqual([n.a[2], n.b[0] - n.a[0] - n.a[2]], [219, 102]);
+  // this run's graph: wiring renders page across the gap, and the widest title is /design-feature
+  const fixture = data(SPEC, PLAN).graph.layouts.col;
+  assert.deepEqual([fixture.n.design[2], fixture.n.page[0] - fixture.n.wiring[0] - fixture.n.wiring[2]], [150, 70]);
+});
+
+test('a label that would sit on a box fails the render, naming the arrow, its plan.md line and the layout', () => {
+  const label = 'a label long enough to reach the box in the next column';
+  const [spec, plan] = mini(['a @1,1 A', 'b @1,3 B', 'c @2,2 C', `a -> b: ${label}`]);
+  const line = plan.split('\n').indexOf(`a -> b: ${label}`) + 1;
+  assert.throws(() => data(spec, plan), {
+    message: new RegExp(`^plan\\.md:${line}: arrow a -> b: its label overlaps box c in the full layout$`, 'm'),
+  });
+});

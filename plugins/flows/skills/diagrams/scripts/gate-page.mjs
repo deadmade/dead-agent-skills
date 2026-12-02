@@ -213,20 +213,144 @@ function readDesign(text, problems) {
   };
 }
 
+// Box size and gaps per layout, the least each gets, and the page's font sizes for a box title and an arrow label (and
+// a box's second line), in units of one screen pixel: the page never draws a layout narrower than its width, so a unit
+// is at most one pixel. `col`, the phone layout, turns the grid so its rows become columns.
+const GEOM = {
+  full: { bw: 180, bh: 100, gx: 100, gy: 80, title: 18.5, label: 12 },
+  wide: { bw: 160, bh: 104, gx: 80, gy: 72, title: 16, label: 12 },
+  col: { bw: 112, bh: 58, gx: 28, gy: 30, title: 13.5, label: 10.5, flip: true },
+};
+const TOP = 24; // room above the first row for a NEW or GONE tag
+const GAP = 3; // between an arrowhead and the box it points at
+const PAD = 8; // the least room between an arrow label and a box beside it
+const HALO = 3; // half the background stroke the page paints behind a label
+
+// Text widths, estimated without a browser: an arrow label's monospace glyphs are 0.61 em wide with their letter
+// spacing, and a box title's bold glyphs at most 0.64 em on average.
+const labelWidth = (text, px) => text.length * 0.61 * px;
+const titleWidth = (text, px) => text.length * 0.64 * px;
+
+// The box an arrow label covers, its background stroke included: 0.8 em above its baseline and 0.25 em below.
+function labelBox(text, [x, y, anchor], px) {
+  const w = labelWidth(text, px);
+  return [(anchor === 'middle' ? x - w / 2 : x) - HALO, y - 0.8 * px - HALO, w + 2 * HALO, 1.05 * px + 2 * HALO];
+}
+
+// Grid cells strictly between two spots on one row or column.
+const between = (p, q) => Array.from({ length: Math.max(0, Math.abs(q - p) - 1) }, (_, i) => Math.min(p, q) + i + 1);
+
+// The cells an arrow's route passes over, its two ends excluded.
+function cells(a, b, route) {
+  if (route === 'hv')
+    return [
+      ...between(a.col, b.col).map((c) => [c, a.row]),
+      [b.col, a.row],
+      ...between(a.row, b.row).map((r) => [b.col, r]),
+    ];
+  if (route === 'vh')
+    return [
+      ...between(a.row, b.row).map((r) => [a.col, r]),
+      [a.col, b.row],
+      ...between(a.col, b.col).map((c) => [c, b.row]),
+    ];
+  return a.row === b.row ? between(a.col, b.col).map((c) => [c, a.row]) : between(a.row, b.row).map((r) => [a.col, r]);
+}
+
+// R11: each arrow takes the first route that passes over no box; an arrow with none is a problem naming it and its line.
+function routeArrows(flow, problems) {
+  const byId = new Map(flow.boxes.map((b) => [b.id, b]));
+  const at = new Map(flow.boxes.map((b) => [`${b.col},${b.row}`, b]));
+  for (const e of flow.edges) {
+    const a = byId.get(e.from);
+    const b = byId.get(e.to);
+    if (!a || !b) continue; // readFlow named it
+    if (a === b) {
+      problems.push(`${PLAN}:${e.line}: arrow ${e.from} -> ${e.to} points at its own box`);
+      continue;
+    }
+    const routes = a.row === b.row || a.col === b.col ? ['line'] : ['hv', 'vh'];
+    const hit = (route) =>
+      cells(a, b, route)
+        .map(([c, r]) => at.get(`${c},${r}`))
+        .find(Boolean);
+    e.route = routes.find((k) => !hit(k));
+    if (!e.route) problems.push(`${PLAN}:${e.line}: arrow ${e.from} -> ${e.to} crosses box ${hit(routes[0]).id}`);
+  }
+}
+
+// An arrow's SVG path from box `a` to box `b`, where its label sits and its middle (a removed call's cross).
+function arrowShape([ax, ay, aw, ah], [bx, by, bw, bh], route) {
+  const [acx, acy, bcx, bcy] = [ax + aw / 2, ay + ah / 2, bx + bw / 2, by + bh / 2];
+  const outX = (tx) => (tx > acx ? ax + aw : ax);
+  const inX = (sx) => (sx < bcx ? bx - GAP : bx + bw + GAP);
+  const outY = (ty) => (ty > acy ? ay + ah : ay);
+  const inY = (sy) => (sy < bcy ? by - GAP : by + bh + GAP);
+  const across = (x0, x1, d) => ({ d, mid: [(x0 + x1) / 2, acy], label: [(x0 + x1) / 2, acy - 9, 'middle'] });
+  const down = (y0, y1, d) => ({ d, mid: [acx, (y0 + y1) / 2], label: [acx + 12, (y0 + y1) / 2, 'start'] });
+  if (route === 'line' && acy === bcy) return across(outX(bcx), inX(acx), `M${outX(bcx)} ${acy}H${inX(acx)}`);
+  if (route === 'line') return down(outY(bcy), inY(acy), `M${acx} ${outY(bcy)}V${inY(acy)}`);
+  if (route === 'hv') return across(outX(bcx), bcx, `M${outX(bcx)} ${acy}H${bcx}V${inY(acy)}`);
+  return down(outY(bcy), bcy, `M${acx} ${outY(bcy)}V${bcy}H${inX(acx)}`);
+}
+
+// One layout of the routed flow: each box's rectangle and each arrow's path. Every box is at least as wide as the
+// widest title (or second line, which only `full` and `wide` show) plus the page's 20 px of room, and every column gap
+// as wide as the widest label on an arrow that starts across one, so no title shrinks and no label hides behind a box
+// at any width the page draws the layout. A label that still lands on a box is a problem naming the arrow, its line and
+// the layout.
+function place(flow, name, problems) {
+  const { bh, gy, title, label, flip } = GEOM[name];
+  const spot = (b) => (flip ? { col: b.row, row: b.col } : b);
+  const turn = (route) => (flip ? ({ hv: 'vh', vh: 'hv' }[route] ?? route) : route);
+  const byId = new Map(flow.boxes.map((b) => [b.id, b]));
+  const across = flow.edges.filter((e) => {
+    const route = turn(e.route);
+    return e.label && (route === 'hv' || (route === 'line' && spot(byId.get(e.from)).row === spot(byId.get(e.to)).row));
+  });
+  const text = (b) => Math.max(titleWidth(b.t, title), b.sub && !flip ? labelWidth(b.sub, label) : 0);
+  const bw = Math.ceil(Math.max(GEOM[name].bw, ...flow.boxes.map((b) => text(b) + 20)));
+  const gx = Math.ceil(
+    Math.max(GEOM[name].gx, ...across.map((e) => labelWidth(e.label, label) + 2 * (HALO + PAD) + GAP)),
+  );
+  const n = {};
+  for (const b of flow.boxes) {
+    const { col, row } = spot(b);
+    const [w, h] = b.id === 'you' ? [Math.min(140, bw), Math.round(bh * 0.56)] : [bw, bh];
+    n[b.id] = [(col - 1) * (bw + gx) + (bw - w) / 2, TOP + (row - 1) * (bh + gy) + (bh - h) / 2, w, h];
+  }
+  const e = flow.edges.map((edge) => arrowShape(n[edge.from], n[edge.to], turn(edge.route)));
+  flow.edges.forEach((edge, i) => {
+    if (!edge.label) return;
+    const [x, y, w, h] = labelBox(edge.label, e[i].label, label);
+    const hit = flow.boxes.find(({ id }) => {
+      const [bx, by, bw2, bh2] = n[id];
+      return x < bx + bw2 && bx < x + w && y < by + bh2 && by < y + h;
+    });
+    if (hit)
+      problems.push(
+        `${PLAN}:${edge.line}: arrow ${edge.from} -> ${edge.to}: its label overlaps box ${hit.id} in the ${name} layout`,
+      );
+  });
+  const cols = Math.max(...flow.boxes.map((b) => spot(b).col));
+  const rows = Math.max(...flow.boxes.map((b) => spot(b).row));
+  return { W: cols * bw + (cols - 1) * gx, H: TOP + rows * bh + (rows - 1) * gy + 8, n, e };
+}
+
 // What one gate page shows, read from the two documents; throws one Error naming every problem found.
 export function pageData(spec, plan, { gate }) {
   if (gate !== 1 && gate !== 2) throw new Error(`the gate is 1 or 2, not ${gate}`);
   const problems = [];
   const s = readSpec(spec, problems);
   const design = readDesign(plan, problems);
-  if (problems.length) throw new Error(problems.join('\n'));
+  routeArrows(design.flow, problems);
   const { boxes, edges, stages } = design.flow;
   const name = (id) => {
     const b = boxes.find((x) => x.id === id);
     return b?.gone ? `${b.t} (gone)` : b?.t;
   };
   const aria = `Flow. ${edges.map((e) => `${name(e.from)} ${e.label ?? 'to'} ${name(e.to)}`).join('. ')}.`;
-  return {
+  const data = {
     gate,
     ...s,
     mustNotChange: design.mustNotChange,
@@ -234,4 +358,9 @@ export function pageData(spec, plan, { gate }) {
     files: design.files,
     graph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
   };
+  // the label check needs every arrow routed; until then the routing problems stand alone
+  if (boxes.length && edges.every((e) => e.route))
+    data.graph.layouts = Object.fromEntries(Object.keys(GEOM).map((n) => [n, place(design.flow, n, problems)]));
+  if (problems.length) throw new Error(problems.join('\n'));
+  return data;
 }
