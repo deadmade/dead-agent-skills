@@ -189,14 +189,11 @@ test('leaves no node_modules in the skill folder', () => {
   // The checker runs from a copy of the skill, on a cold cache with a stand-in npm, so a node_modules installed in the
   // real skill folder cannot fail the test and the test cannot pass when nothing was installed.
   const root = temp();
-  const copy = join(root, 'diagrams');
+  const copy = join(root, 'skills', 'diagrams');
   cpSync(join(SKILL, 'scripts'), join(copy, 'scripts'), { recursive: true });
   for (const f of ['package.json', 'package-lock.json']) copyFileSync(join(SKILL, f), join(copy, f));
-  mkdirSync(join(root, 'build-feature', 'scripts'), { recursive: true }); // check.mjs imports glance.mjs from here
-  copyFileSync(
-    join(SKILL, '..', 'build-feature', 'scripts', 'glance.mjs'),
-    join(root, 'build-feature', 'scripts', 'glance.mjs'),
-  );
+  mkdirSync(join(root, 'scripts'), { recursive: true }); // check.mjs imports glance.mjs from <flow-root>/scripts
+  copyFileSync(join(SKILL, '..', '..', 'scripts', 'glance.mjs'), join(root, 'scripts', 'glance.mjs'));
   const modules = {
     jsdom: 'export class JSDOM { constructor() { this.window = { document: {} }; } }',
     mermaid: 'export default { initialize() {}, mermaidAPI: { getDiagramFromText: async () => ({ type: "pie" }) } };',

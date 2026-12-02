@@ -10,7 +10,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSy
 import { homedir } from 'node:os';
 import { delimiter, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse } from '../../build-feature/scripts/glance.mjs';
+import { parse } from '../../../scripts/glance.mjs';
 import { LANGS } from './outline.mjs';
 
 const HERE = import.meta.dirname;

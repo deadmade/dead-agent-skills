@@ -75,7 +75,7 @@ test('releases require plugin/tool changes or shared build inputs', () => {
       return last !== undefined && !last.startsWith('!');
     });
   for (const path of [
-    'plugins/flows/skills/build-feature/SKILL.md',
+    'plugins/flows/scripts/glance.mjs',
     'plugins/default/hooks/notify.mjs',
     'plugins/catalog.json',
     'tools/ado-mcp/src/wi.rs',
@@ -115,6 +115,7 @@ test('releases require plugin/tool changes or shared build inputs', () => {
     'tools/web/web-mcp/tests/search.rs',
     'tools/ado-mcp/tests/fixtures/pr-threads.json',
     'plugins/flows/skills/diagrams/tests/check.test.mjs',
+    'plugins/flows/tests/glance.test.mjs',
     'plugins/opt-in/headroom-trim/server/tests/test_server.py',
   ];
   for (const path of testsOnly) assert.equal(triggers([path]), false, path);
