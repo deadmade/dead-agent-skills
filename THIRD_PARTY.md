@@ -133,9 +133,9 @@ synced upstream commit is in `UPSTREAM`.
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
 
-## Night City (dead-skills)
+## Night City (installer colours)
 
-The palette of `plugins/default/themes/palette.json` is derived from the Cyberpunk Neon theme
+The `NIGHT_CITY` colours in `tools/installer/ui/view.ts` are derived from the Cyberpunk Neon theme
 (`plugins/theme-gallery/themes/cyberpunk.json`) of [livlign/ccthemes](https://github.com/livlign/ccthemes) (MIT
 License, Copyright its authors), with changed and added colors. Nothing is vendored or synced.
 

@@ -1,7 +1,5 @@
 # dead-agent-skills
 
-<p align="center"><a href="plugins/default/README.md"><img src="plugins/default/assets/mascot-512.png" width="192" alt="Onibi, Night City's mascot: a hooded netrunner in a respirator, her chrome cybereye a glowing eight-point spark"></a></p>
-
 My personal skills, flows and MCP integrations for **Claude Code and Codex**, so every machine (Linux, Windows) gets the same setup. It's
 built for me; use it if it fits, but expect it to change without notice.
 
@@ -40,8 +38,7 @@ setup skill alone does not configure a global server. No setup skill requires th
 Each MCP setup skill and package README carries the exact `codex mcp add` command, the release binary it needs and
 the environment variables to set, so no setup is spelled out here. Credentials are not embedded in the marketplace.
 
-Shared startup rules and desktop notifications have packaged adapters for both harnesses. Night City supplies
-both native themes. Status lines, LSP plugins and Claude UI mods remain Claude-only extensions. Flows share phases, approval gates and saved state through host adapters. Without
+Shared startup rules have packaged adapters for both harnesses. LSP plugins remain a Claude-only extension. Flows share phases, approval gates and saved state through host adapters. Without
 subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
 recorded as not checked.
 
@@ -50,9 +47,7 @@ registration and safe migration from existing managed global rules. It accepts `
 comma. Codex installer state lives under `$CODEX_HOME/dead-agent-skills` (default `~/.codex/dead-agent-skills`).
 The old executable name remains an alias.
 
-For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, Night City (a
-toned-down synthwave theme that everything else here is painted in), desktop notifications when a turn ends or Claude
-waits for you, and my global rules. Everything else is opt-in: language
+For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7 and my global rules. Everything else is opt-in: language
 servers, language and database skills (rust, csharp, postgres), integrations (GitHub, [Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked, Atlassian on Codex), skill packs
 like hallmark, and tools such as [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's repeating items as numbered rows,
 passive lookups and a browser with an archive of everything it pulled.
@@ -76,8 +71,8 @@ it always denies Claude reading `.env` files and credential dirs and keeps sessi
 lets at most 8 workflow agents run at once (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, unless you set your own) and
 compacts the context at 350K tokens (`autoCompactWindow`, unless you set your own; it only matters on 1M-context models). It also switches Claude Code to its built-in `Concise` output style (`outputStyle`, unless you chose one) and turns on the experimental Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, unless you set your own; Claude Code 2.1.323+ asks once before the first session). Each run also cleans what the retired headroom-trim and serena plugins left: headroom-trim's data folder, the
 installer's old uv copy and uv's cache, and the uv tools `serena-agent` and `graphifyy` (also when you installed them
-yourself). Optional toggles add ccstatusline
-and dcg; the danger zone can strip all foreign plugins or reset `~/.claude` to a clean slate (after a backup).
+yourself). Each run also removes the Night City settings and the ccstatusline status line that earlier versions wrote, and the Codex step removes their Codex theme. An optional
+toggle adds dcg; the danger zone can strip all foreign plugins or reset `~/.claude` to a clean slate (after a backup).
 Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building both harness
 packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.
 
@@ -88,7 +83,3 @@ fresh session. Installation alone does not prove trust. Existing installer-manag
 runtime receipt and your explicit verification allow removal of only our block; unrelated instructions remain.
 Do not delete the block manually just because a plugin appears installed. Effective `AGENTS.override.md` sources
 are respected, and changed blocks or paths are preserved.
-
-Run the packaged `setup-night-city` skill in Codex: it copies the shipped `.tmTheme` under `$CODEX_HOME/themes/`
-(default `~/.codex/themes/`) without overwriting a differing file, then guides selection with native `/theme`.
-Claude keeps its theme and native UI mod. Codex setup does not change the terminal palette, spinner words or status line.

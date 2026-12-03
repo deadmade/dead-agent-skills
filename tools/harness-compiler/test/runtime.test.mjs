@@ -88,7 +88,7 @@ test('runner uses fixed dispatch, diagnostics only on stderr, and works with spa
       env: { ...process.env, PATH: '' },
       timeout: 10000,
     });
-  const args = ['--harness', 'codex', '--event', 'turn.finished', '--handler', 'notifications'];
+  const args = ['--harness', 'codex', '--event', 'turn.finished', '--handler', 'rules'];
   for (const input of ['not json', '{}']) {
     const r = run(args, input);
     assert.equal(r.status, 1);
@@ -108,16 +108,12 @@ test('runner uses fixed dispatch, diagnostics only on stderr, and works with spa
     assert.match(r.stderr, /handler/);
     assert.equal(r.stdout, '');
   }
+  const removed = run([...args.slice(0, -1), 'notifications'], '{}');
+  assert.equal(removed.status, 1);
+  assert.match(removed.stderr, /Unknown handler/);
+  assert.equal(removed.stdout, '');
   const missing = spawnSync(join(root, 'missing-node'), [join(root, 'runtime/run.mjs')]);
   assert.equal(missing.error.code, 'ENOENT');
-});
-
-test('shared launch expectations keep notification hooks advisory and bounded', () => {
-  const hooks = JSON.parse(readFileSync(join(repo, 'plugins/default/hooks/hooks.json'))).hooks;
-  for (const hook of hooks.filter((h) => h.handler === 'notifications')) {
-    assert.equal(hook.background, true);
-    assert.equal(hook.timeoutSeconds, 10);
-  }
 });
 
 test('malformed observed tool and notification payloads fail at the native boundary', () => {
@@ -170,15 +166,7 @@ for (const [id, adapter] of Object.entries(adapters)) {
       assert.throws(() => adapter.decode('question.asked', raw, {}), /payload/);
       const result = spawnSync(
         process.execPath,
-        [
-          join(pkg, 'hooks/runtime/run.mjs'),
-          '--harness',
-          id,
-          '--event',
-          'question.asked',
-          '--handler',
-          'notifications',
-        ],
+        [join(pkg, 'hooks/runtime/run.mjs'), '--harness', id, '--event', 'question.asked', '--handler', 'rules'],
         { input: JSON.stringify(raw), encoding: 'utf8', env: { ...process.env, PATH: '' }, timeout: 10000 },
       );
       assert.equal(result.status, 1, result.stderr);

@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   mergeSettings,
-  isShipped,
   SECRET_DENIES,
   hasDcgHook,
   stripDefaults,
@@ -22,15 +21,13 @@ import { TOGGLES, HINTS } from './options.ts';
 
 const M = 'dead-claude-skills';
 const O = 'claude-plugins-official';
-const shippedText = (f: string) => readFileSync(new URL(f, import.meta.url), 'utf8');
 
 test('merge adds owned keys and keeps foreign ones', () => {
-  const out = mergeSettings({ model: 'x', permissions: { allow: ['Bash(ls)'] } }, { statusLine: true });
+  const out = mergeSettings({ model: 'x', permissions: { allow: ['Bash(ls)'] } }, {});
   assert.equal(out.model, 'x');
   assert.deepEqual(out.permissions!.allow, ['Bash(ls)', 'Read(~/.claude/plugins/**)']);
   assert.equal(out.extraKnownMarketplaces![M].autoUpdate, true);
   assert.equal(out.extraKnownMarketplaces![M].source!.ref, 'release');
-  assert.match(out.statusLine!.command!, /ccstatusline/);
   assert.equal(out.cleanupPeriodDays, 36500);
   assert.equal(mergeSettings({ cleanupPeriodDays: 7 }, {}).cleanupPeriodDays, 7);
 });
@@ -49,17 +46,72 @@ test('output style defaults to the built-in Concise, moves the old shipped one a
 });
 
 test('merge is idempotent', () => {
-  const once = mergeSettings({}, { statusLine: true });
-  assert.deepEqual(mergeSettings(once, { statusLine: true }), once);
+  const once = mergeSettings({}, {});
+  assert.deepEqual(mergeSettings(once, {}), once);
+  const cleaned = mergeSettings(
+    {
+      theme: 'custom:dead-skills:night-city',
+      syntaxHighlightingDisabled: true,
+      env: { CLAUDE_CODE_TMUX_TRUECOLOR: '1' },
+      preferredNotifChannel: 'notifications_disabled',
+      statusLine: { type: 'command', command: 'ccstatusline', padding: 0 },
+    },
+    {},
+  );
+  assert.deepEqual(mergeSettings(cleaned, {}), cleaned);
 });
 
-test('statusLine off removes ours, keeps a foreign one', () => {
-  assert.equal(
-    mergeSettings({ statusLine: { type: 'command', command: 'ccstatusline' } }, { statusLine: false }).statusLine,
-    undefined,
+test('Night City leftovers go only when they hold our value', () => {
+  const keys = ['theme', 'syntaxHighlightingDisabled', 'preferredNotifChannel', 'statusLine'];
+  const ours: Settings[] = [
+    { theme: 'custom:dead-skills:night-city' },
+    { theme: 'custom:night-city:night-city' },
+    { syntaxHighlightingDisabled: true },
+    { preferredNotifChannel: 'notifications_disabled' },
+    { statusLine: { type: 'command', command: 'ccstatusline', padding: 0 } },
+  ];
+  for (const s of ours)
+    assert.deepEqual(
+      Object.keys(mergeSettings(s, {})).filter((k) => keys.includes(k)),
+      [],
+      JSON.stringify(s),
+    );
+  assert.deepEqual(mergeSettings({ env: { CLAUDE_CODE_TMUX_TRUECOLOR: '1' } }, {}).env, {
+    CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS: '8',
+    CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
+  });
+
+  const theirs: Settings[] = [
+    { theme: 'dark' },
+    { theme: 'custom:x:night-city' },
+    { syntaxHighlightingDisabled: false },
+    { preferredNotifChannel: 'terminal_bell' },
+    { statusLine: { type: 'command', command: 'npx -y ccstatusline@latest' } },
+    { statusLine: { type: 'command', command: 'ccstatusline --x' } },
+    { statusLine: { type: 'command', command: 'my-line.sh' } },
+  ];
+  for (const s of theirs) {
+    const out = mergeSettings(s, {});
+    for (const [k, v] of Object.entries(s)) assert.deepEqual(out[k], v, JSON.stringify(s));
+  }
+  const envs: Record<string, string>[] = [
+    { CLAUDE_CODE_TMUX_TRUECOLOR: '0' },
+    { CLAUDE_CODE_TMUX_TRUECOLOR: '24bit' },
+    { FOO: 'x' },
+  ];
+  for (const env of envs)
+    assert.deepEqual(mergeSettings({ env }, {}).env, {
+      CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS: '8',
+      CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
+      ...env,
+    });
+
+  const fresh = mergeSettings({}, {});
+  assert.deepEqual(
+    Object.keys(fresh).filter((k) => keys.includes(k)),
+    [],
   );
-  const foreign = { type: 'command', command: 'my-line.sh' };
-  assert.deepEqual(mergeSettings({ statusLine: foreign }, { statusLine: false }).statusLine, foreign);
+  assert.equal(fresh.env!.CLAUDE_CODE_TMUX_TRUECOLOR, undefined);
 });
 
 test('secret denies are added once and keep existing ones', () => {
@@ -137,7 +189,7 @@ test('reset keeps only our settings plus the dcg hook while dcg stays on', () =>
       other: {},
     },
   };
-  const out = resetSettings(before, { statusLine: true, dcg: true });
+  const out = resetSettings(before, { dcg: true });
   assert.equal(out.model, undefined);
   assert.deepEqual(Object.keys(out.pluginConfigs!), [`mcp-azure@${M}`]);
   assert.deepEqual(out.pluginConfigs![`mcp-azure@${M}`], before.pluginConfigs![`mcp-azure@${M}`]);
@@ -150,7 +202,7 @@ test('reset keeps only our settings plus the dcg hook while dcg stays on', () =>
   assert.equal(out.enabledPlugins!['x@other'], undefined);
   assert.ok(isStripped(out));
   assert.equal(resetSettings(before, { dcg: false }).hooks, undefined);
-  assert.deepEqual(resetSettings(out, { statusLine: true, dcg: true }), out);
+  assert.deepEqual(resetSettings(out, { dcg: true }), out);
 });
 
 test('settings changes: invalid JSON is never written, unchanged is null, line endings are kept', () => {
@@ -169,46 +221,6 @@ test('clean never targets credentials, plugins or project memory', () => {
   }
 });
 
-test('isShipped matches shipped configs up to whitespace, not customized ones', () => {
-  const stock = shippedText('../assets/ccstatusline.json');
-  const nc = shippedText('../assets/ccstatusline-night-city.json');
-  const all = [stock, nc];
-  assert.equal(isShipped(stock, all), true);
-  assert.equal(isShipped(nc, all), true);
-  assert.equal(isShipped(JSON.stringify(JSON.parse(stock)), all), true);
-  assert.equal(isShipped(JSON.stringify({ ...JSON.parse(stock), flexMode: 'full' }), all), false);
-  assert.equal(isShipped('not json', all), false);
-});
-
-// Night City adds icons, a context bar and a sign, but shows every stock value, in the same order (git changes split
-// into insertions and deletions).
-test('Night City ccstatusline keeps the stock widgets in order', () => {
-  const split: Record<string, string | null> = { 'git-insertions': 'git-changes', 'git-deletions': null };
-  const types = (f: string): string[][] =>
-    JSON.parse(shippedText(f)).lines.map((l: { type: string }[]) =>
-      l.map((w) => (w.type in split ? split[w.type] : w.type)).filter((t) => t !== null),
-    );
-  const nc = types('../assets/ccstatusline-night-city.json');
-  types('../assets/ccstatusline.json').forEach((stock, i) =>
-    assert.deepEqual(
-      nc[i].filter((t) => stock.includes(t)),
-      stock.filter((t) => t !== 'separator'),
-    ),
-  );
-});
-
-test('Night City settings are always on, next to other env, and leave the theme alone', () => {
-  const out = mergeSettings({ env: { FOO: 'x' }, theme: 'dark' }, {});
-  assert.deepEqual(out.env, {
-    CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS: '8',
-    CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
-    FOO: 'x',
-    CLAUDE_CODE_TMUX_TRUECOLOR: '1',
-  });
-  assert.equal(out.syntaxHighlightingDisabled, true);
-  assert.equal(out.theme, 'dark');
-});
-
 test('Code Mode defaults to on and keeps a value the user set', () => {
   assert.equal(mergeSettings({}, {}).env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '1');
   const off = mergeSettings({ env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0' } }, {});
@@ -223,15 +235,6 @@ test('workflow concurrency defaults to 8, keeps a number the user set, and no su
     Object.keys(own.env ?? {}).filter((k) => k.startsWith('CLAUDE_CODE_SUBAGENT_MODEL')),
     [],
   );
-});
-
-test('Night City picked while it was its own plugin stays picked now that dead-skills ships it', () => {
-  assert.equal(mergeSettings({ theme: 'custom:night-city:night-city' }, {}).theme, 'custom:dead-skills:night-city');
-});
-
-test('the built-in notification is always off, since dead-skills raises its own', () => {
-  assert.equal(mergeSettings({}, {}).preferredNotifChannel, 'notifications_disabled');
-  assert.equal(mergeSettings({ preferredNotifChannel: 'kitty' }, {}).preferredNotifChannel, 'notifications_disabled');
 });
 
 test('web builtins: tri-state merge keeps other denies, toggle reads deny', () => {

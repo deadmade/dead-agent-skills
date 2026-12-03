@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyCodex, type CodexIO } from './codex.ts';
 import { buildTree } from '../../harness-compiler/src/emit/build.ts';
-import { BIN_DIR, VERSION, failures } from '../context.ts';
+import { BIN_DIR, VERSION, done, failures } from '../context.ts';
 
 function fixture() {
   const temp = mkdtempSync(join(tmpdir(), 'codex-installer-'));
@@ -473,16 +473,69 @@ for (const change of [
       f.close();
     }
   });
-test('fresh setup leaves global instructions absent and installs packaged theme', async () => {
+test('fresh setup leaves global instructions absent and installs no theme', async () => {
   const f = fixture();
   try {
     await applyCodex(f.io);
     assert.equal(existsSync(join(f.home, 'AGENTS.md')), false);
-    assert.equal(
-      readFileSync(join(f.home, 'themes/night-city.tmTheme'), 'utf8'),
-      readFileSync(join(f.source, '.agents/plugins/dead-skills/themes/night-city.tmTheme'), 'utf8'),
-    );
+    assert.equal(existsSync(join(f.home, 'themes/night-city.tmTheme')), false);
   } finally {
+    f.close();
+  }
+});
+
+test('a rerun removes the Night City theme an earlier version installed, and its line in config.toml', async () => {
+  const f = fixture();
+  done.length = 0;
+  try {
+    const theme = join(f.home, 'themes/night-city.tmTheme');
+    mkdirSync(join(f.home, 'themes'));
+    writeFileSync(theme, 'theme');
+    writeFileSync(join(f.home, 'config.toml'), 'model="x"\n[tui]\ntheme = "night-city"\nalt=1\n');
+    await applyCodex(f.io);
+    assert.equal(existsSync(theme), false);
+    assert.equal(readFileSync(join(f.home, 'config.toml'), 'utf8'), 'model="x"\n[tui]\nalt=1\n');
+    assert.ok(done.some((line) => line.startsWith('removed theme = "night-city"')));
+    assert.ok(done.includes(`deleted ${theme}`));
+  } finally {
+    done.length = 0;
+    f.close();
+  }
+});
+
+test('the Night City cleanup runs before an MCP server setup that fails', async () => {
+  const f = fixture();
+  try {
+    const theme = join(f.home, 'themes/night-city.tmTheme');
+    mkdirSync(join(f.home, 'themes'));
+    writeFileSync(theme, 'theme');
+    f.select(['web-mcp']);
+    f.io.which = (name) => (name === 'web-mcp' ? undefined : `/tools/${name}`);
+    f.io.download = async () => {
+      throw new Error('offline');
+    };
+    await assert.rejects(applyCodex(f.io), /offline/);
+    assert.equal(existsSync(theme), false);
+  } finally {
+    f.close();
+  }
+});
+
+test('a failing Night City cleanup is one failure line, and the run still saves its version', async () => {
+  const f = fixture();
+  failures.length = 0;
+  try {
+    const config = join(f.home, 'config.toml');
+    const text = 'model="x"\n[tui]\ntheme = "night-city"\n';
+    writeFileSync(config, text);
+    // writeAtomic's temp file for config.toml is a directory, so the rewrite throws on every OS, as root too.
+    mkdirSync(`${config}.tmp-${process.pid}`);
+    await applyCodex(f.io);
+    assert.equal(failures.filter((line) => line.startsWith('Codex Night City cleanup:')).length, 1);
+    assert.equal(readFileSync(config, 'utf8'), text);
+    assert.equal(f.state().version, VERSION);
+  } finally {
+    failures.length = 0;
     f.close();
   }
 });

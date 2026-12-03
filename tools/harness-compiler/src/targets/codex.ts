@@ -1,9 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { json, text } from '../emit/fs.ts';
-import { renderCodexTheme } from '../transforms/themes.ts';
 import { INTEGRATIONS, MCP_SETTINGS, READMES, mcpSettings, packageReadme, setupSkill } from '../templates/codex.ts';
-import { codexThemeSetup, projectRulesSkill } from '../templates/skills.ts';
+import { projectRulesSkill } from '../templates/skills.ts';
 import { isConductor } from '../flows/compose.ts';
 import { nativeHooks } from './hooks.ts';
 import type { Target } from './target.ts';
@@ -11,14 +10,13 @@ import type { Target } from './target.ts';
 const ROOT = '${CODEX_PLUGIN_ROOT}';
 // Codex listings say what the plugin does there.
 const DESCRIPTIONS: Record<string, string> = {
-  'dead-skills': 'Shared coding conventions, desktop notifications and Context7 setup for Codex.',
+  'dead-skills': 'Shared coding conventions and Context7 setup for Codex.',
   flows:
     'Portable conductor skills, most with approval gates and resumable flow documents. Install the companion plugins listed in README.md from the same marketplace.',
 };
 
 export const codex: Target = {
   id: 'codex',
-  label: 'Codex',
   pluginsDir: '.agents/plugins',
   marketplaceFile: '.agents/plugins/marketplace.json',
   marketplacePrefix: './.agents/plugins',
@@ -39,15 +37,10 @@ export const codex: Target = {
     'file.edit': 'Edit',
     'ask-user': 'request_user_input',
   },
-  supportsUiMod: () => false,
   emit(context) {
     const { plugin, dest, root, hooks } = context;
     const m = plugin.manifest;
     const description = (DESCRIPTIONS[plugin.name] ?? plugin.description).replaceAll('for Claude', 'for coding agents');
-    for (const theme of m?.themes ?? []) {
-      text(join(dest, 'themes', `${theme.name}.tmTheme`), renderCodexTheme(context.palettes.get(theme.name)!));
-      text(join(dest, 'skills', `setup-${theme.name}`, 'SKILL.md'), codexThemeSetup(theme.name));
-    }
     if (m?.instructions)
       text(
         join(dest, 'skills/project-rules/SKILL.md'),

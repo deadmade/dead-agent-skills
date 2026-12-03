@@ -80,6 +80,20 @@ function mcpTable(raw: string, name: string) {
   return { lines, index, section: lines.slice(index + 1, end < 0 ? undefined : end) };
 }
 
+// An earlier installer set Codex's theme to Night City: drops that exact line from [tui] and nothing else.
+export function withoutNightCityTheme(raw: string): string {
+  const lines = raw.split('\n');
+  const start = lines.findIndex((line) => line.trim() === '[tui]');
+  if (start < 0) return raw;
+  const end = lines.findIndex((line, i) => i > start && /^\s*\[/.test(line));
+  const at = lines.findIndex((line, i) => i > start && (end < 0 || i < end) && line.trim() === 'theme = "night-city"');
+  if (at < 0) return raw;
+  lines.splice(at, 1);
+  // The last line has no break of its own, so the break before it goes (the "\r" of a CRLF pair too).
+  if (at === lines.length) lines[at - 1] = lines[at - 1].replace(/\r$/, '');
+  return lines.join('\n');
+}
+
 // The native CLI does not expose env_vars. Insert only this allowlist into the table it just created.
 export function mcpEnvironment(raw: string, name: string, variables: string[]): string {
   const { lines, index, section } = mcpTable(raw, name);

@@ -9,8 +9,6 @@ import { TARGETS } from '../targets/index.ts';
 import { TOKENS as CLAUDE_CODE_TOKENS } from '../templates/hosts/claude-code.ts';
 import { TOKENS as CODEX_TOKENS } from '../templates/hosts/codex.ts';
 import { transformMarkdown } from '../transforms/text.ts';
-import type { Palette } from '../transforms/themes.ts';
-import { renderClaudeTheme, renderCodexTheme } from '../transforms/themes.ts';
 import { copy, json } from './fs.ts';
 
 const RUNTIME = join(import.meta.dirname, '../runtime');
@@ -32,14 +30,6 @@ export function buildTree(root: string, output: string): Build {
   );
   const built: Build = { diagnostics: [], problems: [], estimates: {} };
   const { diagnostics } = built;
-  const palettes = new Map<string, Palette>();
-  for (const plugin of plugins)
-    for (const theme of plugin.manifest?.themes ?? []) {
-      const palette: Palette = JSON.parse(readFileSync(join(plugin.dir!, theme.palette), 'utf8'));
-      renderClaudeTheme(palette);
-      renderCodexTheme(palette);
-      palettes.set(theme.name, palette);
-    }
   // Resolve and validate every target before touching the output.
   const plans = TARGETS.map((target) => {
     const selection = selectTarget(plugins, target.id);
@@ -53,13 +43,6 @@ export function buildTree(root: string, output: string): Build {
     const entries = selection.plugins.map((plugin) => {
       const selected = selectHooks(plugin.hooks, target, plugin.name);
       diagnostics.push(...selected.diagnostics);
-      for (const ext of plugin.manifest?.extensions ?? [])
-        if (!target.supportsUiMod(ext))
-          diagnostics.push({
-            target: target.id,
-            plugin: plugin.name,
-            message: `${ext.kind} ${ext.entry} runs only on harnesses with a UI engine; left out of the ${target.label} package`,
-          });
       return { plugin, hooks: selected.hooks };
     });
     return { target, entries };
@@ -93,7 +76,6 @@ export function buildTree(root: string, output: string): Build {
         all: plugins,
         dest,
         hooks,
-        palettes,
       });
       const composed = plugin.name === 'flows' && plugin.dir ? composeFlows(plugin.dir, TOKENS[target.id]) : undefined;
       for (const [file, text] of composed?.files ?? []) writeFileSync(join(dest, file), text);

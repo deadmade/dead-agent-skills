@@ -40,30 +40,6 @@ test('flake and devEngines agree on the Node major', () => {
   assert.doesNotMatch(flake, /\bpkgs\.nodejs\b|\binherit\s*\(pkgs\)[^;]*\bnodejs\b/);
 });
 
-test('hand-typed Night City colours are in the palette', () => {
-  const palettePath = 'plugins/default/themes/palette.json';
-  const allowed = new Set(Object.values(JSON.parse(read(palettePath)).colors));
-  const viewPath = 'tools/installer/ui/view.ts';
-  const nightCity = read(viewPath).match(/const NIGHT_CITY = \{([\s\S]*?)\n\};/);
-  assert.ok(nightCity, `NIGHT_CITY missing from ${viewPath}`);
-  const copies = [
-    [
-      viewPath,
-      [...nightCity[1].matchAll(/\[(\d+),\s*(\d+),\s*(\d+)\]/g)].map(
-        ([, ...rgb]) => '#' + rgb.map((n) => Number(n).toString(16).padStart(2, '0')).join(''),
-      ),
-    ],
-  ];
-  const deviations = [];
-  for (const [path, colors] of copies) {
-    assert.ok(colors.length > 0, `No colours found in ${path}`);
-    for (const color of colors) {
-      if (!allowed.has(color.toUpperCase())) deviations.push(`${color} in ${path} is absent from ${palettePath}`);
-    }
-  }
-  assert.deepEqual(deviations, []);
-});
-
 test('run-rules names exactly the packs that exist', () => {
   const names = read('plugins/flows/steps/run-rules.toml').match(/^- \*\*Packs\*\* \(([^)]+)\)/m);
   assert.ok(names, 'run-rules must list its packs');

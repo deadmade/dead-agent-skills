@@ -46,7 +46,7 @@ type Row =
 
 const width = (s: string) => stripVTControlCharacters(s).length;
 
-// The named colours in Night City's palette (plugins/default/themes/palette.json).
+// The installer's named colours, Night City's palette; this is its only copy.
 const NIGHT_CITY = {
   magenta: [240, 139, 180],
   cyan: [124, 207, 224],
@@ -234,7 +234,6 @@ const COLORS: Record<string, Color> = {
   danger: 'red',
   other: 'white',
 };
-const LABELS: Record<string, string> = { ccstatusline: 'status line' };
 const pad = (s: string, n: number) => s + ' '.repeat(Math.max(0, n - width(s)));
 const pointer = (on: boolean) => (on ? paint(['bold', 'magenta'], '❯') : ' ');
 // Lines outside the frame obey the same width rule as the frame.
@@ -247,7 +246,7 @@ function pageValue(page: Page, s: State, data: Data) {
     const [want, has] = [!!s.chosen[k], !!data.current[k]];
     if (page.id === 'danger') return want ? [paint('red', nameOf(k))] : [];
     if (TOGGLES.includes(k)) {
-      const text = `${LABELS[k] ?? k} ${want ? 'on' : 'off'}`;
+      const text = `${k} ${want ? 'on' : 'off'}`;
       return [want === has ? text : paint(want ? 'green' : 'red', text)];
     }
     if (want && has) return [nameOf(k)];
@@ -373,8 +372,8 @@ function reviewScreen(s: State, data: Data, { columns, rows: height }: Size) {
       ['Install', 'green', c.install.map(name)],
       ['Remove', 'red', [...c.remove.map(name), ...c.retired.map(name), ...c.sweep]],
       ['Update', 'yellow', c.update.map((u) => `${pad(nameOf(u.id), nameW)}  ${u.from} → ${u.to}`)],
-      ['Turn on', 'green', c.on.map((k) => LABELS[k] ?? k)],
-      ['Turn off', 'red', c.off.map((k) => LABELS[k] ?? k)],
+      ['Turn on', 'green', c.on],
+      ['Turn off', 'red', c.off],
       ['Danger', ['bold', 'red'], c.danger.map((k) => `${k}: ${HINTS[k]}`)],
     ] satisfies [string, Style, string[]][]
   ).filter(([, , items]) => items.length);

@@ -69,24 +69,11 @@ export interface LspServer {
   command: string;
   extensionToLanguage: Record<string, string>;
 }
-export interface Theme {
-  name: string; // file stem of the generated theme
-  palette: string; // inside the plugin
-}
 export interface Dependency {
   name: string;
   marketplace?: string;
   targets?: TargetId[];
 }
-// A UI mod: code written against one harness's runtime. It lives in the plugin like everything else, and a target that
-// cannot run it leaves it out and reports that.
-export interface UiMod {
-  kind: 'ui-mod';
-  entry: string; // inside the plugin, loaded by the harness
-  copy: string[]; // inside the plugin, shipped with the mod
-  types?: string; // inside the plugin, published for editors
-}
-export type Extension = UiMod;
 
 export interface Manifest {
   description: string;
@@ -99,8 +86,6 @@ export interface Manifest {
   mcpServers: Record<string, McpServer>;
   lsp: Record<string, LspServer>;
   hooks?: string;
-  extensions: Extension[];
-  themes: Theme[];
   instructions?: string; // a Markdown file of standing instructions, inside the plugin
 }
 

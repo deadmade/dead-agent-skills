@@ -1,7 +1,7 @@
-// Codex owns its plugin cache and configuration; the only direct TOML edit adds the Azure environment allowlist.
+// Codex owns its plugin cache and config; TOML edits add the Azure env allowlist and drop the Night City theme line.
 import { createHash } from 'node:crypto';
 import { rulesMigration } from '../core/rules-migration.ts';
-import { installCodexTheme, readRulesReceipt } from '../system/harness-setup.ts';
+import { cleanCodexNightCity, readRulesReceipt } from '../system/harness-setup.ts';
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -127,7 +127,7 @@ export async function applyCodex(io: CodexIO = {}) {
       previous?.version !== VERSION
         ? keys.filter((k) => current[k]).map((id) => ({ id, from: previous?.version, to: VERSION }))
         : [],
-    core: 'Codex: shared rules + Context7, always installed; Claude UI features stay on Claude Code',
+    core: 'Codex: shared rules + Context7, always installed',
     hidden: hidden
       .filter((k) => !current[k])
       .map((key) => ({
@@ -231,6 +231,12 @@ export async function applyCodex(io: CodexIO = {}) {
     // Do not mark the release current until every requested operation succeeds.
     save();
   }
+  // Before the MCP setup, whose throws (a download, a symlinked config.toml for Azure) would skip it.
+  try {
+    done.push(...cleanCodexNightCity(home));
+  } catch (error) {
+    failures.push(`Codex Night City cleanup: ${(error as Error).message}`);
+  }
   configure('dead-skills', ['--url', context7]);
   if (plan.wanted.includes('web-mcp')) {
     let binary = findBinary('web-mcp');
@@ -300,12 +306,6 @@ export async function applyCodex(io: CodexIO = {}) {
     })
   )();
   const packaged = join(catalog, '.agents/plugins/dead-skills');
-  const theme = installCodexTheme(home, join(packaged, 'themes/night-city.tmTheme'));
-  note('Codex Night City', [
-    theme.conflict
-      ? 'Existing theme is managed elsewhere or differs; preserved. Use /setup-night-city to review it.'
-      : 'Run /theme and select Night City; the native picker saves your selection.',
-  ]);
   note('Codex shared rules', [
     'Restart Codex and review/trust the dead-skills startup hooks in the native plugin UI.',
     'Verify shared rules in a new session before removing any legacy managed block.',

@@ -46,7 +46,7 @@ tantivy = { version = "=0.27.0", default-features = false }
 tokio = "1"
 url = "2"
 windows-sys = "0.61"
-zip = { version = "=9.8.2", default-features = false }
+zip = { version = "=9.9.0", default-features = false }
 
 [workspace.lints.clippy]
 pedantic = { level = "warn", priority = -1 }

@@ -1,5 +1,15 @@
 // The installer's file writes and the clean slate's backup and delete, split out of install.ts so they can be tested.
-import { cpSync, existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import { CLEAN_TARGETS } from '../core/settings.ts';
 
@@ -20,7 +30,11 @@ function rename(from: string, to: string) {
 export function writeAtomic(file: string, text: string | Buffer) {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.tmp-${process.pid}`;
-  writeFileSync(tmp, text);
+  const old = lstatSync(file, { throwIfNoEntry: false });
+  const mode = old?.isFile() ? old.mode & 0o777 : undefined;
+  writeFileSync(tmp, text, { mode });
+  // A rewrite keeps the file's mode; the umask can narrow `mode` on create, hence the chmod.
+  if (mode !== undefined) chmodSync(tmp, mode);
   rename(tmp, file);
 }
 
