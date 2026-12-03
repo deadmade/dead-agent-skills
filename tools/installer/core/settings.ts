@@ -98,8 +98,9 @@ export const webBuiltinsDecision = ({
 
 export function mergeSettings(settings: Settings, { webBuiltinsOff }: Toggles) {
   const out = structuredClone(settings);
-  // Older installers wrote Night City's settings and the ccstatusline status line. They go only while they still hold
-  // the exact value written; a theme, status line or notification channel chosen since stays.
+  // Older installers wrote Night City's settings and the ccstatusline status line, and migrated the Night City theme id
+  // a /theme pick saved. They go only while they still hold that exact value; a theme, status line or notification
+  // channel chosen since stays.
   if (out.theme === 'custom:dead-skills:night-city' || out.theme === 'custom:night-city:night-city') delete out.theme;
   if (out.syntaxHighlightingDisabled === true) delete out.syntaxHighlightingDisabled;
   if (out.env?.CLAUDE_CODE_TMUX_TRUECOLOR === '1') delete out.env.CLAUDE_CODE_TMUX_TRUECOLOR;

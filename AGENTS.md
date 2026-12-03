@@ -131,9 +131,10 @@ Read `docs/components/ci.md` for how a release is built and published.
 - `flows:diagrams`' checker installs into one user cache folder (`dead-agent-skills/diagrams-node`) shared by every
   checkout: running its tests in a worktree whose `package.json` or `outline.mjs` differs reinstalls the cache for all
   of them, so the next run elsewhere reinstalls again (minutes, about 350 MB).
-- On Windows without symlink rights (no Developer Mode), five node tests fail with `EPERM ... symlink` (glance's
-  symlinked-folder test and four installer tests). That's the machine, not your change: compare with the base commit
-  in a scratch worktree before chasing them.
+- On Windows without symlink rights (no Developer Mode), every node test that creates a symlink without a
+  win32 skip fails with `EPERM ... symlink` (glance's symlinked-folder test and several installer tests; the number
+  changes as tests are added, so no count is kept here). That's the machine, not your change: compare with the base
+  commit in a scratch worktree before chasing them.
 - On Windows with `core.autocrlf=true`, `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF (npm links it as
   the `harness-compiler` bin), so it shows as modified with no content change: `git checkout --` it, don't commit it.
 - The pre-commit hook runs the node tests with `GIT_DIR` and `GIT_INDEX_FILE` set: code that runs git on a repository

@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyCodex, type CodexIO } from './codex.ts';
 import { buildTree } from '../../harness-compiler/src/emit/build.ts';
-import { BIN_DIR, VERSION, failures } from '../context.ts';
+import { BIN_DIR, VERSION, done, failures } from '../context.ts';
 
 function fixture() {
   const temp = mkdtempSync(join(tmpdir(), 'codex-installer-'));
@@ -486,6 +486,7 @@ test('fresh setup leaves global instructions absent and installs no theme', asyn
 
 test('a rerun removes the Night City theme an earlier version installed, and its line in config.toml', async () => {
   const f = fixture();
+  done.length = 0;
   try {
     const theme = join(f.home, 'themes/night-city.tmTheme');
     mkdirSync(join(f.home, 'themes'));
@@ -494,7 +495,10 @@ test('a rerun removes the Night City theme an earlier version installed, and its
     await applyCodex(f.io);
     assert.equal(existsSync(theme), false);
     assert.equal(readFileSync(join(f.home, 'config.toml'), 'utf8'), 'model="x"\n[tui]\nalt=1\n');
+    assert.ok(done.some((line) => line.startsWith('removed theme = "night-city"')));
+    assert.ok(done.includes(`deleted ${theme}`));
   } finally {
+    done.length = 0;
     f.close();
   }
 });

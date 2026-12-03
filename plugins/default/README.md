@@ -15,6 +15,6 @@ and band and without superpowers' session bootstrap. The installer removes old i
 start-of-session event; the hook is required, so a distribution that can't run it fails the build. A small packaged
 adapter decodes the agent's input, runs the rules and encodes the agent's context. Node must be on PATH.
 
-The hook adds `rules.md` to the context unless the same rules already sit in the agent's global instructions as a
-managed block, so nothing is loaded twice. Fresh installs receive the rules through the hook rather than a second
+The hook adds `rules.md` to the context. Where a distribution's hook reads the agent's global instructions, it skips
+`rules.md` when the same rules already sit there as a managed block, so nothing is loaded twice. Fresh installs receive the rules through the hook rather than a second
 global block. Unrelated or changed global instructions stay untouched.
