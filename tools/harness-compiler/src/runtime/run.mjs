@@ -5,10 +5,9 @@ import { join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import { createHash, randomUUID } from 'node:crypto';
 import { startupRules } from '../rules.mjs';
-import { main } from '../lib.mjs';
 
 const adapters = { 'claude-code': claude, codex };
-const handlers = { notifications: main, rules: startupRules };
+const handlers = { rules: startupRules };
 const markers = { start: '<!-- dead-agent-skills:start -->', end: '<!-- dead-agent-skills:end -->' };
 const hash = (text) => createHash('sha256').update(text).digest('hex');
 const readOptional = (file) => {
@@ -77,9 +76,7 @@ try {
   let stdin = '';
   for await (const chunk of process.stdin) stdin += chunk;
   const input = adapters[args[1]].decode(args[3], JSON.parse(stdin), process.env);
-  if (input?.kind === 'session.started' && args[5] === 'rules') runRules(args[1], adapters[args[1]]);
-  else if (input && input.kind !== 'session.started' && args[5] === 'notifications')
-    await handlers[args[5]]({ input, env: process.env, platform: process.platform });
+  if (input?.kind === 'session.started') runRules(args[1], adapters[args[1]]);
 } catch (error) {
   console.error(`hook: ${error.message}`);
   process.exitCode = 1;

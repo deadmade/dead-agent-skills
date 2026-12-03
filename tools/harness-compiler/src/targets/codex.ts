@@ -10,7 +10,7 @@ import type { Target } from './target.ts';
 const ROOT = '${CODEX_PLUGIN_ROOT}';
 // Codex listings say what the plugin does there.
 const DESCRIPTIONS: Record<string, string> = {
-  'dead-skills': 'Shared coding conventions, desktop notifications and Context7 setup for Codex.',
+  'dead-skills': 'Shared coding conventions and Context7 setup for Codex.',
   flows:
     'Portable conductor skills, most with approval gates and resumable flow documents. Install the companion plugins listed in README.md from the same marketplace.',
 };

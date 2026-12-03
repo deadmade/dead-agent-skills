@@ -31,6 +31,6 @@ Pending live validation: Claude startup, Stop, question, delayed permission/netw
 and elicitation notifications; Codex Stop, continuation/subagent behavior,
 PermissionRequest, and the canonical request_user_input hook tool name. Native
 Windows command launch and harness interpretation of async/timeout remain pending.
-Tests exercise Node child processes on Linux and assert the shared background/10s
-configuration; they do not claim a native harness launch registration test (Task3).
+Tests exercise Node child processes on Linux; they do not claim a native harness
+launch registration test (Task3).
 Context envelope is tested as adapter output; rules dispatch/end-to-end is Task4.
