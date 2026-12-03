@@ -86,12 +86,5 @@
     "resources": [],
     "dependencies": [],
     "targets": ["codex"]
-  },
-  {
-    "name": "nix-lsp",
-    "source": "plugins/opt-in/implementation/nix-lsp",
-    "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code"]
   }
 ]
