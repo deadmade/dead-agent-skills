@@ -33,14 +33,7 @@ import {
   withDependencies,
 } from './core/plugins.ts';
 import { LATEST_INSTALLER, MARKETPLACE, installerUrl, newerInstaller, npxArgs } from './core/release.ts';
-import {
-  hasDcgHook,
-  isOurStatusLine,
-  isStripped,
-  isWebBuiltinsOff,
-  restoreHint,
-  webBuiltinsDecision,
-} from './core/settings.ts';
+import { hasDcgHook, isStripped, isWebBuiltinsOff, restoreHint, webBuiltinsDecision } from './core/settings.ts';
 import {
   ask,
   BIN_DIR,
@@ -60,7 +53,6 @@ import {
 import { installAgentBrowser } from './steps/agent-browser.ts';
 import { cleanHeadroomTrimLeftovers, cleanUvLeftovers } from './steps/leftovers.ts';
 import { HTTP_RUNNER, MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/binaries.ts';
-import { applyCcstatusline } from './steps/ccstatusline.ts';
 import { confirmClean } from './steps/clean.ts';
 import { applyDcg } from './steps/dcg.ts';
 import { addMarketplaces, applyPlugins, listed, removeForeign } from './steps/plugins.ts';
@@ -166,7 +158,6 @@ const settingsNow = tryJson(SETTINGS) ?? {};
 // What each option is right now, and what the pages start from.
 const current: Record<string, boolean> = {
   ...Object.fromEntries(opts.map((id) => [id, has(id)])),
-  ccstatusline: isOurStatusLine(settingsNow.statusLine),
   dcg: hasDcgHook(settingsNow),
   'strip-defaults': isStripped(settingsNow),
   clean: false,
@@ -312,13 +303,11 @@ const webBuiltinsOff = webBuiltinsDecision({
 cleanUvLeftovers(toolPath(BIN_DIR, 'uv', process.platform));
 
 const toggles = {
-  statusLine: on('ccstatusline'),
   dcg: on('dcg'),
   webBuiltinsOff,
 };
 await applySettings(toggles, { strip, reset: clean });
 const autoUpdate = tryJson(join(CONFIG, 'plugins', 'known_marketplaces.json'))?.[MARKETPLACE]?.autoUpdate;
-await applyCcstatusline(current.ccstatusline, on('ccstatusline'));
 await applyDcg(current.dcg, on('dcg'));
 for (const plugin of new Set(stillOnOldCopy.map((n) => (TOOLS.tools[n] as { plugin: string }).plugin)))
   done.push(`${plugin} doesn't carry its binary yet: rerun the installer once the release branch has this version.`);
@@ -336,7 +325,7 @@ if (existsSync(OLD_STYLE) && readFileSync(OLD_STYLE, 'utf8').includes(OLD_STYLE_
 // The global instructions moved into a dead-skills SessionStart hook; the old file would duplicate them.
 remove(RULES, RULES);
 
-const wanted = [...selected.map(nameOf), ...TOGGLES.filter(on)];
+const wanted = selected.map(nameOf);
 const missing = missingBinaries(process.platform, wanted, onPath);
 
 note('Summary', [

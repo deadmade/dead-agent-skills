@@ -29,7 +29,7 @@ export function dcgCommand(platform: string, action: 'install' | 'uninstall'): [
 
 // The installer's pages, in order. keys: plugin names and installer toggles; an opt-in not listed here lands in Other,
 // so a new marketplace plugin is never left out.
-export const TOGGLES = ['ccstatusline', 'dcg', 'strip-defaults', 'clean', 'web-builtins-off'];
+export const TOGGLES = ['dcg', 'strip-defaults', 'clean', 'web-builtins-off'];
 export const CATEGORIES: Page[] = [
   {
     id: 'workflow',
@@ -72,8 +72,8 @@ export const CATEGORIES: Page[] = [
   {
     id: 'system',
     title: 'System',
-    blurb: 'Status line and command guard.',
-    keys: ['ccstatusline', 'dcg'],
+    blurb: 'Command guard.',
+    keys: ['dcg'],
   },
   // bulk: false, so no single key ticks every option here.
   {
@@ -101,7 +101,6 @@ export const HINTS: Record<string, string> = {
   'csharp-lsp': 'C# (csharp-ls)',
   'typescript-lsp': 'TypeScript / JavaScript',
   'pyright-lsp': 'Python (pyright)',
-  ccstatusline: 'status line + its config',
   dcg: 'destructive command guard, runs its own installer',
   'strip-defaults': `remove other marketplaces + plugins (keeps the ${OFFICIAL} ones used here), claude.ai connectors, synced skills/plugins, builtins`,
   'web-builtins-off': 'Turn off the built-in WebSearch and WebFetch (web-mcp replaces them; only with web-mcp)',
