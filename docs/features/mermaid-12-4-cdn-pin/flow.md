@@ -1,7 +1,7 @@
 ---
 flow: fix
-phase: finish
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: "Done: pushed onto PR 207 (dependabot/npm_and_yarn/plugins/flows/skills/diagrams/diagrams-5ade408c52)."
 ---
 
 # Mermaid 12.4.0 CDN pin: flow
