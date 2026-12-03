@@ -98,6 +98,14 @@ test('writeAtomic keeps the mode of the file it rewrites', { skip: process.platf
     assert.equal(readFileSync(file, 'utf8'), 'new');
     assert.equal(statSync(file).mode & 0o777, mode);
   }
+  // A symlink's target mode is not the link's: the file that replaces the link gets the default mode.
+  const target = join(dir, 'target');
+  writeFileSync(target, 'old');
+  chmodSync(target, 0o444);
+  const link = join(dir, 'link');
+  symlinkSync(target, link);
+  writeAtomic(link, 'new');
+  assert.notEqual(lstatSync(link).mode & 0o777, 0o444);
 });
 
 test('replaceBin: swaps in the staged binary, sweeps old leftovers, and restores the old one when the swap fails', () => {

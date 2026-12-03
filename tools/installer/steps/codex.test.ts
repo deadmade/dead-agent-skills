@@ -499,6 +499,24 @@ test('a rerun removes the Night City theme an earlier version installed, and its
   }
 });
 
+test('the Night City cleanup runs before an MCP server setup that fails', async () => {
+  const f = fixture();
+  try {
+    const theme = join(f.home, 'themes/night-city.tmTheme');
+    mkdirSync(join(f.home, 'themes'));
+    writeFileSync(theme, 'theme');
+    f.select(['web-mcp']);
+    f.io.which = (name) => (name === 'web-mcp' ? undefined : `/tools/${name}`);
+    f.io.download = async () => {
+      throw new Error('offline');
+    };
+    await assert.rejects(applyCodex(f.io), /offline/);
+    assert.equal(existsSync(theme), false);
+  } finally {
+    f.close();
+  }
+});
+
 test('a failing Night City cleanup is one failure line, and the run still saves its version', async () => {
   const f = fixture();
   failures.length = 0;

@@ -8,7 +8,6 @@ import {
   readdirSync,
   renameSync,
   rmSync,
-  statSync,
   writeFileSync,
 } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
@@ -31,8 +30,8 @@ function rename(from: string, to: string) {
 export function writeAtomic(file: string, text: string | Buffer) {
   mkdirSync(dirname(file), { recursive: true });
   const tmp = `${file}.tmp-${process.pid}`;
-  const old = statSync(file, { throwIfNoEntry: false });
-  const mode = old && old.mode & 0o777;
+  const old = lstatSync(file, { throwIfNoEntry: false });
+  const mode = old?.isFile() ? old.mode & 0o777 : undefined;
   writeFileSync(tmp, text, { mode });
   // A rewrite keeps the file's mode; the umask can narrow `mode` on create, hence the chmod.
   if (mode !== undefined) chmodSync(tmp, mode);

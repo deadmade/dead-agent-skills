@@ -40,7 +40,7 @@ export function cleanCodexNightCity(home: string): string[] {
   // A quoted whole value only: a path such as "/x/remove-night-city" is not the theme's name.
   if (existsSync(config) && /(["'])night-city\1/.test(readFileSync(config, 'utf8')))
     out.push(
-      `kept ${file}: ${config} still names night-city; remove theme = "night-city" where config.toml is managed`,
+      `kept ${file}: ${config} still contains "night-city"; delete the theme file yourself once nothing uses it`,
     );
   else {
     rmSync(file);

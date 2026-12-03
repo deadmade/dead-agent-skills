@@ -231,6 +231,12 @@ export async function applyCodex(io: CodexIO = {}) {
     // Do not mark the release current until every requested operation succeeds.
     save();
   }
+  // Before the MCP setup, whose throws (a download, a symlinked config.toml for Azure) would skip it.
+  try {
+    done.push(...cleanCodexNightCity(home));
+  } catch (error) {
+    failures.push(`Codex Night City cleanup: ${(error as Error).message}`);
+  }
   configure('dead-skills', ['--url', context7]);
   if (plan.wanted.includes('web-mcp')) {
     let binary = findBinary('web-mcp');
@@ -300,11 +306,6 @@ export async function applyCodex(io: CodexIO = {}) {
     })
   )();
   const packaged = join(catalog, '.agents/plugins/dead-skills');
-  try {
-    done.push(...cleanCodexNightCity(home));
-  } catch (error) {
-    failures.push(`Codex Night City cleanup: ${(error as Error).message}`);
-  }
   note('Codex shared rules', [
     'Restart Codex and review/trust the dead-skills startup hooks in the native plugin UI.',
     'Verify shared rules in a new session before removing any legacy managed block.',

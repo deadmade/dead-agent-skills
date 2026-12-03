@@ -17,7 +17,7 @@ import { join } from 'node:path';
 import { cleanCodexNightCity, readRulesReceipt } from './harness-setup.ts';
 
 const LINE = 'theme = "night-city"';
-const HINT = /remove theme = "night-city" where config\.toml is managed/;
+const HINT = /still contains "night-city"; delete the theme file yourself once nothing uses it/;
 
 // A Codex home holding a regular themes/night-city.tmTheme and, when given, a config.toml.
 function codexHome(config?: string) {
