@@ -1,4 +1,4 @@
-// Codex owns its plugin cache and configuration; the only direct TOML edit adds the Azure environment allowlist.
+// Codex owns its plugin cache and config; TOML edits add the Azure env allowlist and drop the Night City theme line.
 import { createHash } from 'node:crypto';
 import { rulesMigration } from '../core/rules-migration.ts';
 import { cleanCodexNightCity, readRulesReceipt } from '../system/harness-setup.ts';
