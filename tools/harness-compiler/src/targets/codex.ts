@@ -17,7 +17,6 @@ const DESCRIPTIONS: Record<string, string> = {
 
 export const codex: Target = {
   id: 'codex',
-  label: 'Codex',
   pluginsDir: '.agents/plugins',
   marketplaceFile: '.agents/plugins/marketplace.json',
   marketplacePrefix: './.agents/plugins',

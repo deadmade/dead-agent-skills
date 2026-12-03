@@ -53,8 +53,7 @@ const NODE_FLAGS = [
 const TREES = { file: process.execPath, args: ['tools/harness-compiler/src/cli.ts', 'build'] };
 
 // Each suite gives { commands, fail } (fail: why it cannot start) or { notRun } (why it is skipped).
-// A command is { file, args, cwd (relative to the root), env }, or { list, run } when it is more than one program start:
-// `list` is what --list prints and `run` returns the status of what it ran.
+// A command is { file, args, cwd (relative to the root), env }.
 const SUITES = {
   repo: ({ modules, strict }) => ({
     commands: [{ file: process.execPath, args: ['scripts/check-repo.mjs', ...(strict ? ['--strict'] : [])] }],
@@ -139,13 +138,12 @@ function main(argv) {
         commands.unshift(TREES);
       }
       for (const c of commands)
-        console.log(`${suite}: ${c.list ?? `${[c.file, ...c.args].join(' ')}${c.cwd ? ` (in ${c.cwd})` : ''}`}`);
+        console.log(`${suite}: ${[c.file, ...c.args].join(' ')}${c.cwd ? ` (in ${c.cwd})` : ''}`);
     }
     return 0;
   }
 
   const run = (c) =>
-    c.run?.() ??
     startSync(c.file, c.args, { cwd: join(root, c.cwd ?? ''), env: c.env ?? process.env, stdio: 'inherit' });
   let treesBuilt; // undefined until a suite needs the build
   // Returns [status, reason]; a missing reason means the suite ran, so the summary shows its time.

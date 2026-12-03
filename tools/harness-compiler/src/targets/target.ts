@@ -17,7 +17,6 @@ export interface EmitContext {
 }
 export interface Target {
   id: TargetId;
-  label: string;
   // Where the target's plugins are written inside the output (a repository-shaped tree).
   pluginsDir: string;
   // The marketplace at the repository root, and the path from there to the plugins directory.

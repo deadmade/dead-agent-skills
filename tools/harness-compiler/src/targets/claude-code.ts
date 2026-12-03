@@ -58,7 +58,6 @@ function manifest(context: EmitContext) {
 
 export const claudeCode: Target = {
   id: 'claude-code',
-  label: 'Claude Code',
   pluginsDir: '.claude-plugin',
   marketplaceFile: '.claude-plugin/marketplace.json',
   marketplacePrefix: './.claude-plugin',
