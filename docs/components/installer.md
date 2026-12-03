@@ -7,7 +7,7 @@ steps, summary); `context.ts` holds the shared paths, version and summary lines;
 (`settings`, `plugins`, `binaries`, `options`, `config`, `catalog`, `agents`, `codex`, `rules-migration`, `release`,
 `tools`: pins and what to download); `system/` everything that touches the OS (file writes and clean-slate
 backup/delete, processes, downloads); `steps/` one file per thing the installer applies; `ui/` the screens; `assets/`
-the shipped configs and `tools.json`, the manifest of every downloaded tool (dcg comes from its own
+`tools.json`, the manifest of every downloaded tool (dcg comes from its own
 upstream install script, `dcgCommand` in `core/options.ts`; `core/tools.ts` resolves the manifest; a tool's `plugin`
 names the Claude Code package `scripts/place-binaries.mjs` writes it into at release; bump a pin with
 `npm run sync -- apply agent-browser`).
@@ -38,6 +38,26 @@ uninstalled if listed; only when all of that succeeded do `uv cache clean` run a
 line but doesn't keep the copy. uv's managed Pythons stay (a user venv
 may use them); the summary names their folder, and `~/.serena` and the `.serena/` folders in repositories when
 serena-agent was found. Codex removes the serena plugin and its MCP entry through `RETIRED` in `core/codex.ts`.
+
+Earlier installers also set up the Night City theme, its terminal settings and the ccstatusline status line. Nothing
+writes them any more, and the cleanup stays in for good, since a machine may skip any number of releases.
+`mergeSettings` (`core/settings.ts`) deletes only the exact values those installers wrote: `theme` set to
+`custom:dead-skills:night-city` or `custom:night-city:night-city`, `syntaxHighlightingDisabled: true`,
+`env.CLAUDE_CODE_TMUX_TRUECOLOR: "1"`, `preferredNotifChannel: "notifications_disabled"` and `statusLine.command` exactly
+`ccstatusline`. A value set since stays. `~/.config/ccstatusline/settings.json` is left alone: it may be the user's by
+now. The Codex step (`cleanCodexNightCity` in `system/harness-setup.ts`) removes the exact line `theme = "night-city"`
+from the `[tui]` table of `config.toml` first (`withoutNightCityTheme` in `core/codex.ts`). It then deletes
+`$CODEX_HOME/themes/night-city.tmTheme`, a regular file only, and only while `config.toml` no longer names
+`"night-city"`; otherwise it keeps the file and prints a hint. A failure becomes one line in the step's failures and the
+step goes on. Rewrites keep the file's mode (`writeAtomic` in `system/files.ts`).
+
+The installer's own colours are Night City's palette: `paint` (`ui/view.ts`) maps named colours to the `NIGHT_CITY`
+table where the terminal has 24-bit colour and leaves the rest to `styleText`.
+
+The installer always sets `outputStyle: "Concise"` (Claude Code's built-in style) unless the user chose a style. Earlier
+installers shipped their own `concise` style: the setting moves to `Concise`, and that style's file
+(`~/.claude/output-styles/concise.md`) is deleted when its frontmatter still matches. It is part of the Claude Code
+setup only; the Codex step does not touch it.
 
 Programs start through `system/proc.ts` (`which`, `start`/`startSync`), never by bare name: on Windows that searches the
 current folder first, and a `.cmd` shim needs cmd.exe. The one exception is `system/net.ts`'s `tar` (System32's on

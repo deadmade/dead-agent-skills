@@ -18,9 +18,8 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   is also offered on its own but lives in `shared/`. Moving a folder doesn't touch installs (they key on the
   plugin `name`); renaming a plugin does.
 - `plugins/default/`: the dead-skills bundle. It carries the global rules
-  (`rules.md`, a SessionStart hook), Context7 (`mcpServers` in `plugin.json`), Night City and the notifications. night-city, mcp-basic and notify were plugins of
-  their own until 0.3.0; the installer retires them, and `mergeSettings` moves a picked theme to its new id
-  (`custom:dead-skills:night-city`: a plugin theme's id carries the plugin name). Read `docs/components/night-city.md` before changing Night City or the notifications.
+  (`rules.md`, a SessionStart hook) and Context7 (`mcpServers` in `plugin.json`). night-city, mcp-basic and notify were plugins of
+  their own until 0.3.0; the installer retires them.
 - `plugins/flows/`: the conductor skills (`/build-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
   `/refactor`, `/review-code`, `/understand`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only
   skill in it that loads on its own. Each conductor except `/tidy` runs other plugins' skills in order; the rules the conductors share live
@@ -67,7 +66,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   old uv copy) is cleaned by `steps/leftovers.ts`. Read `docs/components/installer.md` before changing it.
 - `tools/upstream-sync/`: private TypeScript workspace for upstream vendoring, run with `npm run sync -- list`, `preview <source>`
   or `apply <source>`. Read `docs/components/packs.md` before changing it.
-- `scripts/`: repository validation, releases, flow dependency generation and mascot artwork; upstream syncing lives
+- `scripts/`: repository validation, releases and flow dependency generation; upstream syncing lives
   in `tools/upstream-sync/`.
 
 ## Vendored content: don't edit
@@ -142,9 +141,6 @@ Read `docs/components/ci.md` for how a release is built and published.
   `core.bare` in the main checkout.
 - Don't share `CARGO_TARGET_DIR` between worktrees: a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that
   built it, and web-mcp's integration tests start whichever server binary was built last.
-- mod tests: after a build, copy `plugins/default/hooks/*.test.*` into `.claude-plugin/dead-skills/hooks/` and run `claude plugin test .`
-  there, as `test.yml` does (in `plugins/default` it fails: it holds a neutral manifest). CI doesn't run `tsc -p .` in `plugins/default`. It needs the engine's typings in
-  `.claude-plugin/types/` (gitignored), which `claude plugin test` doesn't write.
 - `nix develop` (or direnv) gives the toolchain and installs the pre-commit hooks (treefmt, merge conflicts, JSON,
   check-repo, installer and scripts tests, end-of-file; vendored paths excluded). Enter it only from the repo root:
   if it starts in a subfolder, its hook setup treats that folder as the repo and uninstalls the pre-commit hook. The hook config is generated, so a commit touching `plugins/flows/packs/` or
@@ -174,11 +170,10 @@ Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` j
 
 `plugins/` is agent-neutral: no `.claude-plugin`, `.codex-plugin`, `.mcp.json`, native hook files, install instructions
 or harness paths. Each local plugin has a neutral `plugin.json` (description, author, dependencies, `config`, `mcpServers`,
-`lsp`, `themes`, `extensions`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
+`lsp`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
 `tool.completed`; tools such as `file.write`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
 `${project.dir}` and `${plugin.root}` (the installed plugin's folder, Claude Code only; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources,
-dependencies and targets. UI mods (TypeScript against Claude's UI engine) stay in their plugin and are declared in `plugin.json` as an
-`extensions` entry; a harness that cannot run them gets a build warning and the mod is left out of its package.
+dependencies and targets.
 
 `tools/harness-compiler/` is the one tool that turns these sources into `.agents/plugins/` (Codex) and `.claude-plugin/` plus both marketplaces. Read `docs/components/harness-compiler.md` before changing it or adding a harness.
 Commands: `npm run build:harnesses` (`harness-compiler build`, which exits 1 on a built-text problem after writing),

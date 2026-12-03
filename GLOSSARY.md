@@ -42,7 +42,7 @@ An upstream skill vendored into a language plugin's unscanned library, reached o
 _Avoid_: sub-skill
 
 **Bundle**:
-The default plugin `dead-skills`: the global rules, Context7, Night City and the notifications, on every machine.
+The default plugin `dead-skills`: the global rules and Context7, on every machine.
 _Avoid_: default set
 
 **Default plugin**:
@@ -223,8 +223,7 @@ A runtime record tying startup rule handling to exact packaged rules/adapter byt
 source. It supports migration checks; installation alone is not hook trust or consent to remove instructions.
 
 **Owned generated output**:
-Both native distributions (`.agents/plugins/` and `.claude-plugin/`), both root marketplaces and the Claude theme rendered from the shared
-palette. Author sources, rebuild and review the outputs; they are gitignored, and only the release branch commits them.
+Both native distributions (`.agents/plugins/` and `.claude-plugin/`) and both root marketplaces. Author sources, rebuild and review the outputs; they are gitignored, and only the release branch commits them.
 
 ## Azure DevOps (mcp-azure)
 
