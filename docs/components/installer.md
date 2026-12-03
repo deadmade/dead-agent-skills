@@ -43,11 +43,12 @@ Earlier installers also set up the Night City theme, its terminal settings and t
 writes them any more, and the cleanup stays in for good, since a machine may skip any number of releases.
 `mergeSettings` (`core/settings.ts`) deletes only the exact values those installers wrote: `theme` set to
 `custom:dead-skills:night-city` or `custom:night-city:night-city`, `syntaxHighlightingDisabled: true`,
-`env.CLAUDE_CODE_TMUX_TRUECOLOR: "1"`, `preferredNotifChannel: "notifications_disabled"` and `statusLine.command` exactly
-`ccstatusline`. A value set since stays. `~/.config/ccstatusline/settings.json` is left alone: it may be the user's by
-now. The Codex step (`cleanCodexNightCity` in `system/harness-setup.ts`) removes the exact line `theme = "night-city"`
-from the `[tui]` table of `config.toml` first (`withoutNightCityTheme` in `core/codex.ts`). It then deletes
-`$CODEX_HOME/themes/night-city.tmTheme`, a regular file only, and only while `config.toml` no longer names
+`env.CLAUDE_CODE_TMUX_TRUECOLOR: "1"`, `preferredNotifChannel: "notifications_disabled"`, and the whole `statusLine` when
+its `command` is exactly `ccstatusline`. A value set since stays. `~/.config/ccstatusline/settings.json` is left alone:
+it may be the user's by now. The Codex step (`cleanCodexNightCity` in `system/harness-setup.ts`) first removes the exact
+line `theme = "night-city"` from the `[tui]` table of `config.toml`, when that is a regular file
+(`withoutNightCityTheme` in `core/codex.ts`). It then deletes `$CODEX_HOME/themes/night-city.tmTheme`, a regular file
+in a real folder only, and only while `config.toml` no longer names
 `"night-city"`; otherwise it keeps the file and prints a hint. A failure becomes one line in the step's failures and the
 step goes on. Rewrites keep the file's mode (`writeAtomic` in `system/files.ts`).
 
