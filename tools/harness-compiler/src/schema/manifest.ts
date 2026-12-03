@@ -5,13 +5,12 @@ import {
   TARGET_IDS,
   type ConfigField,
   type Dependency,
-  type Extension,
   type Hook,
   type LspServer,
   type Manifest,
   type McpServer,
 } from '../model.ts';
-import { SchemaError, isObject, object, only, oneOf, relativePath, relativePaths, string, strings } from './check.ts';
+import { SchemaError, isObject, object, only, oneOf, relativePath, string, strings } from './check.ts';
 
 const FIELDS = [
   'description',
@@ -24,8 +23,6 @@ const FIELDS = [
   'mcpServers',
   'lsp',
   'hooks',
-  'extensions',
-  'themes',
   'instructions',
 ];
 const targets = (v: unknown, where: string) => strings(v, where).map((t) => oneOf(t, TARGET_IDS, where));
@@ -119,18 +116,6 @@ export function parseManifest(value: unknown, name: string): Manifest {
       ];
     }),
   );
-  const extensions = (m.extensions === undefined ? [] : (m.extensions as unknown[])).map((raw, i): Extension => {
-    const w = `${where}.extensions[${i}]`;
-    const o = object(raw, w);
-    only(o, ['kind', 'entry', 'copy', 'types'], w);
-    oneOf(o.kind, ['ui-mod'], `${w}.kind`);
-    return {
-      kind: 'ui-mod',
-      entry: relativePath(o.entry, `${w}.entry`),
-      copy: relativePaths(o.copy, `${w}.copy`),
-      ...(o.types ? { types: relativePath(o.types, `${w}.types`) } : {}),
-    };
-  });
   if (m.dependencies !== undefined && !Array.isArray(m.dependencies))
     throw new SchemaError(`${where}.dependencies: expected an array`);
   return {
@@ -144,13 +129,6 @@ export function parseManifest(value: unknown, name: string): Manifest {
     mcpServers,
     lsp,
     ...(m.hooks ? { hooks: relativePath(m.hooks, `${where}.hooks`) } : {}),
-    extensions,
-    themes: (m.themes === undefined ? [] : (m.themes as unknown[])).map((raw, i) => {
-      const w = `${where}.themes[${i}]`;
-      const o = object(raw, w);
-      only(o, ['name', 'palette'], w);
-      return { name: string(o.name, `${w}.name`), palette: relativePath(o.palette, `${w}.palette`) };
-    }),
     ...(m.instructions ? { instructions: relativePath(m.instructions, `${where}.instructions`) } : {}),
   };
 }

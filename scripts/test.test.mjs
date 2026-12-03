@@ -4,10 +4,8 @@ import { spawnSync } from 'node:child_process';
 import {
   copyFileSync,
   cpSync,
-  existsSync,
   mkdirSync,
   mkdtempSync,
-  readdirSync,
   readFileSync,
   rmSync,
   symlinkSync,
@@ -24,12 +22,6 @@ const TOML = 'excludes = [\n  "plugins/vendored/**",\n]\n';
 // Each fake logs `<cwd> :: <args>` and fails when `fail` is in its cwd.
 const SH = '#!/bin/sh\necho "$(pwd) :: $*" >> "$FAKE_LOG"\n[ -f fail ] && exit 1\nexit 0\n';
 const CMD = '@echo off\r\n>> "%FAKE_LOG%" echo %cd% :: %*\r\nif exist fail exit /b 1\r\nexit /b 0\r\n';
-// The fake claude logs `<cwd> :: <args> :: <its hooks/ and tests/ test files>` and fails when `fail` is in its cwd.
-// The cmd loop variable is %%x: cmd would also expand a %%f inside %%files%%.
-const CLAUDE_SH =
-  '#!/bin/sh\nfor f in hooks/*.test.ts* tests/*.test.ts*; do [ -f "$f" ] && files="$files $f"; done\necho "$(pwd) :: $* ::$files" >> "$FAKE_LOG"\n[ -f fail ] && exit 1\nexit 0\n';
-const CLAUDE_CMD =
-  '@echo off\r\nset files=\r\nfor %%x in (hooks\\*.test.ts* tests\\*.test.ts*) do call set files=%%files%% %%x\r\n>> "%FAKE_LOG%" echo %cd% :: %* ::%files%\r\nif exist fail exit /b 1\r\nexit /b 0\r\n';
 const REPO_STUB = `import { appendFileSync } from 'node:fs';
 appendFileSync(process.env.FAKE_LOG, 'check-repo :: ' + process.argv.slice(2).join(' ') + '\\n');
 process.exit(Number(process.env.REPO_EXIT ?? 0));
@@ -56,7 +48,6 @@ function door(t, { modules = true, tools = ['cargo'] } = {}) {
   });
   put('scripts/check-repo.mjs', REPO_STUB);
   put('tools/harness-compiler/src/cli.ts', BUILD_STUB);
-  mkdirSync(join(root, '.claude-plugin'));
   if (modules) mkdirSync(join(root, 'node_modules'));
   put('treefmt.toml', TOML);
   put('plugins/catalog.json', '[]');
@@ -107,10 +98,9 @@ test('a failing suite does not stop the next, and fails the run', (t) => {
 
 test('a missing tool is NOT RUN, which fails only under --strict; a missing node_modules fails repo and node', (t) => {
   const d = door(t, { tools: [] });
-  const r = d.run(['rust', 'mods']);
+  const r = d.run(['rust']);
   assert.equal(r.status, 0);
   assert.match(r.out, /^rust +NOT RUN +cargo not on PATH$/m);
-  assert.match(r.out, /^mods +NOT RUN +claude not on PATH$/m);
   assert.equal(d.run(['--strict', 'rust']).status, 1);
   assert.deepEqual(d.run(['--strict', 'repo']).log, ['check-repo :: --strict']);
 
@@ -120,8 +110,6 @@ test('a missing tool is NOT RUN, which fails only under --strict; a missing node
   assert.match(m.out, /^repo +failed +node_modules missing: run npm ci$/m);
   assert.match(m.out, /^node +failed +node_modules missing: run npm ci$/m);
   assert.deepEqual(m.log, []);
-  bare.fake('claude', CLAUDE_SH, CLAUDE_CMD);
-  assert.match(bare.run(['mods']).out, /^mods +NOT RUN +node_modules missing: run npm ci$/m);
 });
 
 test('started through a symlinked folder, the door still runs its suites', (t) => {
@@ -163,57 +151,13 @@ test('the rust suite builds the fake, tests the packages together, then each one
   assert.equal(f.log.length, 4);
 });
 
-test('the mods suite tests each package in a temp copy with its tests copied in', (t) => {
-  const d = door(t, { tools: [] });
-  d.fake('claude', CLAUDE_SH, CLAUDE_CMD);
-  d.put(
-    'plugins/catalog.json',
-    JSON.stringify([
-      { name: 'bad', source: 'plugins/bad' },
-      { name: 'good', source: 'plugins/good' },
-    ]),
-  );
-  for (const f of [
-    'plugins/bad/hooks/b.test.tsx',
-    'plugins/good/hooks/a.test.ts',
-    'plugins/orphan/hooks/c.test.ts',
-    '.claude-plugin/bad/fail',
-    '.claude-plugin/good/hooks/register.tsx',
-  ])
-    d.put(f, '');
-  const tree = () => readdirSync(join(d.root, '.claude-plugin'), { recursive: true }).sort();
-  const before = tree();
-
-  const r = d.run(['mods']);
-  assert.equal(r.status, 1);
-  // The first line is the native build, which mods needs without repo.
-  const runs = r.log.slice(1).map((l) => l.replaceAll('\\', '/').split(' :: '));
-  assert.equal(runs.length, 2);
-  for (const [cwd, args] of runs) {
-    assert.equal(args, 'plugin test .');
-    assert.ok(!cwd.startsWith(d.root.replaceAll('\\', '/')));
-    assert.ok(!existsSync(cwd));
-  }
-  const [bad, good] = runs;
-  assert.match(bad[0], /\/mods-bad-/);
-  assert.equal(bad[2], 'hooks/b.test.tsx');
-  assert.match(good[0], /\/mods-good-/);
-  assert.equal(good[2], 'hooks/a.test.ts');
-  assert.match(r.out + r.err, /^plugins\/orphan\/hooks\/c\.test\.ts: no catalog plugin holds this test$/m);
-  assert.deepEqual(tree(), before);
-  assert.match(r.out, /^mods +failed/m);
-  // Without the orphan only the copied `fail` file can fail the run, so a package that is not copied in passes.
-  rmSync(join(d.root, 'plugins/orphan'), { recursive: true });
-  assert.equal(d.run(['mods']).status, 1);
-});
-
-test('without repo, the door builds the native trees before mods', (t) => {
-  const d = door(t, { tools: ['claude'] });
-  const m = d.run(['mods']);
-  assert.equal(m.status, 0);
-  assert.deepEqual(m.log, ['build :: build']);
-  assert.match(m.out, /^mods +passed/m);
-  const r = d.run(['repo', 'mods']);
+test('without repo, the door builds the native trees before node', (t) => {
+  const d = door(t);
+  // A bare door fails on "no test files" before it builds.
+  d.put('scripts/x.test.mjs', '');
+  const n = d.run(['node']);
+  assert.equal(n.log[0], 'build :: build');
+  const r = d.run(['repo', 'node']);
   assert.equal(r.status, 0);
   assert.equal(r.log.length, 1);
   assert.match(r.log[0], /^check-repo ::/);
@@ -258,7 +202,6 @@ test("suiteFiles picks each suite's files and skips vendored ones", (t) => {
   }
   const expected = {
     node: ['plugins/p/hooks/c.test.mjs', 'scripts/a.test.mjs', 'tools/x/b.test.ts'],
-    mods: ['plugins/p/hooks/d.test.ts'],
   };
   writeFileSync(join(root, 'treefmt.toml'), TOML);
   assert.deepEqual(suiteFiles(root), expected);

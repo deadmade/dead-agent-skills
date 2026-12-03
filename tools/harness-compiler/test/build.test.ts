@@ -15,7 +15,6 @@ function fixture() {
   put(root, 'plugins/catalog.json', [
     { name: 'a', source: 'plugins/a', resources: ['skills'], dependencies: [], targets: ['claude-code', 'codex'] },
     { name: 'only-claude', source: 'plugins/b', resources: [], dependencies: ['a'], targets: ['claude-code'] },
-    { name: 'modded', source: 'plugins/c', resources: [], dependencies: [], targets: ['claude-code', 'codex'] },
   ]);
   put(root, 'plugins/a/plugin.json', {
     description: 'Plugin A for Claude.',
@@ -37,41 +36,23 @@ function fixture() {
     ],
   });
   put(root, 'plugins/a/hooks/p.mjs', '');
-  put(root, 'plugins/c/plugin.json', {
-    description: 'C',
-    extensions: [{ kind: 'ui-mod', entry: 'ui.tsx', copy: ['ui.tsx'] }],
-  });
-  put(root, 'plugins/c/ui.tsx', 'export {}');
-  put(root, 'plugins/b/plugin.json', {
-    description: 'B',
-    extensions: [{ kind: 'ui-mod', entry: 'hooks/register.tsx', copy: ['hooks/register.tsx'] }],
-  });
-  put(root, 'plugins/b/hooks/register.tsx', 'export {}');
+  put(root, 'plugins/b/plugin.json', { description: 'B' });
   return root;
 }
 test('one neutral source compiles to two native distributions', () => {
   const root = fixture();
   const out = join(root, 'out');
-  const { diagnostics } = buildTree(root, out);
-  assert.ok(
-    diagnostics.some((d) => d.target === 'codex' && d.plugin === 'modded' && /ui\.tsx/.test(d.message)),
-    'codex warns about the mod',
-  );
-  assert.equal(diagnostics.filter((d) => d.target === 'claude-code' && /ui-mod/.test(d.message)).length, 0);
-  assert.ok(existsSync(join(out, '.claude-plugin/modded/ui.tsx')));
-  assert.equal(existsSync(join(out, '.agents/plugins/modded/ui.tsx')), false);
+  buildTree(root, out);
   const cc = (p: string) => JSON.parse(readFileSync(join(out, '.claude-plugin', p), 'utf8'));
   const cx = (p: string) => JSON.parse(readFileSync(join(out, '.agents/plugins', p), 'utf8'));
-  for (const name of ['a', 'only-claude', 'modded'])
+  for (const name of ['a', 'only-claude'])
     assert.equal(cc(`${name}/.claude-plugin/plugin.json`).repository, 'https://github.com/fixture/owner');
   assert.equal(cc('a/.claude-plugin/plugin.json').version, '1.2.3');
   assert.deepEqual(cc('a/.claude-plugin/plugin.json').dependencies, ['official@claude-plugins-official']);
   assert.ok(cc('a/.claude-plugin/plugin.json').userConfig.token.sensitive);
   assert.equal(cc('a/.mcp.json').mcpServers.s.headers.Authorization, 'Bearer ${user_config.token}');
   assert.equal(cc('a/hooks/hooks.json').hooks.PostToolUse[0].matcher, 'Bash');
-  assert.deepEqual(cc('only-claude/hooks/hooks.json'), { modules: ['./register.tsx'] });
   assert.deepEqual(cc('only-claude/.claude-plugin/plugin.json').dependencies, ['a']);
-  assert.ok(existsSync(join(out, '.claude-plugin/only-claude/hooks/register.tsx')));
   assert.equal(cx('a/.codex-plugin/plugin.json').skills, './skills/');
   assert.equal(existsSync(join(out, '.agents/plugins/only-claude')), false);
   assert.equal(cx('a/hooks/hooks.json').hooks.SessionStart.length, 1);

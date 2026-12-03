@@ -6,7 +6,6 @@ Thumbs.db
 .direnv/
 .pre-commit-config.yaml
 target/
-plugins/**/.claude-plugin/types/
 node_modules/
 .superpowers/
 tools/installer/**/*.js

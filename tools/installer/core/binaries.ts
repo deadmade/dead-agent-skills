@@ -16,10 +16,9 @@ const BINARIES = [
   ['nixd', 'nix-lsp', 'nix: nixd', 'not available on Windows, deselect nix-lsp'],
   ['jq', BUNDLE, 'nix: jq', 'winget install -e --id jqlang.jq'],
   ['python3', BUNDLE, 'nix: python3', 'winget install -e --id Python.Python.3.13'],
-  ['ccstatusline', 'ccstatusline', 'nix: ccstatusline', 'npm i -g ccstatusline'],
 ];
 
-// wanted: plugin names (plus 'ccstatusline' when that toggle is on). onPath(binary) -> bool.
+// wanted: plugin names. onPath(binary) -> bool.
 export function missingBinaries(platform: string, wanted: string[], onPath: (binary: string) => boolean) {
   const win = platform === 'win32';
   return BINARIES.filter(([bin, for_]) => wanted.includes(for_) && !onPath(bin)).map(([binary, , nix, windows]) => {

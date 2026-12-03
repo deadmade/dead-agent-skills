@@ -69,7 +69,7 @@ export function checkUseNames(root, uses) {
         problems.push(`${at}: ${plugin} is not a plugin of this marketplace, a pack, …@${OFFICIAL} or ${BUILTIN}`);
         continue;
       }
-      // Only packs and local plugins with skills or agents can be checked offline; MCP servers and mods take tool names.
+      // Only packs and local plugins with skills or agents can be checked offline; MCP servers take tool names.
       const dir = pack
         ? join(root, PACKS, plugin)
         : typeof entry?.source === 'string'

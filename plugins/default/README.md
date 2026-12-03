@@ -4,124 +4,17 @@ The default bundle, on every machine:
 
 - **Global rules**: `rules.md`, added to the context at session start.
 - **Context7**: up-to-date library docs.
-- **Night City**: the theme and its mod, below.
-- **Notifications**: a desktop popup when a turn ends or the harness reports a supported waiting event, below.
 
 It no longer depends on superpowers, ponytail or code-review. superpowers and ponytail are skill packs inside the
 [flows](../flows/README.md) plugin that only its conductors read, so outside them Claude runs without ponytail's rules
 and band and without superpowers' session bootstrap. The installer removes old installs of both.
 
-Night City, Context7 and the notifications were plugins of their own (night-city, mcp-basic, notify) until 0.3.0; the installer removes those and keeps Night City picked in `/theme`.
+## Hooks
 
-## Night City
+`hooks/hooks.json` declares one hook, in the neutral event `session.started`. Each distribution maps it to its agent's
+start-of-session event; the hook is required, so a distribution that can't run it fails the build. A small packaged
+adapter decodes the agent's input, runs the rules and encodes the agent's context. Node must be on PATH.
 
-<img src="assets/mascot-512.png" width="192" align="right" alt="Onibi: a hooded netrunner in a respirator, her chrome cybereye a glowing eight-point spark">
-
-A toned-down synthwave Claude Code theme, "Night City": a dusk-indigo background, lavender text, dusty-pink Claude,
-peach inline code and permission prompts, soft teal suggestions and bash, muted violet instead of grey for dim text. It is the house look: the notifications
-and the installer's screens use the same palette. Pick it in `/theme` (Claude Code does not let a plugin
-select a custom theme).
-
-Claude-only additions beyond the theme:
-
-- While Night City is the selected theme, the terminal's own background turns the theme's dusk indigo, so
-  the empty space matches (OSC 11, reset when Claude exits or you pick another theme). Linux; Windows
-  Terminal untested. If Claude is killed, the color stays until you run `printf '\033]111\007'`.
-- Night City spinner words and turn-end verbs ("Jacked out for 3s").
-- A short status-line reaction, `◢◤ JACKED OUT ◢◤`, when a main turn ends. Nothing reacts to tool calls: Claude Code
-  won't start Code Mode while a mod hooks them.
-- A Night City ccstatusline config: Powerline segments with slanted edges in the theme's colours, icons, context as tokens
-  and percent, the cost in eddies (`€$1.23`) and a ナイトシティ sign fading pink to teal. It needs a Nerd Font in the terminal. The installer writes it with the ccstatusline toggle
-  and replaces the stock config earlier versions wrote.
-- The installer turns syntax highlighting off (`syntaxHighlightingDisabled`) and sets
-  `CLAUDE_CODE_TMUX_TRUECOLOR=1`: inside tmux Claude Code otherwise draws in 256 colours and the theme's indigos turn
-  grey.
-
-Syntax highlighting: Claude Code colours code and diffs with a fixed Monokai palette for every dark theme, which a
-theme can't change, and it ignores the theme's diff colours while highlighting is on (anthropics/claude-code#57036).
-With it off (ctrl+t in `/theme`), diffs use Night City's mint and coral and code takes the theme's text colour.
-
-The palette starts from the Cyberpunk Neon theme of [ccthemes](https://github.com/livlign/ccthemes) (MIT) and is
-retuned to softer synthwave colours; see `THIRD_PARTY.md` in the repository root.
-
-### Mascot
-
-**Onibi** (鬼火, "demon fire": the ghost lights of Japanese folklore that drift through the dark and lead people to
-their end). The netrunner above is the theme's mascot, an original 64×64 pixel-art character in the theme's palette: a
-respirator with an LED bar, an undercut with a circuit tattoo, and a chrome plate whose cybereye is an eight-point
-spark, a nod to Claude rather than Anthropic's logo. `assets/mascot.png` is the 1x original, `assets/mascot-512.png`
-the 8x nearest-neighbour scale; she is also the notification icon. All are drawn by `scripts/draw-mascot.mjs` in the repository root; edit the drawing
-there and rerun it rather than editing the PNGs.
-
-### Contrast (WCAG)
-
-Checked with relative luminance; all are at least 4.5:1. `background` is an undocumented token that the theme sets
-anyway.
-
-| Foreground             | on `background` | on user bar | on bash bar |
-| ---------------------- | --------------- | ----------- | ----------- |
-| `text` `#E6DCF7`       | 13.44           | 11.29       | 11.15       |
-| `permission` `#F5B97A` | 10.20           | 8.57        | 8.46        |
-| `error` `#F2788C`      | 6.61            | 5.55        | 5.48        |
-| `inactive` `#9A90C2`   | 6.02            | 5.06        | 5.00        |
-
-`text` on the diff backgrounds: added 9.80, removed 10.56, added word 5.94, removed word 7.03, added dimmed 11.25,
-removed dimmed 12.22.
-
-## Notifications
-
-A desktop notification when Claude finishes a turn or waits for you, so you can work in another window (or on another
-monitor) and come back when it's your move.
-
-It fires on:
-
-- a finished turn of the main agent (`turn.finished`): a Night City line ("Come look at your Agent") and the first line of Claude's answer;
-- a permission prompt or an MCP elicitation (`permission.requested`): a Night City line ("Songbird requests your help") and Claude Code's message;
-- a question from Claude (`question.asked`, which raises no notification of its own): a waiting line and the
-  question.
-
-The popup comes from Onibi, Night City's pixel-art netrunner: her face is the icon (`icon.png`, a brightened crop
-written by `scripts/draw-mascot.mjs`; never edit it by hand) and, on Linux, she is the sender. The title is the
-project folder, then the status in bold and Claude's line below it. Windows shows "Windows PowerShell" as the
-sender, since the toast borrows PowerShell's app id.
-
-It stays quiet:
-
-- in tmux, when the session's pane is the active pane of the active window and a client showing that session has
-  focus. This needs `set -g focus-events on` in your tmux config; without it tmux never knows about focus and every
-  event pops up;
-- on Windows, when Windows Terminal is the foreground app (any tab counts);
-- for subagents, Stop-hook continuations and headless runs (`claude -p`, the Agent SDK, CI).
-
-Outside tmux on Linux it always notifies. macOS gets no notifications.
-
-### Delivery
-
-| Platform | How                                                                               | Needs                                                                  |
-| -------- | --------------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| Linux    | `busctl --user` to `org.freedesktop.Notifications`, falling back to `notify-send` | systemd's `busctl` or libnotify's `notify-send`; a notification daemon |
-| Windows  | a WinRT toast from Windows PowerShell, under PowerShell's app id                  | Windows PowerShell 5.1 (built in); notifications on for it in Settings |
-
-Talking to the notification daemon directly means tmux needs no `allow-passthrough`. The hook runs in the background
-(`async`), so a slow PowerShell start doesn't hold up the turn. Claude's text reaches the notifier as an argument or
-an environment variable, never as script source.
-
-### The agent's own notification
-
-If the agent has a built-in desktop notification, turn it off so it doesn't double up with this one. The installer does
-this where it can.
-
-## Hooks and the theme
-
-`hooks/hooks.json` declares the hooks in neutral events (`session.started`, `turn.finished`, `permission.requested`,
-`question.asked`, `notification.received`). Each distribution maps them to the events its agent supports and drops the
-rest, so a missing optional event is only reported at build time. Small packaged adapters decode the agent's input, run
-the rules or notification behavior and encode the agent's context. No transcript parsing is required. Node must be on
-PATH.
-
-Fresh installs receive the rules through the start-of-session hook rather than a second global block. Unrelated or
-changed global instructions stay untouched.
-
-The Night City palette is `themes/palette.json`; each distribution generates the theme format its agent reads, plus a
-`setup-night-city` skill that says how to select it. Agent-specific effects (spinner words, shimmer, UI mods) exist only
-where the agent supports them. Contributors run `npm run build:harnesses` and review every output before committing.
+The hook adds `rules.md` to the context. Where a distribution's hook reads the agent's global instructions, it skips
+`rules.md` when the same rules already sit there as a managed block, so nothing is loaded twice. Fresh installs receive the rules through the hook rather than a second
+global block. Unrelated or changed global instructions stay untouched.

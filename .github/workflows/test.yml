@@ -39,7 +39,7 @@ jobs:
         with:
           node-version-file: package.json
 
-      - name: Claude Code, for plugin validate and plugin test
+      - name: Claude Code, for plugin validate
         if: needs.changes.outputs.node == 'true'
         run: npm install -g @anthropic-ai/claude-code@2.1.316
 
@@ -49,7 +49,7 @@ jobs:
       # The repo suite builds the native distributions (gitignored) that the later suites and steps read.
       - name: Repo checks and tests
         if: needs.changes.outputs.node == 'true'
-        run: node scripts/test.mjs --strict repo node mods
+        run: node scripts/test.mjs --strict repo node
 
       - name: Installer and upstream-sync typecheck
         if: needs.changes.outputs.node == 'true'
