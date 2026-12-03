@@ -148,5 +148,5 @@ Gallon).
 ## Re-listed plugins
 
 The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. Anthropic's
-plugins (claude-md-management, skill-creator and the LSPs) aren't listed here at all: they install from Anthropic's
+plugins (claude-md-management and skill-creator) aren't listed here at all: they install from Anthropic's
 `claude-plugins-official` marketplace. Each is covered by its own upstream license.

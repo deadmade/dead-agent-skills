@@ -12,11 +12,11 @@ import {
 
 test('missing binaries per OS', () => {
   const none = () => false;
-  assert.ok(!missingBinaries('linux', ['dead-skills'], none).some((r) => r.binary === 'nixd'));
-  const win = missingBinaries('win32', ['nix-lsp'], none);
-  assert.ok(win.some((r) => r.binary === 'nixd' && /deselect/.test(r.command)));
-  const nix = missingBinaries('linux', ['nix-lsp'], none);
-  assert.ok(nix.some((r) => r.binary === 'nixd' && /nixd/.test(r.command)));
+  assert.ok(missingBinaries('win32', ['dead-skills'], none).some((r) => r.binary === 'jq' && /winget/.test(r.command)));
+  assert.ok(
+    missingBinaries('linux', ['dead-skills'], none).some((r) => r.binary === 'jq' && /home.packages/.test(r.command)),
+  );
+  assert.deepEqual(missingBinaries('linux', ['flows'], none), []);
   assert.ok(!missingBinaries('linux', ['web-mcp'], none).some((r) => r.binary === 'agent-browser'));
   assert.deepEqual(
     missingBinaries('linux', ['dead-skills'], () => true),

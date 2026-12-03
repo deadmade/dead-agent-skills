@@ -38,7 +38,7 @@ setup skill alone does not configure a global server. No setup skill requires th
 Each MCP setup skill and package README carries the exact `codex mcp add` command, the release binary it needs and
 the environment variables to set, so no setup is spelled out here. Credentials are not embedded in the marketplace.
 
-Shared startup rules have packaged adapters for both harnesses. LSP plugins remain a Claude-only extension. Flows share phases, approval gates and saved state through host adapters. Without
+Shared startup rules have packaged adapters for both harnesses. Flows share phases, approval gates and saved state through host adapters. Without
 subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
 recorded as not checked.
 

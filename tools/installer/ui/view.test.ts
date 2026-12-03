@@ -36,7 +36,7 @@ const data: Data = {
   describe: (k) => ({ label: k.split('@')[0], detail: `About ${k.split('@')[0]}.` }),
   updates: [{ id: atlassian, from: '0.1.0', to: '0.1.1' }],
   core: 'dead-skills + 7, always installed',
-  hidden: [{ key: `nix-lsp@${M}`, why: 'nixd is not available' }],
+  hidden: [{ key: `web-mcp@${M}`, why: 'no web-mcp build' }],
 };
 const press = (s: State, ...keys: string[]) => keys.reduce((st, k) => move(st, k, data), s);
 
@@ -156,9 +156,9 @@ test('start lists updates; idle start reads Nothing to change and so does the re
 test('empty categories read none', () => {
   const d = {
     ...data,
-    pages: [...pages, { id: 'lsp', title: 'Language servers', blurb: 'b', keys: [`nix-lsp@${M}`] }],
+    pages: [...pages, { id: 'languages', title: 'Languages', blurb: 'b', keys: [`rust-skills@${M}`] }],
   };
-  assert.match(text(initial(chosen), d), /Language servers\s+none/);
+  assert.match(text(initial(chosen), d), /Languages\s+none/);
 });
 
 test('category states are words', () => {
@@ -205,7 +205,7 @@ test('review lists only non-empty groups, token note and platform', () => {
   assert.match(out, /Remove\s+atlassian/);
   assert.doesNotMatch(out, /Turn on|Update/);
   assert.match(out, /Unchanged: 1 installed, 1 not installed/);
-  assert.match(out, /Not available on linux-x64: nix-lsp \(nixd is not available\)/);
+  assert.match(out, /Not available on linux-x64: web-mcp \(no web-mcp build\)/);
   assert.match(out, /Apply 3 changes\s+Back\s+Quit/);
 });
 

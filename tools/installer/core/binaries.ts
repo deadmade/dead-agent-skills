@@ -4,16 +4,6 @@ import { BUNDLE } from './plugins.ts';
 
 // [binary, needed for (plugin name), NixOS command, Windows command]
 const BINARIES = [
-  ['rust-analyzer', 'rust-analyzer-lsp', 'nix: rust-analyzer', 'rustup component add rust-analyzer'],
-  ['csharp-ls', 'csharp-lsp', 'nix: csharp-ls dotnet-sdk', 'dotnet tool install --global csharp-ls'],
-  [
-    'typescript-language-server',
-    'typescript-lsp',
-    'nix: typescript-language-server typescript',
-    'npm i -g typescript typescript-language-server',
-  ],
-  ['pyright-langserver', 'pyright-lsp', 'nix: pyright', 'npm i -g pyright'],
-  ['nixd', 'nix-lsp', 'nix: nixd', 'not available on Windows, deselect nix-lsp'],
   ['jq', BUNDLE, 'nix: jq', 'winget install -e --id jqlang.jq'],
   ['python3', BUNDLE, 'nix: python3', 'winget install -e --id Python.Python.3.13'],
 ];

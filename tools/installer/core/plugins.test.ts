@@ -41,13 +41,12 @@ test('opt-ins from the real manifests', () => {
         'http-runner',
         'mcp-azure',
         'mcp-github',
-        'nix-lsp',
         'postgres',
         'rust-skills',
         'shop',
         'web-mcp',
       ].map((n) => `${n}@${M}`),
-      ...['csharp-lsp', 'pyright-lsp', 'rust-analyzer-lsp', 'skill-creator', 'typescript-lsp'].map((n) => `${n}@${O}`),
+      `skill-creator@${O}`,
     ].sort(),
   );
 });
@@ -64,11 +63,11 @@ test('token plugins', () => {
 
 test('select installs, deselect uninstalls, token plugins hand off', () => {
   const plan = planPlugins(
-    [`graphify@${M}`, `mcp-github@${M}`, `pstack-picks@${M}`, `pyright-lsp@${O}`],
+    [`graphify@${M}`, `mcp-github@${M}`, `pstack-picks@${M}`, `skill-creator@${O}`],
     [`pstack-picks@${M}`, `mattpocock-picks@${M}`, `mcp-azure@${M}`],
     [`mcp-github@${M}`, `mcp-azure@${M}`],
   );
-  assert.deepEqual(plan.install, [`graphify@${M}`, `pyright-lsp@${O}`]);
+  assert.deepEqual(plan.install, [`graphify@${M}`, `skill-creator@${O}`]);
   assert.deepEqual(plan.handoff, [`mcp-github@${M}`]);
   assert.deepEqual(plan.uninstall.sort(), [`mattpocock-picks@${M}`, `mcp-azure@${M}`]);
 });

@@ -12,7 +12,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 
 - `plugins/` is grouped by how a plugin gets installed. Two plain plugins sit at the top: `default/` (the bundle, dead-skills, on every machine)
   and `flows` (the conductors). Below them are `shared/` (what flows pulls in) and `opt-in/` (extras
-  nothing else depends on; `opt-in/mcp/` holds the MCP configs, `opt-in/implementation/` the language, database and LSP
+  nothing else depends on; `opt-in/mcp/` holds the MCP configs, `opt-in/implementation/` the language and database
   plugins). `shared`, `opt-in` and its two subfolders are `GROUPS` folders (`scripts/plugin-dirs.mjs`, which nests them):
   every other folder under them is a plugin and keeps its plugin's name. A plugin sits with whatever pulls it in; web-mcp
   is also offered on its own but lives in `shared/`. Moving a folder doesn't touch installs (they key on the
@@ -41,8 +41,6 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 - `plugins/opt-in/hallmark/`: vendored frontend-design skill, on both harnesses. Nothing pulls it in.
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
   web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
-- `plugins/opt-in/implementation/nix-lsp/`: an LSP config for `nixd` on `.nix` files, Claude Code only; the installer doesn't
-  offer it on Windows.
 - Atlassian (a `plugins/catalog.json` entry with no folder) is Codex-only (`targets: ["codex"]`): its upstream repo ships most
   skills twice (`skills/` and `skills/v1/`), which the Claude marketplace rejects as duplicate names. Claude Code users
   connect Atlassian through the official connector. It is the only url-sourced entry, deliberately unpinned. Because it is
