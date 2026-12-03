@@ -1,10 +1,8 @@
 import { existsSync } from 'node:fs';
-import { dirname, join, posix } from 'node:path';
-import type { Plugin, UiMod } from '../model.ts';
-import { copy, json, text } from '../emit/fs.ts';
+import { join } from 'node:path';
+import type { Plugin } from '../model.ts';
+import { json } from '../emit/fs.ts';
 import { internalDependencies } from '../load.ts';
-import { renderClaudeTheme } from '../transforms/themes.ts';
-import { claudeThemeSetup } from '../templates/skills.ts';
 import { nativeHooks } from './hooks.ts';
 import type { EmitContext, Target } from './target.ts';
 
@@ -34,7 +32,7 @@ function mcp(plugin: Plugin) {
   return { mcpServers: servers };
 }
 
-function manifest(context: EmitContext, mods: UiMod[]) {
+function manifest(context: EmitContext) {
   const { plugin, version } = context;
   const m = plugin.manifest!;
   const dependencies = [
@@ -92,29 +90,19 @@ export const claudeCode: Target = {
     'file.edit': 'Edit',
     'ask-user': 'AskUserQuestion',
   },
-  supportsUiMod: () => true,
   emit(context) {
     const { plugin, dest, hooks } = context;
     const m = plugin.manifest!;
-    const mods = m.extensions.filter((e) => this.supportsUiMod(e));
-    for (const mod of mods)
-      for (const sub of [...mod.copy, ...(mod.types ? [mod.types] : [])]) copy(join(plugin.dir!, sub), join(dest, sub));
     const events = nativeHooks(hooks, claudeCode, ROOT);
     const hooksFile = m.hooks ?? 'hooks/hooks.json';
-    const modules = mods.map((mod) => './' + posix.relative(dirname(hooksFile), mod.entry));
-    if (Object.keys(events).length || modules.length)
+    if (Object.keys(events).length)
       json(join(dest, hooksFile), {
         ...(plugin.hooksDescription ? { description: plugin.hooksDescription } : {}),
-        ...(modules.length ? { modules } : {}),
-        ...(Object.keys(events).length ? { hooks: events } : {}),
+        hooks: events,
       });
     if (Object.keys(m.mcpServers).length) json(join(dest, '.mcp.json'), mcp(plugin));
     if (Object.keys(m.lsp).length) json(join(dest, '.lsp.json'), m.lsp);
-    for (const theme of m.themes) {
-      json(join(dest, 'themes', `${theme.name}.json`), renderClaudeTheme(context.palettes.get(theme.name)!));
-      text(join(dest, 'skills', `setup-${theme.name}`, 'SKILL.md'), claudeThemeSetup(theme.name));
-    }
-    json(join(dest, this.manifestFile), manifest(context, mods));
+    json(join(dest, this.manifestFile), manifest(context));
   },
   marketplace(plugins, version, prefix) {
     return {

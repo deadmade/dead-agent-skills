@@ -1,9 +1,8 @@
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { json, text } from '../emit/fs.ts';
-import { renderCodexTheme } from '../transforms/themes.ts';
 import { INTEGRATIONS, MCP_SETTINGS, READMES, mcpSettings, packageReadme, setupSkill } from '../templates/codex.ts';
-import { codexThemeSetup, projectRulesSkill } from '../templates/skills.ts';
+import { projectRulesSkill } from '../templates/skills.ts';
 import { isConductor } from '../flows/compose.ts';
 import { nativeHooks } from './hooks.ts';
 import type { Target } from './target.ts';
@@ -39,15 +38,10 @@ export const codex: Target = {
     'file.edit': 'Edit',
     'ask-user': 'request_user_input',
   },
-  supportsUiMod: () => false,
   emit(context) {
     const { plugin, dest, root, hooks } = context;
     const m = plugin.manifest;
     const description = (DESCRIPTIONS[plugin.name] ?? plugin.description).replaceAll('for Claude', 'for coding agents');
-    for (const theme of m?.themes ?? []) {
-      text(join(dest, 'themes', `${theme.name}.tmTheme`), renderCodexTheme(context.palettes.get(theme.name)!));
-      text(join(dest, 'skills', `setup-${theme.name}`, 'SKILL.md'), codexThemeSetup(theme.name));
-    }
     if (m?.instructions)
       text(
         join(dest, 'skills/project-rules/SKILL.md'),

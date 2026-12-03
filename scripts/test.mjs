@@ -1,8 +1,7 @@
 // The one list of what runs: each suite, its test files and how it starts. It uses only the Node standard library and
 // tools/installer/system/proc.ts, because crates.yml runs it without `npm ci`.
-import { copyFileSync, cpSync, existsSync, globSync, mkdirSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { dirname, join, posix } from 'node:path';
+import { existsSync, globSync, readFileSync } from 'node:fs';
+import { join, posix } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { startSync, which } from '../tools/installer/system/proc.ts';
 
@@ -10,7 +9,6 @@ import { startSync, which } from '../tools/installer/system/proc.ts';
 // prepack's tsc writes, and target/.
 const GLOBS = {
   node: ['{scripts,tools}/**/*.test.{ts,mjs}', 'plugins/**/*.test.mjs'],
-  mods: ['plugins/**/*.test.{ts,tsx}'],
 };
 
 // Whether a repo-relative `/` path is vendored: treefmt.toml's excludes name every vendored path.
@@ -30,7 +28,7 @@ export function suiteFiles(root) {
       .map((p) => p.replaceAll('\\', '/'))
       .filter((p) => !vendored(p))
       .sort();
-  return { node: files(GLOBS.node), mods: files(GLOBS.mods) };
+  return { node: files(GLOBS.node) };
 }
 
 export const isTestName = (path) => /\.test\.|^test_.*\.py$|_test\.py$/.test(posix.basename(path));
@@ -69,58 +67,6 @@ const SUITES = {
       fail: modules ?? (files.length ? undefined : 'node: no test files'),
     };
   },
-  mods: ({ root, modules }) => {
-    if (modules) return { notRun: modules };
-    const claude = which('claude');
-    if (!claude) return { notRun: 'claude not on PATH' };
-    const catalog = JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8'));
-    const files = suiteFiles(root).mods;
-    const orphans = new Set(files);
-    const commands = [];
-    // A url source (atlassian) has no folder.
-    for (const { name, source } of catalog.filter((p) => typeof p.source === 'string')) {
-      const mine = files.filter((f) => f.startsWith(`${source}/`));
-      for (const f of mine) orphans.delete(f);
-      if (!mine.length) continue;
-      commands.push({
-        list: `(in a copy of .claude-plugin/${name}, with ${mine.join(' ')}) claude plugin test .`,
-        // A copy, so .claude-plugin/ never holds a test file.
-        run: () => {
-          const copy = mkdtempSync(join(tmpdir(), `mods-${name}-`));
-          try {
-            cpSync(join(root, '.claude-plugin', name), copy, { recursive: true });
-            for (const f of mine) {
-              const to = join(copy, f.slice(source.length + 1));
-              mkdirSync(dirname(to), { recursive: true });
-              copyFileSync(join(root, f), to);
-            }
-            return startSync(claude, ['plugin', 'test', '.'], { cwd: copy, stdio: 'inherit' });
-          } catch (error) {
-            // A copy that fails, such as a package not built, fails mods and shows its reason, not the door.
-            return { status: null, error };
-          } finally {
-            // A file still held on Windows must not throw out of the door and take the later suites with it.
-            try {
-              rmSync(copy, { recursive: true, force: true, maxRetries: 3 });
-            } catch (error) {
-              console.error(`mods: could not remove ${copy}: ${error.message}`);
-            }
-          }
-        },
-      });
-    }
-    for (const f of orphans) {
-      const message = `${f}: no catalog plugin holds this test`;
-      commands.push({
-        list: message,
-        run: () => {
-          console.error(message);
-          return { status: 1 };
-        },
-      });
-    }
-    return { commands };
-  },
   rust: ({ packages, each }) => {
     const file = which('cargo');
     if (!file) return { notRun: 'cargo not on PATH' };
@@ -140,8 +86,7 @@ const SUITES = {
   },
 };
 
-const USAGE =
-  'usage: node scripts/test.mjs [--strict] [--list] [--packages a,b] [--each-package] [repo|node|mods|rust ...]';
+const USAGE = 'usage: node scripts/test.mjs [--strict] [--list] [--packages a,b] [--each-package] [repo|node|rust ...]';
 
 function usage(message) {
   console.error(`${message}\n${USAGE}`);
@@ -179,7 +124,7 @@ function main(argv) {
   const modules = existsSync(join(root, 'node_modules')) ? undefined : 'node_modules missing: run npm ci';
   const plan = (suite) => SUITES[suite]({ root, modules, packages, each, strict });
   // When repo is selected, check-repo builds the generated trees itself.
-  const needsTrees = (suite) => (suite === 'node' || suite === 'mods') && !suites.includes('repo');
+  const needsTrees = (suite) => suite === 'node' && !suites.includes('repo');
 
   if (list) {
     let treesListed = false;

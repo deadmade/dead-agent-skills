@@ -38,12 +38,6 @@ export function loadPlugins(root: string): Plugin[] {
     for (const hook of hooks)
       if (hook.script && !existsSync(join(dir, hook.script)))
         throw new SchemaError(`${entry.name}: hook script ${hook.script} does not exist`);
-    for (const ext of manifest.extensions)
-      for (const sub of [ext.entry, ...ext.copy, ...(ext.types ? [ext.types] : [])])
-        if (!existsSync(join(dir, sub))) throw new SchemaError(`${entry.name}: ${sub} does not exist`);
-    for (const theme of manifest.themes)
-      if (!existsSync(join(dir, theme.palette)))
-        throw new SchemaError(`${entry.name}: missing palette ${theme.palette}`);
     return {
       name: entry.name,
       description: manifest.description,
