@@ -1,6 +1,7 @@
-import { lstatSync, readFileSync, mkdirSync, writeFileSync, linkSync, rmSync } from 'node:fs';
+import { existsSync, lstatSync, readFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { withoutNightCityTheme } from '../core/codex.ts';
+import { writeAtomic } from './files.ts';
 
 function stat(path: string) {
   try {
@@ -20,28 +21,30 @@ export function readRulesReceipt(home: string): unknown {
     return undefined;
   }
 }
-export function installCodexTheme(home: string, source: string): { installed: boolean; conflict: boolean } {
-  const directory = join(home, 'themes');
-  const file = join(directory, 'night-city.tmTheme');
-  const parent = stat(directory);
-  if (parent && !parent.isDirectory()) return { installed: false, conflict: true };
-  const current = stat(file);
-  const text = readFileSync(source);
-  if (current) return { installed: false, conflict: !current.isFile() || !readFileSync(file).equals(text) };
-  mkdirSync(directory, { recursive: true });
-  const temporary = join(directory, `.night-city-${randomUUID()}.tmp`);
-  try {
-    writeFileSync(temporary, text, { flag: 'wx' });
-    try {
-      // Linking publishes the complete file atomically and refuses an existing destination.
-      linkSync(temporary, file);
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error;
-      const concurrent = stat(file);
-      return { installed: false, conflict: !concurrent?.isFile() || !readFileSync(file).equals(text) };
+// Earlier versions copied a Night City theme into Codex's home and the picker saved it in config.toml. Removes the
+// line from a regular config.toml, then the regular theme file unless config.toml still names night-city (a symlinked
+// one is never edited). Returns a summary line per change, and a hint when the file stays. Errors throw.
+export function cleanCodexNightCity(home: string): string[] {
+  const out: string[] = [];
+  const config = join(home, 'config.toml');
+  if (stat(config)?.isFile()) {
+    const raw = readFileSync(config, 'utf8');
+    const next = withoutNightCityTheme(raw);
+    if (next !== raw) {
+      writeAtomic(config, next);
+      out.push(`removed theme = "night-city" from ${config}`);
     }
-  } finally {
-    rmSync(temporary, { force: true });
   }
-  return { installed: true, conflict: false };
+  const file = join(home, 'themes', 'night-city.tmTheme');
+  if (!stat(join(home, 'themes'))?.isDirectory() || !stat(file)?.isFile()) return out;
+  // A quoted whole value only: a path such as "/x/remove-night-city" is not the theme's name.
+  if (existsSync(config) && /(["'])night-city\1/.test(readFileSync(config, 'utf8')))
+    out.push(
+      `kept ${file}: ${config} still names night-city; remove theme = "night-city" where config.toml is managed`,
+    );
+  else {
+    rmSync(file);
+    out.push(`deleted ${file}`);
+  }
+  return out;
 }

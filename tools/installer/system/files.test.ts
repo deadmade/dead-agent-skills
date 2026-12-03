@@ -8,13 +8,14 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  statSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { backup, clearTargets, removeAll, replaceBin } from './files.ts';
+import { backup, clearTargets, removeAll, replaceBin, writeAtomic } from './files.ts';
 
 // A config dir with a skill, settings.json, a symlinked rules dir (home-manager) and a file clean never touches.
 function config() {
@@ -85,6 +86,19 @@ test(
     chmodSync(join(cfg, 'skills', 'x', 'SKILL.md'), 0o644);
   },
 );
+
+test('writeAtomic keeps the mode of the file it rewrites', { skip: process.platform === 'win32' }, () => {
+  const dir = mkdtempSync(join(tmpdir(), 'dcs-files-'));
+  // 0o664 is wider than the umask allows a new file, so the mode has to be set on the temp file after writing.
+  for (const mode of [0o600, 0o664]) {
+    const file = join(dir, `config-${mode.toString(8)}`);
+    writeFileSync(file, 'old');
+    chmodSync(file, mode);
+    writeAtomic(file, 'new');
+    assert.equal(readFileSync(file, 'utf8'), 'new');
+    assert.equal(statSync(file).mode & 0o777, mode);
+  }
+});
 
 test('replaceBin: swaps in the staged binary, sweeps old leftovers, and restores the old one when the swap fails', () => {
   const dir = mkdtempSync(join(tmpdir(), 'dcs-bin-'));
