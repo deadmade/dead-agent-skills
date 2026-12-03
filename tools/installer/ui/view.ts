@@ -227,7 +227,7 @@ export function move(s: State, key: string, data: Data): State {
 
 const COLORS: Record<string, Color> = {
   workflow: 'cyan',
-  lsp: 'yellow',
+  languages: 'yellow',
   mcp: 'blue',
   tools: 'green',
   system: 'magenta',
