@@ -9,6 +9,5 @@ Say which plugin provides it, then use the fallback. Only the rows for plugins t
 | dead-skills (context7) | library docs                             | the library's docs via {{web-fetch}}                                                                |
 | dead-skills            | a desktop ping                           | nothing                                                                                             |
 | host security skill    | security review                          | review the diff for exploitable vulnerabilities using the host adapter                              |
-| claude-md-management   | `claude-md-improver`, `revise-claude-md` | read applicable AGENTS.md and CLAUDE.md against the code yourself                                   |
 | its plugin             | a stack pack                             | go on without it                                                                                    |
 '''

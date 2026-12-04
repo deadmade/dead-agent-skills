@@ -50,7 +50,7 @@ function fixture(t) {
 
 test('all registered sources validate the current tree and all adapters are represented', () => {
   const all = sources(ROOT);
-  assert.equal(new Set(all.map((s) => s.name)).size, 13);
+  assert.equal(new Set(all.map((s) => s.name)).size, 14);
   assert.equal(new Set(all.map((s) => s.adapter)).size, 10);
   for (const s of all) {
     for (const p of s.paths) assert.ok(existsSync(join(ROOT, p)), p);

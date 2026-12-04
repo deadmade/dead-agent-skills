@@ -244,6 +244,20 @@ export function sources(ROOT: string): Source[] {
       ...commitPr('security-audit', 'the security-audit skill', 'cloudflare/security-audit-skill'),
     },
     {
+      name: 'anthropic-picks',
+      adapter: simple,
+      argument: 'anthropic-picks',
+      paths: ['plugins/flows/packs/anthropic-picks'],
+      check: () => {
+        const d = 'plugins/flows/packs/anthropic-picks';
+        json();
+        count('anthropic-picks skills', skillCount(`${d}/skills`), 1);
+        exists(`${d}/LICENSE`, { nonEmpty: true });
+        return { sha: upstream(`${d}/UPSTREAM`) };
+      },
+      ...commitPr('anthropic-picks', 'the claude-md-improver skill', 'anthropics/claude-plugins-official'),
+    },
+    {
       name: 'self-review',
       adapter: self_review,
       paths: ['plugins/flows/skills/review-code', 'plugins/flows/agents'],
