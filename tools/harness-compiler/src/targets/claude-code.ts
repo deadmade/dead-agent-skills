@@ -111,7 +111,6 @@ export const claudeCode: Target = {
         "deadmade's personal Claude Code setup: own skills plus the third-party plugins used on every machine.",
       metadata: { version },
       owner: { name: 'deadmade', url: 'https://github.com/deadmade' },
-      allowCrossMarketplaceDependenciesOn: ['claude-plugins-official'],
       plugins: plugins.map((p) => ({
         name: p.name,
         description: p.description,

@@ -33,8 +33,8 @@ Installing flows installs every plugin below except `claude-code`, which names t
 
 ```text
 build-feature
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -43,23 +43,23 @@ build-feature
 └ web-mcp: fetch, search
 
 evaluate
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
 └ web-mcp: fetch, search
 
 fix
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ pstack-picks: blast-radius, how, interrogate, why
 ├ superpowers: finishing-a-development-branch, systematic-debugging, test-driven-development, using-git-worktrees
 └ web-mcp: fetch, search
 
 implement
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, interrogate, why
@@ -67,16 +67,16 @@ implement
 └ web-mcp: fetch
 
 learn
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills
 ├ pstack-picks: recall
 ├ superpowers: writing-skills
 └ web-mcp: fetch
 
 refactor
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -85,8 +85,8 @@ refactor
 └ web-mcp: fetch
 
 research-feature
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ mattpocock-picks: grilling, setup-matt-pocock-skills
 ├ paper-lookup: paper-lookup
@@ -94,8 +94,8 @@ research-feature
 └ web-mcp: fetch, search
 
 review-code
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ flows: diagrams
 ├ mattpocock-picks: grilling, improve-codebase-architecture
 ├ ponytail: ponytail-audit, ponytail-review
@@ -108,15 +108,15 @@ review-code
 tidy
 
 understand
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: Explore (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills, teach
 ├ pstack-picks: how, why
 └ web-mcp: fetch
 
 upgrade
+├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
-├ claude-md-management@claude-plugins-official: claude-md-improver (claude-code)
 ├ dead-skills: context7
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills

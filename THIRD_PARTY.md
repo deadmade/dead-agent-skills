@@ -98,6 +98,15 @@ flows' `/review-code` (`plugins/flows/skills/review-code/`) vendors one agent fr
 it). Until 2026-11 the same adapter also vendored the code-review command, four more toolkit agents and
 mattpocock/skills' engineering code-review skill for the former `/self-review`.
 
+## anthropic-picks
+
+`plugins/flows/packs/anthropic-picks/skills/claude-md-improver/` is vendored unchanged from
+[anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official)'s claude-md-management
+plugin (Apache License 2.0, Copyright Anthropic, PBC; full text in `plugins/flows/packs/anthropic-picks/LICENSE`) by
+`tools/upstream-sync/src/adapters/simple.ts` (weekly via GitHub Actions). On Claude Code, `/review-code`'s docs lens
+reads it by path for the instruction-file review. The synced upstream commit is in
+`plugins/flows/packs/anthropic-picks/UPSTREAM`.
+
 ## ponytail
 
 `plugins/flows/packs/ponytail/` is vendored from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT
@@ -136,6 +145,6 @@ Gallon).
 
 ## Re-listed plugins
 
-The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. Anthropic's
-plugins (claude-md-management and skill-creator) aren't listed here at all: they install from Anthropic's
-`claude-plugins-official` marketplace. Each is covered by its own upstream license.
+The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. skill-creator,
+which the installer offers, isn't listed here at all: it installs from Anthropic's `claude-plugins-official` marketplace
+under its own upstream license.
