@@ -38,7 +38,6 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   REST Client `.http` files and returns real replies with their secrets masked. Read `docs/components/http-runner.md`
   before changing it.
 - `plugins/opt-in/mcp/mcp-github/`: an MCP server config only.
-- `plugins/opt-in/hallmark/`: vendored frontend-design skill, on both harnesses. Nothing pulls it in.
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
   web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
 - Atlassian (a `plugins/catalog.json` entry with no folder) is Codex-only (`targets: ["codex"]`): its upstream repo ships most
@@ -72,7 +71,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 `treefmt.toml`'s `excludes` lists every vendored path (`docs/vendor-a-pack.md` is the checklist for adding one).
 `tools/upstream-sync/src/adapters/*.ts` and `sources.ts` copy these paths from upstream (the weekly `sync.yml` opens the PRs),
 and every sync overwrites them. To change one, change its sync script's transform, not the vendored files. A sync skips
-these hand-written exceptions: `plugin.json` for csharp-skills, rust-skills, postgres and hallmark, and the
+these hand-written exceptions: `plugin.json` for csharp-skills, rust-skills and postgres, and the
 `*-skills` plugins' `evals/`. ponytail and superpowers vendor no manifest at all (a pack is a plain resource folder; the compiler never
 loads one as a plugin). `tob-picks` is CC BY-SA 4.0; THIRD_PARTY.md has every pack's actual license.
 When what's vendored or its license changes, update THIRD_PARTY.md.

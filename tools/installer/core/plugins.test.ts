@@ -37,7 +37,6 @@ test('opt-ins from the real manifests', () => {
       ...[
         'csharp-skills',
         'flows',
-        'hallmark',
         'http-runner',
         'mcp-azure',
         'mcp-github',
@@ -153,7 +152,7 @@ test('outdated compares our shipped versions only, once per id, never downgradin
     { id: `web-mcp@${M}`, version: '0.1.0', scope: 'project' },
     { id: `feature-flow@${M}`, version: '0.1.1' },
     { id: `graphify@${M}`, version: '29c78da38ecf' },
-    { id: `hallmark@${M}`, version: '0.2.0' },
+    { id: `shop@${M}`, version: '0.2.0' },
     { id: `superpowers@${M}`, version: '6.4.2' },
     { id: `code-review@${O}`, version: '1.0.0' },
   ];
@@ -161,7 +160,7 @@ test('outdated compares our shipped versions only, once per id, never downgradin
     'web-mcp': '0.1.1',
     'feature-flow': '0.1.1',
     graphify: '0.1.1',
-    hallmark: '0.1.1',
+    shop: '0.1.1',
     'code-review': '9.9.9',
   };
   assert.deepEqual(outdated(rows, shipped), [

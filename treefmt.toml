@@ -6,7 +6,6 @@ excludes = [
   ".agents/plugins/**",
   ".agents/plugins/marketplace.json",
   ".claude-plugin/marketplace.json",
-  "plugins/opt-in/hallmark/**",
   "plugins/flows/packs/**",
   "plugins/flows/agents/**",
   "plugins/opt-in/implementation/*-skills/library/**",
