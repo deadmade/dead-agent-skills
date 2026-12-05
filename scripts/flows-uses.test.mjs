@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { composeFlows, isConductor } from '../tools/harness-compiler/src/flows/compose.ts';
@@ -62,6 +62,12 @@ test('isConductor reads only frontmatter and trims values across line endings', 
   assert.equal(isConductor('---\ndisable-model-invocation: false\n---\n'), false);
   assert.equal(isConductor('disable-model-invocation: true\n'), false);
   assert.equal(isConductor('---\nname: plain\n---\ndisable-model-invocation: true\n'), false);
+});
+
+test('every flows skill but diagrams is a conductor, so none starts on its own', () => {
+  const dir = join(ROOT, FLOWS, 'skills');
+  for (const name of readdirSync(dir).filter((n) => n !== 'diagrams'))
+    assert.equal(isConductor(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')), true, name);
 });
 
 test('a valid map has no problems: local skill and agent, MCP tool, url plugin, official, builtin', () => {
