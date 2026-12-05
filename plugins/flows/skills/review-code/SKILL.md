@@ -116,9 +116,13 @@ those the user says yes to; their findings join the candidates.
 
 One fresh agent that ran no lens gets every candidate (merged: the same issue from two lenses is one, citing both), the
 diff command and the cited files (under `pr`, the head sha, read with `git show`), and
-[naming.md](../../references/naming.md) when a naming candidate is among them. Per candidate it reads the lines and
-marks it **confirmed** (it read the line, and the failure follows for the stated case) or **plausible** (likely, not
-shown). A candidate without a concrete case (this input or situation leads to this wrong result) is dropped and counted.
+[naming.md](../../references/naming.md) when a naming candidate is among them. It also gets every decision record of
+the run the intent came from (none under `pr`), each by path: the spec, the plan, flow.md's `Picked:` lines,
+Rulings, Deviations and Parking lot, and every other note in that run's folder that records a decision (port notes,
+reference notes). Per candidate it reads the lines and marks it **confirmed** (it read the line, and the failure
+follows for the stated case) or **plausible** (likely, not shown). A candidate without a concrete case (this input or situation leads to this wrong result) is dropped and counted.
+A candidate a recorded decision settles (the code does what the decision chose) is dropped, citing the decision's
+`file:line`, and listed by report.md so the user can reopen the decision.
 Security and security-domain findings keep their own severity; naming findings take their case from naming.md
 § Evidence and keep the severity and bucket of naming.md § Severity.
 
@@ -152,6 +156,16 @@ harden-all.md. Every fix follows the builder brief:
 [step: builder-brief]
 
 [step: deviations]
+
+**Fixes in parallel** run only in separate worktrees and only for picks whose **Files** lists don't overlap. A
+worktree may start on the default branch, not the branch under review, so each fix brief names its base (the sha on
+its `Fix <n>` line), the untracked files that line lists, and the coordinating tree's path. The fixer runs
+`git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It always copies those
+untracked files in from the coordinating tree and commits them alone (when there are any), then edits, commits its fix
+as one commit, test included, and returns that commit. The coordinating session runs that fix's files check on the commit
+(`git diff --name-only <commit>~ <commit>`, and `--numstat` for size) and applies it with
+`git diff --binary <commit>~ <commit> | git apply`, which patches files with uncommitted changes where
+`git cherry-pick` refuses. An apply that fails sends the fix back to its fixer.
 
 A finding that needs a cause before a fix (a failing test, a symptom whose root cause isn't known): offer `/fix` on
 it. On the user's yes, run `/fix` inline, up to its Finish, by this rule:

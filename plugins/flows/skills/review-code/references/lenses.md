@@ -47,7 +47,11 @@ finding (Decide lists it), plus:
 **tests.** Agent `flows:pr-test-analyzer` on the diff and its tests, plus the tests rule (one test per behaviour,
 through the plan's **Test seams**): missing tests for risky new logic, and excessive ones (tests of private helpers, of
 the framework, near-duplicates, tests through a seam the plan's **Test seams** doesn't list); a delete candidate is a
-finding too.
+finding too. The agent reads the body of every test that reaches the changed code, never judging from test names or
+the seams list. A missing-test finding names the mutation that survives: "change X at `file:line` and every test still
+passes", with the tests it read; no surviving mutation, no finding. When the changed source files are more than one
+agent can read in full with their tests (more than about 15), split the lens by area (a module or folder each), one
+agent per area with that area's code and tests; under `all`, or past 5 areas, ask first with the agent count.
 
 **docs.** [docs.md](docs.md): the claims and mechanics checks on the docs in scope, plus the host adapter's
 instruction-file review, leading with statements the diff made untrue. Prose findings only for docs the diff changed.

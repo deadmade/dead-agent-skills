@@ -13,7 +13,8 @@ filled in.
 ## Findings
 
 <!-- Every verified finding, most severe first, `confirmed` or `plausible` in the evidence; `bucket` is
-`fix before merge` or `worth doing`, so `all fix` resolves from this table. Then the dropped count. After the gate:
+`fix before merge` or `worth doing`, so `all fix` resolves from this table. Then the dropped count, and one
+`Settled: <candidate> — <decision file:line>` line per candidate a recorded decision settled. After the gate:
 `Picks: <finding numbers> | none`, then one line `Fixed <date>: <number>` per pick once its check passes. -->
 
 | #   | severity | where | finding | evidence | fix (recommended) | bucket |
