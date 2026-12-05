@@ -7,9 +7,11 @@ Nothing is downloaded or installed, and no other program starts. The page is for
 2, before anything is built. Any other run, an older /design-feature run included, keeps the pictures.
 
 1. Build it from the repository root into the session's scratchpad (a temporary folder outside the repository when
-   there is none), with the gate's number. Gate `1` shows the spec and the Design section. Gate `2` also shows the
-   plan's tasks in build order, which requirements each one delivers (a requirement no task delivers is marked), and
-   the files with their task ids (a file the Design section's `files` fence doesn't list is marked).
+   there is none), with the gate's number. Gate `1` shows the spec and the Design section. Gate `2` shows the plan's
+   tasks in place of the goals, the requirements and the file counts: the tasks in build order with the requirements
+   each one delivers, each requirement with the tasks that deliver it (a requirement no task delivers is marked), and
+   the files with their task ids (a file the Design section's `files` fence doesn't list is marked). Goal ids are
+   checked at Gate 1 only.
 
    `node "<flow-root>/skills/diagrams/scripts/gate-page.mjs" <1|2> "<spec.md>" "<plan.md>" "<scratchpad>/gate-<n>.html"`
 
@@ -20,7 +22,8 @@ Nothing is downloaded or installed, and no other program starts. The page is for
    - a requirement, goal, decision or must-not-change row the page would leave out, an id given twice, or a wiring
      row of an unknown kind;
    - a path that doesn't exist, or a cited line past the end of its file;
-   - a new file, or a moved file's new path, that already exists.
+   - a new file, or a moved file's new path, that already exists;
+   - a decision whose answer ends in `?`, or at Gate 2 a `**Delivers:**` line that names no requirement id.
 
    Fix the document and build again. A document you may not edit is never changed: show the failing lines beside
    the summary instead of a page. Once the run is at `execute`, `finish` or `done`, an "already exists" or "does not
@@ -40,12 +43,13 @@ The page reads these parts, so write them in these forms:
   - `### Wiring map`: tables of `kind | where | what | req`, the kind one of `entry point`, `call site`,
     `module touched`, `must not change` and `new file`. `where` is a backticked `path:line`, or just a path for a
     `new file` row. Every `must not change` row is listed on the page. A row about another repository starts
-    `upstream <repo>@<sha>` and is not checked.
+    `upstream <repo>@<sha>` and is not checked. `req` lists the requirement ids the row serves; the page doesn't
+    read it.
   - `### Flow`: the flow graph, as the `flow` fence below.
   - `### Files`: a `files` fence, as in **The two kinds of picture** in `<flow-root>/skills/diagrams/SKILL.md`.
   - `### Decisions`: `- **D1** <question> → <answer>`. A decision with no `→` is still open: it is asked in chat, and
-    the page only counts it.
-- At Gate 2, each task also has `**Delivers:** R1, …`.
+    the page only counts it. An open question holds no `→`, since the first one starts the answer.
+- At Gate 2, each task that delivers a requirement also has `**Delivers:** R1, …`.
 
 The `flow` fence holds the flow graph, one item per line:
 
