@@ -9,7 +9,7 @@ import { fileURLToPath } from 'node:url';
 import { checkMarkdown, extractBlocks, parseDiagrams, parseFilesBlock, planMap, symbolMatches } from './check.mjs';
 
 // Bumped by hand: Dependabot cannot read these.
-const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.3.0/dist/mermaid.esm.min.mjs';
+const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
 const MARKED_URL = 'https://cdn.jsdelivr.net/npm/marked@18.2.0/lib/marked.esm.js';
 
 // Every tunable look-and-feel value of the page, and the only place that holds a colour or a font. `light` and `dark`
@@ -478,7 +478,7 @@ for (const cmap of doc.querySelectorAll('.cmap')) {
   if (first) select(cmap, fileOf(first));
 }
 
-// shortcut: Mermaid 12.3.0 ids a node's element \`\${diagramId}-flowchart-\${id}-\${counter}\`, an internal format; recheck
+// shortcut: Mermaid 12.4.1 ids a node's element \`\${diagramId}-flowchart-\${id}-\${counter}\`, an internal format; recheck
 // on a Mermaid bump.
 function cardFor(element) {
   const id = /-flowchart-([^-]+)-\\d+$/.exec(element.id)?.[1];
