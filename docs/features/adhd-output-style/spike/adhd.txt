@@ -1,0 +1,59 @@
+Warning: Code Mode (experimental) isn't available: for now it only works in the terminal, with claude -p, and in Agent SDK apps, and not in cloud, remote, or prewarmed sessions. Starting with the ordinary tools.
+Run this first. The fix depends on the result:
+
+```sql
+SELECT version();
+SHOW lock_timeout;
+SHOW statement_timeout;
+```
+
+Also note the exact default expression in your migration, for example `0`, `'pending'`, `now()` or `gen_random_uuid()`.
+
+## Why it's timing out
+
+On **Postgres 11 or later**, `ADD COLUMN ... NOT NULL DEFAULT <constant>` changes metadata only. It does not rewrite the table, so even on 200M rows the statement itself takes milliseconds. A timeout means one of these is happening:
+
+| # | Cause | How to tell |
+|---|---|---|
+| 1 | **Waiting for the lock.** `ALTER TABLE` needs an `ACCESS EXCLUSIVE` lock and queues behind a long-running query or an idle open transaction. | You're on PG 11+, and the default is a constant or `now()` |
+| 2 | **Volatile default** (`gen_random_uuid()`, `clock_timestamp()`, `random()`). This forces a full rewrite of all 200M rows. | Check the default expression |
+| 3 | **Postgres older than 11.** Every default triggers a full rewrite. | `version()` shows 10.x or older |
+| 4 | **Your ORM splits it up.** It adds a nullable column, runs one big `UPDATE`, then `SET NOT NULL`. | Print the SQL the migration actually runs |
+
+Cause 1 is the most likely on a modern Postgres.
+
+## Fix for cause 1 (lock wait)
+
+1. Find what's holding the table:
+   ```sql
+   SELECT pid, state, now() - xact_start AS age, query
+   FROM pg_stat_activity
+   WHERE xact_start IS NOT NULL
+   ORDER BY age DESC LIMIT 10;
+   ```
+2. Let it finish or cancel it, e.g. a stuck `idle in transaction` session or an analytics query: `SELECT pg_cancel_backend(<pid>);` (use `pg_terminate_backend` for idle sessions).
+3. Run the migration with a short lock timeout and retry it until it succeeds:
+   ```sql
+   SET lock_timeout = '3s';
+   ALTER TABLE big_table ADD COLUMN status text NOT NULL DEFAULT 'pending';
+   ```
+   With the short timeout, a failed attempt doesn't freeze the app. Without it, every query on the table queues behind the waiting `ALTER`.
+
+## Fix for causes 2, 3 and 4 (full rewrite)
+
+Do the work in stages:
+
+1. `ALTER TABLE t ADD COLUMN c <type>;` (nullable, no default; takes milliseconds)
+2. `ALTER TABLE t ALTER COLUMN c SET DEFAULT <expr>;` (new rows get the value from now on)
+3. Backfill existing rows in batches of about 10k by primary key, committing after each batch. Never use one big `UPDATE`.
+4. `ALTER TABLE t ADD CONSTRAINT c_nn CHECK (c IS NOT NULL) NOT VALID;`
+5. `ALTER TABLE t VALIDATE CONSTRAINT c_nn;` (scans the table but doesn't block reads or writes)
+6. `ALTER TABLE t ALTER COLUMN c SET NOT NULL;` On PG 12+ this uses the CHECK and skips the scan. Then `DROP CONSTRAINT c_nn`.
+
+On PG 10 or older, step 6 still scans the whole table while holding the lock. Plan a short maintenance window for it.
+
+**Time:** the lock-wait fix takes about 15 minutes. The staged path takes about an afternoon to write. The backfill itself runs for hours on 200M rows, depending on row width and replica lag.
+
+**How sure I am:** the fast-default behaviour (PG 11+, non-volatile defaults) and the PG 12 CHECK shortcut come from the Postgres release notes, and I'm confident about both. That your case is cause 1 is a guess until the query above confirms it.
+
+Next: run the `version()` query and paste the output along with the migration's SQL.
