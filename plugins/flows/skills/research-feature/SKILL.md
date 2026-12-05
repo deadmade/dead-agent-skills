@@ -25,7 +25,7 @@ This flow adds:
 - Every claim about what works cites a row of the evidence table, and every row cites a source fetched in this
   session (a paper by DOI or arXiv id, or a page). Never cite from memory.
 - No plan, benchmark, prototype or measurement. When only a measurement in this repo could settle the question, say
-  so as an open question in the report; building and measuring is `/design-feature`'s job.
+  so as an open question in the report; designing is `/design-feature`'s job, building `/implement`'s.
 
 **A missing piece** (a plugin or a pack file this flow uses):
 
