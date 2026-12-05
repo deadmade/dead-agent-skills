@@ -6,9 +6,5 @@
   {
     "path": "plugins/opt-in/implementation/csharp-skills",
     "reason": "Vendored from dotnet/skills; synced weekly, rewritten per distribution by src/transforms/rules.ts"
-  },
-  {
-    "path": "plugins/opt-in/hallmark",
-    "reason": "Vendored from nutlope/hallmark; synced weekly, rewritten per distribution by src/transforms/rules.ts"
   }
 ]

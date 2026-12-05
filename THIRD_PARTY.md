@@ -1,16 +1,5 @@
 # Third-party content
 
-## Hallmark
-
-`plugins/opt-in/hallmark/skills/hallmark/` is vendored from [nutlope/hallmark](https://github.com/nutlope/hallmark)
-(MIT License, Copyright (c) 2026 Hallmark contributors; full text in `skills/hallmark/LICENSE`).
-It is synced by `tools/upstream-sync/src/adapters/hallmark.ts` (weekly via GitHub Actions), which prefixes the frontmatter `description`
-with "WEB FRONTEND ONLY" and ships only the skill: upstream's installers, its settings.json lint hook, Together AI image
-generation (`comp.md`, `imagegen.mjs`), the theme-picture renderer, its dev checks and fixtures and the Codex adapter are
-deleted, along with the sentences that point at them. The synced upstream commit is in `skills/hallmark/UPSTREAM`.
-`scripts/photos.json` indexes Wikimedia Commons photos (CC0, public domain, CC BY or CC BY-SA, each with its author and
-licence); none are vendored, and the skill credits each one a page uses.
-
 ## paper-lookup
 
 `plugins/flows/packs/paper-lookup/skills/paper-lookup/` is vendored from the paper-lookup skill of
@@ -109,6 +98,15 @@ flows' `/review-code` (`plugins/flows/skills/review-code/`) vendors one agent fr
 it). Until 2026-11 the same adapter also vendored the code-review command, four more toolkit agents and
 mattpocock/skills' engineering code-review skill for the former `/self-review`.
 
+## anthropic-picks
+
+`plugins/flows/packs/anthropic-picks/skills/claude-md-improver/` is vendored unchanged from
+[anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official)'s claude-md-management
+plugin (Apache License 2.0, Copyright Anthropic, PBC; full text in `plugins/flows/packs/anthropic-picks/LICENSE`) by
+`tools/upstream-sync/src/adapters/simple.ts` (weekly via GitHub Actions). On Claude Code, `/review-code`'s docs lens
+reads it by path for the instruction-file review. The synced upstream commit is in
+`plugins/flows/packs/anthropic-picks/UPSTREAM`.
+
 ## ponytail
 
 `plugins/flows/packs/ponytail/` is vendored from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT
@@ -147,6 +145,6 @@ Gallon).
 
 ## Re-listed plugins
 
-The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. Anthropic's
-plugins (claude-md-management and skill-creator) aren't listed here at all: they install from Anthropic's
-`claude-plugins-official` marketplace. Each is covered by its own upstream license.
+The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. skill-creator,
+which the installer offers, isn't listed here at all: it installs from Anthropic's `claude-plugins-official` marketplace
+under its own upstream license.

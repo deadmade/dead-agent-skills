@@ -34,7 +34,6 @@ for (const rule of RULES) {
   });
 }
 function lookup(file: string) {
-  if (file.startsWith('skills/hallmark')) return 'opt-in/hallmark/' + file;
   if (file.startsWith('library/')) return 'opt-in/implementation/csharp-skills/' + file;
   throw new Error(file);
 }

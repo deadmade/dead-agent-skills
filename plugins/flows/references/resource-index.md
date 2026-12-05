@@ -10,7 +10,6 @@ source entries. Native marketplace entries point at generated distributions.
 | csharp-skills | `skills/<router>/SKILL.md`, with library files relative to that package root                  |
 | rust-skills   | `skills/rust-best-practices/SKILL.md`                                                         |
 | postgres      | `skills/<skill>/SKILL.md`                                                                     |
-| hallmark      | `skills/hallmark/SKILL.md`                                                                    |
 
 Use available MCP tools for Context7 and web research. Security and instruction-maintenance plugins
 have equivalent review procedures in the host adapter and are not installation dependencies.

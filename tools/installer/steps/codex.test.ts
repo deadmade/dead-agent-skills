@@ -374,7 +374,6 @@ test('Codex offers shared catalog choices and installs the flows dependency clos
         'atlassian',
         'csharp-skills',
         'flows',
-        'hallmark',
         'http-runner',
         'mcp-azure',
         'mcp-github',
@@ -591,7 +590,7 @@ test('Codex hides every web-mcp-dependent plugin when web-mcp has no build for t
   const f = fixture();
   try {
     const keys = await offered(f, 'darwin', 'arm64', false);
-    assert.ok(keys.includes('hallmark'));
+    assert.ok(keys.includes('rust-skills'));
     for (const hidden of ['web-mcp', 'flows', 'shop']) assert.ok(!keys.includes(hidden), `${hidden} was offered`);
     assert.ok(!f.calls.some((c) => c[0] === 'plugin' && c[1] === 'add' && /^(shop|web-mcp|flows)@/.test(c[2])));
   } finally {

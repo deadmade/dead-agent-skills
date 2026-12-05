@@ -25,7 +25,7 @@ export const TOKENS: HostTokens = {
     text: adapter,
     uses: {
       'claude-code': ['code-review', 'security-review'],
-      'claude-md-management@claude-plugins-official': ['claude-md-improver'],
+      'anthropic-picks': ['claude-md-improver'],
     },
   },
 };

@@ -14,13 +14,6 @@
     "targets": ["claude-code", "codex"]
   },
   {
-    "name": "hallmark",
-    "source": "plugins/opt-in/hallmark",
-    "resources": ["skills"],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
-  },
-  {
     "name": "rust-skills",
     "source": "plugins/opt-in/implementation/rust-skills",
     "resources": ["skills"],

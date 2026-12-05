@@ -7,13 +7,12 @@ const root = resolve(import.meta.dirname, '../../..');
 const definitions = () => readCatalog(root);
 test('neutral catalog preserves names, default and dependency closure without native-only plugins', () => {
   const all = definitions();
-  assert.equal(all.length, 12);
+  assert.equal(all.length, 11);
   assert.deepEqual(
     selectTarget(all, 'codex').plugins.map((p) => p.name),
     [
       'dead-skills',
       'flows',
-      'hallmark',
       'rust-skills',
       'csharp-skills',
       'postgres',
@@ -25,7 +24,7 @@ test('neutral catalog preserves names, default and dependency closure without na
       'atlassian',
     ],
   );
-  assert.equal(selectTarget(all, 'claude-code').plugins.length, 11);
+  assert.equal(selectTarget(all, 'claude-code').plugins.length, 10);
   assert.deepEqual(portableSelection(all, []), ['dead-skills']);
   assert.deepEqual(portableSelection(all, ['flows']), ['dead-skills', 'flows', 'web-mcp']);
   assert.deepEqual(portableSelection(all, ['flows', 'flows']), ['dead-skills', 'flows', 'web-mcp']);

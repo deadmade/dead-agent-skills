@@ -31,7 +31,7 @@ Claude's marketplace/plugin identifiers remain stable for existing users.
 The native packages live under `.agents/plugins/` (Codex) and `.claude-plugin/` (Claude Code), including skill packs, reviewer briefs, C# libraries and licenses.
 They install directly from the Git marketplace. Codex does not apply Claude's plugin dependency declarations, so
 install the companion plugins shown above for flows. Flows also document fallbacks when an integration is missing.
-Standalone options include hallmark, shop (price checks on Kleinanzeigen and Geizhals through web-mcp), Rust, C# and Postgres skills, plus MCP setup plugins for GitHub, Azure,
+Standalone options include shop (price checks on Kleinanzeigen and Geizhals through web-mcp), Rust, C# and Postgres skills, plus MCP setup plugins for GitHub, Azure,
 http-runner and Atlassian. MCP setup skills provide native `codex mcp add` commands and authentication instructions; installing a
 setup skill alone does not configure a global server. No setup skill requires the project installer.
 
@@ -48,8 +48,8 @@ comma. Codex installer state lives under `$CODEX_HOME/dead-agent-skills` (defaul
 The old executable name remains an alias.
 
 For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7 and my global rules. Everything else is opt-in: language
-servers, language and database skills (rust, csharp, postgres), integrations (GitHub, [Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked, Atlassian on Codex), skill packs
-like hallmark, and tools such as [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's repeating items as numbered rows,
+servers, language and database skills (rust, csharp, postgres), integrations (GitHub, [Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked, Atlassian on Codex), the shop
+skill, and tools such as [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's repeating items as numbered rows,
 passive lookups and a browser with an archive of everything it pulled.
 
 The opt-in [flows](plugins/flows/README.md) plugin ties the rest together: conductor skills (`/build-feature`,
@@ -57,7 +57,7 @@ The opt-in [flows](plugins/flows/README.md) plugin ties the rest together: condu
 most with approval gates. Build and research flows keep a flow.md to resume from; /review-code keeps an audit file.
 They keep the number of agents small, ultracode included, and run each on a model suited to its job rather than the one you picked. Picking flows installs every plugin its conductors use.
 flows also carries the skill packs they read by path from `plugins/flows/packs/` (superpowers, ponytail, paper-lookup,
-Cloudflare's security-audit and the mattpocock, pstack and Trail of Bits picks). The packs are not plugins: nothing in them loads on its own, so
+Cloudflare's security-audit, Anthropic's claude-md-improver and the mattpocock, pstack and Trail of Bits picks). The packs are not plugins: nothing in them loads on its own, so
 their skills, hooks and ponytail's band stay out of your sessions outside the conductors, and the installer removes
 old installs of them.
 

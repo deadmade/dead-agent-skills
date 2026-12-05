@@ -3,7 +3,6 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Source } from './types.ts';
 import { run as csharp } from './adapters/csharp.ts';
-import { run as hallmark } from './adapters/hallmark.ts';
 import { run as mattpocock } from './adapters/mattpocock.ts';
 import { run as paper_lookup } from './adapters/paper-lookup.ts';
 import { run as pins } from './adapters/pins.ts';
@@ -108,22 +107,6 @@ export function sources(ROOT: string): Source[] {
         report +
         '```\n' +
         CC,
-    },
-    {
-      name: 'hallmark',
-      adapter: hallmark,
-      paths: ['plugins/opt-in/hallmark/skills/hallmark'],
-      check: () => {
-        const d = 'plugins/opt-in/hallmark';
-        json(`${d}/plugin.json`);
-        const head = read(`${d}/skills/hallmark/SKILL.md`).split('\n').slice(0, 10);
-        assert(
-          head.some((l) => l.startsWith('description: "WEB FRONTEND ONLY:')),
-          'hallmark SKILL.md lost its WEB FRONTEND ONLY description',
-        );
-        return { sha: upstream(`${d}/skills/hallmark/UPSTREAM`) };
-      },
-      ...commitPr('hallmark', '`skills/hallmark`', 'nutlope/hallmark'),
     },
     {
       name: 'mattpocock-picks',
@@ -242,6 +225,20 @@ export function sources(ROOT: string): Source[] {
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('security-audit', 'the security-audit skill', 'cloudflare/security-audit-skill'),
+    },
+    {
+      name: 'anthropic-picks',
+      adapter: simple,
+      argument: 'anthropic-picks',
+      paths: ['plugins/flows/packs/anthropic-picks'],
+      check: () => {
+        const d = 'plugins/flows/packs/anthropic-picks';
+        json();
+        count('anthropic-picks skills', skillCount(`${d}/skills`), 1);
+        exists(`${d}/LICENSE`, { nonEmpty: true });
+        return { sha: upstream(`${d}/UPSTREAM`) };
+      },
+      ...commitPr('anthropic-picks', 'the claude-md-improver skill', 'anthropics/claude-plugins-official'),
     },
     {
       name: 'self-review',
