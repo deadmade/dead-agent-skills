@@ -3,8 +3,8 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   TOOLS,
+  listedLeftoverUvTools,
   planTool,
-  pypiSpec,
   resolveTool,
   retiredCopies,
   shippedToolPath,
@@ -42,16 +42,8 @@ test('release tool: no asset where no build exists', () => {
 });
 
 test('github tool: the pinned archive, url derived from repo, prefix and version, only with a sha256 for the platform', () => {
-  const uv = TOOLS.tools.uv as Extract<(typeof TOOLS.tools)[string], { source: 'github' }>;
-  const ab = TOOLS.tools['agent-browser'] as typeof uv;
-  const uvWin = resolveTool('uv', 'win32', 'x64', '9.9.9')!;
-  assert.deepEqual(uvWin, {
-    file: 'uv-x86_64-pc-windows-msvc.zip',
-    url: `https://github.com/astral-sh/uv/releases/download/${uv.version}/uv-x86_64-pc-windows-msvc.zip`,
-    digest: uv.files['win32-x64'].sha256,
-    exe: 'uv.exe',
-  });
-  assert.equal(resolveTool('uv', 'linux', 'x64', '9.9.9')!.exe, 'uv-x86_64-unknown-linux-musl/uv');
+  type Github = Extract<(typeof TOOLS.tools)[string], { source: 'github' }>;
+  const ab = TOOLS.tools['agent-browser'] as Github;
   const linux = resolveTool('agent-browser', 'linux', 'x64', '9.9.9')!;
   assert.equal(
     linux.url,
@@ -60,15 +52,16 @@ test('github tool: the pinned archive, url derived from repo, prefix and version
   assert.equal(linux.digest, ab.files['linux-x64'].sha256);
   assert.equal(linux.raw, true);
   assert.equal(resolveTool('agent-browser', 'win32', 'x64', '9.9.9')!.exe, 'agent-browser.exe');
-  assert.equal(resolveTool('uv', 'darwin', 'arm64', '9.9.9'), undefined);
+  assert.equal(resolveTool('agent-browser', 'darwin', 'arm64', '9.9.9'), undefined);
 
   const clone = () => structuredClone(TOOLS);
+
   const noHash = clone();
-  (noHash.tools.uv as typeof uv).files['linux-x64'].sha256 = '';
-  assert.equal(resolveTool('uv', 'linux', 'x64', '9.9.9', noHash), undefined);
+  (noHash.tools['agent-browser'] as Github).files['linux-x64'].sha256 = '';
+  assert.equal(resolveTool('agent-browser', 'linux', 'x64', '9.9.9', noHash), undefined);
   const badVersion = clone();
-  (badVersion.tools.uv as typeof uv).version = '0.13; rm';
-  assert.equal(resolveTool('uv', 'linux', 'x64', '9.9.9', badVersion), undefined);
+  (badVersion.tools['agent-browser'] as Github).version = '0.13; rm';
+  assert.equal(resolveTool('agent-browser', 'linux', 'x64', '9.9.9', badVersion), undefined);
 });
 
 test('planTool: missing or older downloads, equal or newer keeps, no build is unsupported', () => {
@@ -84,22 +77,22 @@ test('planTool: missing or older downloads, equal or newer keeps, no build is un
   assert.equal(plan('99.0.0', false), 'keep');
 });
 
-test('toolPath: uv lands at <binDir>/uv', () => {
-  assert.equal(toolPath('/h/.claude/bin', 'uv', 'linux'), '/h/.claude/bin/uv');
-  assert.equal(toolPath('C:\\Users\\u\\.claude\\bin', 'uv', 'win32'), 'C:\\Users\\u\\.claude\\bin\\uv.exe');
+test('toolPath: a tool lands at <binDir>/<name>', () => {
+  assert.equal(toolPath('/h/.claude/bin', 'agent-browser', 'linux'), '/h/.claude/bin/agent-browser');
+  assert.equal(
+    toolPath('C:\\Users\\u\\.claude\\bin', 'agent-browser', 'win32'),
+    'C:\\Users\\u\\.claude\\bin\\agent-browser.exe',
+  );
   assert.equal(toolPath('/h/.claude/bin', 'web-mcp', 'linux'), '/h/.claude/bin/web-mcp');
 });
 
-test('pypiSpec', () => {
-  assert.equal(pypiSpec('serena'), 'serena-agent');
-});
-
-test("serena's tools.json entry names Python 3.13, and its command's file name per platform", () => {
-  const serena = TOOLS.tools.serena;
-  assert.equal(serena?.source, 'pypi');
-  if (serena?.source === 'pypi') assert.equal(serena.python, '3.13');
-  assert.equal(toolPath('C:\\Users\\x\\.local\\bin', 'serena', 'win32'), 'C:\\Users\\x\\.local\\bin\\serena.exe');
-  assert.equal(toolPath('/home/x/.local/bin', 'serena', 'linux'), '/home/x/.local/bin/serena');
+test('listedLeftoverUvTools: the tools of retired plugins that `uv tool list` shows, by package name', () => {
+  // Captured from uv 0.13.9.
+  const list = readFileSync(new URL('./fixtures/uv-tool-list.txt', import.meta.url), 'utf8');
+  assert.deepEqual(listedLeftoverUvTools(list), ['serena-agent']);
+  assert.deepEqual(listedLeftoverUvTools(`graphifyy v0.3.1\n- graphify\n${list}`), ['graphifyy', 'serena-agent']);
+  assert.deepEqual(listedLeftoverUvTools('serena-agent-extra v1\n- x\n'), []);
+  assert.deepEqual(listedLeftoverUvTools(''), []);
 });
 
 test('shippedToolPath: libexec/<name>(.exe) in the plugin folder', () => {

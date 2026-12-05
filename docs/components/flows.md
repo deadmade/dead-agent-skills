@@ -89,7 +89,9 @@ file's real symbols with them. When the outlines can't be read at all (no npm,
 offline, install or parse failure) the checker warns `not outlined: <reason>` once, never an error; a file type with no
 grammar gets no warning, only a note in its pane. The page's script is a template literal in `render.mjs`, so each
 backslash in its regexes is written twice (`/^[\\\\/]{2}/` produces `/^[\\/]{2}/`); the tests run the produced page's
-`safe` and `clean` source, so check the output, not the template.
+`safe` and `clean` source, so check the output, not the template. A Dependabot Mermaid bump fails CI until
+`MERMAID_URL` is bumped by hand and `cardFor`'s id format rechecked
+(`docs/solutions/dependabot-mermaid-bump-fails-page-must-load-mermaid.md`).
 
 /design-feature's gates show the gate page instead: `gate-page.mjs` reads spec.md and plan.md's Design section and
 writes one self-contained HTML file, with no CDN, web font, npm install or child process. It shares the `files` fence

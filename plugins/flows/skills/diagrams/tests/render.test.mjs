@@ -349,7 +349,7 @@ test('a symbol two tasks name is one row with its net marker (+ then ~ is +, + t
   ]);
 });
 
-test('cardFor maps a node element id of Mermaid 12.3.0’s shape to its pane class, and anything else to null', () => {
+test('cardFor maps a Mermaid flowchart node element id to its pane class, and anything else to null', () => {
   const html = render('# T\n').html;
   const cardFor = new Function(`${html.match(/function cardFor[^]*?\n\}/)[0]}; return cardFor;`)();
   assert.equal(cardFor({ id: 'diagram-0-flowchart-b1f0-0' }), 'c-b1f0');

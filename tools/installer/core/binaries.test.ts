@@ -12,12 +12,11 @@ import {
 
 test('missing binaries per OS', () => {
   const none = () => false;
-  assert.ok(!missingBinaries('linux', ['dead-skills'], none).some((r) => r.binary === 'nixd'));
-  const win = missingBinaries('win32', ['nix-lsp'], none);
-  assert.ok(win.some((r) => r.binary === 'nixd' && /deselect/.test(r.command)));
-  const nix = missingBinaries('linux', ['nix-lsp'], none);
-  assert.ok(nix.some((r) => r.binary === 'nixd' && /nixd/.test(r.command)));
-  assert.ok(!missingBinaries('linux', ['headroom-trim'], none).some((r) => r.binary === 'uv'));
+  assert.ok(missingBinaries('win32', ['dead-skills'], none).some((r) => r.binary === 'jq' && /winget/.test(r.command)));
+  assert.ok(
+    missingBinaries('linux', ['dead-skills'], none).some((r) => r.binary === 'jq' && /home.packages/.test(r.command)),
+  );
+  assert.deepEqual(missingBinaries('linux', ['flows'], none), []);
   assert.ok(!missingBinaries('linux', ['web-mcp'], none).some((r) => r.binary === 'agent-browser'));
   assert.deepEqual(
     missingBinaries('linux', ['dead-skills'], () => true),
@@ -40,7 +39,7 @@ test('checksum lines', () => {
 
 test('versionIn reads the version a tool prints', () => {
   assert.equal(versionIn('agent-browser 0.39.1\n'), '0.39.1');
-  assert.equal(versionIn('uv 0.13.6 (abc 2026-01-01)'), '0.13.6');
+  assert.equal(versionIn('nixd 2.6.4 (abc 2026-01-01)'), '2.6.4');
   assert.equal(versionIn('nope'), undefined);
 });
 

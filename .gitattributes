@@ -5,4 +5,3 @@ plugins/flows/packs/superpowers/hooks/session-start text eol=lf
 plugins/catalog.json text eol=lf
 plugins/default/hooks/** text eol=lf
 tools/harness-compiler/src/runtime/** text eol=lf
-plugins/default/themes/*.json text eol=lf

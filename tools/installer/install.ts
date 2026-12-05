@@ -33,14 +33,7 @@ import {
   withDependencies,
 } from './core/plugins.ts';
 import { LATEST_INSTALLER, MARKETPLACE, installerUrl, newerInstaller, npxArgs } from './core/release.ts';
-import {
-  hasDcgHook,
-  isOurStatusLine,
-  isStripped,
-  isWebBuiltinsOff,
-  restoreHint,
-  webBuiltinsDecision,
-} from './core/settings.ts';
+import { hasDcgHook, isStripped, isWebBuiltinsOff, restoreHint, webBuiltinsDecision } from './core/settings.ts';
 import {
   ask,
   BIN_DIR,
@@ -58,19 +51,12 @@ import {
   tryJson,
 } from './context.ts';
 import { installAgentBrowser } from './steps/agent-browser.ts';
-import {
-  HEADROOM_TRIM,
-  installSerena,
-  installUv,
-  prepareTrimServer,
-  stopTrimServer,
-  uninstallGraphify,
-} from './steps/uv.ts';
+import { cleanHeadroomTrimLeftovers, cleanUvLeftovers } from './steps/leftovers.ts';
 import { HTTP_RUNNER, MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/binaries.ts';
-import { applyCcstatusline } from './steps/ccstatusline.ts';
 import { confirmClean } from './steps/clean.ts';
 import { applyDcg } from './steps/dcg.ts';
 import { addMarketplaces, applyPlugins, listed, removeForeign } from './steps/plugins.ts';
+import { ensureOutputStyle } from './steps/output-style.ts';
 import { applySettings } from './steps/settings.ts';
 import { clearTargets, removeAll } from './system/files.ts';
 import { trustSystemCerts } from './system/net.ts';
@@ -119,7 +105,7 @@ if (!agents.includes('claude-code')) {
 }
 
 const RULES = join(CONFIG, 'rules', 'dead-claude-skills.md');
-// Earlier installers wrote their own concise style here; Claude Code's built-in Concise replaced it.
+// Earlier installers wrote their own concise style here, then set the built-in Concise; i-have-adhd replaced both.
 const OLD_STYLE = join(CONFIG, 'output-styles', 'concise.md');
 const OLD_STYLE_MARK = 'description: Short, direct answers with no preamble, recap or filler.';
 const HANDOFF: Record<string, string[]> = {
@@ -173,7 +159,6 @@ const settingsNow = tryJson(SETTINGS) ?? {};
 // What each option is right now, and what the pages start from.
 const current: Record<string, boolean> = {
   ...Object.fromEntries(opts.map((id) => [id, has(id)])),
-  ccstatusline: isOurStatusLine(settingsNow.statusLine),
   dcg: hasDcgHook(settingsNow),
   'strip-defaults': isStripped(settingsNow),
   clean: false,
@@ -284,9 +269,8 @@ const installedJson: Record<string, { auto?: boolean }[]> = installedFile?.plugi
 plan.install.push(...selected.filter((id) => opts.includes(id) && installedJson[id]?.some((e) => e.auto)));
 // The packs flows carries, one folder each beside its .claude-plugin/: none may stay installed as a plugin.
 const packs = readdirSync(join(PKG, manifestPath(manifest, FLOWS)!, '..', '..', 'packs'));
-// On Windows a running trim server holds files in the data folder Claude Code deletes on uninstall.
-if (plan.uninstall.includes(HEADROOM_TRIM))
-  await stopTrimServer(installedFile, 'Claude Code may leave part of its data folder behind');
+// headroom-trim's server and data folder go first: on Windows a running server holds files there.
+await cleanHeadroomTrimLeftovers(CONFIG);
 await applyPlugins({
   install: plan.install,
   remove: plan.uninstall,
@@ -317,38 +301,16 @@ const webBuiltinsOff = webBuiltinsDecision({
   installed: has(WEB_MCP),
   healthy: browser.works,
 });
-const withSerena = selected.some((id) => nameOf(id) === 'serena');
-const graphifyRetired = retired.includes(`graphify@${MARKETPLACE}`);
-let uv: string | undefined;
-if (selected.includes(HEADROOM_TRIM) || withSerena) {
-  uv = await installUv();
-  if (uv && selected.includes(HEADROOM_TRIM)) await prepareTrimServer(uv);
-  const serenaPath = uv && withSerena ? installSerena(uv) : undefined;
-  if (serenaPath) {
-    const r = await claude(
-      JSON.stringify({ serenaPath }),
-      'plugin',
-      'configure',
-      `serena@${MARKETPLACE}`,
-      '--values-stdin',
-    );
-    if (r.ok) done.push(`serena: serenaPath is ${serenaPath}`);
-    else
-      failures.push(
-        `serena: could not set serenaPath (${r.err}); set it to ${serenaPath} with /plugin configure serena`,
-      );
-  }
-}
-if (graphifyRetired) uninstallGraphify([uv, toolPath(BIN_DIR, 'uv', process.platform)]);
+cleanUvLeftovers(toolPath(BIN_DIR, 'uv', process.platform));
 
+const outputStyleInPlace = ensureOutputStyle(CONFIG);
 const toggles = {
-  statusLine: on('ccstatusline'),
   dcg: on('dcg'),
   webBuiltinsOff,
+  outputStyleInPlace,
 };
 await applySettings(toggles, { strip, reset: clean });
 const autoUpdate = tryJson(join(CONFIG, 'plugins', 'known_marketplaces.json'))?.[MARKETPLACE]?.autoUpdate;
-await applyCcstatusline(current.ccstatusline, on('ccstatusline'));
 await applyDcg(current.dcg, on('dcg'));
 for (const plugin of new Set(stillOnOldCopy.map((n) => (TOOLS.tools[n] as { plugin: string }).plugin)))
   done.push(`${plugin} doesn't carry its binary yet: rerun the installer once the release branch has this version.`);
@@ -361,12 +323,14 @@ for (const f of retiredBins.failed) failures.push(`could not delete the old copy
 const nodeFailure = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
 if (nodeFailure) failures.push(nodeFailure);
 if (clean) done.push(...clearTargets(CONFIG));
+// The delete took output-styles with it; settings already name the style (a failed first write was reported).
+if (clean && outputStyleInPlace) ensureOutputStyle(CONFIG);
 // Only the file the installer wrote: its frontmatter names it; a style edited by hand under that name stays.
 if (existsSync(OLD_STYLE) && readFileSync(OLD_STYLE, 'utf8').includes(OLD_STYLE_MARK)) remove(OLD_STYLE, OLD_STYLE);
 // The global instructions moved into a dead-skills SessionStart hook; the old file would duplicate them.
 remove(RULES, RULES);
 
-const wanted = [...selected.map(nameOf), ...TOGGLES.filter(on)];
+const wanted = selected.map(nameOf);
 const missing = missingBinaries(process.platform, wanted, onPath);
 
 note('Summary', [

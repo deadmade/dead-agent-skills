@@ -24,14 +24,12 @@ export interface Settings {
 interface HookEntry {
   hooks?: { command?: string }[];
 }
-// statusLine: missing reads as off.
 export interface Toggles {
-  statusLine?: boolean;
   webBuiltinsOff?: boolean;
+  outputStyleInPlace?: boolean;
 }
 
 const PERMISSION = 'Read(~/.claude/plugins/**)';
-const STATUS_LINE = { type: 'command', command: 'ccstatusline', padding: 0 };
 // Always denied. Claude Code's sandbox, when on, also blocks Bash reads of these, except the ** globs it can't apply
 // on Linux; the ./ dotenv names cover the project root there.
 export const SECRET_DENIES = [
@@ -55,9 +53,6 @@ export const SECRET_DENIES = [
 ];
 // The sandbox keys our old sandbox toggle wrote; excludedCommands, network etc. stay the user's.
 const OLD_SANDBOX = ['enabled', 'autoAllowBashIfSandboxed', 'allowUnsandboxedCommands'];
-
-export const isOurStatusLine = (s: Settings['statusLine']) =>
-  typeof s?.command === 'string' && s.command.includes('ccstatusline');
 
 // The program a hook command runs. dcg's installers write a bare path (Linux) or `& '<path>'` (Windows, a PowerShell
 // call with '' for a quote); older ones wrote "<path>".
@@ -83,16 +78,6 @@ const KEEP_SESSIONS_DAYS = 36500;
 // 200K model it does nothing; on a 1M model it compacts at 350K.
 const AUTO_COMPACT_WINDOW = 350000;
 
-// True when text is JSON equal to any shipped config text (whitespace-insensitive).
-export const isShipped = (text: string, shippedTexts: string[]) => {
-  try {
-    const cur = JSON.stringify(JSON.parse(text));
-    return shippedTexts.some((s) => JSON.stringify(JSON.parse(s)) === cur);
-  } catch {
-    return false;
-  }
-};
-
 const WEB_BUILTINS = ['WebFetch', 'WebSearch'];
 export const isWebBuiltinsOff = (s: Settings) => WEB_BUILTINS.every((d) => s?.permissions?.deny?.includes(d));
 
@@ -112,13 +97,16 @@ export const webBuiltinsDecision = ({
   installed?: boolean;
 }) => (toggle ? healthy || undefined : was && installed ? false : undefined);
 
-export function mergeSettings(settings: Settings, { statusLine, webBuiltinsOff }: Toggles) {
+export function mergeSettings(settings: Settings, { webBuiltinsOff, outputStyleInPlace }: Toggles) {
   const out = structuredClone(settings);
-  // Night City ships with the bundle. Claude Code colours code in a fixed Monokai a theme can't change; off, diffs take
-  // Night City's own diff colours.
-  out.syntaxHighlightingDisabled = true;
-  // Inside tmux Claude Code draws in 256 colours unless told otherwise, which turns the theme's indigos grey. Outside
-  // tmux (and on Windows, which has none) the variable does nothing.
+  // Older installers wrote Night City's settings and the ccstatusline status line, and migrated the Night City theme id
+  // a /theme pick saved. They go only while they still hold that exact value; a theme, status line or notification
+  // channel chosen since stays.
+  if (out.theme === 'custom:dead-skills:night-city' || out.theme === 'custom:night-city:night-city') delete out.theme;
+  if (out.syntaxHighlightingDisabled === true) delete out.syntaxHighlightingDisabled;
+  if (out.env?.CLAUDE_CODE_TMUX_TRUECOLOR === '1') delete out.env.CLAUDE_CODE_TMUX_TRUECOLOR;
+  if (out.preferredNotifChannel === 'notifications_disabled') delete out.preferredNotifChannel;
+  if (out.statusLine?.command === 'ccstatusline') delete out.statusLine;
   // At most 8 workflow agents run at once (flows' **Agents** rule), unless the user set their own number. Claude Code
   // before 2.1.269 ignores the variable.
   // Code Mode (experimental, Claude Code 2.1.323+) is on unless the user set the variable; their '0' wins. Claude Code
@@ -127,15 +115,13 @@ export function mergeSettings(settings: Settings, { statusLine, webBuiltinsOff }
     CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS: '8',
     CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
     ...out.env,
-    CLAUDE_CODE_TMUX_TRUECOLOR: '1',
   };
-  // The theme's id carries its plugin's name, and night-city became part of dead-skills.
-  if (out.theme === 'custom:night-city:night-city') out.theme = 'custom:dead-skills:night-city';
-  // dead-skills raises its own popups; Claude Code's built-in one would double them.
-  out.preferredNotifChannel = 'notifications_disabled';
-  // Claude Code's built-in Concise style; a style chosen by hand wins. 'concise' was the style the installer used to ship.
+  // The vendored i-have-adhd style replaces Concise and 'concise' (both written by earlier installers); another style
+  // chosen by hand wins. Only once the style file is in place: a style that isn't there falls back to Default silently.
+  if (outputStyleInPlace && [undefined, 'Concise', 'concise'].includes(out.outputStyle))
+    out.outputStyle = 'i-have-adhd';
+  // Without the style: install.ts deletes the old concise.md, so a bare 'concise' would dangle; the built-in is 'Concise'.
   if (out.outputStyle === 'concise') out.outputStyle = 'Concise';
-  out.outputStyle ??= 'Concise';
   const allow = out.permissions?.allow ?? [];
   const deny = out.permissions?.deny ?? [];
   let denied = [...deny, ...SECRET_DENIES.filter((d) => !deny.includes(d))];
@@ -156,8 +142,6 @@ export function mergeSettings(settings: Settings, { statusLine, webBuiltinsOff }
   out.cleanupPeriodDays ??= KEEP_SESSIONS_DAYS;
   // A window set by hand wins, and /autocompact still overrides it per model; the env var would lock that command out.
   out.autoCompactWindow ??= AUTO_COMPACT_WINDOW;
-  if (statusLine && !isOurStatusLine(out.statusLine)) out.statusLine = STATUS_LINE;
-  if (!statusLine && isOurStatusLine(out.statusLine)) delete out.statusLine;
   if (out.sandbox) {
     for (const k of OLD_SANDBOX) delete out.sandbox[k];
     if (!Object.keys(out.sandbox).length) delete out.sandbox;

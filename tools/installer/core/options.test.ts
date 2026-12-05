@@ -41,10 +41,10 @@ test('an uncategorized plugin lands in Other, empty pages are dropped', () => {
   );
 });
 
-test('the language servers page is Languages and lists the language skills', () => {
-  const lang = CATEGORIES.find((c) => c.id === 'lsp')!;
+test('the Languages page lists the language skills', () => {
+  const lang = CATEGORIES.find((c) => c.id === 'languages')!;
   assert.equal(lang.title, 'Languages');
-  for (const k of ['csharp-skills', 'rust-skills', 'csharp-lsp', 'rust-analyzer-lsp']) assert.ok(lang.keys.includes(k));
+  for (const k of ['csharp-skills', 'rust-skills']) assert.ok(lang.keys.includes(k));
 });
 
 test('the Databases page follows Languages and lists postgres', () => {
@@ -52,7 +52,7 @@ test('the Databases page follows Languages and lists postgres', () => {
   assert.ok(i > 0);
   assert.equal(CATEGORIES[i].title, 'Databases');
   assert.ok(CATEGORIES[i].keys.includes('postgres'));
-  assert.equal(CATEGORIES[i - 1].id, 'lsp');
+  assert.equal(CATEGORIES[i - 1].id, 'languages');
 });
 
 test('categorize keeps bulk:false on danger', () => {
@@ -60,24 +60,19 @@ test('categorize keeps bulk:false on danger', () => {
 });
 
 test('options hidden per platform', () => {
-  assert.ok(unavailable(`nix-lsp@${M}`, 'win32', 'x64', '1.0.0'));
   assert.equal(unavailable(`web-mcp@${M}`, 'win32', 'x64', '1.0.0'), undefined);
   assert.ok(unavailable(`web-mcp@${M}`, 'win32', 'arm64', '1.0.0'));
   assert.ok(unavailable(`web-mcp@${M}`, 'darwin', 'arm64', '1.0.0'));
   assert.ok(unavailable(`web-mcp@${M}`, 'linux', 'arm64', '1.0.0'));
-  for (const k of [`nix-lsp@${M}`, 'dcg']) {
+  for (const k of [`postgres@${M}`, 'dcg']) {
     assert.equal(unavailable(k, 'linux', 'x64', '1.0.0'), undefined);
     assert.equal(unavailable(k, 'darwin', 'arm64', '1.0.0'), undefined);
   }
   assert.equal(unavailable(`web-mcp@${M}`, 'linux', 'x64', '1.0.0'), undefined);
-  assert.ok(unavailable(`headroom-trim@${M}`, 'darwin', 'arm64', '1.0.0'));
-  assert.equal(unavailable(`headroom-trim@${M}`, 'win32', 'x64', '1.0.0'), undefined);
-  assert.equal(unavailable(`headroom-trim@${M}`, 'linux', 'x64', '1.0.0'), undefined);
 });
 
 test('unavailable names the missing build', () => {
   assert.match(unavailable('web-mcp', 'linux', 'ia32', '1.0.0')!, /no web-mcp build for linux-ia32/);
   assert.equal(unavailable('web-mcp', 'linux', 'x64', '1.0.0'), undefined);
   assert.match(unavailable('web-mcp', 'darwin', 'arm64', '1.0.0')!, /no web-mcp build for darwin-arm64/);
-  assert.match(unavailable('headroom-trim', 'freebsd', 'x64', '1.0.0')!, /no uv build for freebsd-x64/);
 });

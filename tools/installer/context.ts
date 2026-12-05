@@ -6,7 +6,6 @@ import { confirm, log } from './ui/ui.ts';
 import { paint } from './ui/view.ts';
 
 export const PKG = join(import.meta.dirname, '..', '..');
-export const ASSETS = join(import.meta.dirname, 'assets');
 export const CONFIG = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
 export const SETTINGS = join(CONFIG, 'settings.json');
 export const BIN_DIR = join(CONFIG, 'bin');
@@ -22,7 +21,6 @@ export const tryJson = <T = any>(file: string): T | undefined => {
     return undefined;
   }
 };
-export const asset = (file: string) => readFileSync(join(ASSETS, file), 'utf8');
 export const VERSION: string = readJson(join(PKG, 'package.json')).version;
 export const failures: string[] = [];
 export const done: string[] = [];

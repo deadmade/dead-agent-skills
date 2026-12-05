@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -8,11 +18,10 @@ import { TOOLS, resolveTool } from '../tools/installer/core/tools.ts';
 import { placeBinaries } from './place-binaries.mjs';
 
 // The fixtures were made with Python's tarfile and zipfile: a PAX, a GNU (with an L long name) and a ustar .tar.gz, one
-// stored and two deflate .zip, each with a `sha256sum` sidecar, and uv's two archives, whose ustar .tar.gz also holds
-// LONG through the prefix field. Command: python3 make_place_fixtures.py scripts/fixtures/place (a throwaway script).
+// stored and two deflate .zip, each with a `sha256sum` sidecar. Command: python3 make_place_fixtures.py
+// scripts/fixtures/place (a throwaway script).
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'place');
-const LONG = 'long/' + 'd'.repeat(60) + '/' + 'e'.repeat(60) + '/file';
-const PLUGINS = ['web-mcp', 'mcp-azure', 'http-runner', 'headroom-trim'];
+const PLUGINS = ['web-mcp', 'mcp-azure', 'http-runner'];
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // agent-browser ships a raw binary: the fake one is its own file name.
 const fetched = (url) =>
@@ -32,8 +41,7 @@ function setup({ plugins = PLUGINS } = {}) {
   const dist = join(root, 'dist');
   cpSync(FIXTURES, dist, { recursive: true });
   const tools = structuredClone(TOOLS);
-  for (const name of ['agent-browser', 'uv'])
-    for (const f of Object.values(tools.tools[name].files)) f.sha256 = sha(fetched(f.file));
+  for (const f of Object.values(tools.tools['agent-browser'].files)) f.sha256 = sha(fetched(f.file));
   return { root, dist, tools };
 }
 
@@ -61,11 +69,7 @@ test('places github tools from the injected download', async () => {
   await placeBinaries({ dist, root, tools, download: async (url) => (urls.push(url), fetched(url)) });
   assert.equal(read(root, 'web-mcp', 'libexec', 'agent-browser'), 'agent-browser-linux-musl-x64');
   assert.equal(read(root, 'web-mcp', 'libexec', 'agent-browser.exe'), 'agent-browser-win32-x64.exe');
-  assert.equal(read(root, 'headroom-trim', 'libexec', 'uv'), 'uv linux\n');
-  assert.equal(read(root, 'headroom-trim', 'libexec', 'uv.exe'), 'uv windows\n');
-  const want = ['agent-browser', 'uv'].flatMap((name) =>
-    ['linux', 'win32'].map((platform) => resolveTool(name, platform, 'x64', '', tools).url),
-  );
+  const want = ['linux', 'win32'].map((platform) => resolveTool('agent-browser', platform, 'x64', '', tools).url);
   assert.deepEqual(urls.toSorted(), want.toSorted());
 });
 
@@ -81,13 +85,6 @@ test('never writes into the Codex tree', async () => {
   ]);
 });
 
-test('reads a ustar prefix name', async () => {
-  const { root, dist, tools } = setup();
-  tools.tools.uv.files['linux-x64'].inner = LONG;
-  await placeBinaries({ dist, root, tools, download: async (url) => fetched(url) });
-  assert.equal(read(root, 'headroom-trim', 'libexec', 'uv'), 'uv prefix\n');
-});
-
 test('retries a failed download', async () => {
   const { root, dist, tools } = setup();
   let calls = 0;
@@ -96,7 +93,7 @@ test('retries a failed download', async () => {
     return fetched(url);
   };
   await placeBinaries({ dist, root, tools, download: flaky });
-  assert.equal(calls, 2 + 4);
+  assert.equal(calls, 2 + 2);
   calls = 0;
   await assert.rejects(
     placeBinaries({
@@ -139,8 +136,17 @@ test('a missing archive fails', async () => {
 
 test('a missing entry fails', async () => {
   const { root, dist, tools } = setup();
-  tools.tools.uv.files['win32-x64'].inner = 'missing/uv.exe';
-  await assert.rejects(placeBinaries({ dist, root, tools, download: async (url) => fetched(url) }), /missing\/uv\.exe/);
+  // web-mcp's archive under another tool's name: it holds no missing.exe.
+  tools.tools.missing = { source: 'release', plugin: 'web-mcp' };
+  for (const ext of ['', '.sha256'])
+    copyFileSync(
+      join(dist, `web-mcp-x86_64-pc-windows-msvc.zip${ext}`),
+      join(dist, `missing-x86_64-pc-windows-msvc.zip${ext}`),
+    );
+  await assert.rejects(
+    placeBinaries({ dist, root, tools, download: async (url) => fetched(url) }),
+    /holds no missing\.exe/,
+  );
 });
 
 test('a missing plugin folder fails', async () => {

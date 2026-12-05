@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { applyCodex, type CodexIO } from './codex.ts';
 import { buildTree } from '../../harness-compiler/src/emit/build.ts';
-import { BIN_DIR, VERSION, failures } from '../context.ts';
+import { BIN_DIR, VERSION, done, failures } from '../context.ts';
 
 function fixture() {
   const temp = mkdtempSync(join(tmpdir(), 'codex-installer-'));
@@ -36,11 +36,7 @@ function fixture() {
       if (args[0] === 'plugin' && args[1] === 'list')
         return JSON.stringify({ installed: installed.map((name) => ({ pluginId: `${name}@dead-agent-skills` })) });
       // Codex writes the table; the fake does so for the servers whose table the installer then edits.
-      if (
-        args[0] === 'mcp' &&
-        args[1] === 'add' &&
-        ['dead-agent-skills-mcp-azure', 'dead-agent-skills-serena'].includes(args[2])
-      )
+      if (args[0] === 'mcp' && args[1] === 'add' && args[2] === 'dead-agent-skills-mcp-azure')
         appendFileSync(join(home, 'config.toml'), `[mcp_servers.${args[2]}]\ncommand = "node"\n`);
       if (args[0] === 'mcp' && args[1] === 'list') return JSON.stringify(mcps.map((name) => ({ name })));
       if (args[0] === 'plugin' && args[1] === 'add') installed.push(args[2].split('@')[0]);
@@ -52,7 +48,6 @@ function fixture() {
       ({ ...state, chosen: Object.fromEntries(selected.map((n) => [n, true])), result: 'apply' }) as any,
     ask: async () => true,
     browser: async () => ({ path: '/tools/agent-browser', works: false }),
-    serena: async () => undefined,
     cleanup: async () => {},
   };
   return {
@@ -102,7 +97,6 @@ test('Codex configures MCP using native CLI and emits environment-based authenti
     await applyCodex(f.io);
     assert.deepEqual(browserDirs, [join(f.home, 'dead-agent-skills', 'bin')]);
     assert.ok(f.calls.some((c) => c.includes('WEB_MCP_AGENT_BROWSER=/tools/agent-browser')));
-    assert.ok(f.state().selected.includes('serena'));
     assert.ok(f.calls.some((c) => c.includes('--bearer-token-env-var')));
     assert.ok(f.calls.some((c) => c.includes('/tools/web-mcp')));
     assert.ok(f.calls.some((c) => c.includes('/tools/ado-mcp')));
@@ -141,55 +135,26 @@ test('Codex MCP settings come from each plugin definition, and the installer rea
   }
 });
 
-test('Codex adds serena with the path uv installed it to, the built args and a start timeout', async () => {
+test('a rerun on a machine with serena removes its plugin and its MCP entry, and adds none', async () => {
   const f = fixture();
   try {
-    f.select(['serena']);
-    f.io.serena = async () => '/tools/uv-bin/serena';
+    f.select(['flows']);
     await applyCodex(f.io);
-    const add = f.calls.find((c) => c[0] === 'mcp' && c[1] === 'add' && c[2] === 'dead-agent-skills-serena');
-    assert.deepEqual(add, [
-      'mcp',
-      'add',
-      'dead-agent-skills-serena',
-      '--',
-      '/tools/uv-bin/serena',
-      'start-mcp-server',
-      '--context',
-      'ide',
-      '--project-from-cwd',
-      '--enable-web-dashboard',
-      'False',
-      '--open-web-dashboard',
-      'False',
-      '--add-mode',
-      'no-memories',
-    ]);
-    assert.match(
-      readFileSync(join(f.home, 'config.toml'), 'utf8'),
-      /\[mcp_servers\.dead-agent-skills-serena\]\nstartup_timeout_sec = 15\n/,
-    );
-  } finally {
-    f.close();
-  }
-});
-test('a failed serena install adds no serena server', async () => {
-  const f = fixture();
-  try {
-    let asked = 0;
-    f.io.serena = async () => {
-      asked++;
-      return undefined;
-    };
-    f.select(['serena']);
+    const path = join(f.home, 'dead-agent-skills/state.json');
+    writeFileSync(path, JSON.stringify({ ...f.state(), mcp: [...f.state().mcp, 'serena'] }));
+    f.installed([...f.state().selected, 'serena']);
+    f.mcp(['dead-agent-skills-serena']);
+    f.calls.length = 0;
     await applyCodex(f.io);
-    assert.equal(asked, 1);
+    assert.ok(f.calls.some((c) => c[0] === 'plugin' && c[1] === 'remove' && c[2] === 'serena@dead-agent-skills'));
+    assert.ok(f.calls.some((c) => c[0] === 'mcp' && c[1] === 'remove' && c[2] === 'dead-agent-skills-serena'));
     assert.ok(!f.calls.some((c) => c[0] === 'mcp' && c[1] === 'add' && c[2] === 'dead-agent-skills-serena'));
+    assert.ok(!f.state().mcp.includes('serena'));
   } finally {
     f.close();
   }
 });
-test('a rerun on a machine with graphify removes it and cleans up its CLI once', async () => {
+test('a rerun on a machine with graphify removes it and cleans up uv leftovers once', async () => {
   const f = fixture();
   try {
     let cleaned = 0;
@@ -238,7 +203,7 @@ test('a failed removal of a plugin still in the catalog stops the step', async (
     f.close();
   }
 });
-test('a machine without graphify gets no graphify cleanup', async () => {
+test('a machine without retired plugins still gets the uv leftovers cleanup', async () => {
   const f = fixture();
   try {
     let cleaned = 0;
@@ -247,7 +212,7 @@ test('a machine without graphify gets no graphify cleanup', async () => {
     };
     f.select(['flows']);
     await applyCodex(f.io);
-    assert.equal(cleaned, 0);
+    assert.equal(cleaned, 1);
   } finally {
     f.close();
   }
@@ -409,17 +374,14 @@ test('Codex offers shared catalog choices and installs the flows dependency clos
         'atlassian',
         'csharp-skills',
         'flows',
-        'hallmark',
         'http-runner',
         'mcp-azure',
         'mcp-github',
         'postgres',
         'rust-skills',
-        'serena',
         'shop',
         'web-mcp',
       ]);
-      for (const native of ['nix-lsp']) assert.equal(Object.hasOwn(choices, native), false);
       // The default component is automatic rather than an opt-out choice.
       assert.equal(Object.hasOwn(choices, 'dead-skills'), false);
       return choose(state, controls);
@@ -429,10 +391,9 @@ test('Codex offers shared catalog choices and installs the flows dependency clos
     assert.deepEqual(additions, [
       'dead-skills@dead-agent-skills',
       'flows@dead-agent-skills',
-      'serena@dead-agent-skills',
       'web-mcp@dead-agent-skills',
     ]);
-    assert.deepEqual(f.state().selected, ['dead-skills', 'flows', 'serena', 'web-mcp']);
+    assert.deepEqual(f.state().selected, ['dead-skills', 'flows', 'web-mcp']);
   } finally {
     f.close();
   }
@@ -510,16 +471,69 @@ for (const change of [
       f.close();
     }
   });
-test('fresh setup leaves global instructions absent and installs packaged theme', async () => {
+test('fresh setup leaves global instructions absent and installs no theme', async () => {
   const f = fixture();
   try {
     await applyCodex(f.io);
     assert.equal(existsSync(join(f.home, 'AGENTS.md')), false);
-    assert.equal(
-      readFileSync(join(f.home, 'themes/night-city.tmTheme'), 'utf8'),
-      readFileSync(join(f.source, '.agents/plugins/dead-skills/themes/night-city.tmTheme'), 'utf8'),
-    );
+    assert.equal(existsSync(join(f.home, 'themes/night-city.tmTheme')), false);
   } finally {
+    f.close();
+  }
+});
+
+test('a rerun removes the Night City theme an earlier version installed, and its line in config.toml', async () => {
+  const f = fixture();
+  done.length = 0;
+  try {
+    const theme = join(f.home, 'themes/night-city.tmTheme');
+    mkdirSync(join(f.home, 'themes'));
+    writeFileSync(theme, 'theme');
+    writeFileSync(join(f.home, 'config.toml'), 'model="x"\n[tui]\ntheme = "night-city"\nalt=1\n');
+    await applyCodex(f.io);
+    assert.equal(existsSync(theme), false);
+    assert.equal(readFileSync(join(f.home, 'config.toml'), 'utf8'), 'model="x"\n[tui]\nalt=1\n');
+    assert.ok(done.some((line) => line.startsWith('removed theme = "night-city"')));
+    assert.ok(done.includes(`deleted ${theme}`));
+  } finally {
+    done.length = 0;
+    f.close();
+  }
+});
+
+test('the Night City cleanup runs before an MCP server setup that fails', async () => {
+  const f = fixture();
+  try {
+    const theme = join(f.home, 'themes/night-city.tmTheme');
+    mkdirSync(join(f.home, 'themes'));
+    writeFileSync(theme, 'theme');
+    f.select(['web-mcp']);
+    f.io.which = (name) => (name === 'web-mcp' ? undefined : `/tools/${name}`);
+    f.io.download = async () => {
+      throw new Error('offline');
+    };
+    await assert.rejects(applyCodex(f.io), /offline/);
+    assert.equal(existsSync(theme), false);
+  } finally {
+    f.close();
+  }
+});
+
+test('a failing Night City cleanup is one failure line, and the run still saves its version', async () => {
+  const f = fixture();
+  failures.length = 0;
+  try {
+    const config = join(f.home, 'config.toml');
+    const text = 'model="x"\n[tui]\ntheme = "night-city"\n';
+    writeFileSync(config, text);
+    // writeAtomic's temp file for config.toml is a directory, so the rewrite throws on every OS, as root too.
+    mkdirSync(`${config}.tmp-${process.pid}`);
+    await applyCodex(f.io);
+    assert.equal(failures.filter((line) => line.startsWith('Codex Night City cleanup:')).length, 1);
+    assert.equal(readFileSync(config, 'utf8'), text);
+    assert.equal(f.state().version, VERSION);
+  } finally {
+    failures.length = 0;
     f.close();
   }
 });
@@ -576,7 +590,7 @@ test('Codex hides every web-mcp-dependent plugin when web-mcp has no build for t
   const f = fixture();
   try {
     const keys = await offered(f, 'darwin', 'arm64', false);
-    assert.ok(keys.includes('hallmark'));
+    assert.ok(keys.includes('rust-skills'));
     for (const hidden of ['web-mcp', 'flows', 'shop']) assert.ok(!keys.includes(hidden), `${hidden} was offered`);
     assert.ok(!f.calls.some((c) => c[0] === 'plugin' && c[1] === 'add' && /^(shop|web-mcp|flows)@/.test(c[2])));
   } finally {

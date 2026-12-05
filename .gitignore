@@ -6,7 +6,6 @@ Thumbs.db
 .direnv/
 .pre-commit-config.yaml
 target/
-plugins/**/.claude-plugin/types/
 node_modules/
 .superpowers/
 tools/installer/**/*.js
@@ -14,6 +13,5 @@ tools/installer/**/*.js
 # release branch by release.yml.
 /.claude-plugin/
 /.agents/plugins/
-# serena's per-repository project files, and the old Rust build folder.
-/.serena/
+# The old Rust build folder.
 /crates/

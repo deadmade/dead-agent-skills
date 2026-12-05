@@ -10,12 +10,12 @@ installer's own version, so on every machine they fell behind within hours.
 
 The `release` branch's `Distribution vX.Y.Z` commit now carries them for Claude Code. Each plugin that runs one holds
 it for both platforms in its own `libexec/` folder (not `bin/`, which Claude Code puts on the Bash tool's PATH): web-mcp
-and agent-browser in web-mcp, ado-mcp in mcp-azure, http-runner in http-runner, and uv in headroom-trim. The marketplace
+and agent-browser in web-mcp, ado-mcp in mcp-azure, and http-runner in http-runner (uv in headroom-trim until that plugin was removed on 2026-12-02). The marketplace
 update then brings binaries that match the plugin text by construction, with no download at start and no installer
 rerun.
 
 - **Where the binaries come from.** `release.yml`'s publish job runs `scripts/place-binaries.mjs` after `npm pack`, so
-  `installer.tgz` holds none. It takes our three servers from that run's build and downloads uv and agent-browser,
+  `installer.tgz` holds none. It takes our three servers from that run's build and downloads agent-browser,
   checked against the sha256 pins in `tools/installer/assets/tools.json`, whose `plugin` field names the package that
   carries each. A missing binary or a mismatch fails the release. A local build has no binaries, and Codex's packages
   get none.
@@ -23,8 +23,7 @@ rerun.
   no extension and no arguments. On Windows the spawn (Bun, then libuv) tries `<name>.com` and `<name>.exe`, never the
   bare Linux file beside them (read from Claude Code 2.1.334's Windows bundle and the Bun and libuv sources; not yet
   run on Windows). There is no setting for a build of your own.
-- **The other two.** web-mcp runs the agent-browser beside itself, else one on PATH. headroom-trim's launcher runs its
-  own `libexec/uv` first, then the installer's in `<config>/bin`, then one on PATH.
+- **agent-browser.** web-mcp runs the agent-browser beside itself, else one on PATH.
 
 ## Considered options
 
@@ -39,16 +38,16 @@ rerun.
 - **A Node launch shim with override settings** (the first version of this ADR, v0.6.71). Replaced: it made `node`
   on Claude Code's PATH a requirement, and Claude Code's error without it names `stdio`, not node (measured).
 - **The installer keeps its own copy of every tool** (ADR 0012). Dropped on Claude Code for web-mcp, ado-mcp,
-  http-runner and agent-browser, which were stale after almost every merge; the installer keeps its own uv.
+  http-runner and agent-browser, which were stale after almost every merge.
 
 ## Consequences
 
-- **Size.** Measured on 2026-12-01: all `libexec/` files together are 202 MiB raw, about 90 MB compressed, and a
+- **Size.** Measured on 2026-12-01, while `libexec/` still carried uv (removed on 2026-12-02): all `libexec/` files together are 202 MiB raw, about 90 MB compressed, and a
   release whose Rust servers change adds about 36 MB compressed to the `release` branch. The largest file is the Linux
   uv at 42.7 MiB; GitHub warns at 50 MiB a file and refuses at 100 MiB, so about 7 MiB more starts push warnings.
 - **Disk.** The plugin cache copies every version whole and keeps the old ones for 14 days: about 1.5 GB per machine at
   the measured update cadence, up to about 4 GB if every release is fetched, plus about 100 MB downloaded per update
-  taken. The user accepted this cost.
+  taken (also measured with uv). The user accepted this cost.
 - **Old settings.** `binPath` and `agentBrowserPath`, and then v0.6.71's `binOverride` and `agentBrowserOverride`,
   are gone. Values that older installers or users saved are never read (Claude Code ignores them without a warning,
   measured), so no machine stays on its old `~/.claude/bin` copy. The installer deletes those copies once the shipped ones are there.
@@ -65,7 +64,6 @@ rerun.
   installer, with the shipped agent-browser. An agent-browser pin bump needs nothing: `install` takes Chrome for
   Testing's Stable channel as it stands when it runs, not a version the agent-browser release names, and the browser
   launch uses any Chrome it installed.
-- **Licences travel with the binaries.** uv's and agent-browser's licence texts sit beside them in their plugins
-  (THIRD_PARTY.md); a pin bump checks they still match upstream.
-- **ADR 0008.** uv for headroom-trim now arrives with the plugin; the installer keeps its own uv for serena and
-  `uv sync`. ADR 0008's "Rust binaries still need an installer rerun" no longer holds on Claude Code.
+- **Licences travel with the binaries.** agent-browser's licence text sits beside it in its plugin
+  (THIRD_PARTY.md); a pin bump checks it still matches upstream.
+- **ADR 0008.** ADR 0008's "Rust binaries still need an installer rerun" no longer holds on Claude Code.

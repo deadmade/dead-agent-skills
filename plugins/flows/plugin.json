@@ -4,10 +4,5 @@
     "name": "deadmade",
     "url": "https://github.com/deadmade"
   },
-  "dependencies": [
-    {
-      "name": "claude-md-management",
-      "marketplace": "claude-plugins-official"
-    }
-  ]
+  "dependencies": []
 }

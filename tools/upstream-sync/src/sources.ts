@@ -3,7 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Source } from './types.ts';
 import { run as csharp } from './adapters/csharp.ts';
-import { run as hallmark } from './adapters/hallmark.ts';
+import { run as i_have_adhd } from './adapters/i-have-adhd.ts';
 import { run as mattpocock } from './adapters/mattpocock.ts';
 import { run as paper_lookup } from './adapters/paper-lookup.ts';
 import { run as pins } from './adapters/pins.ts';
@@ -89,26 +89,6 @@ export function sources(ROOT: string): Source[] {
         `upstream's LICENSE.\n${CC}`,
     },
     {
-      name: 'uv',
-      adapter: pins,
-      argument: 'uv',
-      paths: ['tools/installer/assets/tools.json'],
-      scan: false,
-      check: () => {
-        const { version: tag, files } = JSON.parse(read('tools/installer/assets/tools.json')).tools.uv;
-        assert(/^\d+\.\d+\.\d+$/.test(tag), `tools.json pins no semver uv: ${tag}`);
-        for (const key of ['win32-x64', 'linux-x64'])
-          assert(/^[0-9a-f]{64}$/.test(files?.[key]?.sha256 ?? ''), `tools.json has no uv sha256 for ${key}`);
-        return { tag };
-      },
-      title: ({ tag }) => `Pin uv to ${tag}`,
-      body: ({ tag }) =>
-        `Bumps tools/installer/assets/tools.json to https://github.com/astral-sh/uv/releases/tag/${tag}\n` +
-        `and pins its Windows and Linux archives' sha256. The headroom-trim plugin carries this uv on Claude Code, and\n` +
-        `the installer downloads it for serena and uv sync. Check that plugins/opt-in/headroom-trim/LICENSE-uv-MIT and\n` +
-        `LICENSE-uv-APACHE still match upstream's.\n${CC}`,
-    },
-    {
       name: 'csharp-skills',
       adapter: csharp,
       paths: ['plugins/opt-in/implementation/csharp-skills'],
@@ -129,22 +109,6 @@ export function sources(ROOT: string): Source[] {
         report +
         '```\n' +
         CC,
-    },
-    {
-      name: 'hallmark',
-      adapter: hallmark,
-      paths: ['plugins/opt-in/hallmark/skills/hallmark'],
-      check: () => {
-        const d = 'plugins/opt-in/hallmark';
-        json(`${d}/plugin.json`);
-        const head = read(`${d}/skills/hallmark/SKILL.md`).split('\n').slice(0, 10);
-        assert(
-          head.some((l) => l.startsWith('description: "WEB FRONTEND ONLY:')),
-          'hallmark SKILL.md lost its WEB FRONTEND ONLY description',
-        );
-        return { sha: upstream(`${d}/skills/hallmark/UPSTREAM`) };
-      },
-      ...commitPr('hallmark', '`skills/hallmark`', 'nutlope/hallmark'),
     },
     {
       name: 'mattpocock-picks',
@@ -263,6 +227,36 @@ export function sources(ROOT: string): Source[] {
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('security-audit', 'the security-audit skill', 'cloudflare/security-audit-skill'),
+    },
+    {
+      name: 'anthropic-picks',
+      adapter: simple,
+      argument: 'anthropic-picks',
+      paths: ['plugins/flows/packs/anthropic-picks'],
+      check: () => {
+        const d = 'plugins/flows/packs/anthropic-picks';
+        json();
+        count('anthropic-picks skills', skillCount(`${d}/skills`), 1);
+        exists(`${d}/LICENSE`, { nonEmpty: true });
+        return { sha: upstream(`${d}/UPSTREAM`) };
+      },
+      ...commitPr('anthropic-picks', 'the claude-md-improver skill', 'anthropics/claude-plugins-official'),
+    },
+    {
+      name: 'i-have-adhd',
+      adapter: i_have_adhd,
+      paths: ['tools/installer/assets/i-have-adhd'],
+      check: () => {
+        const d = 'tools/installer/assets/i-have-adhd';
+        json();
+        for (const f of ['SKILL.md', 'LICENSE', 'i-have-adhd.md']) exists(`${d}/${f}`, { nonEmpty: true });
+        assert(
+          /^---\r?\nname: i-have-adhd\r?\n/.test(read(`${d}/i-have-adhd.md`)),
+          'i-have-adhd.md does not start with the i-have-adhd output-style frontmatter',
+        );
+        return { sha: upstream(`${d}/UPSTREAM`) };
+      },
+      ...commitPr('i-have-adhd', 'the i-have-adhd skill', 'ayghri/i-have-adhd'),
     },
     {
       name: 'self-review',

@@ -1,8 +1,7 @@
-// Codex owns its plugin cache and configuration; the only direct TOML edits add the Azure environment allowlist and
-// serena's start timeout.
+// Codex owns its plugin cache and config; TOML edits add the Azure env allowlist and drop the Night City theme line.
 import { createHash } from 'node:crypto';
 import { rulesMigration } from '../core/rules-migration.ts';
-import { installCodexTheme, readRulesReceipt } from '../system/harness-setup.ts';
+import { cleanCodexNightCity, readRulesReceipt } from '../system/harness-setup.ts';
 import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
@@ -17,7 +16,6 @@ import {
   installedCodex,
   mcpName,
   mcpEnvironment,
-  mcpTableLine,
 } from '../core/codex.ts';
 import { resolveTool, toolPath } from '../core/tools.ts';
 import { categorize } from '../core/options.ts';
@@ -29,7 +27,7 @@ import { confirm, note, screen } from '../ui/ui.ts';
 import { type Data, changeList, initial, move, render } from '../ui/view.ts';
 import { installAgentBrowser } from './agent-browser.ts';
 import { ensureTool } from './tools.ts';
-import { installSerena, uninstallGraphify } from './uv.ts';
+import { cleanUvLeftovers } from './leftovers.ts';
 
 export interface CodexIO {
   home?: string;
@@ -41,9 +39,7 @@ export interface CodexIO {
   which?: typeof which;
   download?: typeof downloadBin;
   browser?: typeof setUpAgentBrowser;
-  // uv's serena path, or undefined when the install failed.
-  serena?: () => Promise<string | undefined>;
-  // Removes graphify's CLI after the run retired the graphify plugin.
+  // Cleans what retired plugins left: their uv tools and the old uv copies (steps/leftovers.ts).
   cleanup?: () => Promise<void>;
 }
 
@@ -52,8 +48,8 @@ async function setUpAgentBrowser(binDir: string) {
   return installAgentBrowser((await ensureTool('agent-browser', { binDir }))?.path);
 }
 
-// The url, args and environment variable names a plugin's Codex package states, generated from its plugin.json.
-function readCodexMcp(catalog: string, name: string): { url?: string; args?: string[]; envVars: string[] } {
+// The url and environment variable names a plugin's Codex package states, generated from its plugin.json.
+function readCodexMcp(catalog: string, name: string): { url?: string; envVars: string[] } {
   return JSON.parse(readFileSync(join(catalog, '.agents/plugins', name, 'codex-mcp.json'), 'utf8'));
 }
 
@@ -123,18 +119,15 @@ export async function applyCodex(io: CodexIO = {}) {
     ),
     describe: (key) => ({
       label: key,
-      detail:
-        key === 'serena'
-          ? 'MCP server (the installer installs it with uv)'
-          : MCP_COMPONENTS.includes(key)
-            ? 'MCP integration (authentication may need setup)'
-            : 'Portable skills and resources',
+      detail: MCP_COMPONENTS.includes(key)
+        ? 'MCP integration (authentication may need setup)'
+        : 'Portable skills and resources',
     }),
     updates:
       previous?.version !== VERSION
         ? keys.filter((k) => current[k]).map((id) => ({ id, from: previous?.version, to: VERSION }))
         : [],
-    core: 'Codex: shared rules + Context7, always installed; Claude UI features stay on Claude Code',
+    core: 'Codex: shared rules + Context7, always installed',
     hidden: hidden
       .filter((k) => !current[k])
       .map((key) => ({
@@ -238,6 +231,12 @@ export async function applyCodex(io: CodexIO = {}) {
     // Do not mark the release current until every requested operation succeeds.
     save();
   }
+  // Before the MCP setup, whose throws (a download, a symlinked config.toml for Azure) would skip it.
+  try {
+    done.push(...cleanCodexNightCity(home));
+  } catch (error) {
+    failures.push(`Codex Night City cleanup: ${(error as Error).message}`);
+  }
   configure('dead-skills', ['--url', context7]);
   if (plan.wanted.includes('web-mcp')) {
     let binary = findBinary('web-mcp');
@@ -300,40 +299,13 @@ export async function applyCodex(io: CodexIO = {}) {
       `Set ${envVars.join(', ')} in the environment that starts Codex; the setup-mcp-azure skill says which are optional.`,
     ]);
   }
-  if (plan.wanted.includes('serena')) {
-    const path = await (
-      io.serena ??
-      (async () => {
-        const uv = await ensureTool('uv', { binDir: join(base, 'bin'), off: 'serena is not added to Codex' });
-        return uv && installSerena(uv.path);
-      })
-    )();
-    if (path) {
-      configure('serena', ['--', path, ...(settings('serena').args ?? [])]);
-      const config = join(home, 'config.toml');
-      if (lstatSync(config).isSymbolicLink())
-        throw new Error("Codex config.toml is a symlink; add serena's startup_timeout_sec where it is managed");
-      const raw = readFileSync(config, 'utf8');
-      const next = mcpTableLine(raw, mcpName('serena'), 'startup_timeout_sec = 15');
-      if (next !== raw) writeAtomic(config, next);
-    }
-  }
-  if (plan.retired.includes('graphify'))
-    await (
-      io.cleanup ??
-      (async () =>
-        uninstallGraphify([
-          toolPath(join(base, 'bin'), 'uv', process.platform),
-          toolPath(BIN_DIR, 'uv', process.platform),
-        ]))
-    )();
+  await (
+    io.cleanup ??
+    (async () => {
+      for (const bin of [join(base, 'bin'), BIN_DIR]) cleanUvLeftovers(toolPath(bin, 'uv', process.platform));
+    })
+  )();
   const packaged = join(catalog, '.agents/plugins/dead-skills');
-  const theme = installCodexTheme(home, join(packaged, 'themes/night-city.tmTheme'));
-  note('Codex Night City', [
-    theme.conflict
-      ? 'Existing theme is managed elsewhere or differs; preserved. Use /setup-night-city to review it.'
-      : 'Run /theme and select Night City; the native picker saves your selection.',
-  ]);
   note('Codex shared rules', [
     'Restart Codex and review/trust the dead-skills startup hooks in the native plugin UI.',
     'Verify shared rules in a new session before removing any legacy managed block.',

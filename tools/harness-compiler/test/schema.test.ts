@@ -26,8 +26,8 @@ test('manifest accepts the neutral shape and rejects harness leftovers', () => {
   for (const bad of [
     { description: 'd', userConfig: {} },
     { description: 'd', mcpServers: { a: { url: 'https://x', command: 'y' } } },
-    { description: 'd', extensions: [{ kind: 'ui-mod', targets: ['claude-code'], entry: 'a', copy: [] }] },
-    { description: 'd', extensions: [{ kind: 'ui-mod', entry: '../a', copy: [] }] },
+    { description: 'd', themes: [] },
+    { description: 'd', extensions: [] },
     { description: '' },
   ])
     assert.throws(() => parseManifest(bad, 'x'));

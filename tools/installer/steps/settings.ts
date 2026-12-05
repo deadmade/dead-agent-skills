@@ -16,7 +16,7 @@ import { note } from '../ui/ui.ts';
 
 // strip: add the default-disabling keys. reset: clean slate, replace instead of merge.
 export async function applySettings(
-  toggles: Toggles & { dcg: boolean },
+  toggles: Toggles & { dcg: boolean; outputStyleInPlace: boolean },
   { strip, reset }: { strip: boolean; reset: boolean },
 ) {
   const build = (s: Settings) =>

@@ -29,27 +29,19 @@ export function dcgCommand(platform: string, action: 'install' | 'uninstall'): [
 
 // The installer's pages, in order. keys: plugin names and installer toggles; an opt-in not listed here lands in Other,
 // so a new marketplace plugin is never left out.
-export const TOGGLES = ['ccstatusline', 'dcg', 'strip-defaults', 'clean', 'web-builtins-off'];
+export const TOGGLES = ['dcg', 'strip-defaults', 'clean', 'web-builtins-off'];
 export const CATEGORIES: Page[] = [
   {
     id: 'workflow',
     title: 'Conductors & skills',
     blurb: 'flows runs the other skills in order and brings the ones it uses; plus standalone skills.',
-    keys: ['flows', 'hallmark', 'shop', 'skill-creator'],
+    keys: ['flows', 'shop', 'skill-creator'],
   },
   {
-    id: 'lsp',
+    id: 'languages',
     title: 'Languages',
-    blurb: 'Per-language code intelligence (servers must be on PATH) and best-practice skills.',
-    keys: [
-      'rust-analyzer-lsp',
-      'rust-skills',
-      'csharp-lsp',
-      'csharp-skills',
-      'typescript-lsp',
-      'pyright-lsp',
-      'nix-lsp',
-    ],
+    blurb: 'Best-practice skills per language.',
+    keys: ['rust-skills', 'csharp-skills'],
   },
   {
     id: 'database',
@@ -67,13 +59,13 @@ export const CATEGORIES: Page[] = [
     id: 'tools',
     title: 'Tools',
     blurb: 'Plugins that bring their own binary or window.',
-    keys: ['serena', 'web-mcp', 'headroom-trim', 'web-builtins-off'],
+    keys: ['web-mcp', 'web-builtins-off'],
   },
   {
     id: 'system',
     title: 'System',
-    blurb: 'Status line and command guard.',
-    keys: ['ccstatusline', 'dcg'],
+    blurb: 'Command guard.',
+    keys: ['dcg'],
   },
   // bulk: false, so no single key ticks every option here.
   {
@@ -97,11 +89,6 @@ export function categorize(keys: string[]) {
 // Short descriptions for what marketplace.json doesn't describe: the official opt-ins and the toggles.
 export const HINTS: Record<string, string> = {
   'skill-creator': "Anthropic's skill for writing and testing skills",
-  'rust-analyzer-lsp': 'Rust (rust-analyzer)',
-  'csharp-lsp': 'C# (csharp-ls)',
-  'typescript-lsp': 'TypeScript / JavaScript',
-  'pyright-lsp': 'Python (pyright)',
-  ccstatusline: 'status line + its config',
   dcg: 'destructive command guard, runs its own installer',
   'strip-defaults': `remove other marketplaces + plugins (keeps the ${OFFICIAL} ones used here), claude.ai connectors, synced skills/plugins, builtins`,
   'web-builtins-off': 'Turn off the built-in WebSearch and WebFetch (web-mcp replaces them; only with web-mcp)',
@@ -111,10 +98,7 @@ export const HINTS: Record<string, string> = {
 // Why an option can't work on this machine, or undefined when it can. version: the release whose binaries to look for.
 export function unavailable(key: string, platform: string, arch: string, version: string): string | undefined {
   const name = nameOf(key);
-  if (platform === 'win32' && name === 'nix-lsp') return 'nixd is not available on Windows';
   if (name === 'web-builtins-off') return unavailable(`web-mcp@${MARKETPLACE}`, platform, arch, version);
-  if (name === 'headroom-trim' && !resolveTool('uv', platform, arch, version))
-    return `no uv build for ${platform}-${arch}`;
   const bin = Object.entries(TOOLS.tools).find(([, t]) => t.source === 'release' && t.plugin === name)?.[0];
   if (bin && !resolveTool(bin, platform, arch, version)) return `no ${bin} build for ${platform}-${arch}`;
   return undefined;

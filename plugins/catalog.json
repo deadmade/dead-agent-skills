@@ -2,7 +2,7 @@
   {
     "name": "dead-skills",
     "source": "plugins/default",
-    "resources": ["rules.md", "icon.png", "hooks/rules.mjs", "hooks/lib.mjs"],
+    "resources": ["rules.md", "hooks/rules.mjs"],
     "dependencies": [],
     "targets": ["claude-code", "codex"]
   },
@@ -10,21 +10,7 @@
     "name": "flows",
     "source": "plugins/flows",
     "resources": ["skills", "references", "scripts", "packs", "agents"],
-    "dependencies": ["dead-skills", "serena", "web-mcp"],
-    "targets": ["claude-code", "codex"]
-  },
-  {
-    "name": "serena",
-    "source": "plugins/shared/serena",
-    "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
-  },
-  {
-    "name": "hallmark",
-    "source": "plugins/opt-in/hallmark",
-    "resources": ["skills"],
-    "dependencies": [],
+    "dependencies": ["dead-skills", "web-mcp"],
     "targets": ["claude-code", "codex"]
   },
   {
@@ -93,19 +79,5 @@
     "resources": [],
     "dependencies": [],
     "targets": ["codex"]
-  },
-  {
-    "name": "nix-lsp",
-    "source": "plugins/opt-in/implementation/nix-lsp",
-    "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code"]
-  },
-  {
-    "name": "headroom-trim",
-    "source": "plugins/opt-in/headroom-trim",
-    "resources": ["server"],
-    "dependencies": [],
-    "targets": ["claude-code"]
   }
 ]

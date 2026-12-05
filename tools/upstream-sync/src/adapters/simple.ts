@@ -51,6 +51,29 @@ export function run(ctx: SyncContext): AdapterResult {
     finish('security-audit', git('-C', up, 'rev-parse', 'HEAD'), join(PLUGIN, 'UPSTREAM'), PLUGIN);
   }
 
+  if (ctx.argument === 'anthropic-picks') {
+    // Vendor claude-plugins-official's claude-md-improver skill, unchanged, into plugins/flows/packs/anthropic-picks/.
+    // /review-code's docs lens reads it by path on Claude Code, so flows needs no dependency on Anthropic's marketplace.
+    // Idempotent: re-running against the same upstream commit produces no diff.
+
+    const UPSTREAM_URL = 'https://github.com/anthropics/claude-plugins-official.git';
+    const PLUGIN = join(ROOT, 'plugins', 'flows', 'packs', 'anthropic-picks');
+    const DEST = join(PLUGIN, 'skills', 'claude-md-improver');
+
+    const up = sparseClone(UPSTREAM_URL, ['plugins/claude-md-management']);
+    const plugin = join(up, 'plugins', 'claude-md-management');
+    const src = join(plugin, 'skills', 'claude-md-improver');
+    if (!existsSync(join(src, 'SKILL.md')))
+      fail('upstream claude-md-management/skills/claude-md-improver/SKILL.md not found (renamed or removed?)');
+
+    rmSync(join(PLUGIN, 'skills'), { recursive: true, force: true });
+    mkdirSync(DEST, { recursive: true });
+    cpSync(src, DEST, { recursive: true });
+    cpSync(join(plugin, 'LICENSE'), join(PLUGIN, 'LICENSE'));
+
+    finish('anthropic-picks', git('-C', up, 'rev-parse', 'HEAD'), join(PLUGIN, 'UPSTREAM'), PLUGIN);
+  }
+
   if (ctx.argument === 'postgres') {
     // Vendor two upstream Postgres skills into the postgres database plugin: Neon's postgres-best-practices
     // and Timescale pg-aiguide's postgres-database-migration. Each skill folder carries its upstream's LICENSE (and NOTICE)

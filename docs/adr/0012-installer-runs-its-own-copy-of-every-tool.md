@@ -1,9 +1,12 @@
 # The installer always runs its own copy of every tool
 
+Superseded in part on 2026-12-02: uv and serena are gone with headroom-trim, so the installer downloads no uv; it
+only deletes its old copy (`steps/leftovers.ts`). The Codex step still follows this ADR.
+
 Superseded on Claude Code for web-mcp, ado-mcp, http-runner and agent-browser by
 [ADR 0018](0018-plugins-carry-their-binaries.md): these run from their plugin's `libexec/`, `binPath` and
-`agentBrowserPath` are gone, and the installer deletes its old copies of them. Its own uv and the Codex step still
-follow this ADR.
+`agentBrowserPath` are gone, and the installer deletes its old copies of them. The Codex step still
+follows this ADR (the installer's own uv did until 2026-12-02).
 
 The installer decided "which copy of a downloaded tool runs" three ways: our release binaries (web-mcp, ado-mcp) yield
 to any copy on PATH, agent-browser yields to a PATH copy at or above its pin, and uv uses its own copy in

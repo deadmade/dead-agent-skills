@@ -1,16 +1,5 @@
 # Third-party content
 
-## Hallmark
-
-`plugins/opt-in/hallmark/skills/hallmark/` is vendored from [nutlope/hallmark](https://github.com/nutlope/hallmark)
-(MIT License, Copyright (c) 2026 Hallmark contributors; full text in `skills/hallmark/LICENSE`).
-It is synced by `tools/upstream-sync/src/adapters/hallmark.ts` (weekly via GitHub Actions), which prefixes the frontmatter `description`
-with "WEB FRONTEND ONLY" and ships only the skill: upstream's installers, its settings.json lint hook, Together AI image
-generation (`comp.md`, `imagegen.mjs`), the theme-picture renderer, its dev checks and fixtures and the Codex adapter are
-deleted, along with the sentences that point at them. The synced upstream commit is in `skills/hallmark/UPSTREAM`.
-`scripts/photos.json` indexes Wikimedia Commons photos (CC0, public domain, CC BY or CC BY-SA, each with its author and
-licence); none are vendored, and the skill credits each one a page uses.
-
 ## paper-lookup
 
 `plugins/flows/packs/paper-lookup/skills/paper-lookup/` is vendored from the paper-lookup skill of
@@ -119,6 +108,24 @@ flows' `/review-code` (`plugins/flows/skills/review-code/`) vendors one agent fr
 it). Until 2026-11 the same adapter also vendored the code-review command, four more toolkit agents and
 mattpocock/skills' engineering code-review skill for the former `/self-review`.
 
+## anthropic-picks
+
+`plugins/flows/packs/anthropic-picks/skills/claude-md-improver/` is vendored unchanged from
+[anthropics/claude-plugins-official](https://github.com/anthropics/claude-plugins-official)'s claude-md-management
+plugin (Apache License 2.0, Copyright Anthropic, PBC; full text in `plugins/flows/packs/anthropic-picks/LICENSE`) by
+`tools/upstream-sync/src/adapters/simple.ts` (weekly via GitHub Actions). On Claude Code, `/review-code`'s docs lens
+reads it by path for the instruction-file review. The synced upstream commit is in
+`plugins/flows/packs/anthropic-picks/UPSTREAM`.
+
+## i-have-adhd
+
+`tools/installer/assets/i-have-adhd/SKILL.md` is vendored unchanged from
+[ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT License, Copyright (c) 2026 Ayoub Ghriss; full text in
+`tools/installer/assets/i-have-adhd/LICENSE`) by `tools/upstream-sync/src/adapters/i-have-adhd.ts` (weekly via GitHub
+Actions), which also builds `i-have-adhd.md` from it: the same body under output-style frontmatter. The installer
+writes that file as Claude Code's default output style. The synced upstream commit is in
+`tools/installer/assets/i-have-adhd/UPSTREAM`.
+
 ## ponytail
 
 `plugins/flows/packs/ponytail/` is vendored from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT
@@ -143,17 +150,9 @@ synced upstream commit is in `UPSTREAM`.
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
 
-## headroom-trim
+## Night City (installer colours)
 
-[uv](https://github.com/astral-sh/uv) (MIT or Apache-2.0, at its option; full texts in `LICENSE-uv-MIT` and
-`LICENSE-uv-APACHE`) is redistributed unchanged on the `release` branch: the release writes the binaries pinned in
-`tools/installer/assets/tools.json` (sha256-checked) into the Claude Code package's `libexec/`. uv installs
-[headroom-ai](https://github.com/headroomlabs-ai/headroom) (Apache-2.0) at the version and hashes pinned in
-`plugins/opt-in/headroom-trim/server/uv.lock`, into the plugin's data folder on the user's machine.
-
-## Night City (dead-skills)
-
-The palette of `plugins/default/themes/palette.json` is derived from the Cyberpunk Neon theme
+The `NIGHT_CITY` colours in `tools/installer/ui/view.ts` are derived from the Cyberpunk Neon theme
 (`plugins/theme-gallery/themes/cyberpunk.json`) of [livlign/ccthemes](https://github.com/livlign/ccthemes) (MIT
 License, Copyright its authors), with changed and added colors. Nothing is vendored or synced.
 
@@ -165,6 +164,6 @@ Gallon).
 
 ## Re-listed plugins
 
-The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. Anthropic's
-plugins (claude-md-management, skill-creator and the LSPs) aren't listed here at all: they install from Anthropic's
-`claude-plugins-official` marketplace. Each is covered by its own upstream license.
+The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. skill-creator,
+which the installer offers, isn't listed here at all: it installs from Anthropic's `claude-plugins-official` marketplace
+under its own upstream license.

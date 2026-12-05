@@ -6,17 +6,9 @@ export interface CodexState {
   selected: string[];
   mcp: string[];
 }
-export const MCP_COMPONENTS = [
-  'dead-skills',
-  'web-mcp',
-  'mcp-github',
-  'mcp-azure',
-  'http-runner',
-  'atlassian',
-  'serena',
-];
+export const MCP_COMPONENTS = ['dead-skills', 'web-mcp', 'mcp-github', 'mcp-azure', 'http-runner', 'atlassian'];
 // Plugins of ours that left the catalog; a rerun removes them. Anything else not in the catalog is foreign and stays.
-const RETIRED = ['graphify'];
+const RETIRED = ['graphify', 'serena'];
 export const mcpName = (component: string) => `dead-agent-skills-${component}`;
 
 // Recover a default Context7 entry when an earlier setup lost its ownership receipt.
@@ -88,20 +80,28 @@ function mcpTable(raw: string, name: string) {
   return { lines, index, section: lines.slice(index + 1, end < 0 ? undefined : end) };
 }
 
-// Inserts `line` (`key = value`) into the table the native CLI just created; a key already set there wins.
-export function mcpTableLine(raw: string, name: string, line: string): string {
-  const { lines, index, section } = mcpTable(raw, name);
-  const key = line.split('=')[0].trim();
-  if (section.some((l) => new RegExp(`^\\s*${key}\\s*=`).test(l))) return raw;
-  lines.splice(index + 1, 0, line);
+// An earlier installer set Codex's theme to Night City: drops that exact line from [tui] and nothing else.
+export function withoutNightCityTheme(raw: string): string {
+  const lines = raw.split('\n');
+  const start = lines.findIndex((line) => line.trim() === '[tui]');
+  if (start < 0) return raw;
+  const end = lines.findIndex((line, i) => i > start && /^\s*\[/.test(line));
+  const at = lines.findIndex((line, i) => i > start && (end < 0 || i < end) && line.trim() === 'theme = "night-city"');
+  if (at < 0) return raw;
+  lines.splice(at, 1);
+  // The last line has no break of its own, so the break before it goes (the "\r" of a CRLF pair too).
+  if (at === lines.length) lines[at - 1] = lines[at - 1].replace(/\r$/, '');
   return lines.join('\n');
 }
 
 // The native CLI does not expose env_vars. Insert only this allowlist into the table it just created.
 export function mcpEnvironment(raw: string, name: string, variables: string[]): string {
-  const { section } = mcpTable(raw, name);
+  const { lines, index, section } = mcpTable(raw, name);
   const value = `env_vars = ${JSON.stringify(variables)}`;
-  if (section.some((line) => /^\s*env_vars\s*=/.test(line)) && !section.some((line) => line.trim() === value))
+  if (section.some((line) => /^\s*env_vars\s*=/.test(line))) {
+    if (section.some((line) => line.trim() === value)) return raw;
     throw new Error(`Unexpected env_vars in ${name}; left unchanged`);
-  return mcpTableLine(raw, name, value);
+  }
+  lines.splice(index + 1, 0, value);
+  return lines.join('\n');
 }

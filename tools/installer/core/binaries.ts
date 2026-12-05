@@ -4,22 +4,11 @@ import { BUNDLE } from './plugins.ts';
 
 // [binary, needed for (plugin name), NixOS command, Windows command]
 const BINARIES = [
-  ['rust-analyzer', 'rust-analyzer-lsp', 'nix: rust-analyzer', 'rustup component add rust-analyzer'],
-  ['csharp-ls', 'csharp-lsp', 'nix: csharp-ls dotnet-sdk', 'dotnet tool install --global csharp-ls'],
-  [
-    'typescript-language-server',
-    'typescript-lsp',
-    'nix: typescript-language-server typescript',
-    'npm i -g typescript typescript-language-server',
-  ],
-  ['pyright-langserver', 'pyright-lsp', 'nix: pyright', 'npm i -g pyright'],
-  ['nixd', 'nix-lsp', 'nix: nixd', 'not available on Windows, deselect nix-lsp'],
   ['jq', BUNDLE, 'nix: jq', 'winget install -e --id jqlang.jq'],
   ['python3', BUNDLE, 'nix: python3', 'winget install -e --id Python.Python.3.13'],
-  ['ccstatusline', 'ccstatusline', 'nix: ccstatusline', 'npm i -g ccstatusline'],
 ];
 
-// wanted: plugin names (plus 'ccstatusline' when that toggle is on). onPath(binary) -> bool.
+// wanted: plugin names. onPath(binary) -> bool.
 export function missingBinaries(platform: string, wanted: string[], onPath: (binary: string) => boolean) {
   const win = platform === 'win32';
   return BINARIES.filter(([bin, for_]) => wanted.includes(for_) && !onPath(bin)).map(([binary, , nix, windows]) => {
@@ -65,7 +54,7 @@ export function nodeProblem(
   return 'node: not on the PATH your login shell gives Claude Code, which runs the plugin hooks with it: install Node.js (NixOS: add nodejs to home.packages), then open a new terminal';
 }
 
-// `<tool> --version` may print a name prefix ("agent-browser 0.39.1", "uv 0.13.6 (…)"); undefined when no version is in it.
+// `<tool> --version` may print a name prefix ("agent-browser 0.39.1", "nixd 2.6.4 (…)"); undefined when no version is in it.
 export const versionIn = (out: string | undefined) => /(\d+\.\d+\.\d+)/.exec(out ?? '')?.[1];
 
 // The newest `chrome-<a>.<b>.<c>.<d>` among a browsers folder's entries, compared numerically (upstream sorts the names

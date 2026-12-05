@@ -11,10 +11,6 @@ suppressions:
     skills: [writing-skills]
     paths: [render-graphs.js]
     reason: execFileSync of graphviz `dot` to render diagrams.
-  - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
-    skills: [hallmark]
-    paths: [scripts/capture.mjs, scripts/sloplint-render.mjs]
-    reason: Runs `npm root -g` to find a global puppeteer.
   - rule_id: COMPOUND_FETCH_EXECUTE
     skills: [system-text-json-net11, setup-local-sdk]
     paths: [SKILL.md]

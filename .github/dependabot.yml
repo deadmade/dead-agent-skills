@@ -39,11 +39,3 @@ updates:
     ignore:
       - dependency-name: reqwest
       - dependency-name: azure_core
-  - package-ecosystem: uv
-    directory: /plugins/opt-in/headroom-trim/server
-    schedule:
-      interval: weekly
-      day: monday
-    groups:
-      uv:
-        patterns: ['*']

@@ -62,7 +62,7 @@ async function downloaded(name, asset, download) {
   return bytes;
 }
 
-// asset.exe in a .tar.gz: ustar names with their prefix, GNU long names (L); pax headers (x, g) are skipped.
+// asset.exe in a .tar.gz: GNU long names (L) are read; pax headers (x, g) are skipped.
 function fromTar(gz, asset) {
   const tar = gunzipSync(gz);
   const text = (from, length) => tar.toString('utf8', from, from + length).replace(/\0.*$/s, '');
@@ -72,9 +72,7 @@ function fromTar(gz, asset) {
     if (Number.isNaN(size)) break;
     const type = text(at + 156, 1);
     const body = tar.subarray(at + 512, at + 512 + size);
-    // Only POSIX ustar ("ustar\0") has a prefix field; GNU's magic is "ustar  ".
-    const prefix = text(at + 257, 6) === 'ustar' ? text(at + 345, 155) : '';
-    const name = longName ?? (prefix ? `${prefix}/${text(at, 100)}` : text(at, 100));
+    const name = longName ?? text(at, 100);
     longName = type === 'L' ? body.toString('utf8').replace(/\0.*$/s, '') : undefined;
     if ((type === '0' || type === '') && name.replace(/^\.\//, '') === asset.exe) return body;
     at += 512 + Math.ceil(size / 512) * 512;

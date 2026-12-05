@@ -210,17 +210,7 @@ test("test files and fixtures route like their component, at today's path and in
     ['scripts/flows-uses.test.mjs', 'scripts/tests/flows-uses.test.mjs', 'scripts/flows-uses.mjs'],
     ['scripts/test.test.mjs', 'scripts/tests/test.test.mjs', 'scripts/flows-uses.mjs'],
     ['scripts/fixtures/ci-pr122-paths.json', 'scripts/tests/fixtures/ci-pr122-paths.json', 'scripts/flows-uses.mjs'],
-    ['plugins/default/hooks/lib.test.mjs', 'plugins/default/tests/lib.test.mjs', 'plugins/default/hooks/lib.mjs'],
-    [
-      'plugins/default/hooks/register.test.ts',
-      'plugins/default/tests/register.test.ts',
-      'plugins/default/hooks/register.tsx',
-    ],
-    [
-      'plugins/opt-in/headroom-trim/hooks/launcher.test.mjs',
-      'plugins/opt-in/headroom-trim/tests/launcher.test.mjs',
-      'plugins/opt-in/headroom-trim/hooks/launcher.mjs',
-    ],
+    ['plugins/default/hooks/rules.test.mjs', 'plugins/default/tests/rules.test.mjs', 'plugins/default/hooks/rules.mjs'],
   ]) {
     assert.deepEqual(selectChecks([today]), selectChecks([source]), today);
     assert.deepEqual(selectChecks([moved]), selectChecks([source]), moved);

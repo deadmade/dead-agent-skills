@@ -1,0 +1,29 @@
+Warning: Code Mode (experimental) isn't available: for now it only works in the terminal, with claude -p, and in Agent SDK apps, and not in cloud, remote, or prewarmed sessions. Starting with the ordinary tools.
+Yes, it's mostly safe for your data, but run it during a quiet window. On a busy shared server it can hurt performance and leave in-flight pushes in a bad state.
+
+**Before running it:**
+1. Back up the repo, or confirm a mirror exists.
+2. Pick a time when no one is pushing.
+3. Run `git count-objects -vH` and save the output, so you can compare sizes afterward.
+4. Run `git gc --aggressive` (it does not take `--prune=now`).
+5. Run `git fsck` to confirm the repo is intact.
+
+**Why it's mostly safe:**
+- It doesn't rewrite history, change refs, or change commit hashes. Clones and forks don't notice it ran.
+- Only unreachable objects are deleted, and only once they're older than `gc.pruneExpire` (default 2 weeks). This grace period protects pushes that are still being written.
+
+**What it costs:**
+- **Time:** minutes for small repos, hours for large ones. It recomputes every delta (`--depth=50 --window=250`).
+- **Load:** heavy CPU and RAM use. Big repos can run out of memory.
+- **Payoff:** often small. Git's own docs say it's rarely worth running repeatedly. Plain `git gc` or `git maintenance` covers routine cleanup.
+
+**When it becomes unsafe:**
+- You add `--prune=now` while others are pushing. A push that hasn't been referenced yet can lose its objects.
+- The repo is on a network filesystem (NFS/SMB) and several machines run gc at the same time. Git's lock files don't reliably protect that case.
+- The repo is hosted on GitHub, GitLab, or similar. They run their own gc, and you can't run it on their servers anyway.
+
+**Next:** run `git count-objects -vH` in the repo. If `size-pack` is small or `count` is low, skip `--aggressive` and use plain `git gc`.
+
+---
+Not checked: I tried to read your local `git help gc` page, but the command wasn't approved. Everything above comes from my knowledge of git, not your installed version or your repo.
+Risk: never combine `--aggressive` with `--prune=now` while anyone can push, because that can permanently delete objects from a push in progress.

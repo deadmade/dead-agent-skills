@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { readCatalog } from '../system/catalog.ts';
 import { PKG } from '../context.ts';
 import { readFileSync } from 'node:fs';
-import { installedCodex, codexPlan, mcpTableLine, recoverableContext7 } from './codex.ts';
+import { installedCodex, codexPlan, recoverableContext7, withoutNightCityTheme } from './codex.ts';
 
 // Captured from Codex CLI 0.167.0's `mcp list --json` on 2026-11-06.
 const URL7 = 'https://mcp.context7.com/mcp';
@@ -36,15 +36,33 @@ test('a rerun removes graphify, which left the catalog, and reports it as retire
   assert.deepEqual(plan.retired, ['graphify']);
   assert.deepEqual(codexPlan(readCatalog(PKG), [], ['foreign'], '1').retired, []);
 });
-test('a table line goes under its native MCP table and keeps a value the user set', () => {
-  const raw = '[mcp_servers.dead-agent-skills-serena]\ncommand = "serena"\n[mcp_servers.foreign]\nurl = "x"\n';
-  const next = mcpTableLine(raw, 'dead-agent-skills-serena', 'startup_timeout_sec = 15');
-  assert.equal(
-    next,
-    '[mcp_servers.dead-agent-skills-serena]\nstartup_timeout_sec = 15\ncommand = "serena"\n[mcp_servers.foreign]\nurl = "x"\n',
-  );
-  assert.equal(mcpTableLine(next, 'dead-agent-skills-serena', 'startup_timeout_sec = 15'), next);
-  const own = raw.replace('command', 'startup_timeout_sec = 60\ncommand');
-  assert.equal(mcpTableLine(own, 'dead-agent-skills-serena', 'startup_timeout_sec = 15'), own);
-  assert.throws(() => mcpTableLine(raw, 'missing', 'startup_timeout_sec = 15'));
+test('a rerun removes serena, which left the catalog, and reports it as retired', () => {
+  const plan = codexPlan(readCatalog(PKG), ['flows'], ['dead-skills', 'flows', 'serena', 'web-mcp'], '1');
+  assert.ok(plan.remove.includes('serena'));
+  assert.deepEqual(plan.retired, ['serena']);
+});
+
+const THEME = 'theme = "night-city"';
+test('withoutNightCityTheme drops the exact line from [tui], with its own line break', () => {
+  assert.equal(withoutNightCityTheme(`model="x"\n[tui]\n${THEME}\nalt = 1\n`), 'model="x"\n[tui]\nalt = 1\n');
+  assert.equal(withoutNightCityTheme(`a = 1\r\n[tui]\r\n${THEME}\r\nb = 2\r\n`), 'a = 1\r\n[tui]\r\nb = 2\r\n');
+  assert.equal(withoutNightCityTheme(`[tui]\n  ${THEME}\n`), '[tui]\n');
+});
+test('withoutNightCityTheme takes the break before a last line that has none', () => {
+  assert.equal(withoutNightCityTheme(`a = 1\n[tui]\n${THEME}`), 'a = 1\n[tui]');
+  assert.equal(withoutNightCityTheme(`a = 1\r\n[tui]\r\n${THEME}`), 'a = 1\r\n[tui]');
+});
+test('withoutNightCityTheme leaves everything but the exact line in [tui], and is idempotent', () => {
+  const keep = [
+    'a = 1\n',
+    `[tui.notifications]\n${THEME}\n`,
+    `[tui]\n[mcp_servers.x]\n${THEME}\n`,
+    'tui.theme = "night-city"\n',
+    '[tui]\ntheme = "other"\n',
+    "[tui]\ntheme = 'night-city'\n",
+    `[tui]\n${THEME} # x\n`,
+  ];
+  for (const raw of keep) assert.equal(withoutNightCityTheme(raw), raw);
+  const once = withoutNightCityTheme(`[tui]\n${THEME}\nalt = 1\n`);
+  assert.equal(withoutNightCityTheme(once), once);
 });

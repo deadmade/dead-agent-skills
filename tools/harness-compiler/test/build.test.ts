@@ -15,7 +15,6 @@ function fixture() {
   put(root, 'plugins/catalog.json', [
     { name: 'a', source: 'plugins/a', resources: ['skills'], dependencies: [], targets: ['claude-code', 'codex'] },
     { name: 'only-claude', source: 'plugins/b', resources: [], dependencies: ['a'], targets: ['claude-code'] },
-    { name: 'modded', source: 'plugins/c', resources: [], dependencies: [], targets: ['claude-code', 'codex'] },
   ]);
   put(root, 'plugins/a/plugin.json', {
     description: 'Plugin A for Claude.',
@@ -37,41 +36,23 @@ function fixture() {
     ],
   });
   put(root, 'plugins/a/hooks/p.mjs', '');
-  put(root, 'plugins/c/plugin.json', {
-    description: 'C',
-    extensions: [{ kind: 'ui-mod', entry: 'ui.tsx', copy: ['ui.tsx'] }],
-  });
-  put(root, 'plugins/c/ui.tsx', 'export {}');
-  put(root, 'plugins/b/plugin.json', {
-    description: 'B',
-    extensions: [{ kind: 'ui-mod', entry: 'hooks/register.tsx', copy: ['hooks/register.tsx'] }],
-  });
-  put(root, 'plugins/b/hooks/register.tsx', 'export {}');
+  put(root, 'plugins/b/plugin.json', { description: 'B' });
   return root;
 }
 test('one neutral source compiles to two native distributions', () => {
   const root = fixture();
   const out = join(root, 'out');
-  const { diagnostics } = buildTree(root, out);
-  assert.ok(
-    diagnostics.some((d) => d.target === 'codex' && d.plugin === 'modded' && /ui\.tsx/.test(d.message)),
-    'codex warns about the mod',
-  );
-  assert.equal(diagnostics.filter((d) => d.target === 'claude-code' && /ui-mod/.test(d.message)).length, 0);
-  assert.ok(existsSync(join(out, '.claude-plugin/modded/ui.tsx')));
-  assert.equal(existsSync(join(out, '.agents/plugins/modded/ui.tsx')), false);
+  buildTree(root, out);
   const cc = (p: string) => JSON.parse(readFileSync(join(out, '.claude-plugin', p), 'utf8'));
   const cx = (p: string) => JSON.parse(readFileSync(join(out, '.agents/plugins', p), 'utf8'));
-  for (const name of ['a', 'only-claude', 'modded'])
+  for (const name of ['a', 'only-claude'])
     assert.equal(cc(`${name}/.claude-plugin/plugin.json`).repository, 'https://github.com/fixture/owner');
   assert.equal(cc('a/.claude-plugin/plugin.json').version, '1.2.3');
   assert.deepEqual(cc('a/.claude-plugin/plugin.json').dependencies, ['official@claude-plugins-official']);
   assert.ok(cc('a/.claude-plugin/plugin.json').userConfig.token.sensitive);
   assert.equal(cc('a/.mcp.json').mcpServers.s.headers.Authorization, 'Bearer ${user_config.token}');
   assert.equal(cc('a/hooks/hooks.json').hooks.PostToolUse[0].matcher, 'Bash');
-  assert.deepEqual(cc('only-claude/hooks/hooks.json'), { modules: ['./register.tsx'] });
   assert.deepEqual(cc('only-claude/.claude-plugin/plugin.json').dependencies, ['a']);
-  assert.ok(existsSync(join(out, '.claude-plugin/only-claude/hooks/register.tsx')));
   assert.equal(cx('a/.codex-plugin/plugin.json').skills, './skills/');
   assert.equal(existsSync(join(out, '.agents/plugins/only-claude')), false);
   assert.equal(cx('a/hooks/hooks.json').hooks.SessionStart.length, 1);
@@ -120,7 +101,6 @@ test('claude maps plugin.root in a server command and ships no launcher', () => 
   assert.equal(existsSync(join(out, '.agents/plugins/mcp-azure/libexec')), false);
   const settings = readFileSync(join(out, '.agents/plugins/mcp-azure/codex-mcp.json'), 'utf8');
   assert.doesNotMatch(settings, /\$\{/);
-  assert.equal('args' in JSON.parse(settings), false);
 });
 test('a plugin without plugin.json or with a missing resource is rejected before output', () => {
   const root = fixture();
@@ -227,25 +207,17 @@ test('Codex flows README lists declared companion plugins in dependency order', 
   ]);
   assert.doesNotMatch(readme, /^codex plugin add graphify@/m);
 });
-test('the real tree ships serena and no graphify', () => {
+test('the real tree ships no serena, headroom-trim or graphify', () => {
   const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));
   buildTree(join(import.meta.dirname, '../../..'), out);
-  const args =
-    'start-mcp-server --context ide --project-from-cwd --enable-web-dashboard False --open-web-dashboard False --add-mode no-memories';
   const read = (path: string) => readFileSync(join(out, path), 'utf8');
-  assert.deepEqual(JSON.parse(read('.claude-plugin/serena/.mcp.json')), {
-    mcpServers: { serena: { command: '${user_config.serenaPath}', args: args.split(' ') } },
-  });
-  assert.deepEqual(JSON.parse(read('.agents/plugins/serena/codex-mcp.json')).args, args.split(' '));
-  const setup = read('.agents/plugins/serena/skills/setup-serena/SKILL.md');
-  assert.ok(setup.includes(`codex mcp add dead-agent-skills-serena -- serena ${args}`));
-  assert.ok(setup.includes('startup_timeout_sec = 15'));
-  assert.ok(setup.includes('uv tool install -p 3.13 serena-agent'));
-  assert.equal(existsSync(join(out, '.claude-plugin/graphify')), false);
-  assert.equal(existsSync(join(out, '.agents/plugins/graphify')), false);
+  for (const name of ['serena', 'headroom-trim', 'graphify']) {
+    assert.equal(existsSync(join(out, '.claude-plugin', name)), false, name);
+    assert.equal(existsSync(join(out, '.agents/plugins', name)), false, name);
+  }
   assert.equal(existsSync(join(out, '.agents/plugins/flows/resources.json')), false);
-  assert.ok(JSON.parse(read('.claude-plugin/flows/.claude-plugin/plugin.json')).dependencies.includes('serena'));
-  assert.match(read('.agents/plugins/flows/README.md'), /^codex plugin add serena@dead-agent-skills$/m);
+  assert.ok(!JSON.parse(read('.claude-plugin/flows/.claude-plugin/plugin.json')).dependencies.includes('serena'));
+  assert.doesNotMatch(read('.agents/plugins/flows/README.md'), /serena/);
 });
 test('the shipped servers start their libexec binary directly, without node', () => {
   const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));
@@ -275,6 +247,5 @@ test('the shipped servers start their libexec binary directly, without node', ()
     CLAUDE_PROJECT_DIR: '${CLAUDE_PROJECT_DIR}',
   });
   const azure = JSON.parse(read('.agents/plugins/mcp-azure/codex-mcp.json'));
-  assert.equal('args' in azure, false);
   assert.deepEqual(azure.envVars, ['ADO_ORG_URL', 'ADO_PAT', 'ADO_PROJECT_DIR']);
 });

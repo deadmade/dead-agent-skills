@@ -23,12 +23,6 @@ export interface Rule {
 
 export const RULES: Rule[] = [
   {
-    file: 'skills/hallmark/SKILL.md',
-    drop: 'claude-code',
-    edit: { kind: 'lines', match: '^Codex CLI and OpenCode read ' },
-    why: 'harness hint for Codex and OpenCode',
-  },
-  {
     file: 'library/csharp-expert/SKILL.md',
     drop: 'claude-code',
     edit: { kind: 'bullet', match: '^- For Codex CLI, VS Code, Cursor' },

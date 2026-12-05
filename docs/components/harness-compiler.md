@@ -4,7 +4,7 @@
 
 `tools/harness-compiler/` is the one tool that turns these sources into `.agents/plugins/` (Codex) and `.claude-plugin/`
 plus both marketplaces: `schema/` validates, `load.ts` builds the plugin list, `targets/<id>.ts` is one emitter per
-harness (event and tool maps, manifest, MCP, LSP, theme, marketplace, and on Codex the per-conductor invocation policy:
+harness (event and tool maps, manifest, MCP, LSP, marketplace, and on Codex the per-conductor invocation policy:
 `agents/openai.yaml` with `allow_implicit_invocation: false`, written from `disable-model-invocation: true`),
 `transforms/` rewrites shipped Markdown per target (`rules.ts` holds the per-file edits for vendored text), `templates/`
 holds all harness-specific prose, `runtime/` is the shared hook runner copied into packages. Adding a harness touches

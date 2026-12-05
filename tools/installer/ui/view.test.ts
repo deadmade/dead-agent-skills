@@ -19,11 +19,11 @@ const pages = [
   {
     id: 'system',
     title: 'System',
-    blurb: 'Status line and command guard.',
-    keys: ['dcg', 'ccstatusline'],
+    blurb: 'Command guard.',
+    keys: ['dcg', 'web-builtins-off'],
   },
 ];
-const current = { [azure]: false, [github]: false, [atlassian]: true, dcg: true, ccstatusline: false };
+const current = { [azure]: false, [github]: false, [atlassian]: true, dcg: true, 'web-builtins-off': false };
 const chosen = { ...current };
 const data: Data = {
   version: '0.1.1',
@@ -36,16 +36,19 @@ const data: Data = {
   describe: (k) => ({ label: k.split('@')[0], detail: `About ${k.split('@')[0]}.` }),
   updates: [{ id: atlassian, from: '0.1.0', to: '0.1.1' }],
   core: 'dead-skills + 7, always installed',
-  hidden: [{ key: `nix-lsp@${M}`, why: 'nixd is not available' }],
+  hidden: [{ key: `web-mcp@${M}`, why: 'no web-mcp build' }],
 };
 const press = (s: State, ...keys: string[]) => keys.reduce((st, k) => move(st, k, data), s);
 
 test('changeList groups changes and drops updates of removed plugins', () => {
-  const s: State = { ...initial(chosen), chosen: { ...chosen, [azure]: true, [atlassian]: false, ccstatusline: true } };
+  const s: State = {
+    ...initial(chosen),
+    chosen: { ...chosen, [azure]: true, [atlassian]: false, 'web-builtins-off': true },
+  };
   const r = changeList(s, data);
   assert.deepEqual(
     [r.install, r.remove, r.on, r.off, r.danger, r.update],
-    [[azure], [atlassian], ['ccstatusline'], [], [], []],
+    [[azure], [atlassian], ['web-builtins-off'], [], [], []],
   );
   assert.equal(r.count, 3);
   assert.deepEqual(r.unchanged, { installed: 1, notInstalled: 1 });
@@ -137,7 +140,7 @@ test('start shows kept, pending + and −, toggles and the Apply count', () => {
   const s: State = { ...initial(chosen), chosen: { ...chosen, [azure]: true, [atlassian]: false } };
   const out = text(s);
   assert.match(out, /Integrations\s+\+ mcp-azure {2}− atlassian/);
-  assert.match(out, /System\s+dcg on, status line off/);
+  assert.match(out, /System\s+dcg on, web-builtins-off off/);
   assert.match(out, /dead-skills \+ 7, always installed/);
   assert.match(out, /Apply 2 changes/);
   assert.ok(render(s, data, { columns: 80, rows: 30 }).join('\n').includes('\x1b[32m+ mcp-azure'));
@@ -153,9 +156,9 @@ test('start lists updates; idle start reads Nothing to change and so does the re
 test('empty categories read none', () => {
   const d = {
     ...data,
-    pages: [...pages, { id: 'lsp', title: 'Language servers', blurb: 'b', keys: [`nix-lsp@${M}`] }],
+    pages: [...pages, { id: 'languages', title: 'Languages', blurb: 'b', keys: [`rust-skills@${M}`] }],
   };
-  assert.match(text(initial(chosen), d), /Language servers\s+none/);
+  assert.match(text(initial(chosen), d), /Languages\s+none/);
 });
 
 test('category states are words', () => {
@@ -172,9 +175,9 @@ test('category states are words', () => {
   assert.match(text({ ...s, chosen }), /atlassian\s+outdated 0\.1\.0 → 0\.1\.1/);
   const d = { ...data, updates: [], disabled: { [atlassian]: true } };
   assert.match(text({ ...s, chosen }, d), /atlassian\s+installed 0\.1\.0, disabled/);
-  const sys = { ...s, page: 1, chosen: { ...chosen, ccstatusline: true } };
+  const sys = { ...s, page: 1, chosen: { ...chosen, 'web-builtins-off': true } };
   assert.match(text(sys), /dcg\s+on/);
-  assert.match(text(sys), /ccstatusline\s+will turn on/);
+  assert.match(text(sys), /web-builtins-off\s+will turn on/);
 });
 
 test('category shows the focused item description, none on ← Back', () => {
@@ -202,7 +205,7 @@ test('review lists only non-empty groups, token note and platform', () => {
   assert.match(out, /Remove\s+atlassian/);
   assert.doesNotMatch(out, /Turn on|Update/);
   assert.match(out, /Unchanged: 1 installed, 1 not installed/);
-  assert.match(out, /Not available on linux-x64: nix-lsp \(nixd is not available\)/);
+  assert.match(out, /Not available on linux-x64: web-mcp \(no web-mcp build\)/);
   assert.match(out, /Apply 3 changes\s+Back\s+Quit/);
 });
 

@@ -50,8 +50,8 @@ report. A skipped check never counts as passed. Preserve all approval gates and 
 **Loading skills.**
 
 - **Packs** (superpowers, ponytail, mattpocock-picks, pstack-picks, tob-picks, paper-lookup, security-audit,
-  write-spec) ship inside flows, in `<flow-root>/packs` (below: `<packs>`). They aren't installed, so the host's skill
-  tool doesn't know them:
+  anthropic-picks, write-spec) ship inside flows, in `<flow-root>/packs` (below: `<packs>`). They aren't installed, so
+  the host's skill tool doesn't know them:
   - A pack skill is read by path, `<packs>/<pack>/skills/<name>/SKILL.md`, and followed. Never through the host's
     skill tool.
   - Inside a pack file, `<pack>:<name>` (`superpowers:writing-plans`) means `<packs>/<pack>/skills/<name>/SKILL.md`,
