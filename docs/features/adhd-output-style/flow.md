@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: 'Done: PR handed over for worktree-adhd-output-style.'
 ---
 
 # ADHD output style as default: flow
