@@ -38,7 +38,7 @@ SKILL.md with the Read tool, and follow it. When a skill names another skill, re
 | migrate-xunit-to-xunit-v3 | Migrate .NET test projects from xUnit.net v2 to xunit.v3 and fix v3 breaks. | `${CLAUDE_PLUGIN_ROOT}/library/migrate-xunit-to-xunit-v3/SKILL.md` |
 | mtp-hot-reload | Set up or recover MTP hot reload for a long-lived console-host edit/re-run loop in a Microsoft Testing Platform project. | `${CLAUDE_PLUGIN_ROOT}/library/mtp-hot-reload/SKILL.md` |
 | platform-detection | Identify a .NET project's test platform, framework, command mode, and SDK-style vs classic project system. | `${CLAUDE_PLUGIN_ROOT}/library/platform-detection/SKILL.md` |
-| run-tests | ALWAYS USE before running .NET tests or answering with a test command or flags. | `${CLAUDE_PLUGIN_ROOT}/library/run-tests/SKILL.md` |
+| run-tests | Chooses .NET test commands when running tests is the task. | `${CLAUDE_PLUGIN_ROOT}/library/run-tests/SKILL.md` |
 | scaffold-dotnet-test-project | MUST USE when an existing .NET test project was excluded from a .slnf/CI solution filter, disappeared from .sln/.slnx discovery, or lost its production ProjectReference; also for requests to set up,… | `${CLAUDE_PLUGIN_ROOT}/library/scaffold-dotnet-test-project/SKILL.md` |
 | test-anti-patterns | Audit a test file or suite; produce a severity-ranked diagnostic report. | `${CLAUDE_PLUGIN_ROOT}/library/test-anti-patterns/SKILL.md` |
 | test-gap-analysis | Find caller-visible production changes existing tests would miss through pseudo-mutation analysis; verify candidates or close gaps only when requested. | `${CLAUDE_PLUGIN_ROOT}/library/test-gap-analysis/SKILL.md` |
