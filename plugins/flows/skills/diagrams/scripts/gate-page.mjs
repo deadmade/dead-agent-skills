@@ -226,17 +226,17 @@ function readDesign(text, problems) {
     dec,
     flowGraph: readFlowGraph(part('Flow'), problems),
     mustNotChange: rows.filter((r) => r.kind === 'must not change').map(({ where, what }) => ({ where, what })),
-    files: { add: count('+'), change: count('~', '>'), remove: count('-') },
+    fileCounts: { add: count('+'), change: count('~', '>'), remove: count('-') },
   };
 }
 
 // Box size and gaps per layout, the least each gets, and the page's font sizes for a box title and an arrow label (and
 // a box's second line), in units of one screen pixel: the page never draws a layout narrower than its width, so a unit
-// is at most one pixel. `col`, the phone layout, turns the grid so its rows become columns.
+// is at most one pixel. `stack`, the phone layout, turns the grid so its rows become columns.
 const GEOM = {
   full: { bw: 180, bh: 100, gx: 100, gy: 80, title: 18.5, label: 12 },
   wide: { bw: 160, bh: 104, gx: 80, gy: 72, title: 16, label: 12 },
-  col: { bw: 112, bh: 58, gx: 28, gy: 30, title: 13.5, label: 10.5, flip: true },
+  stack: { bw: 112, bh: 58, gx: 28, gy: 30, title: 13.5, label: 10.5, flip: true },
 };
 const TOP = 24; // room above the first row for a NEW or GONE tag
 const GAP = 3; // between an arrowhead and the box it points at
@@ -474,8 +474,8 @@ function readTasks(text, req, entries, root, problems) {
     }),
   );
   return {
-    list: tasks,
-    cover: req.map((r) => ({
+    tasks,
+    coverage: req.map((r) => ({
       id: r.id,
       t: r.t,
       tasks: tasks.filter((t) => t.delivers.includes(r.id)).map((t) => t.id),
@@ -503,14 +503,16 @@ export function pageData(spec, plan, { gate, root }) {
     ...s,
     mustNotChange: design.mustNotChange,
     dec: design.dec,
-    files: design.files,
-    graph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
+    fileCounts: design.fileCounts,
+    flowGraph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
   };
-  if (gate === 2) data.tasks = readTasks(plan, s.req, design.entries, root, problems);
+  if (gate === 2) data.plan = readTasks(plan, s.req, design.entries, root, problems);
   checkDrift(spec, plan, data, design.rows, problems);
   // the label check needs every arrow routed; until then the routing problems stand alone
   if (boxes.length && edges.every((e) => e.route))
-    data.graph.layouts = Object.fromEntries(Object.keys(GEOM).map((n) => [n, place(design.flowGraph, n, problems)]));
+    data.flowGraph.layouts = Object.fromEntries(
+      Object.keys(GEOM).map((n) => [n, place(design.flowGraph, n, problems)]),
+    );
   if (problems.length) throw new Error(problems.join('\n'));
   return data;
 }
@@ -616,12 +618,12 @@ h1 code { font-size: .84em; letter-spacing: 0; }
 .node.is-gone .s { fill: var(--risk); opacity: .8; font-size: calc(11px * var(--k)); }
 svg.is-wide .node .t { font-size: calc(16px * var(--k)); }
 svg.is-wide .node.is-gone .t { font-size: calc(14.5px * var(--k)); }
-svg.is-col .node .t { font-size: calc(13.5px * var(--k)); }
-svg.is-col .node.is-gone .t { font-size: calc(12.5px * var(--k)); }
-svg.is-col .node.is-you .t { font-size: calc(12px * var(--k)); }
-svg.is-col .elab { font-size: calc(10.5px * var(--k)); }
-svg.is-col .node .s { font-size: calc(10px * var(--k)); }
-svg.is-col .tag { font-size: calc(9px * var(--k)); }
+svg.is-stack .node .t { font-size: calc(13.5px * var(--k)); }
+svg.is-stack .node.is-gone .t { font-size: calc(12.5px * var(--k)); }
+svg.is-stack .node.is-you .t { font-size: calc(12px * var(--k)); }
+svg.is-stack .elab { font-size: calc(10.5px * var(--k)); }
+svg.is-stack .node .s { font-size: calc(10px * var(--k)); }
+svg.is-stack .tag { font-size: calc(9px * var(--k)); }
 .flow.is-staged .ticks { visibility: visible; }
 .flow.is-staged [data-s].off { opacity: .12; }
 .flow.is-staged .node.now .sh { stroke: var(--strong); stroke-width: calc(1.75px * var(--k)); }
@@ -758,7 +760,7 @@ function client(DATA) {
   }
 
   /* ---------- top ---------- */
-  const G = DATA.graph;
+  const G = DATA.flowGraph;
   $('#gateline').innerHTML = `<b>Gate ${esc(DATA.gate)}</b><span class="sl">/</span>${esc(DATA.title)}`;
   const openD = DATA.dec.filter((d) => d.a == null).length;
   const inchat = $('#inchat');
@@ -780,7 +782,7 @@ function client(DATA) {
   function draw(name) {
     layout = name;
     const L = G.layouts[name],
-      phone = name === 'col';
+      phone = name === 'stack';
     // the phone layout keeps its own width and scrolls sideways where the screen is narrower; full and wide are picked
     // only on a plot at least their width (pick), so in every layout a unit is at most one screen pixel
     svg.style.width = phone ? `${L.W}px` : '';
@@ -890,7 +892,7 @@ function client(DATA) {
     }
     showStage(stage, true);
   }
-  const pick = (wd) => (wd >= G.layouts.full.W ? 'full' : wd >= G.layouts.wide.W ? 'wide' : 'col');
+  const pick = (wd) => (wd >= G.layouts.full.W ? 'full' : wd >= G.layouts.wide.W ? 'wide' : 'stack');
 
   /* ---------- stage player: a quiet text control on the Flow row ---------- */
   const STAGES = G.stages,
@@ -981,7 +983,7 @@ function client(DATA) {
     });
   };
 
-  if (!DATA.tasks) {
+  if (!DATA.plan) {
     const ng = DATA.nongoals.length;
     parts.push(
       row(
@@ -1040,18 +1042,18 @@ function client(DATA) {
       ),
     );
   } else {
-    const P = DATA.tasks;
-    const nl = Math.max(...P.list.map((t) => t.layer));
+    const P = DATA.plan;
+    const nl = Math.max(...P.tasks.map((t) => t.layer));
     parts.push(
       row(
         '',
         'Tasks',
-        `${nOf(P.list.length, 'task')} · ${nOf(nl, 'layer')}`,
+        `${nOf(P.tasks.length, 'task')} · ${nOf(nl, 'layer')}`,
         h(
           'div',
           { class: 'c-full sub' },
           Array.from({ length: nl }, (_, i) => {
-            const ts = P.list.filter((t) => t.layer === i + 1);
+            const ts = P.tasks.filter((t) => t.layer === i + 1);
             return h(
               'div',
               { class: 'grp sub', style: 'grid-column: 1 / -1' },
@@ -1083,16 +1085,16 @@ function client(DATA) {
         ),
       ),
     );
-    const delivered = P.cover.filter((c) => c.tasks.length).length;
+    const delivered = P.coverage.filter((c) => c.tasks.length).length;
     parts.push(
       row(
         '',
         'Coverage',
-        `${delivered} of ${P.cover.length} delivered`,
+        `${delivered} of ${P.coverage.length} delivered`,
         h(
           'ul',
           { class: 'pairs c-full sub' },
-          P.cover.map((c) =>
+          P.coverage.map((c) =>
             h(
               'li',
               { class: `pr idrow sub${c.tasks.length ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
@@ -1172,8 +1174,8 @@ function client(DATA) {
       ),
     );
 
-  const F = DATA.files;
-  if (!DATA.tasks)
+  const F = DATA.fileCounts;
+  if (!DATA.plan)
     parts.push(
       h(
         'footer',

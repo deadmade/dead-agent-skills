@@ -1313,7 +1313,7 @@ git commit -m "Add the gate page's reader for spec.md and the Design section"
 **Interfaces:**
 
 - Consumes: `pageData`, `readDesign`, `fence`, `PLAN` from Task 8.
-- Produces: `data.graph = { boxes: {id, col, row, t, sub?, stage, key?, new?, gone?, db?, line}[], edges: {from, to, label?, stage, new?, gone?, hot?, line}[], stages: string[], aria: string }`. `stage` is 0 when the item has no `stage N` flag, and the page always shows such an item. `readDesign` also returns `flow` (`{ boxes, edges, stages: {n, caption, line}[] }`), which Task 10 routes and lays out.
+- Produces: `data.flowGraph = { boxes: {id, col, row, t, sub?, stage, key?, new?, gone?, db?, line}[], edges: {from, to, label?, stage, new?, gone?, hot?, line}[], stages: string[], aria: string }`. `stage` is 0 when the item has no `stage N` flag, and the page always shows such an item. `readDesign` also returns `flow` (`{ boxes, edges, stages: {n, caption, line}[] }`), which Task 10 routes and lays out.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1471,7 +1471,7 @@ git commit -m "Parse the Design section's flow fence for the gate page"
 **Does:** Turns the grid spots into drawing coordinates for the `full`, `wide` and `col` (phone) layouts, with each box as wide as its title and each column gap as wide as the labels across it, and stops the render when an arrow would have to pass over a box or a label would sit on one.
 **Delivers:** R11, R17
 **Depends on:** Task 9
-**Adds:** `GEOM`, `routeArrows(flow, problems)`, `place(flow, name, problems)`, `arrowShape(a, b, route)` and `labelBox(text, at, px)` in gate-page.mjs; `data.graph.layouts`; each edge's `route`; test helper `mini(flow)`
+**Adds:** `GEOM`, `routeArrows(flow, problems)`, `place(flow, name, problems)`, `arrowShape(a, b, route)` and `labelBox(text, at, px)` in gate-page.mjs; `data.flowGraph.layouts`; each edge's `route`; test helper `mini(flow)`
 **Size:** ~150
 
 **Files:**
@@ -1492,7 +1492,7 @@ git commit -m "Parse the Design section's flow fence for the gate page"
 **Interfaces:**
 
 - Consumes: `readFlow`'s `flow` and `pageData` from Task 9.
-- Produces: each edge gets `route` (`line` along a shared row or column; `hv`, which goes along the start's row then the end's column; or `vh`, the other way round). `data.graph.layouts = { full, wide, col }`, each `{ W, H, n: { [boxId]: [x, y, w, h] }, e: { d, label: [x, y, anchor], mid: [x, y] }[] }`, where `e[i]` is `graph.edges[i]`. These replace gate-v7.html's hand-laid `layouts` (mock :256-282). `col` is the phone layout: the grid turned on its side, so that a run with few rows and many columns fits a narrow screen. A label on a box adds the problem `plan.md:<line>: arrow <from> -> <to>: its label overlaps box <id> in the <layout> layout`.
+- Produces: each edge gets `route` (`line` along a shared row or column; `hv`, which goes along the start's row then the end's column; or `vh`, the other way round). `data.flowGraph.layouts = { full, wide, stack }`, each `{ W, H, n: { [boxId]: [x, y, w, h] }, e: { d, label: [x, y, anchor], mid: [x, y] }[] }`, where `e[i]` is `flowGraph.edges[i]`. These replace gate-v7.html's hand-laid `layouts` (mock :256-282). `stack` is the phone layout: the grid turned on its side, so that a run with few rows and many columns fits a narrow screen. A label on a box adds the problem `plan.md:<line>: arrow <from> -> <to>: its label overlaps box <id> in the <layout> layout`.
 
 The crossing check runs on the grid, not on pixels. A box fills its cell, and arrows run on the row and column centre lines, so an arrow crosses a box exactly when its route passes over an occupied cell. The same answer then holds for all three layouts, and for the turned `col` grid too (turning swaps `hv` and `vh`).
 
@@ -2371,7 +2371,7 @@ Add `.github/skill-scanner.yaml` to both lines only when Step 7 added an entry t
 **Interfaces:**
 
 - Consumes: from `plugins/flows/scripts/glance.mjs`, `parse(text).tasks[i]` with `{ id, title, depends: string[], entries: {verb: 'Create' | 'Modify' | 'Delete', path}[], delivers?: string[] }` (Task 3) and `layers(tasks): Task[][]` (build-order rows; throws on an unknown dependency or a cycle). Also `checkPath` from Task 11, and `MARKER` from `files-block.mjs` (Task 8).
-- Produces: `data.tasks = { list: {id, title, layer, depends, delivers}[], cover: {id, t, tasks: string[]}[], files: {path, marker: '+' | '~' | '-', tasks: string[], listed: boolean}[] }`. `cover` lists every spec requirement in order; one with `tasks: []` is shown marked, not failed. `listed` is false for a file that no line of the Design section's Files fence names (as its path, or as a move's old or new path); such a file is shown marked, not failed. `files` is sorted by path; a file's marker and path check come from the first task (in build order) that names it: Create must not exist; Modify and Delete must exist. A move is listed as a Delete and a Create, so each of its two paths is checked as such. Messages start `plan.md: Task <id>`.
+- Produces: `data.plan = { tasks: {id, title, layer, depends, delivers}[], coverage: {id, t, tasks: string[]}[], files: {path, marker: '+' | '~' | '-', tasks: string[], listed: boolean}[] }`. `coverage` lists every spec requirement in order; one with `tasks: []` is shown marked, not failed. `listed` is false for a file that no line of the Design section's Files fence names (as its path, or as a move's old or new path); such a file is shown marked, not failed. `files` is sorted by path; a file's marker and path check come from the first task (in build order) that names it: Create must not exist; Modify and Delete must exist. A move is listed as a Delete and a Create, so each of its two paths is checked as such. Messages start `plan.md: Task <id>`.
 
 - [ ] **Step 1: Write the failing tests**
 

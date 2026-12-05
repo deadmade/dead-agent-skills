@@ -75,7 +75,7 @@ test("Gate 1 reads this run's spec and Design section", () => {
   );
   assert.ok(d.dec.every((x) => x.a));
   assert.equal(d.dec[0].q, 'Where does the how live before Gate 1?');
-  assert.deepEqual(d.files, { add: 8, change: 37, remove: 0 });
+  assert.deepEqual(d.fileCounts, { add: 8, change: 37, remove: 0 });
 });
 
 // `text` with `extra` inserted after the first line that starts with `after`; returns it and the new line's number.
@@ -87,7 +87,7 @@ function withLine(text, after, extra) {
 }
 
 test('the flow fence gives the boxes on their grid spots, the arrows and the stage captions', () => {
-  const { graph } = data(SPEC, PLAN);
+  const { flowGraph: graph } = data(SPEC, PLAN);
   assert.deepEqual(
     graph.boxes.map((b) => `${b.id}@${b.col},${b.row}`),
     ['you@1,1', 'design@2,1', 'wiring@3,1', 'spec@2,2', 'page@3,2', 'chat@3,3', 'impl@4,3', 'old@5,3', 'shared@4,2'],
@@ -209,13 +209,13 @@ test('an arrow that would cross a box fails the render, naming the arrow and its
 
 test('an arrow bends once on the side with no box in the way, and the phone layout turns the grid', () => {
   const [spec, plan] = mini(['a @1,1 A', 'x @2,1 X', 'b @2,2 B', 'a -> b: goes']);
-  const { layouts } = data(spec, plan).graph;
+  const { layouts } = data(spec, plan).flowGraph;
   assert.equal(layouts.full.e[0].d, 'M90 124V254H277');
-  assert.equal(layouts.col.e[0].d, 'M112 53H219V109');
+  assert.equal(layouts.stack.e[0].d, 'M112 53H219V109');
   // this run's graph: full fits the widest plot the page gives (1424 px), wide a 1440 px window's plot (1296 px)
-  const fixture = data(SPEC, PLAN).graph.layouts;
+  const fixture = data(SPEC, PLAN).flowGraph.layouts;
   assert.deepEqual(
-    [fixture.full.W, fixture.full.H, fixture.wide.W, fixture.col.W, fixture.col.H],
+    [fixture.full.W, fixture.full.H, fixture.wide.W, fixture.stack.W, fixture.stack.H],
     [1390, 492, 1206, 590, 442],
   );
 });
@@ -223,10 +223,10 @@ test('an arrow bends once on the side with no box in the way, and the phone layo
 test('on the phone a box fits its title and a column gap fits the widest label across it', () => {
   // turned on its side, a above b becomes a left of b, one gap apart
   const [spec, plan] = mini(['a @1,1 A box with a long title', 'b @1,2 B', 'a -> b: a long label']);
-  const { n } = data(spec, plan).graph.layouts.col;
+  const { n } = data(spec, plan).flowGraph.layouts.stack;
   assert.deepEqual([n.a[2], n.b[0] - n.a[0] - n.a[2]], [219, 102]);
   // this run's graph: wiring renders page across the gap, and the widest title is /design-feature
-  const fixture = data(SPEC, PLAN).graph.layouts.col;
+  const fixture = data(SPEC, PLAN).flowGraph.layouts.stack;
   assert.deepEqual([fixture.n.design[2], fixture.n.page[0] - fixture.n.wiring[0] - fixture.n.wiring[2]], [150, 70]);
 });
 
@@ -360,7 +360,7 @@ function dom(html, plot) {
       };
       window.SVGElement.prototype.getComputedTextLength = function () {
         const svg = this.ownerSVGElement;
-        const px = { 'is-full': 18.5, 'is-wide': 16, 'is-col': 13.5 }[svg.getAttribute('class')];
+        const px = { 'is-full': 18.5, 'is-wide': 16, 'is-stack': 13.5 }[svg.getAttribute('class')];
         const em = this.classList.contains('s') ? 0.61 * 12 : 0.64 * px;
         return this.textContent.length * em * Number(svg.style.getPropertyValue('--k'));
       };
@@ -455,7 +455,9 @@ test('the page loads nothing from outside, and nothing the script loads can star
 
 test('at any window width the graph is drawn at most one layout unit to a pixel: no label on a box, no title shrunk', () => {
   const html = page(SPEC, PLAN);
-  const { layouts } = JSON.parse(html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1]).graph;
+  const { layouts } = JSON.parse(
+    html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1],
+  ).flowGraph;
   const seen = [];
   // a phone, a tablet, a laptop, and the widest plot the page gives (1600 px less its padding)
   for (const plot of [358, 900, 1300, 1424]) {
@@ -464,7 +466,7 @@ test('at any window width the graph is drawn at most one layout unit to a pixel:
     const k = Number(svg.style.getPropertyValue('--k'));
     seen.push(name);
     assert.ok(k <= 1, `${plot} px: ${name} is drawn at ${k} units a pixel`);
-    const px = (name === 'col' ? 10.5 : 12) * k;
+    const px = (name === 'stack' ? 10.5 : 12) * k;
     const halo = 3 * k;
     const boxes = [...svg.querySelectorAll('.node')].map((g) => {
       const [x, y] = g
@@ -488,7 +490,7 @@ test('at any window width the graph is drawn at most one layout unit to a pixel:
       `${plot} px`,
     );
   }
-  assert.deepEqual(seen, ['col', 'col', 'wide', 'full']);
+  assert.deepEqual(seen, ['stack', 'stack', 'wide', 'full']);
 });
 
 test('the CLI writes the page from the working directory; on a problem it writes nothing and exits 1, 2 or 3', () => {
@@ -546,16 +548,16 @@ test('the Gate 2 page lists tasks in build order, what each delivers and each fi
   );
   const root = rootFor(PLAN);
   writeFileSync(join(root, 'a.txt'), 'a\n');
-  const { tasks: p } = pageData(SPEC, plan, { gate: 2, root });
+  const { plan: p } = pageData(SPEC, plan, { gate: 2, root });
   assert.deepEqual(
-    p.list.map((t) => [t.id, t.layer, t.delivers]),
+    p.tasks.map((t) => [t.id, t.layer, t.delivers]),
     [
       ['1', 1, ['R1', 'R3']],
       ['2', 2, ['R2']],
     ],
   );
   assert.deepEqual(
-    p.cover.slice(0, 4).map((c) => [c.id, c.tasks]),
+    p.coverage.slice(0, 4).map((c) => [c.id, c.tasks]),
     [
       ['R1', ['1']],
       ['R2', ['2']],
@@ -590,7 +592,7 @@ test("the Gate 2 page marks a task file that the Design section's Files fence do
   );
   const root = readRoot(PLAN);
   assert.deepEqual(
-    pageData(SPEC, plan, { gate: 2, root }).tasks.files.map((f) => [f.path, f.listed]),
+    pageData(SPEC, plan, { gate: 2, root }).plan.files.map((f) => [f.path, f.listed]),
     [
       ['b.txt', false],
       ['plugins/flows/README.md', true],
@@ -614,7 +616,7 @@ test('the Gate 2 page lists a moved file as the Delete and the Create the plan g
   );
   const root = rootFor(PLAN);
   writeFileSync(join(root, 'a.txt'), 'a\n');
-  assert.deepEqual(pageData(SPEC, plan, { gate: 2, root }).tasks.files, [
+  assert.deepEqual(pageData(SPEC, plan, { gate: 2, root }).plan.files, [
     { path: 'a.txt', marker: '-', tasks: ['1'], listed: false },
     { path: 'd/a.txt', marker: '+', tasks: ['1', '2'], listed: false },
   ]);
