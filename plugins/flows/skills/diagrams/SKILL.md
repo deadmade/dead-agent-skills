@@ -17,7 +17,9 @@ the repository, because the checker compares file maps with the files there.
 A /design-feature gate (a `docs/features/<slug>/spec.md` with a `## Requirements` section, whose plan.md has a
 `## Design` section) gets the gate page instead of the pictures below: follow
 `<flow-root>/skills/diagrams/references/gate-page.md` and skip the rest of this file except step 4 of **Steps**, which
-it uses to show the page. Every other gate, an older /design-feature run's included, reads on.
+it uses to show the page. The page is for that run's Gate 1 and Gate 2: once the run is at `execute`, `finish` or
+`done`, its path checks fail on the build's own files, and the approved spec.md and Design section are never edited to
+clear them (step 2 there). Every other gate, an older /design-feature run's included, reads on.
 
 ## Which pictures
 

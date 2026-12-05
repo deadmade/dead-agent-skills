@@ -3,8 +3,8 @@
 A /design-feature gate shows a `docs/features/<slug>/spec.md` that has a `## Requirements` section and whose plan.md
 beside it has a `## Design` section. It gets the gate page instead of the pictures in
 `<flow-root>/skills/diagrams/SKILL.md`: one read-only page built from the two documents, the flow graph first.
-Nothing is downloaded or installed, and no other program starts. Any other run, an older /design-feature run
-included, keeps the pictures.
+Nothing is downloaded or installed, and no other program starts. The page is for /design-feature's Gate 1 and Gate
+2, before anything is built. Any other run, an older /design-feature run included, keeps the pictures.
 
 1. Build it from the repository root into the session's scratchpad (a temporary folder outside the repository when
    there is none), with the gate's number. Gate `1` shows the spec and the Design section. Gate `2` also shows the
@@ -23,8 +23,11 @@ included, keeps the pictures.
    - a new file, or a moved file's new path, that already exists.
 
    Fix the document and build again. A document you may not edit is never changed: show the failing lines beside
-   the summary instead of a page. When it exits 3, a document could not be read or the page could not be written:
-   the line names the file, and the fix is the path, not the document. Show a page only after exit 0.
+   the summary instead of a page. Once the run is at `execute`, `finish` or `done`, an "already exists" or "does not
+   exist" line is the build's own work, not a problem in the document: never edit the approved spec.md or Design
+   section to clear it. Show the documents as text beside the summary, or draw the pictures in
+   `<flow-root>/skills/diagrams/SKILL.md` instead. When it exits 3, a document could not be read or the page could
+   not be written: the line names the file, and the fix is the path, not the document. Show a page only after exit 0.
 
 3. Show the page as step 4 of **Steps** in `<flow-root>/skills/diagrams/SKILL.md` says.
 

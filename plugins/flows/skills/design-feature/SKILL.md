@@ -106,9 +106,9 @@ change it:
 [step: smallest-option]
 
 - **Size.** A quick task (everything that matters is in the request) doesn't need this flow: say so and offer to
-  leave it. Only on the user's yes, set `phase: done` with a note and do the task. A small change stays in the flow:
-  its short spec draft is the spec, and Gate 1, the seam lines, the plan's Global Constraints and the build stop all
-  apply. The user may skip the Grill for it; record that in flow.md.
+  leave it. Only on the user's yes, set `phase: done` with a note and offer `/implement <the task as a ticket>`. A
+  small change stays in the flow: its short spec draft is the spec, and Gate 1, the seam lines and the plan's Global
+  Constraints all apply. The user may skip the Grill for it; record that in flow.md.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "This is a quick, clear task. Do it, and say what you did." -->
 - **Skip.** If the user takes brainstorming's offer to skip the questions, brainstorming ends without a spec. Write it
   yourself from the request and the grounding, mark every choice you made as your call, and go to Phase 3; the grill

@@ -1,6 +1,6 @@
-import { test } from 'node:test';
+import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { JSDOM } from 'jsdom';
@@ -13,9 +13,12 @@ const SPEC = readFileSync(join(FIXTURES, 'spec.txt'), 'utf8');
 const PLAN = readFileSync(join(FIXTURES, 'plan.txt'), 'utf8');
 // A temporary repository holding, 2000 lines each, every file the plan's Design section names as existing: wiring rows
 // other than `new file` and `upstream` ones, and the files fence's `~`, `-` and `>` sources. The path checks then pass on
-// the fixture whatever the real tree holds by now.
+// the fixture whatever the real tree holds by now. Every root is removed once the file's tests end.
+const roots = [];
+after(() => roots.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
 function rootFor(plan) {
   const dir = mkdtempSync(join(tmpdir(), 'gate-page-'));
+  roots.push(dir);
   const paths = [...plan.matchAll(/^\| ([a-z ]+?) +\| `([^`]+)`/gm)]
     .filter(([, kind, where]) => kind !== 'new file' && !where.startsWith('upstream '))
     .map(([, , where]) => where.split(':')[0]);
@@ -27,7 +30,10 @@ function rootFor(plan) {
   }
   return dir;
 }
-const data = (spec, plan) => pageData(spec, plan, { gate: 1, root: rootFor(plan) });
+// The unmodified PLAN's root, shared by the tests that only read it; a test that writes into a root makes its own.
+let planRoot;
+const readRoot = (plan) => (plan === PLAN ? (planRoot ??= rootFor(PLAN)) : rootFor(plan));
+const data = (spec, plan) => pageData(spec, plan, { gate: 1, root: readRoot(plan) });
 const lineOf = (text, needle) => text.split('\n').findIndex((l) => l.includes(needle)) + 1;
 
 test("Gate 1 reads this run's spec and Design section", () => {
@@ -363,7 +369,7 @@ function dom(html, plot) {
   assert.deepEqual(errors, []);
   return document;
 }
-const page = (spec, plan, gate = 1) => gatePage(spec, plan, { gate, root: rootFor(plan) });
+const page = (spec, plan, gate = 1) => gatePage(spec, plan, { gate, root: readRoot(plan) });
 
 test('the Gate 1 page draws every box and arrow and gives each section its lines', () => {
   const document = dom(page(SPEC, PLAN));
@@ -390,7 +396,7 @@ test('an open decision is counted as asked in chat and left out of Decided', () 
 test('the page carries exactly the checked data, and no text in the documents can close its script', () => {
   const html = page(SPEC, PLAN);
   const embedded = JSON.parse(html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1]);
-  assert.deepEqual(embedded, JSON.parse(JSON.stringify(pageData(SPEC, PLAN, { gate: 1, root: rootFor(PLAN) }))));
+  assert.deepEqual(embedded, JSON.parse(JSON.stringify(pageData(SPEC, PLAN, { gate: 1, root: readRoot(PLAN) }))));
   const hostile = SPEC.replace('## Summary\n\n', '## Summary\n\n</script><b>x</b> ');
   assert.equal(page(hostile, PLAN).split('</script>').length, 3);
 });
@@ -558,7 +564,7 @@ test("the Gate 2 page marks a task file that the Design section's Files fence do
   const plan = withTasks(
     task('1', { delivers: 'R1', files: ['- Modify: `plugins/flows/README.md`', '- Create: `b.txt`'] }),
   );
-  const root = rootFor(PLAN);
+  const root = readRoot(PLAN);
   assert.deepEqual(
     pageData(SPEC, plan, { gate: 2, root }).tasks.files.map((f) => [f.path, f.listed]),
     [
@@ -588,7 +594,7 @@ test('the Gate 2 page lists a moved file as the Delete and the Create the plan g
     { path: 'a.txt', marker: '-', tasks: ['1'], listed: false },
     { path: 'd/a.txt', marker: '+', tasks: ['1', '2'], listed: false },
   ]);
-  assert.throws(() => pageData(SPEC, plan, { gate: 2, root: rootFor(PLAN) }), {
+  assert.throws(() => pageData(SPEC, plan, { gate: 2, root: readRoot(PLAN) }), {
     message: /^plan\.md: Task 1: a\.txt does not exist$/m,
   });
 });

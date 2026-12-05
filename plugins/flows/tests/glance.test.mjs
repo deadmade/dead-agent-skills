@@ -327,7 +327,7 @@ test('Delivers is optional and leaves the block and --check as they are', () => 
   assert.equal(parse(without).tasks[0].delivers, undefined);
   assert.equal(block(plan(delivering('R2'))), block(without));
   const dir = mkdtempSync(join(tmpdir(), 'glance-delivers-'));
-  writeFileSync(join(dir, 'plan.md'), without);
+  writeFileSync(join(dir, 'plan.md'), plan(delivering('R2')));
   assert.equal(run(join(dir, 'plan.md'), true).code, 0);
 });
 
