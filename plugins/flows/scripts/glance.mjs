@@ -157,11 +157,9 @@ export function parse(text) {
     if (t.depends === undefined) throw new Error(`Task ${t.id}: **Depends on:** names no task ("${d}")`);
     t.does = field(t.lines, 'Does') ?? '';
     t.adds = field(t.lines, 'Adds');
+    // a Delivers line with no R id is left unread here: the gate page, which alone needs it, reports it
     const req = field(t.lines, 'Delivers');
-    if (req !== undefined) {
-      t.delivers = delivers(req);
-      if (!t.delivers) throw new Error(`Task ${t.id}: **Delivers:** names no requirement ("${req}")`);
-    }
+    if (req !== undefined) t.delivers = delivers(req);
     const size = field(t.lines, 'Size');
     const n = size?.match(/^~(\d+)(?:\s+lines?)?$/);
     if (size !== undefined && !n) throw new Error(`Task ${t.id}: **Size:** is not ~N ("${size}")`);

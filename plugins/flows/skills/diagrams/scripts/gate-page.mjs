@@ -447,6 +447,11 @@ function readTasks(text, req, entries, root, problems) {
   const files = new Map();
   const tasks = rows.flatMap((row, i) =>
     row.map((t) => {
+      // glance leaves delivers unset on a Delivers line that names no R id; the gate page needs one
+      const raw = t.delivers
+        ? null
+        : t.lines.map((l) => l.trim().match(/^(?:[-*] )?(?:\*\*)?Delivers:(?:\*\*)?\s*(.*)$/i)).find(Boolean);
+      if (raw) problems.push(`${PLAN}: Task ${t.id}: **Delivers:** names no requirement ("${raw[1]}")`);
       for (const id of t.delivers ?? [])
         if (!known.has(id)) problems.push(`${PLAN}: Task ${t.id} delivers ${id}, which ${SPEC} doesn't have`);
       for (const { verb, path } of t.entries) {

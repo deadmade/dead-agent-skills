@@ -613,3 +613,10 @@ test('the Gate 2 page fails on a requirement spec.md lacks, a created file that 
     },
   );
 });
+
+test('the Gate 2 page fails on a Delivers line that names no requirement, naming the task', () => {
+  const plan = withTasks(task('1', { delivers: 'the parser', files: ['- Modify: `plugins/flows/README.md`'] }));
+  assert.throws(() => pageData(SPEC, plan, { gate: 2, root: readRoot(PLAN) }), {
+    message: /^plan\.md: Task 1: \*\*Delivers:\*\* names no requirement \("the parser"\)$/m,
+  });
+});

@@ -335,8 +335,12 @@ test('Delivers none is an empty list, as Depends on none is', () => {
   assert.deepEqual(parse(plan(delivering('None (prep for Task 2)'))).tasks[0].delivers, []);
 });
 
-test('a Delivers line that names no requirement throws naming the task', () => {
-  assert.throws(() => parse(plan(delivering('the parser'))), {
-    message: 'Task 1: **Delivers:** names no requirement ("the parser")',
-  });
+test('a Delivers line that names no requirement is left unread, so --check passes a plan from elsewhere', () => {
+  const text = plan(
+    task(1, 'a', 'none').replace('**Depends on:**', '- Delivers: the new flag to users\n**Depends on:**'),
+  );
+  assert.equal(parse(text).tasks[0].delivers, undefined);
+  const dir = mkdtempSync(join(tmpdir(), 'glance-delivers-'));
+  writeFileSync(join(dir, 'plan.md'), text);
+  assert.equal(run(join(dir, 'plan.md'), true).code, 0);
 });
