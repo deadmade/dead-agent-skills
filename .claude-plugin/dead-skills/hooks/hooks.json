@@ -1,0 +1,16 @@
+{
+  "description": "Standing coding rules at session start; shared by every harness that supports this event.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/hooks/runtime/run.mjs\" --harness claude-code --event session.started --handler rules",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

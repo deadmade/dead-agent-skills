@@ -1,0 +1,10 @@
+{
+  "name": "dead-skills",
+  "version": "0.6.82",
+  "description": "Default bundle: global instructions and Context7.",
+  "author": {
+    "name": "deadmade",
+    "url": "https://github.com/deadmade"
+  },
+  "repository": "https://github.com/deadmade/dead-agent-skills"
+}
