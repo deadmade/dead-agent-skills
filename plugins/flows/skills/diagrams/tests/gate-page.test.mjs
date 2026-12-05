@@ -393,6 +393,13 @@ test('an open decision is counted as asked in chat and left out of Decided', () 
   assert.ok(![...document.querySelectorAll('#doc .pr.idrow')].some((d) => d.textContent.includes('D12')));
 });
 
+test('an open decision whose question holds an arrow fails the render instead of reading as decided', () => {
+  const plan = PLAN.replace(/^- \*\*D12\*\* [^\n]*$/m, '- **D12** Should the review move from Gate 1 → Gate 2?');
+  assert.throws(() => pageData(SPEC, plan, { gate: 1, root: readRoot(PLAN) }), {
+    message: new RegExp(`^plan\\.md:${lineOf(plan, '**D12**')}: D12's answer "Gate 2\\?" ends in "\\?"`, 'm'),
+  });
+});
+
 test('the page carries exactly the checked data, and no text in the documents can close its script', () => {
   const html = page(SPEC, PLAN);
   const embedded = JSON.parse(html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)[1]);

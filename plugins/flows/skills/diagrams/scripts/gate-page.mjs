@@ -194,6 +194,9 @@ function readDesign(text, problems) {
   });
   const dec = bullets(part('Decisions')).flatMap((b) => {
     const m = b.text.match(/^\*\*(D\d+)\*\*\s+(.*?)(?:\s+→\s+(.*))?$/);
+    // an open question that holds an arrow would read as decided, split at its first arrow
+    if (m?.[3]?.trim().endsWith('?'))
+      problems.push(`${PLAN}:${b.line}: ${m[1]}'s answer "${m[3]}" ends in "?"; an open decision has no →`);
     return m ? [{ id: m[1], q: plain(m[2]), a: m[3] === undefined ? null : plain(m[3]) }] : [];
   });
   const block = fence(part('Files'), 'files');
