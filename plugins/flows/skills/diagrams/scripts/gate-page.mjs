@@ -332,9 +332,9 @@ function place(flowGraph, name, problems) {
   );
   const n = {};
   for (const b of flowGraph.boxes) {
-    const { col, row } = spot(b);
+    const at = spot(b);
     const [w, h] = b.id === 'you' ? [Math.min(140, bw), Math.round(bh * 0.56)] : [bw, bh];
-    n[b.id] = [(col - 1) * (bw + gx) + (bw - w) / 2, TOP + (row - 1) * (bh + gy) + (bh - h) / 2, w, h];
+    n[b.id] = [(at.col - 1) * (bw + gx) + (bw - w) / 2, TOP + (at.row - 1) * (bh + gy) + (bh - h) / 2, w, h];
   }
   const e = flowGraph.edges.map((edge) => arrowShape(n[edge.from], n[edge.to], turn(edge.route)));
   flowGraph.edges.forEach((edge, i) => {
