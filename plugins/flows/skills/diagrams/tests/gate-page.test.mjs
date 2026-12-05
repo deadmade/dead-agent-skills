@@ -380,7 +380,7 @@ test('the Gate 1 page draws every box and arrow and gives each section its lines
     ['Goals and non-goals', 'What you get', 'Must not change', 'Decided', 'Files'],
   );
   assert.equal(document.querySelectorAll('#doc .req').length, 17);
-  assert.equal(document.querySelectorAll('#doc .pr.dec').length, 21);
+  assert.equal(document.querySelectorAll('#doc .pr.idrow').length, 21);
   assert.equal(document.querySelector('#inchat'), null, 'nothing is open, so nothing is asked in chat');
 });
 
@@ -389,8 +389,8 @@ test('an open decision is counted as asked in chat and left out of Decided', () 
   assert.equal(pageData(SPEC, plan, { gate: 1, root: rootFor(plan) }).dec.find((d) => d.id === 'D12').a, null);
   const document = dom(page(SPEC, plan));
   assert.equal(document.querySelector('#inchat').textContent, '1 decision is asked in chat');
-  assert.equal(document.querySelectorAll('#doc .pr.dec').length, 20);
-  assert.ok(![...document.querySelectorAll('#doc .pr.dec')].some((d) => d.textContent.includes('D12')));
+  assert.equal(document.querySelectorAll('#doc .pr.idrow').length, 20);
+  assert.ok(![...document.querySelectorAll('#doc .pr.idrow')].some((d) => d.textContent.includes('D12')));
 });
 
 test('the page carries exactly the checked data, and no text in the documents can close its script', () => {
@@ -578,7 +578,7 @@ test("the Gate 2 page marks a task file that the Design section's Files fence do
   );
   assert.equal(files.querySelector('.cnt').textContent, '2 · 1 not in the Design');
   assert.deepEqual(
-    [...files.querySelectorAll('li.miss .where.x')].map((x) => x.textContent),
+    [...files.querySelectorAll('li.miss .aside.x')].map((x) => x.textContent),
     ["1 · not in the Design's Files"],
   );
 });

@@ -50,7 +50,7 @@ The page reads these parts, so write them in these forms:
 The `flow` fence holds the flow graph, one item per line:
 
 - A box: `<id> @<col>,<row> <Title>[ | <sub>][ {flags}]`, with flags `key`, `new`, `gone`, `db` (a store) and
-  `stage N`. The box with the id `you` is drawn as the person who starts the flow.
+  `stage N`. The box with the id `you` is drawn as the person who starts the run.
 - An arrow: `<from> -> <to>[: <label>][ {flags}]`, with flags `new`, `gone`, `hot` (the main path) and `stage N`. A
   `gone` arrow from a `gone` box reads as "moves to"; from any other box, it reads as a call that goes away.
 - A stage caption: `stage <N>: <caption>`, numbered from 1. The page's player shows each stage's boxes and arrows in

@@ -107,12 +107,12 @@ const FLAGS = { box: ['key', 'new', 'gone', 'db'], arrow: ['new', 'gone', 'hot']
 
 // D8: the Design section's `flow` fence, one box, arrow or stage caption per line; any other line is a problem that
 // names its plan.md line.
-function readFlow(part, problems) {
-  const flow = { boxes: [], edges: [], stages: [] };
+function readFlowGraph(part, problems) {
+  const flowGraph = { boxes: [], edges: [], stages: [] };
   const block = fence(part, 'flow');
   if (!block) {
     problems.push(`${PLAN}: ### Flow has no \`flow\` fence`);
-    return flow;
+    return flowGraph;
   }
   const flags = (text, kind, line) => {
     const out = { stage: 0 };
@@ -133,9 +133,9 @@ function readFlow(part, problems) {
     const text = raw.trim();
     let m;
     if (!text) return;
-    if ((m = text.match(STAGE))) flow.stages.push({ n: Number(m[1]), caption: m[2], line });
+    if ((m = text.match(STAGE))) flowGraph.stages.push({ n: Number(m[1]), caption: m[2], line });
     else if ((m = text.match(BOX)))
-      flow.boxes.push({
+      flowGraph.boxes.push({
         id: m[1],
         col: Number(m[2]),
         row: Number(m[3]),
@@ -145,12 +145,12 @@ function readFlow(part, problems) {
         line,
       });
     else if ((m = text.match(ARROW)))
-      flow.edges.push({ from: m[1], to: m[2], label: m[3], ...flags(m[4], 'arrow', line), line });
+      flowGraph.edges.push({ from: m[1], to: m[2], label: m[3], ...flags(m[4], 'arrow', line), line });
     else problems.push(`${PLAN}:${line}: not a box, arrow or stage line: ${text}`);
   });
   const byId = new Map();
   const bySpot = new Map();
-  for (const b of flow.boxes) {
+  for (const b of flowGraph.boxes) {
     const spot = `${b.col},${b.row}`;
     if (byId.has(b.id)) problems.push(`${PLAN}:${b.line}: box ${b.id} is already on line ${byId.get(b.id).line}`);
     else if (!b.col || !b.row) problems.push(`${PLAN}:${b.line}: box ${b.id}: columns and rows count from 1`);
@@ -159,17 +159,17 @@ function readFlow(part, problems) {
     byId.set(b.id, b);
     bySpot.set(spot, b);
   }
-  for (const e of flow.edges)
+  for (const e of flowGraph.edges)
     for (const id of [e.from, e.to])
       if (!byId.has(id)) problems.push(`${PLAN}:${e.line}: arrow ${e.from} -> ${e.to}: no box ${id}`);
-  flow.stages
+  flowGraph.stages
     .sort((a, b) => a.n - b.n)
     .forEach((s, i) => s.n !== i + 1 && problems.push(`${PLAN}:${s.line}: stage ${s.n} should be stage ${i + 1}`));
-  for (const item of [...flow.boxes, ...flow.edges])
-    if (item.stage > flow.stages.length)
+  for (const item of [...flowGraph.boxes, ...flowGraph.edges])
+    if (item.stage > flowGraph.stages.length)
       problems.push(`${PLAN}:${item.line}: stage ${item.stage} has no \`stage ${item.stage}:\` line`);
-  if (!flow.boxes.length) problems.push(`${PLAN}:${block.at - 1}: the \`flow\` fence has no box`);
-  return flow;
+  if (!flowGraph.boxes.length) problems.push(`${PLAN}:${block.at - 1}: the \`flow\` fence has no box`);
+  return flowGraph;
 }
 
 // plan.md's Design section: the wiring map's rows, the decisions, the flow fence and the files fence.
@@ -221,7 +221,7 @@ function readDesign(text, problems) {
     rows,
     entries,
     dec,
-    flow: readFlow(part('Flow'), problems),
+    flowGraph: readFlowGraph(part('Flow'), problems),
     mustNotChange: rows.filter((r) => r.kind === 'must not change').map(({ where, what }) => ({ where, what })),
     files: { add: count('+'), change: count('~', '>'), remove: count('-') },
   };
@@ -272,13 +272,13 @@ function cells(a, b, route) {
 }
 
 // R11: each arrow takes the first route that passes over no box; an arrow with none is a problem naming it and its line.
-function routeArrows(flow, problems) {
-  const byId = new Map(flow.boxes.map((b) => [b.id, b]));
-  const at = new Map(flow.boxes.map((b) => [`${b.col},${b.row}`, b]));
-  for (const e of flow.edges) {
+function routeArrows(flowGraph, problems) {
+  const byId = new Map(flowGraph.boxes.map((b) => [b.id, b]));
+  const at = new Map(flowGraph.boxes.map((b) => [`${b.col},${b.row}`, b]));
+  for (const e of flowGraph.edges) {
     const a = byId.get(e.from);
     const b = byId.get(e.to);
-    if (!a || !b) continue; // readFlow named it
+    if (!a || !b) continue; // readFlowGraph named it
     if (a === b) {
       problems.push(`${PLAN}:${e.line}: arrow ${e.from} -> ${e.to} points at its own box`);
       continue;
@@ -308,36 +308,36 @@ function arrowShape([ax, ay, aw, ah], [bx, by, bw, bh], route) {
   return down(outY(bcy), bcy, `M${acx} ${outY(bcy)}V${bcy}H${inX(acx)}`);
 }
 
-// One layout of the routed flow: each box's rectangle and each arrow's path. Every box is at least as wide as the
+// One layout of the routed flow graph: each box's rectangle and each arrow's path. Every box is at least as wide as the
 // widest title (or second line, which only `full` and `wide` show) plus the page's 20 px of room, and every column gap
 // as wide as the widest label on an arrow that starts across one, so no title shrinks and no label hides behind a box
 // at any width the page draws the layout. A label that still lands on a box is a problem naming the arrow, its line and
 // the layout.
-function place(flow, name, problems) {
+function place(flowGraph, name, problems) {
   const { bh, gy, title, label, flip } = GEOM[name];
   const spot = (b) => (flip ? { col: b.row, row: b.col } : b);
   const turn = (route) => (flip ? ({ hv: 'vh', vh: 'hv' }[route] ?? route) : route);
-  const byId = new Map(flow.boxes.map((b) => [b.id, b]));
-  const across = flow.edges.filter((e) => {
+  const byId = new Map(flowGraph.boxes.map((b) => [b.id, b]));
+  const across = flowGraph.edges.filter((e) => {
     const route = turn(e.route);
     return e.label && (route === 'hv' || (route === 'line' && spot(byId.get(e.from)).row === spot(byId.get(e.to)).row));
   });
   const text = (b) => Math.max(titleWidth(b.t, title), b.sub && !flip ? labelWidth(b.sub, label) : 0);
-  const bw = Math.ceil(Math.max(GEOM[name].bw, ...flow.boxes.map((b) => text(b) + 20)));
+  const bw = Math.ceil(Math.max(GEOM[name].bw, ...flowGraph.boxes.map((b) => text(b) + 20)));
   const gx = Math.ceil(
     Math.max(GEOM[name].gx, ...across.map((e) => labelWidth(e.label, label) + 2 * (HALO + PAD) + GAP)),
   );
   const n = {};
-  for (const b of flow.boxes) {
+  for (const b of flowGraph.boxes) {
     const { col, row } = spot(b);
     const [w, h] = b.id === 'you' ? [Math.min(140, bw), Math.round(bh * 0.56)] : [bw, bh];
     n[b.id] = [(col - 1) * (bw + gx) + (bw - w) / 2, TOP + (row - 1) * (bh + gy) + (bh - h) / 2, w, h];
   }
-  const e = flow.edges.map((edge) => arrowShape(n[edge.from], n[edge.to], turn(edge.route)));
-  flow.edges.forEach((edge, i) => {
+  const e = flowGraph.edges.map((edge) => arrowShape(n[edge.from], n[edge.to], turn(edge.route)));
+  flowGraph.edges.forEach((edge, i) => {
     if (!edge.label) return;
     const [x, y, w, h] = labelBox(edge.label, e[i].label, label);
-    const hit = flow.boxes.find(({ id }) => {
+    const hit = flowGraph.boxes.find(({ id }) => {
       const [bx, by, bw2, bh2] = n[id];
       return x < bx + bw2 && bx < x + w && y < by + bh2 && by < y + h;
     });
@@ -346,8 +346,8 @@ function place(flow, name, problems) {
         `${PLAN}:${edge.line}: arrow ${edge.from} -> ${edge.to}: its label overlaps box ${hit.id} in the ${name} layout`,
       );
   });
-  const cols = Math.max(...flow.boxes.map((b) => spot(b).col));
-  const rows = Math.max(...flow.boxes.map((b) => spot(b).row));
+  const cols = Math.max(...flowGraph.boxes.map((b) => spot(b).col));
+  const rows = Math.max(...flowGraph.boxes.map((b) => spot(b).row));
   return { W: cols * bw + (cols - 1) * gx, H: TOP + rows * bh + (rows - 1) * gy + 8, n, e };
 }
 
@@ -482,9 +482,9 @@ export function pageData(spec, plan, { gate, root }) {
   const problems = [];
   const s = readSpec(spec, problems);
   const design = readDesign(plan, problems);
-  routeArrows(design.flow, problems);
+  routeArrows(design.flowGraph, problems);
   checkPaths(design, root, problems);
-  const { boxes, edges, stages } = design.flow;
+  const { boxes, edges, stages } = design.flowGraph;
   const name = (id) => {
     const b = boxes.find((x) => x.id === id);
     return b?.gone ? `${b.t} (gone)` : b?.t;
@@ -502,7 +502,7 @@ export function pageData(spec, plan, { gate, root }) {
   checkDrift(spec, plan, data, design.rows, problems);
   // the label check needs every arrow routed; until then the routing problems stand alone
   if (boxes.length && edges.every((e) => e.route))
-    data.graph.layouts = Object.fromEntries(Object.keys(GEOM).map((n) => [n, place(design.flow, n, problems)]));
+    data.graph.layouts = Object.fromEntries(Object.keys(GEOM).map((n) => [n, place(design.flowGraph, n, problems)]));
   if (problems.length) throw new Error(problems.join('\n'));
   return data;
 }
@@ -576,10 +576,10 @@ h1 code { font-size: .84em; letter-spacing: 0; }
 .pbtn.is-on::before { width: 8px; height: 8px; border: 0; background: currentColor; vertical-align: 0; }
 .pbtn.is-all::before { display: none; }
 .sq { font: 500 14px/22px var(--mono); padding: 0 4px; }
-#stepnav { display: none; gap: 8px; }
-.stepcap { font-size: 13.5px; line-height: 22px; color: var(--body); min-width: 0; flex: 1 1 260px; }
-.stepcap .n { font: 500 12px var(--mono); color: var(--dim); margin-right: 12px; }
-.stepcap .rid { font: 600 12px var(--mono); color: var(--text); margin: 0 8px 0 16px; }
+#stagenav { display: none; gap: 8px; }
+.stagecap { font-size: 13.5px; line-height: 22px; color: var(--body); min-width: 0; flex: 1 1 260px; }
+.stagecap .n { font: 500 12px var(--mono); color: var(--dim); margin-right: 12px; }
+.stagecap .rid { font: 600 12px var(--mono); color: var(--text); margin: 0 8px 0 16px; }
 .ticks { margin-left: auto; display: flex; visibility: hidden; gap: 4px; align-items: center; align-self: center; }
 .ticks i { width: 16px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--line) 45%, transparent); transition: background .3s; }
 .ticks i.on { background: var(--strong); }
@@ -614,17 +614,17 @@ svg.is-col .node.is-you .t { font-size: calc(12px * var(--k)); }
 svg.is-col .elab { font-size: calc(10.5px * var(--k)); }
 svg.is-col .node .s { font-size: calc(10px * var(--k)); }
 svg.is-col .tag { font-size: calc(9px * var(--k)); }
-.flow.is-step .ticks { visibility: visible; }
-.flow.is-step [data-s].off { opacity: .12; }
-.flow.is-step .node.now .sh { stroke: var(--strong); stroke-width: calc(1.75px * var(--k)); }
-.flow.is-step .edge.now { stroke: var(--strong); animation: draw .7s var(--ease) both; }
-.flow.is-step .elab.now { fill: var(--text); }
-.flow.is-step .node.is-gone.now .sh, .flow.is-step .edge.is-gone.now { stroke: var(--risk); animation: none; }
-.flow.is-step .edge.is-moves.now { stroke: var(--dim); animation: none; }
+.flow.is-staged .ticks { visibility: visible; }
+.flow.is-staged [data-s].off { opacity: .12; }
+.flow.is-staged .node.now .sh { stroke: var(--strong); stroke-width: calc(1.75px * var(--k)); }
+.flow.is-staged .edge.now { stroke: var(--strong); animation: draw .7s var(--ease) both; }
+.flow.is-staged .elab.now { fill: var(--text); }
+.flow.is-staged .node.is-gone.now .sh, .flow.is-staged .edge.is-gone.now { stroke: var(--risk); animation: none; }
+.flow.is-staged .edge.is-moves.now { stroke: var(--dim); animation: none; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-.flow.is-step .edge.now:not(.is-gone):not(.is-moves) { stroke-dasharray: 1; }
+.flow.is-staged .edge.now:not(.is-gone):not(.is-moves) { stroke-dasharray: 1; }
 .tok { fill: var(--strong); visibility: hidden; }
-.flow.is-step .tok.now { visibility: visible; animation: run 1.1s ease-in-out .15s both; }
+.flow.is-staged .tok.now { visibility: visible; animation: run 1.1s ease-in-out .15s both; }
 @keyframes run { from { offset-distance: 0%; } to { offset-distance: 100%; } }
 
 /* ---------- lists: an id in a gutter, text on the next edge ---------- */
@@ -654,12 +654,12 @@ svg.is-col .tag { font-size: calc(9px * var(--k)); }
 .pairs .pr:first-child { padding-top: 0; }
 .pr .m { grid-column: 1 / 6; }
 .pr .x { grid-column: 6 / -1; }
-.where { font: 400 12.5px/1.6 var(--mono); color: var(--dim); }
+.where, .aside { font: 400 12.5px/1.6 var(--mono); color: var(--dim); }
 .where .fn { color: var(--body); }
 .where span { white-space: nowrap; }
-.pr .q { color: var(--body); }
+.pr .lead { color: var(--body); }
 .pr .a { font-weight: 500; }
-.miss .k, .miss .q, .miss .x { color: var(--risk); }
+.miss .k, .miss .lead, .miss .x { color: var(--risk); }
 .mk { display: inline-block; width: 1.5em; font: 500 12.5px var(--mono); color: var(--dim); }
 
 .end { margin-top: 56px; align-items: baseline; }
@@ -686,7 +686,7 @@ svg.is-col .tag { font-size: calc(9px * var(--k)); }
   .rq > * + * { margin-top: 20px; }
   .pairs .pr { padding: 8px 0; }
   .pr .x { display: block; margin-top: 2px; }
-  .pr.dec .x { padding-left: var(--gut); }
+  .pr.idrow .x { padding-left: var(--gut); }
   .end .files { margin-bottom: 8px; }
   .plot { overflow-x: auto; }
 }
@@ -704,11 +704,11 @@ const BODY = `<main class="wrap">
     <div class="lab"><h2>Flow</h2></div>
     <div class="player" id="player">
       <button type="button" class="pbtn" id="play"></button>
-      <span id="stepnav">
-        <button type="button" class="sq" id="prev" aria-label="Previous step">&larr;</button>
-        <button type="button" class="sq" id="next" aria-label="Next step">&rarr;</button>
+      <span id="stagenav">
+        <button type="button" class="sq" id="prev" aria-label="Previous stage">&larr;</button>
+        <button type="button" class="sq" id="next" aria-label="Next stage">&rarr;</button>
       </span>
-      <span class="stepcap" id="cap" aria-live="polite"></span>
+      <span class="stagecap" id="cap" aria-live="polite"></span>
       <span class="ticks" id="ticks" aria-hidden="true"></span>
     </div>
     <div class="plot" id="plot"><svg id="g" role="img"></svg></div>
@@ -772,10 +772,10 @@ function client(DATA) {
   function draw(name) {
     layout = name;
     const L = G.layouts[name],
-      col = name === 'col';
+      phone = name === 'col';
     // the phone layout keeps its own width and scrolls sideways where the screen is narrower; full and wide are picked
     // only on a plot at least their width (pick), so in every layout a unit is at most one screen pixel
-    svg.style.width = col ? `${L.W}px` : '';
+    svg.style.width = phone ? `${L.W}px` : '';
     const cw = svg.getBoundingClientRect().width || plot.clientWidth || L.W;
     const k = L.W / cw;
     svg.style.setProperty('--k', k.toFixed(4));
@@ -852,8 +852,8 @@ function client(DATA) {
           );
         } else g.append(s('rect', { class: 'sh', width: w, height: hh, rx }));
         // the name, and its one sub-line where the box has room for it
-        const rows = [['t', (col ? 18 : 26) * k]];
-        if (!col && B.sub) rows.push(['s', 18 * k]);
+        const rows = [['t', (phone ? 18 : 26) * k]];
+        if (!phone && B.sub) rows.push(['s', 18 * k]);
         const off = B.db ? ry : 0;
         let yy = (hh + off - rows.reduce((a, r) => a + r[1], 0)) / 2;
         for (const [cl, rh] of rows) {
@@ -890,7 +890,7 @@ function client(DATA) {
   let stage = 0,
     timer = null;
   const playBtn = $('#play'),
-    stepnav = $('#stepnav'),
+    stagenav = $('#stagenav'),
     cap = $('#cap'),
     ticks = $('#ticks');
   ticks.append(...STAGES.map(() => h('i', {})));
@@ -898,7 +898,7 @@ function client(DATA) {
   if (!NSTAGE) $('#player').style.display = 'none';
   function showStage(k, quiet) {
     stage = k;
-    fig.classList.toggle('is-step', k > 0);
+    fig.classList.toggle('is-staged', k > 0);
     for (const el of svg.querySelectorAll('[data-s]')) {
       const v = +el.dataset.s;
       el.classList.toggle('off', k > 0 && v > k);
@@ -910,10 +910,10 @@ function client(DATA) {
       }
     }
     [...ticks.children].forEach((t, i) => t.classList.toggle('on', k > 0 && i < k));
-    stepnav.style.display = k === 0 ? 'none' : 'inline-flex';
+    stagenav.style.display = k === 0 ? 'none' : 'inline-flex';
     if (k > 0) cap.innerHTML = `<span class="n">${k}/${NSTAGE}</span>${fmt(STAGES[k - 1])}`;
     else cap.textContent = '';
-    playBtn.textContent = timer ? 'Stop' : k > 0 ? 'Show all' : `Play the ${NSTAGE} steps`;
+    playBtn.textContent = timer ? 'Stop' : k > 0 ? 'Show all' : `Play the ${NSTAGE} stages`;
     playBtn.classList.toggle('is-on', !!timer);
     playBtn.classList.toggle('is-all', !timer && k > 0);
   }
@@ -964,11 +964,11 @@ function client(DATA) {
   const parts = [];
 
   // a long path breaks after a slash, never inside a name; the file itself reads darker than its folder
-  const where = (p, col) => {
+  const where = (p, cls) => {
     const segs = esc(p).split('/'),
       fn = segs.pop();
     return h('code', {
-      class: `where ${col}`,
+      class: `where ${cls}`,
       html: segs.map((x) => `<span>${x}/</span><wbr>`).join('') + `<span class="fn">${fn}</span>`,
     });
   };
@@ -1054,16 +1054,16 @@ function client(DATA) {
                 ts.map((t) =>
                   h(
                     'li',
-                    { class: 'pr dec sub', style: 'grid-column: 1 / -1' },
+                    { class: 'pr idrow sub', style: 'grid-column: 1 / -1' },
                     h(
                       'span',
                       { class: 'm li' },
                       h('span', { class: 'k' }, t.id),
-                      h('span', { class: 'q', html: fmt(t.title) }),
+                      h('span', { class: 'lead', html: fmt(t.title) }),
                     ),
                     h(
                       'span',
-                      { class: 'where x' },
+                      { class: 'aside x' },
                       (t.delivers.length ? t.delivers.join(', ') : 'prep') +
                         (t.depends.length ? ` · after ${t.depends.join(', ')}` : ''),
                     ),
@@ -1087,9 +1087,14 @@ function client(DATA) {
           P.cover.map((c) =>
             h(
               'li',
-              { class: `pr dec sub${c.tasks.length ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
-              h('span', { class: 'm li' }, h('span', { class: 'k' }, c.id), h('span', { class: 'q', html: fmt(c.t) })),
-              h('span', { class: 'where x' }, c.tasks.length ? `Task ${c.tasks.join(', ')}` : 'no task delivers it'),
+              { class: `pr idrow sub${c.tasks.length ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
+              h(
+                'span',
+                { class: 'm li' },
+                h('span', { class: 'k' }, c.id),
+                h('span', { class: 'lead', html: fmt(c.t) }),
+              ),
+              h('span', { class: 'aside x' }, c.tasks.length ? `Task ${c.tasks.join(', ')}` : 'no task delivers it'),
             ),
           ),
         ),
@@ -1109,7 +1114,7 @@ function client(DATA) {
               'li',
               { class: `pr sub${f.listed ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
               h('span', { class: 'm' }, h('span', { class: 'mk' }, f.marker), where(f.path, '')),
-              h('span', { class: 'where x' }, f.tasks.join(', ') + (f.listed ? '' : " · not in the Design's Files")),
+              h('span', { class: 'aside x' }, f.tasks.join(', ') + (f.listed ? '' : " · not in the Design's Files")),
             ),
           ),
         ),
@@ -1150,8 +1155,8 @@ function client(DATA) {
           decided.map(({ id, q, a }) =>
             h(
               'li',
-              { class: 'pr dec sub', style: 'grid-column: 1 / -1' },
-              h('span', { class: 'm li' }, h('span', { class: 'k' }, id), h('span', { class: 'q', html: fmt(q) })),
+              { class: 'pr idrow sub', style: 'grid-column: 1 / -1' },
+              h('span', { class: 'm li' }, h('span', { class: 'k' }, id), h('span', { class: 'lead', html: fmt(q) })),
               h('span', { class: 'a x', html: fmt(a) }),
             ),
           ),
@@ -1219,8 +1224,8 @@ const USAGE = 'usage: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html>';
 
 // The CLI, run from the repository root: writes the page, or nothing with one line per document problem (1) or the
 // read or write error (3). The page is renamed into place only once written, so a failed run leaves no half page.
-export function run([gate, spec, plan, out, ...rest]) {
-  if (!['1', '2'].includes(gate) || !out || rest.length) return { code: 2, out: USAGE };
+export function run([gate, spec, plan, outFile, ...rest]) {
+  if (!['1', '2'].includes(gate) || !outFile || rest.length) return { code: 2, out: USAGE };
   let texts;
   try {
     texts = [readFileSync(spec, 'utf8'), readFileSync(plan, 'utf8')];
@@ -1233,12 +1238,12 @@ export function run([gate, spec, plan, out, ...rest]) {
   } catch (e) {
     return { code: 1, out: e.message };
   }
-  const tmp = `${out}.${process.pid}.tmp`;
+  const tmp = `${outFile}.${process.pid}.tmp`;
   try {
-    mkdirSync(dirname(out), { recursive: true });
+    mkdirSync(dirname(outFile), { recursive: true });
     writeFileSync(tmp, html);
-    renameSync(tmp, out);
-    return { code: 0, out: `wrote ${out}` };
+    renameSync(tmp, outFile);
+    return { code: 0, out: `wrote ${outFile}` };
   } catch (e) {
     rmSync(tmp, { force: true });
     return { code: 3, out: e.message };
