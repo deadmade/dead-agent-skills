@@ -121,8 +121,8 @@ change it:
   (one or two sentences on what the user gets; write-spec has no such section), `## Problem`, `## Goals`
   (`- G<n> <goal>`), `## Non-goals` and `## Requirements`, split into `### P0`, `### P1` and `### P2`, each
   requirement `- **R<n>** <what the user gets>` with indented `- Given …, when …, then …` lines. P0 to P2 rank what
-  this run builds, all of it: P0 must work for the feature to be worth having, P1 makes it good, P2 is the polish
-  last. Anything not built in this run is a non-goal, never a P2. Nothing else goes in: no user stories, success
+  the feature delivers, all of it: P0 must work for the feature to be worth having, P1 makes it good, P2 is the polish
+  last. Anything the feature doesn't deliver is a non-goal, never a P2. Nothing else goes in: no user stories, success
   metrics, timeline, open questions or technical notes. Skip its own interview (the questions were brainstorming's),
   its connector step and its follow-up offers; open questions go to the grill and the chat, and Gate 1 is the review.
   <!-- overrides write-spec/skills/write-spec/SKILL.md: "Future Considerations (P2): Explicitly out of scope for v1 but we want to design in a way that supports them later." -->
