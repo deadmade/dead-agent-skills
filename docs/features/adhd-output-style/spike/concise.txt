@@ -1,0 +1,43 @@
+Warning: Code Mode (experimental) isn't available: for now it only works in the terminal, with claude -p, and in Agent SDK apps, and not in cloud, remote, or prewarmed sessions. Starting with the ordinary tools.
+The timeout is usually not the column add. On Postgres 11+, `ADD COLUMN ... NOT NULL DEFAULT <constant>` only updates the catalog and finishes in milliseconds, even on 200M rows. It turns slow in two cases:
+
+1. **It's stuck waiting for a lock (most likely).** The `ALTER` needs an ACCESS EXCLUSIVE lock, so it waits behind any long-running query or idle-in-transaction session on that table. Meanwhile, every new query on the table queues behind the `ALTER`. The error message tells you which case you're in: `canceling statement due to lock timeout` means it was waiting for a lock. `canceling statement due to statement timeout` could be either case. Check `pg_stat_activity` for `wait_event_type = 'Lock'` while it runs.
+2. **The table is actually being rewritten.** This happens on Postgres versions before 11, or when the default is volatile, such as `gen_random_uuid()`, `clock_timestamp()` or `random()`. `now()` is not volatile, so it stays fast. It also happens if your ORM splits the change into add column, `UPDATE` all rows, then `SET NOT NULL`.
+
+Run `SELECT version();` and look at the exact SQL your migration tool sends.
+
+### Fix for case 1 (lock wait)
+Fail fast and retry, so the migration never stalls your production traffic:
+```sql
+SET lock_timeout = '2s';
+SET statement_timeout = '30s';
+ALTER TABLE big_table ADD COLUMN status int NOT NULL DEFAULT 0;
+```
+If it fails, retry it a few times with a delay between attempts. Also find and end whatever is holding the table:
+```sql
+SELECT pid, state, xact_start, query FROM pg_stat_activity
+WHERE state <> 'idle' OR state = 'idle in transaction' ORDER BY xact_start;
+```
+Make sure the migration runner isn't putting this `ALTER` in the same transaction as slow statements. If it does, the lock is held until the whole transaction finishes.
+
+### Fix for case 2 (rewrite)
+Split the change into steps, each in its own transaction:
+```sql
+-- 1. Fast: no rewrite
+ALTER TABLE big_table ADD COLUMN token uuid;
+ALTER TABLE big_table ALTER COLUMN token SET DEFAULT gen_random_uuid();  -- new rows only
+
+-- 2. Fill existing rows in batches (e.g. 10k rows by PK range), committing after each batch
+UPDATE big_table SET token = gen_random_uuid()
+WHERE id BETWEEN $1 AND $2 AND token IS NULL;
+
+-- 3. Add NOT NULL without a long lock (PG 12+)
+ALTER TABLE big_table ADD CONSTRAINT token_nn CHECK (token IS NOT NULL) NOT VALID;  -- instant
+ALTER TABLE big_table VALIDATE CONSTRAINT token_nn;  -- scans, but reads and writes keep working
+ALTER TABLE big_table ALTER COLUMN token SET NOT NULL;  -- uses the CHECK to skip the scan
+ALTER TABLE big_table DROP CONSTRAINT token_nn;
+```
+- During step 2, watch replication lag and autovacuum, because 200M updated rows produce a lot of WAL and dead rows.
+- Before 12, `SET NOT NULL` always scans the full table while holding the lock. Upgrading is the real fix.
+
+If you send me the migration SQL (or the ORM migration file) and your Postgres version, I can tell you which case it is. All of this is from the Postgres docs as I know them; I didn't check it against your specific version.

@@ -65,4 +65,6 @@ Timescale one a NOTICE too) instead of one set at the plugin root.
 `apply` can leave its destination half-written, which breaks the build for the next source in that checkout. The
 registry owns source checks and PR metadata; adapters export `run(context)` and have no import-time effects. Context
 supplies the checkout, Git/GitHub access, temporary directories and result collection. Tests use local upstreams and
-fake GitHub responses. Historical generated-file ownership stamps retain their original script names.
+fake GitHub responses. Historical generated-file ownership stamps retain their original script names. A source check
+also runs on a Windows checkout with `core.autocrlf`, where vendored text has CRLF: match lines with `\r?\n`, never an
+LF-only `startsWith` (the i-have-adhd check had one until its final review).

@@ -26,6 +26,7 @@ interface HookEntry {
 }
 export interface Toggles {
   webBuiltinsOff?: boolean;
+  outputStyleInPlace?: boolean;
 }
 
 const PERMISSION = 'Read(~/.claude/plugins/**)';
@@ -96,7 +97,7 @@ export const webBuiltinsDecision = ({
   installed?: boolean;
 }) => (toggle ? healthy || undefined : was && installed ? false : undefined);
 
-export function mergeSettings(settings: Settings, { webBuiltinsOff }: Toggles) {
+export function mergeSettings(settings: Settings, { webBuiltinsOff, outputStyleInPlace }: Toggles) {
   const out = structuredClone(settings);
   // Older installers wrote Night City's settings and the ccstatusline status line, and migrated the Night City theme id
   // a /theme pick saved. They go only while they still hold that exact value; a theme, status line or notification
@@ -115,9 +116,12 @@ export function mergeSettings(settings: Settings, { webBuiltinsOff }: Toggles) {
     CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
     ...out.env,
   };
-  // Claude Code's built-in Concise style; a style chosen by hand wins. 'concise' was the style the installer used to ship.
+  // The vendored i-have-adhd style replaces Concise and 'concise' (both written by earlier installers); another style
+  // chosen by hand wins. Only once the style file is in place: a style that isn't there falls back to Default silently.
+  if (outputStyleInPlace && [undefined, 'Concise', 'concise'].includes(out.outputStyle))
+    out.outputStyle = 'i-have-adhd';
+  // Without the style: install.ts deletes the old concise.md, so a bare 'concise' would dangle; the built-in is 'Concise'.
   if (out.outputStyle === 'concise') out.outputStyle = 'Concise';
-  out.outputStyle ??= 'Concise';
   const allow = out.permissions?.allow ?? [];
   const deny = out.permissions?.deny ?? [];
   let denied = [...deny, ...SECRET_DENIES.filter((d) => !deny.includes(d))];
