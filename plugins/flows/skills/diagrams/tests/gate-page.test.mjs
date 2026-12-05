@@ -406,6 +406,23 @@ test('the page carries exactly the checked data, and no text in the documents ca
   assert.deepEqual(embedded, JSON.parse(JSON.stringify(pageData(SPEC, PLAN, { gate: 1, root: readRoot(PLAN) }))));
   const hostile = SPEC.replace('## Summary\n\n', '## Summary\n\n</script><b>x</b> ');
   assert.equal(page(hostile, PLAN).split('</script>').length, 3);
+  // markup in a requirement, a decision or the title shows as text and never becomes an element
+  const evil = '<img src=x onerror="window.x=1">';
+  const spec = SPEC.replace('# /design-feature: spec', `# /design-feature ${evil}: spec`).replace(
+    '**R1** The conductor',
+    `**R1** ${evil} The conductor`,
+  );
+  const plan = PLAN.replace('**D1** Where does', `**D1** ${evil} Where does`);
+  const marked = gatePage(spec, plan, { gate: 1, root: readRoot(PLAN) });
+  assert.ok(
+    marked.includes('<title>Gate 1 · /design-feature &lt;img src=x onerror=&quot;window.x=1&quot;&gt;</title>'),
+  );
+  const document = dom(marked);
+  assert.equal(document.querySelector('img'), null);
+  assert.equal(document.title, `Gate 1 · /design-feature ${evil}`);
+  assert.ok(document.querySelector('#gateline').textContent.endsWith(evil));
+  assert.ok(document.querySelector('#doc .req .rt').textContent.startsWith(evil));
+  assert.ok([...document.querySelectorAll('#doc .pr.idrow .lead')].some((q) => q.textContent.startsWith(evil)));
 });
 
 // Every module the gate page loads, followed through its relative imports, with the specifiers each one imports.
