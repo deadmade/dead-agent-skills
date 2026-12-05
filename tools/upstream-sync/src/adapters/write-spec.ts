@@ -29,6 +29,8 @@ export function run(ctx: SyncContext): AdapterResult {
   if (!existsSync(join(SRC, 'SKILL.md'))) fail(`upstream ${SKILL}/SKILL.md not found`);
   if (!existsSync(join(up, PLUGIN, 'LICENSE'))) fail(`upstream ${PLUGIN}/LICENSE not found`);
   // A copied symlink would point outside the plugin once installed.
+  for (const path of [SKILL, `${PLUGIN}/LICENSE`])
+    if (lstatSync(join(up, path)).isSymbolicLink()) fail(`upstream ${path} is a symlink`);
   for (const f of readdirSync(SRC, { recursive: true, encoding: 'utf8' })) {
     if (lstatSync(join(SRC, f)).isSymbolicLink()) fail(`upstream ${SKILL}/${f} is a symlink`);
   }
