@@ -176,8 +176,8 @@ _Avoid_: dependency map, code map
 **Flow graph**:
 The Design section's picture of the run: boxes on a grid, arrows and numbered stage captions, written as the `flow`
 fence under `### Flow`. The gate page draws it first and its player walks the stages.
-_Avoid_: Flow block, flow fence (that is its notation), graph (alone), flow (alone; a flow is the run record), step (a
-Flow step is a piece of conductor text)
+_Avoid_: Flow block, flow fence (that is its notation), graph (alone), flow (alone; a run's record is its flow.md), step
+(a Flow step is a piece of conductor text)
 
 **Gate page**:
 The read-only page a /design-feature gate shows, built from spec.md and plan.md: the flow graph first, then what you
