@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import type { Source } from './types.ts';
 import { run as csharp } from './adapters/csharp.ts';
+import { run as i_have_adhd } from './adapters/i-have-adhd.ts';
 import { run as mattpocock } from './adapters/mattpocock.ts';
 import { run as paper_lookup } from './adapters/paper-lookup.ts';
 import { run as pins } from './adapters/pins.ts';
@@ -239,6 +240,22 @@ export function sources(ROOT: string): Source[] {
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('anthropic-picks', 'the claude-md-improver skill', 'anthropics/claude-plugins-official'),
+    },
+    {
+      name: 'i-have-adhd',
+      adapter: i_have_adhd,
+      paths: ['tools/installer/assets/i-have-adhd'],
+      check: () => {
+        const d = 'tools/installer/assets/i-have-adhd';
+        json();
+        for (const f of ['SKILL.md', 'LICENSE', 'i-have-adhd.md']) exists(`${d}/${f}`, { nonEmpty: true });
+        assert(
+          /^---\r?\nname: i-have-adhd\r?\n/.test(read(`${d}/i-have-adhd.md`)),
+          'i-have-adhd.md does not start with the i-have-adhd output-style frontmatter',
+        );
+        return { sha: upstream(`${d}/UPSTREAM`) };
+      },
+      ...commitPr('i-have-adhd', 'the i-have-adhd skill', 'ayghri/i-have-adhd'),
     },
     {
       name: 'self-review',

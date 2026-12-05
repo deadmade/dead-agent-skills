@@ -10,7 +10,8 @@ backup/delete, processes, downloads); `steps/` one file per thing the installer 
 `tools.json`, the manifest of every downloaded tool (dcg comes from its own
 upstream install script, `dcgCommand` in `core/options.ts`; `core/tools.ts` resolves the manifest; a tool's `plugin`
 names the Claude Code package `scripts/place-binaries.mjs` writes it into at release; bump a pin with
-`npm run sync -- apply agent-browser`).
+`npm run sync -- apply agent-browser`), and `i-have-adhd/`, the vendored default output style (refreshed with
+`npm run sync -- apply i-have-adhd`).
 
 On Claude Code the plugins carry web-mcp, ado-mcp, http-runner and agent-browser in `libexec/` (ADR 0018). The
 Claude step downloads none of them. It runs
@@ -57,10 +58,17 @@ step's failures and the step goes on. Rewrites keep a regular file's mode (`writ
 The installer's own colours are Night City's palette: `paint` (`ui/view.ts`) maps named colours to the `NIGHT_CITY`
 table where the terminal has 24-bit colour and leaves the rest to `styleText`.
 
-The installer always sets `outputStyle: "Concise"` (Claude Code's built-in style) unless the user chose a style. Earlier
-installers shipped their own `concise` style: the setting moves to `Concise`, and that style's file
-(`~/.claude/output-styles/concise.md`) is deleted when its frontmatter still matches. It is part of the Claude Code
-setup only; the Codex step does not touch it.
+The default output style is i-have-adhd. `steps/output-style.ts` writes the vendored `assets/i-have-adhd/i-have-adhd.md`
+to `~/.claude/output-styles/i-have-adhd.md` on every run when it differs, overwriting a hand edit (the installer owns
+that name), before the settings step and again after a clean slate's delete. The file's output-style frontmatter is
+built at sync time from upstream's skill (`tools/upstream-sync/src/adapters/i-have-adhd.ts`). A symlinked
+`output-styles` folder or file that already holds the identical style counts as in place; one that differs is left
+alone and reported. To customise the style, copy it under another file name, change its `name:`, and set `outputStyle`
+to that name. Only when the file is in place (`ensureOutputStyle` returns true) does `mergeSettings` set `outputStyle`
+to `i-have-adhd`, on every run, when it is unset, `Concise` or `concise` (earlier installers wrote the last two, and a
+hand-picked `Concise` can't be told apart); another style stays. Otherwise `concise` still becomes `Concise`.
+Earlier installers shipped their own `concise` style, whose file (`~/.claude/output-styles/concise.md`) is deleted
+when its frontmatter still matches. It is part of the Claude Code setup only; the Codex step does not touch it.
 
 Programs start through `system/proc.ts` (`which`, `start`/`startSync`), never by bare name: on Windows that searches the
 current folder first, and a `.cmd` shim needs cmd.exe. The one exception is `system/net.ts`'s `tar` (System32's on

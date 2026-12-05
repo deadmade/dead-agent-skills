@@ -107,6 +107,15 @@ plugin (Apache License 2.0, Copyright Anthropic, PBC; full text in `plugins/flow
 reads it by path for the instruction-file review. The synced upstream commit is in
 `plugins/flows/packs/anthropic-picks/UPSTREAM`.
 
+## i-have-adhd
+
+`tools/installer/assets/i-have-adhd/SKILL.md` is vendored unchanged from
+[ayghri/i-have-adhd](https://github.com/ayghri/i-have-adhd) (MIT License, Copyright (c) 2026 Ayoub Ghriss; full text in
+`tools/installer/assets/i-have-adhd/LICENSE`) by `tools/upstream-sync/src/adapters/i-have-adhd.ts` (weekly via GitHub
+Actions), which also builds `i-have-adhd.md` from it: the same body under output-style frontmatter. The installer
+writes that file as Claude Code's default output style. The synced upstream commit is in
+`tools/installer/assets/i-have-adhd/UPSTREAM`.
+
 ## ponytail
 
 `plugins/flows/packs/ponytail/` is vendored from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT

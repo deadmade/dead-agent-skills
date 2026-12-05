@@ -157,8 +157,9 @@ Read `docs/components/ci.md` for how a release is built and published.
 - Run `npm run build:harnesses` (and `npm test`, which builds) in one process at a time: two at once, subagents
   included, fail on Windows with `EPERM` renaming `.native-build-*` and can leave `.claude-plugin/` missing until a
   rebuild.
-- `npm run scan-skills` (needs `pipx`) runs Cisco's skill-scanner, pinned in `package.json`, over every skill under `plugins/`
-  and the composed flows conductors in `.claude-plugin/flows/skills/`; it fails on a high or critical finding. A
+- `npm run scan-skills` (needs `pipx`) runs Cisco's skill-scanner, pinned in `package.json`, over every skill under `plugins/`,
+  the composed flows conductors in `.claude-plugin/flows/skills/` and the vendored i-have-adhd skill in
+  `tools/installer/assets/`; it fails on a high or critical finding. A
   finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `agent-browser` pin bump (`scan: false` in `sources.ts`): it changes a binary, not skills. Those binaries ship on the `release` branch with their licence files, so a bump's review checks the plugin's `LICENSE-*` file still matches upstream.
 - Component checks: the ado-mcp server tests are in its `docs/components/` page.
 

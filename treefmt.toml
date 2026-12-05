@@ -15,6 +15,7 @@ excludes = [
   "plugins/opt-in/implementation/postgres/skills/**",
   "plugins/flows/skills/review-code/LICENSE",
   "plugins/flows/skills/review-code/UPSTREAM",
+  "tools/installer/assets/i-have-adhd/**",
   # Test fixtures are real documents and templates, read as written.
   "tools/ado-mcp/tests/fixtures/**",
   "tools/web/web-mcp/tests/fixtures/**",

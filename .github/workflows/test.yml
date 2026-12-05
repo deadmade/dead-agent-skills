@@ -67,6 +67,7 @@ jobs:
           grep -qx package/.claude-plugin/dead-skills/.claude-plugin/plugin.json packed.txt
           grep -qx package/tools/installer/install.js packed.txt
           grep -qx package/tools/installer/assets/tools.json packed.txt
+          grep -qx package/tools/installer/assets/i-have-adhd/i-have-adhd.md packed.txt
           grep -qx package/tools/installer/system/proc.js packed.txt
           grep -qx package/.agents/plugins/marketplace.json packed.txt
           grep -qx package/.agents/plugins/flows/.codex-plugin/plugin.json packed.txt
@@ -78,8 +79,8 @@ jobs:
           echo "$out"
           [ "$code" = 1 ] && grep -q 'Run this in a terminal' <<< "$out"
 
-  # Cisco's skill-scanner over every skill under plugins/ and the composed flows skills in .claude-plugin/flows/skills/
-  # (policy: .github/skill-scanner.yaml); fails on high or critical.
+  # Cisco's skill-scanner over every skill under plugins/, the composed flows skills in .claude-plugin/flows/skills/ and
+  # the vendored skill in tools/installer/assets/ (policy: .github/skill-scanner.yaml); fails on high or critical.
   skills:
     needs: changes
     if: needs.changes.outputs.skills == 'true'

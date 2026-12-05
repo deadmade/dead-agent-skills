@@ -56,6 +56,7 @@ import { HTTP_RUNNER, MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/bin
 import { confirmClean } from './steps/clean.ts';
 import { applyDcg } from './steps/dcg.ts';
 import { addMarketplaces, applyPlugins, listed, removeForeign } from './steps/plugins.ts';
+import { ensureOutputStyle } from './steps/output-style.ts';
 import { applySettings } from './steps/settings.ts';
 import { clearTargets, removeAll } from './system/files.ts';
 import { trustSystemCerts } from './system/net.ts';
@@ -104,7 +105,7 @@ if (!agents.includes('claude-code')) {
 }
 
 const RULES = join(CONFIG, 'rules', 'dead-claude-skills.md');
-// Earlier installers wrote their own concise style here; Claude Code's built-in Concise replaced it.
+// Earlier installers wrote their own concise style here, then set the built-in Concise; i-have-adhd replaced both.
 const OLD_STYLE = join(CONFIG, 'output-styles', 'concise.md');
 const OLD_STYLE_MARK = 'description: Short, direct answers with no preamble, recap or filler.';
 const HANDOFF: Record<string, string[]> = {
@@ -302,9 +303,11 @@ const webBuiltinsOff = webBuiltinsDecision({
 });
 cleanUvLeftovers(toolPath(BIN_DIR, 'uv', process.platform));
 
+const outputStyleInPlace = ensureOutputStyle(CONFIG);
 const toggles = {
   dcg: on('dcg'),
   webBuiltinsOff,
+  outputStyleInPlace,
 };
 await applySettings(toggles, { strip, reset: clean });
 const autoUpdate = tryJson(join(CONFIG, 'plugins', 'known_marketplaces.json'))?.[MARKETPLACE]?.autoUpdate;
@@ -320,6 +323,8 @@ for (const f of retiredBins.failed) failures.push(`could not delete the old copy
 const nodeFailure = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
 if (nodeFailure) failures.push(nodeFailure);
 if (clean) done.push(...clearTargets(CONFIG));
+// The delete took output-styles with it; settings already name the style (a failed first write was reported).
+if (clean && outputStyleInPlace) ensureOutputStyle(CONFIG);
 // Only the file the installer wrote: its frontmatter names it; a style edited by hand under that name stays.
 if (existsSync(OLD_STYLE) && readFileSync(OLD_STYLE, 'utf8').includes(OLD_STYLE_MARK)) remove(OLD_STYLE, OLD_STYLE);
 // The global instructions moved into a dead-skills SessionStart hook; the old file would duplicate them.
