@@ -39,7 +39,9 @@ only resumes its own flow, another `flow:` stops) don't apply to it.
 - Otherwise resume it as **Resume** below says, then go straight to Phase 3 with the run's plan.md: no Read, no
   Confirm, no new gate. The method is Gate 2's `execution:`; ask only when it is missing, and record it on that line.
   That plan.md is the run's own, so Decide's added task and the split of a BLOCKED task go into it. Write
-  `phase: execute`, then `finish`. Its `now:` says that `/implement <slug>` resumes it; a bare /implement doesn't.
+  `phase: execute`, then `finish`.
+
+On the `finish` and execute paths, the run's `now:` says that `/implement <slug>` resumes it; a bare /implement doesn't.
 
 [step: state]
 
