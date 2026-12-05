@@ -163,8 +163,9 @@ its model names.
 _Avoid_: variable, placeholder (alone)
 
 **Design section**:
-The first section of a /design-feature run's plan.md, written before brainstorming asks anything: the wiring map, the
-flow graph, the files block, the seam lines and the decision list. Gate 1 approves it with the spec; tasks come after.
+The first section of a /design-feature run's plan.md: the wiring map, the flow graph and the files block, written
+before brainstorming asks anything, and the seam lines and decision list, which brainstorming and the grill fill. Gate 1
+approves it with the spec; tasks come after.
 _Avoid_: design doc, architecture section
 
 **Wiring map**:
