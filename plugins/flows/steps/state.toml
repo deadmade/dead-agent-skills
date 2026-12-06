@@ -10,6 +10,6 @@ text = '''
 - **`now:`** (frontmatter, one plain sentence) says where the run stands and what comes next. Rewrite it after every
   phase and at every stop where you wait for the user; at such a stop it starts with `Waiting for you`, so the run reads as
   waiting on the user. A conductor called inline writes into its caller's `now:`.
-- A flow.md started before the **Tasks** and **Rulings** sections, the **Run verdict** line or `now:` existed gets
-  them added when it is resumed; none is required of it.
+- A flow.md started before a section its template now has, or before `now:`, gets it added when it is resumed; none
+  is required of it.
 '''

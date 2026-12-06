@@ -126,12 +126,11 @@ Then, in this order:
    own start, creates no flow.md, and writes its lines under **Learned** and **Parking lot** in this run's flow.md.
 2. **Parking lot.** Show every line under **Parking lot**, /learn's included, and ask for each: do now, a follow-up,
    or drop. Record the answer on its line.
-3. **Run verdict.** Ask for it and record it under **Run verdict**.
-4. **Do now.** A "do now" line goes into the `/design-feature` request offered below. A doc edit (an ADR, a glossary
+3. **Do now.** A "do now" line goes into the `/design-feature` request offered below. A doc edit (an ADR, a glossary
    line) is done in this session instead, on the user's yes.
-5. **Commit.** Set `phase: done` and `now:` first, since nothing rewrites flow.md after this commit. Then show one
-   commit, its message and files: the run folder plus /learn's files and any doc edit from 4. Make it on the user's
+4. **Commit.** Set `phase: done` and `now:` first, since nothing rewrites flow.md after this commit. Then show one
+   commit, its message and files: the run folder plus /learn's files and any doc edit from 3. Make it on the user's
    yes, as the run rules say, staged by name, so the report is in HEAD when a build's worktree is cut.
-6. Offer `/design-feature docs/features/<slug>/research.md`, with the "do now" lines in its request and your
+5. Offer `/design-feature docs/features/<slug>/research.md`, with the "do now" lines in its request and your
    recommendation: it starts a run of its own that links the report as its prior art and reuses this run's
    **Grounding**.
