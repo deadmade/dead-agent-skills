@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: kept on design-feature.'
 ---
 
 # Model decides the Run verdict: flow
