@@ -45,17 +45,19 @@ Then write the **Run verdict** line under **Run verdict**, before any commit is 
 follows these rules over Decide's table above and the run's record (flow.md and the audit file its **Review** links,
 or the audit file alone):
 
-- worked as a whole: no when a check this branch broke is red (accepted or not), or the review's Verdict starts with
-  `blocked:` for a reason other than the review not being done; not checked when the review was not done, a check was
-  skipped or unknown, or no checks are documented; yes otherwise, with a pre-existing red check counted as green and
-  noted;
-- clean: no when worked as a whole is no, a gate line carries `Reopened`, or **Deviations** has an entry; not checked
-  when worked as a whole is not checked; yes otherwise. Review findings, fixed or left, don't count; a task over its
-  size and a reopened decision already count as deviations;
-- a fact that neither the table nor the record holds makes that answer `not checked: <the missing fact>`.
+- worked as a whole, the first that fits: no when a check this branch broke is red (accepted or not), or the review's
+  Verdict starts with `blocked:` for a reason other than the review not being done; not checked when the review was
+  not done, a check that applies to the changed files was skipped or unknown, or no checks are documented; yes
+  otherwise, a pre-existing red check counting as green;
+- clean, the first that fits: no when worked as a whole is no, or the run had rework (a code fix that failed its fix
+  check, more than one round of fixes after a review, a task redone or split, a decision reopened here); not checked
+  when worked as a whole is not checked; yes otherwise. A `Reopened` on a Gates line (a spec or plan approved again),
+  other deviations and review findings fixed in one round don't count;
+- a fact that neither the table nor the record holds makes that answer `not checked: <the missing fact>`, unless a
+  no already fits.
 
 The line: `Worked as a whole: <yes | no | not checked: …>; clean: <yes | no | not checked: …> (<the facts that set
-each no or not checked>). By Decide's rules, <date>.`
+each no or not checked, and any pre-existing red check>). By Decide's rules, <date>.`
 
 Then ask one question, with the Run verdict line shown above it: the commits for everything uncommitted
 (`git status --short`: the code, flow.md, the audit file, what /learn wrote), each shown with its message and files,

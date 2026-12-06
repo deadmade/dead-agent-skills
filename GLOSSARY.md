@@ -143,8 +143,7 @@ _Avoid_: adoption verdict, run verdict, score
 
 **Run verdict**:
 Worked as a whole and clean, yes, no or not checked each, for one build or review run: written by the model at Decide
-by fixed rules over Decide's table and the run's record (checks, the review's Verdict, reopened gates, deviations),
-not asked.
+by fixed rules over Decide's table and the run's record (checks, the review's Verdict, rework), not asked.
 _Avoid_: adoption verdict, page verdict, score, rating, verdict (alone: the review's report and Decide's table each
 have their own)
 
