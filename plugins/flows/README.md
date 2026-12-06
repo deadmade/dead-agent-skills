@@ -2,12 +2,13 @@
 
 Conductor skills: each one runs the skills the rest of this marketplace ships, in order, and stops at approval gates.
 Build and research flows keep a flow.md to resume from; /review-code keeps an audit file. /evaluate has no gate and ends
-on one page, for a tool or for a document checked against the code. /tidy runs one read-only agent and has no gate: it applies what it can confirm, drops what fails its checks and asks only about what looks strange.
+on one page, for a tool or for a document checked against the code. /tidy runs one read-only agent and has no gate: it applies what it can confirm, drops what fails its checks and asks only about what looks strange. /explain has no gate either: it answers in the chat.
 Claude proposes and recommends; you decide.
 
 | Command                                          | Job                                                             | Runs                                                                                                                                                                                                                                                                                                                                                                                                                                         | Ends in                                           |
 | ------------------------------------------------ | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------- |
 | `/understand <topic>`                            | learn a codebase, subsystem or concept                          | pstack `how` and `why`, mattpocock `teach` in learning style (you write the key lines)                                                                                                                                                                                                                                                                                                                                                       | terms in GLOSSARY.md                              |
+| `/explain <topic>`                               | read an explanation of a topic                                  | sources first (the repo through pstack `how` and `why`, a library through context7, anything else through web-mcp), then pstack `teach`'s explaining rules; lists what it read                                                                                                                                                                                                                                                               | ask more, or `/understand`                        |
 | `/build-feature <what>`                          | a new feature with a design                                     | prior art, `brainstorming`, `grilling` + `domain-modeling`, `writing-plans`, plan review (naming included), execute                                                                                                                                                                                                                                                                                                                          | `/review-code`, `/learn`                          |
 | `/research-feature <question>`                   | research a design question before building                      | frame, papers and engineering sources (web-mcp, paper-lookup), source check, a claim vote on what the options rest on, `grilling` on the options; no build, no benchmark                                                                                                                                                                                                                                                                     | a decision report, then `/build-feature`          |
 | `/evaluate <url, name or document>`              | is this tool useful here? does the code do what a doc says?     | a tool (`<url or name> [purpose]`): identifies it, reads the project, prior art, source check; reads only, never runs the tool. A document (`<file or link> [code path] [check all\|check <N>]`): lists its claims with verbatim quotes and checks the quotes with a script, asks once above about 10 claims, opens the code for each claim and cites the lines                                                                              | one page: adopt, try or skip; or a row per claim  |
@@ -47,6 +48,14 @@ evaluate
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
+└ web-mcp: fetch, search
+
+explain
+├ anthropic-picks: claude-md-improver (claude-code)
+├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
+├ dead-skills: context7
+├ mattpocock-picks: setup-matt-pocock-skills
+├ pstack-picks: how, teach, unslop, why
 └ web-mcp: fetch, search
 
 fix

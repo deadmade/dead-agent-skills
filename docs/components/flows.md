@@ -3,7 +3,7 @@
 `plugins/flows/`, except its packs (see [packs.md](packs.md)).
 
 `plugins/flows/`: the conductor skills (`/build-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-`/refactor`, `/review-code`, `/understand`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order; the rules
+`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order; the rules
 they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
 (`docs/adr/0011-conductors-composed-from-flow-steps.md`), so a SKILL.md says what it runs and names its steps
@@ -64,7 +64,16 @@ Plan review's Naming angle (`build-feature/references/plan-review.md`) and the t
 proposal itself and applies it; it runs no other plugin's skill and names no step. The agent's proposal fields and action
 names are the contract between the two files, so change them together: a renamed `promote` would stop being asked about.
 `agents/tidy.md` is hand-written, its `tools:` line is the only thing keeping it read-only, and `scripts/tidy.test.mjs`
-holds that line. `/tidy` is the one conductor without phases, because it keeps no flow.md and has no gates.
+holds that line. `/tidy` is the one conductor without phases: it names no step, so it has no phases table.
+
+## Trying a conductor
+
+After `npm run build:harnesses`, run one end to end in print mode:
+`claude -p --plugin-dir .claude-plugin/flows --allowedTools '<tools> Read Grep Glob Agent' --output-format stream-json --verbose '/flows:<name> <args>'`.
+Print mode denies every MCP tool not listed, so name the web-mcp and Context7 tools a route needs
+(`mcp__plugin_web-mcp_web__search`, …) or the run quietly takes its no-source path; the stream shows each tool call,
+so "Context7 before any fetch" or "one Explore agent" can be counted rather than read off the reply. Leave a tool out
+on purpose to test a missing-piece fallback. It runs under your own output style.
 
 ## Diagrams
 
