@@ -44,5 +44,5 @@ filled in.
 
 ## Run verdict
 
-<!-- The user's, at Decide: worked as a whole: yes | no; clean: yes | no. -->
+<!-- The model's, at Decide, by Decide's rules: worked as a whole and clean, each yes | no | not checked. -->
 ```

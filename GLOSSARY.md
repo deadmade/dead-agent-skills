@@ -141,6 +141,13 @@ The one line that sums up the **Requirement states** of a document's **Evaluatio
 tell, holds with the document out of date, or holds, decided by a fixed rule.
 _Avoid_: adoption verdict, run verdict, score
 
+**Run verdict**:
+Worked as a whole and clean, yes, no or not checked each, for one build or review run: written by the model at Decide
+by fixed rules over Decide's table and the run's record (checks, the review's Verdict, reopened gates, deviations),
+not asked.
+_Avoid_: adoption verdict, page verdict, score, rating, verdict (alone: the review's report and Decide's table each
+have their own)
+
 **Seeded document**:
 A made-up document with planted claims and an answer key, checked against a made-up codebase to measure a doc-vs-code
 pass against a plain model.

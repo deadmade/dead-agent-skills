@@ -11,7 +11,7 @@ The verdict, one row each, with the evidence:
 | Part            | State                                                                                 |
 | --------------- | ------------------------------------------------------------------------------------- |
 | Checks          | green: the commands of the last run, its commit, and that the tree since is unchanged |
-| Review          | findings fixed, findings the user left, and why                                       |
+| Review          | the review's Verdict line; findings fixed, findings the user left, and why            |
 | Decisions       | every item below, confirmed or reopened by the user                                   |
 | Skipped: <what> | one row per skipped check or step: why, and whether the user accepted it              |
 | Not checked     | the footer line every report ends with                                                |
@@ -39,12 +39,27 @@ it.
 
 Once Ready, write the gate's outcome into flow.md, so the commits carry it: after each decision's line, `confirmed` or
 `reopened <date>: <why>`; each Parking-lot line's pick (do now, a follow-up, or drop); each Skipped row's acceptance
-under **Skipped**; and `now:` set to Close's waiting line (`Waiting for you: pick how the branch ends.`). Then ask in
-one question:
+under **Skipped**; and `now:` set to Close's waiting line (`Waiting for you: pick how the branch ends.`).
 
-- the **Run verdict**, recorded under **Run verdict** before any commit is made: worked as a whole, yes or no; clean,
-  yes or no;
-- the commits for everything uncommitted (`git status --short`: the code, flow.md, the audit file, what /learn wrote),
-  each shown with its message and files, made as the run rules say on the user's yes. Nothing is merged, pushed or
-  kept before they are made.
+Then write the **Run verdict** line under **Run verdict**, before any commit is made. Nobody is asked for it; it
+follows these rules over Decide's table above and the run's record (flow.md and the audit file its **Review** links,
+or the audit file alone):
+
+- worked as a whole: no when a check this branch broke is red (accepted or not), or the review's Verdict starts with
+  `blocked:` for a reason other than the review not being done; not checked when the review was not done, a check was
+  skipped or unknown, or no checks are documented; yes otherwise, with a pre-existing red check counted as green and
+  noted;
+- clean: no when worked as a whole is no, a gate line carries `Reopened`, or **Deviations** has an entry; not checked
+  when worked as a whole is not checked; yes otherwise. Review findings, fixed or left, don't count; a task over its
+  size and a reopened decision already count as deviations;
+- a fact that neither the table nor the record holds makes that answer `not checked: <the missing fact>`.
+
+The line: `Worked as a whole: <yes | no | not checked: …>; clean: <yes | no | not checked: …> (<the facts that set
+each no or not checked>). By Decide's rules, <date>.`
+
+Then ask one question, with the Run verdict line shown above it: the commits for everything uncommitted
+(`git status --short`: the code, flow.md, the audit file, what /learn wrote), each shown with its message and files,
+made as the run rules say on the user's yes. A correction of the Run verdict line in the answer replaces it, ending
+`By the user, <date>.` instead; an answer that corrects it without a yes to the commits gets the commits question
+again. Nothing is merged, pushed or kept before the commits are made.
 '''
