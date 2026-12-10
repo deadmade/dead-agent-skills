@@ -61,8 +61,4 @@ end: do now, a follow-up, or drop. -->
 ## Learned
 
 <!-- What /learn kept, and where. -->
-
-## Run verdict
-
-<!-- The user's, at the end: worked as a whole: yes | no; clean: yes | no. -->
 ```

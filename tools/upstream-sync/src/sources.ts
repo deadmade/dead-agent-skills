@@ -12,6 +12,7 @@ import { run as release } from './adapters/release.ts';
 import { run as self_review } from './adapters/self-review.ts';
 import { run as simple } from './adapters/simple.ts';
 import { run as tob } from './adapters/tob.ts';
+import { run as write_spec } from './adapters/write-spec.ts';
 export function sources(ROOT: string): Source[] {
   const read = (path: string) => readFileSync(join(ROOT, path), 'utf8');
 
@@ -299,6 +300,23 @@ export function sources(ROOT: string): Source[] {
         include: (skill) => `add \`${skill}\` to \`SKILLS\` (its agents and workflows to \`AGENTS\`/\`WORKFLOWS\`)`,
         overlap: 'review-code, superpowers and the other picks',
       },
+    },
+    {
+      name: 'write-spec',
+      adapter: write_spec,
+      paths: ['plugins/flows/packs/write-spec'],
+      check: () => {
+        const d = 'plugins/flows/packs/write-spec';
+        json();
+        exists(`${d}/skills/write-spec/SKILL.md`, { nonEmpty: true });
+        exists(`${d}/LICENSE`, { nonEmpty: true });
+        assert(
+          !read(`${d}/skills/write-spec/SKILL.md`).includes('CONNECTORS.md'),
+          'write-spec SKILL.md still links CONNECTORS.md',
+        );
+        return { sha: upstream(`${d}/UPSTREAM`) };
+      },
+      ...commitPr('write-spec', '`product-management/skills/write-spec`', 'anthropics/knowledge-work-plugins'),
     },
   ];
 }

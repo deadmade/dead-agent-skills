@@ -9,7 +9,7 @@
   {
     "name": "flows",
     "source": "plugins/flows",
-    "resources": ["skills", "references", "packs", "agents"],
+    "resources": ["skills", "references", "scripts", "packs", "agents"],
     "dependencies": ["dead-skills", "web-mcp"],
     "targets": ["claude-code", "codex"]
   },

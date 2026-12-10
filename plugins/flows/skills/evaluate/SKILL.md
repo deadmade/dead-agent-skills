@@ -121,4 +121,4 @@ A page already at that path: when its title and `Read:` line name the same tool,
 under the new title. Then replace it.
 
 Show the page in the chat with its path, and suggest the next command in one line (for an adopt,
-`/build-feature add <tool>; evaluation: <path>`). Commit nothing unless the user asks.
+`/design-feature add <tool>; evaluation: <path>`). Commit nothing unless the user asks.

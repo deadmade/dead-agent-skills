@@ -21,6 +21,12 @@ title; a bare one-word name in running text passes.
 tob's spec checker ships as flows' own agent, `plugins/flows/agents/spec-compliance-checker.md` (vendored by the `tob`
 sync adapter), because a pack's agents don't load.
 
+write-spec vendors one skill from the product-management plugin of anthropics/knowledge-work-plugins, with that
+plugin's `LICENSE` and the `UPSTREAM` stamp at the pack root; its adapter removes only the line linking the plugin's
+`CONNECTORS.md`, which isn't vendored. `/design-feature`'s Phase 2 reads it to shape spec.md: its markers drop the
+interview (brainstorming asks), the connector step, the follow-up offers and every section but Problem, Goals,
+Non-goals and Requirements, and the conductor adds the Summary and the G and R ids.
+
 Where a conductor or step changes a pack's rule, or pastes a section of one, it quotes each sentence in an
 `<!-- overrides <pack>/<path>: "..." -->` marker in flows' own `.md` and `steps/*.toml` files (the build strips them);
 `checkOverrides` (`scripts/flows-uses.mjs`, run by check-repo and by every pack sync before its PR) fails when the
@@ -39,10 +45,12 @@ doesn't know.
 
 `npm test` (check-repo) fails when a sentence an `overrides` marker quotes is gone from its pack. Run it after a pack
 sync and fix the marker or the conductor text in the same PR. It sees only quoted sentences, so also read a superpowers
-sync's `brainstorming` diff against `build-feature`: v7.0.2 added a chat approval that would bypass its Gate 1, and no
-quote covered it. Text that describes a pack skill without quoting it goes stale the same way: the pstack sync to
-43fc4fd cut `why` to one paragraph while `steps/ground-code.toml` and `skills/understand/SKILL.md` still described its
-old investigation, so grep flows' steps and skills for each skill a sync rewrites.
+sync's `brainstorming` diff against `design-feature`: v7.0.2 added a chat approval that would bypass its Gate 1, and no
+quote covered it. Read a write-spec sync's diff the same way: a new question, connector step or follow-up offer in its
+workflow runs inside Phase 2 unless a marker overrides it. Text that describes a pack skill without quoting it goes
+stale the same way: the pstack sync to 43fc4fd cut `why` to one paragraph while `steps/ground-code.toml` and
+`skills/understand/SKILL.md` still described its old investigation, so grep flows' steps and skills for each skill a
+sync rewrites.
 
 ## The vendored language and database plugins
 

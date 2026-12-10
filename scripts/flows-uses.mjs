@@ -131,7 +131,7 @@ export function checkOverrides(root) {
 // The shapes glance and the gates rely on: each part of flow.md, plans and audit reports must stay in the templates and
 // the conductor text that make a run write them.
 const TEMPLATE_FILES = [
-  `${FLOWS}/skills/build-feature/references/flow-template.md`,
+  `${FLOWS}/references/flow-template.md`,
   `${FLOWS}/skills/research-feature/references/research-template.md`,
   `${FLOWS}/references/build-template.md`,
 ];

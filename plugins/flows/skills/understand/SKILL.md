@@ -78,7 +78,7 @@ For a codebase lesson, the map's `file:line` and why's citations are the sources
 lesson. Stop when the user can do what they said they wanted, or says stop.
 
 A change the user wants for real stops the lesson. Offer the build flow that fits, with the scratch file's path in its
-request as the map and the why: `/build-feature <the change>; map and why: <scratch file>` (`/fix` for a bug).
+request as the map and the why: `/design-feature <the change>; map and why: <scratch file>` (`/fix` for a bug).
 
 ## Phase 4: Keep
 

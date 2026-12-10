@@ -257,7 +257,7 @@ test('checkPackPaths: a missing path in a steps/*.toml fails', () => {
 
 // checkShapes: the shapes glance and the gates rely on must stay in the templates and the conductor text.
 const TEMPLATES = [
-  'plugins/flows/skills/build-feature/references/flow-template.md',
+  'plugins/flows/references/flow-template.md',
   'plugins/flows/skills/research-feature/references/research-template.md',
   'plugins/flows/references/build-template.md',
 ];

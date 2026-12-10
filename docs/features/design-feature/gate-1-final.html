@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate 1 · /design-feature</title>
+<style>.miss .k, .miss .q, .miss .x { color: var(--risk); }
+.mk { display: inline-block; width: 1.5em; font: 500 12.5px var(--mono); color: var(--dim); }
+:root {
+  color-scheme: light dark;
+  --bg: #f6f6f4; --node: #fdfdfc; --line: #a3a9a5; --strong: #1a1c1b;
+  --text: #1a1c1b; --body: #353a37; --dim: #555b58; --faint: #858a87; --accent: #9a5800;
+  --ok: #1d7041; --risk: #b3361c;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16,1,.3,1);
+  --pad: clamp(16px, 5vw, 88px);
+  --cg: 32px;   /* column gap */
+  --sec: 44px;  /* between sections */
+  --gut: 2.5rem; /* id gutter inside a list */
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0d0e0e; --node: #141716; --line: #59605d; --strong: #eceeed;
+    --text: #eceeed; --body: #c6ccc9; --dim: #a0a8a4; --faint: #737b77; --accent: #eaa53f;
+    --ok: #6cc592; --risk: #ee7d66;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 15px/1.55 var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button { font: inherit; color: inherit; }
+code { font-family: var(--mono); font-size: .86em; }
+strong { font-weight: 600; }
+:focus-visible { outline: 1px solid var(--text); outline-offset: 3px; border-radius: 2px; }
+ul { margin: 0; padding: 0; list-style: none; }
+p, h1, h2, h3 { margin: 0; }
+.wrap { max-width: 1600px; margin: 0 auto; padding: 0 var(--pad) 56px; }
+
+/* ---------- the grid ---------- */
+.row { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); align-items: baseline; margin-top: var(--sec); }
+.lab { grid-column: 1 / 3; }
+.lab h2 { font: 600 16px/1.45 var(--sans); letter-spacing: -.005em; color: var(--text); }
+.lab .cnt { margin-top: 2px; font: 400 12px/1.5 var(--mono); color: var(--dim); }
+.c-full { grid-column: 3 / -1; }
+.c-read { grid-column: 3 / 10; }
+.c-l { grid-column: 3 / 8; }
+.c-r { grid-column: 8 / -1; }
+.sub { display: grid; grid-template-columns: subgrid; }
+
+/* ---------- header ---------- */
+.meta { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 4px 24px; padding-top: 24px;
+  font: 500 11px/1.5 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--dim); }
+.meta b { color: var(--text); font-weight: 600; }
+.meta .sl { margin: 0 8px; color: var(--faint); }
+.inchat { display: inline-flex; align-items: baseline; gap: 8px; letter-spacing: .02em; text-transform: none; font-size: 12px; color: var(--body); }
+.inchat::before { content: ''; flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); transform: translateY(-1px); }
+h1 { margin-top: 40px; grid-column: 1 / 11; font-size: 30px; line-height: 1.22; font-weight: 500; letter-spacing: -.022em; text-wrap: balance; max-width: 40em; }
+h1 code { font-size: .84em; letter-spacing: 0; }
+.top { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--cg); }
+.top .meta { grid-column: 1 / -1; }
+.why { margin-top: 28px; grid-column: 1 / -1; }
+.why .body { grid-column: 3 / 10; font-size: 16px; line-height: 1.62; color: var(--body); text-wrap: pretty; max-width: 74ch; }
+.why .lab h2 { line-height: 1.62; }
+
+/* ---------- the drawing ---------- */
+.flow { row-gap: 12px; }
+.player { grid-column: 3 / -1; display: flex; align-items: baseline; gap: 4px 20px; flex-wrap: wrap; min-height: 22px; }
+.pbtn, .sq { white-space: nowrap; border: 0; background: none; cursor: pointer; padding: 0; color: var(--dim);
+  font: 500 13px/22px var(--sans); }
+.pbtn:hover, .sq:hover { color: var(--text); }
+.pbtn::before { content: ''; display: inline-block; vertical-align: 0; margin-right: 8px; border-style: solid; border-width: 4.5px 0 4.5px 7px; border-color: transparent transparent transparent currentColor; }
+.pbtn.is-on::before { width: 8px; height: 8px; border: 0; background: currentColor; vertical-align: 0; }
+.pbtn.is-all::before { display: none; }
+.sq { font: 500 14px/22px var(--mono); padding: 0 4px; }
+#stepnav { display: none; gap: 8px; }
+.stepcap { font-size: 13.5px; line-height: 22px; color: var(--body); min-width: 0; flex: 1 1 260px; }
+.stepcap .n { font: 500 12px var(--mono); color: var(--dim); margin-right: 12px; }
+.stepcap .rid { font: 600 12px var(--mono); color: var(--text); margin: 0 8px 0 16px; }
+.ticks { margin-left: auto; display: flex; visibility: hidden; gap: 4px; align-items: center; align-self: center; }
+.ticks i { width: 16px; height: 2px; border-radius: 1px; background: color-mix(in srgb, var(--line) 45%, transparent); transition: background .3s; }
+.ticks i.on { background: var(--strong); }
+.plot { grid-column: 1 / -1; align-self: start; }
+.plot svg { display: block; width: 100%; height: auto; overflow: visible; }
+
+.edge { fill: none; stroke: var(--line); stroke-width: calc(1.25px * var(--k)); stroke-linejoin: round; marker-end: url(#ah); transition: stroke .2s, opacity .4s var(--ease); }
+.edge.is-gone { stroke: var(--risk); stroke-dasharray: calc(4px * var(--k)) calc(3px * var(--k)); marker-end: none; }
+.edge.is-moves { stroke: var(--faint); stroke-dasharray: calc(1.5px * var(--k)) calc(3.5px * var(--k)); stroke-linecap: round; marker-end: url(#ahf); }
+.edge.is-hot { stroke: var(--strong); marker-end: url(#ahs); }
+.edge.is-new { stroke: var(--ok); marker-end: url(#ahn); }
+.xm { stroke: var(--risk); stroke-width: calc(1.5px * var(--k)); stroke-linecap: round; fill: none; }
+.elab { fill: var(--dim); font: 400 calc(12px * var(--k)) var(--mono); letter-spacing: .01em; paint-order: stroke; stroke: var(--bg); stroke-width: calc(6px * var(--k)); stroke-linejoin: round; transition: opacity .4s var(--ease), fill .2s; }
+.node { transition: opacity .4s var(--ease); }
+.node .sh { fill: var(--node); stroke: var(--line); stroke-width: calc(1px * var(--k)); }
+.node .t { fill: var(--text); font: 600 calc(18.5px * var(--k)) var(--sans); letter-spacing: -.012em; text-anchor: middle; dominant-baseline: central; }
+.node .s { fill: var(--dim); font: 400 calc(12px * var(--k)) var(--mono); text-anchor: middle; dominant-baseline: central; }
+.tag { font: 600 calc(10.5px * var(--k)) var(--mono); letter-spacing: .12em; }
+.tag.new { fill: var(--ok); } .tag.gone { fill: var(--risk); }
+.node.is-key .sh { stroke: var(--strong); stroke-width: calc(1.75px * var(--k)); }
+.node.is-key .t { font-weight: 700; }
+.node.is-you .sh { fill: none; stroke-dasharray: calc(2px * var(--k)) calc(3px * var(--k)); }
+.node.is-you .t { font: 500 calc(15px * var(--k)) var(--mono); fill: var(--dim); }
+.node.is-gone .sh { fill: color-mix(in srgb, var(--risk) 5%, transparent); stroke: var(--risk); stroke-dasharray: calc(4px * var(--k)) calc(3px * var(--k)); }
+.node.is-gone .t { fill: var(--risk); font-weight: 600; font-size: calc(16px * var(--k)); text-decoration: line-through; text-decoration-thickness: 1px; }
+.node.is-gone .s { fill: var(--risk); opacity: .8; font-size: calc(11px * var(--k)); }
+svg.is-wide .node .t { font-size: calc(16px * var(--k)); }
+svg.is-wide .node.is-gone .t { font-size: calc(14.5px * var(--k)); }
+svg.is-col .node .t { font-size: calc(13.5px * var(--k)); }
+svg.is-col .node.is-gone .t { font-size: calc(12.5px * var(--k)); }
+svg.is-col .node.is-you .t { font-size: calc(12px * var(--k)); }
+svg.is-col .elab { font-size: calc(10.5px * var(--k)); }
+svg.is-col .node .s { font-size: calc(10px * var(--k)); }
+svg.is-col .tag { font-size: calc(9px * var(--k)); }
+.flow.is-step .ticks { visibility: visible; }
+.flow.is-step [data-s].off { opacity: .12; }
+.flow.is-step .node.now .sh { stroke: var(--strong); stroke-width: calc(1.75px * var(--k)); }
+.flow.is-step .edge.now { stroke: var(--strong); animation: draw .7s var(--ease) both; }
+.flow.is-step .elab.now { fill: var(--text); }
+.flow.is-step .node.is-gone.now .sh, .flow.is-step .edge.is-gone.now { stroke: var(--risk); animation: none; }
+.flow.is-step .edge.is-moves.now { stroke: var(--dim); animation: none; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.flow.is-step .edge.now:not(.is-gone):not(.is-moves) { stroke-dasharray: 1; }
+.tok { fill: var(--strong); visibility: hidden; }
+.flow.is-step .tok.now { visibility: visible; animation: run 1.1s ease-in-out .15s both; }
+@keyframes run { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+/* ---------- lists: an id in a gutter, text on the next edge ---------- */
+.li { display: grid; grid-template-columns: var(--gut) minmax(0, 1fr); align-items: baseline; }
+.li .k { font: 500 12px var(--mono); color: var(--dim); }
+.ids .li { padding: 4px 0; }
+.ids .li > span:last-child { max-width: 68ch; text-wrap: pretty; }
+.ids .li:first-child { padding-top: 0; }
+.ng .li > span:last-child { color: var(--body); }
+
+/* requirements: priority groups, two columns that share row tops */
+.grp + .grp { margin-top: 28px; }
+.grp h3 { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 10px; margin-bottom: 10px;
+  font: 600 12px/1.45 var(--mono); letter-spacing: .04em; color: var(--text); }
+.grp h3 span { font-weight: 400; color: var(--dim); letter-spacing: 0; }
+.grp.p1 h3 b, .grp.p2 h3 b { font-weight: 600; }
+.rq { grid-column: 1 / -1; row-gap: 18px; }
+.req .k { font-weight: 600; color: var(--text); line-height: 1.45; }
+.req .k { padding-top: 1px; }
+.rt { font-weight: 500; font-size: 15px; line-height: 1.45; text-wrap: pretty; }
+.ac { margin-top: 4px; font-size: 13.5px; line-height: 1.55; color: var(--dim); text-wrap: pretty; max-width: 66ch; }
+.ac code { font-size: 12px; color: var(--body); }
+.ac .w { color: var(--body); }
+
+/* must not change and decided: meaning on col 3, location or answer on col 8 */
+.pairs .pr { padding: 5px 0; align-items: baseline; }
+.pairs .pr:first-child { padding-top: 0; }
+.pr .m { grid-column: 1 / 6; }
+.pr .x { grid-column: 6 / -1; }
+.where { font: 400 12.5px/1.6 var(--mono); color: var(--dim); }
+.where .fn { color: var(--body); }
+.where span { white-space: nowrap; }
+.pr .q { color: var(--body); }
+.pr .a { font-weight: 500; }
+
+.end { margin-top: 56px; align-items: baseline; }
+
+.files { grid-column: 3 / 8; font: 500 12.5px/1.45 var(--mono); color: var(--dim); }
+.files b { color: var(--text); font-weight: 600; }
+.files .sep { color: var(--faint); margin: 0 8px; }
+.foot { grid-column: 8 / -1; font-size: 12px; color: var(--faint); }
+
+/* ---------- narrow: one column, names above their content ---------- */
+@media (max-width: 899px) {
+  .plot { overflow-x: auto; }
+  :root { --sec: 40px; }
+  .row, .top, .sub { display: block; }
+  .lab { display: flex; align-items: baseline; gap: 10px; margin-bottom: 12px; }
+  .lab .cnt { margin: 0; }
+  .meta { padding-top: 16px; }
+  h1 { margin-top: 28px; font-size: 22px; line-height: 1.28; }
+  .why { margin-top: 24px; }
+  .why .lab { margin-bottom: 4px; }
+  .why .body { font-size: 15px; }
+  .flow .lab { margin-bottom: 4px; }
+  .player { display: flex; margin-bottom: 16px; }
+  .c-r { margin-top: 24px; }
+  .rq > * + * { margin-top: 20px; }
+  .pairs .pr { padding: 8px 0; }
+  .pr .x { display: block; margin-top: 2px; }
+  .pr.dec .x { padding-left: var(--gut); }
+  .end .files { margin-bottom: 8px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .tok { display: none; } }</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <p class="meta"><span id="gateline"></span><span class="inchat" id="inchat"></span></p>
+    <h1 id="h1"></h1>
+    <div class="row why"><div class="lab"><h2>Problem</h2></div><p class="body" id="why"></p></div>
+  </header>
+  <section class="row flow" id="fig" aria-label="Flow">
+    <div class="lab"><h2>Flow</h2></div>
+    <div class="player" id="player">
+      <button type="button" class="pbtn" id="play"></button>
+      <span id="stepnav">
+        <button type="button" class="sq" id="prev" aria-label="Previous step">&larr;</button>
+        <button type="button" class="sq" id="next" aria-label="Next step">&rarr;</button>
+      </span>
+      <span class="stepcap" id="cap" aria-live="polite"></span>
+      <span class="ticks" id="ticks" aria-hidden="true"></span>
+    </div>
+    <div class="plot" id="plot"><svg id="g" role="img"></svg></div>
+  </section>
+  <div id="doc"></div>
+</main>
+<script type="application/json" id="data">{"gate":1,"title":"/design-feature","summary":"/build-feature becomes /design-feature: it draws the wiring first, writes a spec of what users get and a plan of how, shows each gate as one calm read-only page, and stops at the approved plan; /implement builds it.","problem":"/build-feature asks the user to approve a spec before anyone knows the wiring, then pushes on to build. In the research run's count, Gate 1 reopened in 21 of 44 runs, and 19 of 22 reasons name the plan review: the spec was approved, then the plan found the code didn't fit it. The user: \"the agent wants so hard to let me build it ... but I feel often I and the agent itself didnt really understand the problem and all the wiring.\" The gate pages don't help: they are the Markdown in one column, they load from a CDN and start node processes, and the decisions sit in the text.","goals":[{"id":"G1","t":"The wiring is known before the spec is approved."},{"id":"G2","t":"The spec says what the user gets and the plan says how; neither repeats the other."},{"id":"G3","t":"A gate can be judged from one calm page: the flow first, then what you get, then what must not change."},{"id":"G4","t":"The design run ends at an approved plan; building is a separate, deliberate step."}],"nongoals":["Building inside the design run: /implement builds.","A new phase key for parked runs.","Changing /evaluate, /fix, research-feature, plugins/default or the pstack sync beyond the rename's wording (parallel runs B and C own them).","Answering decisions or writing comments on the page: it is read-only; decisions and the verdict are asked in chat.","Changing the gate page of any other conductor: /implement, /refactor and /upgrade keep today's diagrams page.","Vendoring visual-explainer code. Its ideas (new, gone and key boxes, a step player, a figure-first page) are used; the user picked our own drawer once its `flow.mjs` proved unable to draw the locked design."],"req":[{"id":"R1","p":"P0","t":"The conductor is called /design-feature.","ac":"Given the built flows plugin for either harness, when its skills are listed, then /design-feature is there and /build-feature is not, and no doc, step, conductor or test names /build-feature except history (ADRs, CHANGELOG, audit reports, old run folders, rename notes, the gate page's test fixtures)."},{"id":"R2","p":"P0","t":"Old and new runs land in the right conductor.","ac":"Given a `flow: feature` run at ground through evaluate, when /design-feature starts on its slug, then it resumes at that phase. Given a `flow: feature` run at execute or finish, when /design-feature starts on its slug, then it names `/implement \u003cslug>` and stops; a bare /design-feature skips such runs when it looks for one to resume. Given a `flow: feature` run at execute or finish, old or new, when /implement starts on its slug, then it resumes that phase itself, finish included."},{"id":"R3","p":"P0","t":"The design run stops at an approved plan.","ac":"Given Gate 2 is approved, when the run ends, then flow.md shows `phase: execute` and `now: Waiting for you: /implement \u003cslug>`, and the design run wrote no code; `execute` is a valid key for the run because /design-feature lists it as the hand-off phase /implement owns."},{"id":"R4","p":"P0","t":"/implement builds a design run with no new gate.","ac":"Given a run at `phase: execute` with Gate 2 approved, when /implement starts on its slug, then it executes the plan with the execution method on the Gate 2 line and finishes the run."},{"id":"R5","p":"P0","t":"Agents draw the Design section before brainstorming asks anything.","ac":"Given a new run, when Phase 1 ends, then plan.md holds only a Design section with the wiring map (entry points, call sites, modules touched, behaviour that must not change, each with `file:line`), the Flow block and a files block marking each touched file new, changed or removed; brainstorming's first question comes after it."},{"id":"R6","p":"P0","t":"Gate 1 approves the spec and the Design section together.","ac":"Given the grill is done, when Gate 1 is asked, then the user approves spec.md and plan.md's Design section in one answer, and tasks are written only after. Given Gate 1 is approved, when a Plan or Evaluate decision changes the Design section, then Gate 1 reopens for that item and its Gate line records `Reopened \u003cdate>: \u003cwhy>`."},{"id":"R7","p":"P0","t":"The spec says what users get, not how.","ac":"Given a spec the run wrote, when it is read, then it has Summary, Problem, Goals, Non-goals and Requirements (P0-P2, each with an R id and Given/When/Then) and nothing else; seam lines, decisions and file paths live in plan.md's Design section."},{"id":"R8","p":"P0","t":"/design-feature's gates show the gate page.","ac":"Given Gate 1, when it is asked, then the page shows, from spec.md and the Design section: the summary, the problem, the flow graph, goals and non-goals, what you get, must not change, decided, and the file counts. Given Gate 2, when it is asked, then the page shows the summary, the problem and the graph, then the tasks in build order, which requirements each task delivers (a requirement no task delivers is marked), the files one line each with their task ids, must not change, and decided. The page appears inline when the host can render HTML in the conversation, otherwise as a path beside the chat summary."},{"id":"R9","p":"P0","t":"The page can't drift from the documents.","ac":"Given a requirement, goal, decided decision or must-not-change row the gate's page should show, when the page renders with no line for it, then the render fails and names it."},{"id":"R10","p":"P0","t":"Every gate decision is asked in chat.","ac":"Given open decisions or questions at a gate, when the gate is asked, then each is asked in chat with its options and a recommendation, the answer is written to the Design section's decision list, and the page only counts what is open (\"3 decisions are asked in chat\")."},{"id":"R11","p":"P1","t":"The graph never draws an arrow through a box.","ac":"Given a Flow whose arrow would cross a box, when the page renders, then the render fails and names the arrow and its plan.md line."},{"id":"R12","p":"P1","t":"The page runs nothing on the user's machine beyond one script that writes a file.","ac":"Given a /design-feature gate, when the page is built, then no browser opens, no package is installed, no child process starts, and the page loads no remote URL and no web font."},{"id":"R13","p":"P1","t":"The page's checks stay in-process.","ac":"Given a wiring or must-not-change row, or a task's file, that doesn't exist (or a `+` file that already does), when the page renders, then the render fails and names it."},{"id":"R14","p":"P1","t":"Moved shared files keep working for every conductor.","ac":"Given glance.mjs and its test, plan-review.md, prior-art.md and flow-template.md moved out of the conductor's folder, when the build, `npm test` and scan-skills run, then every reference to them (JS imports, `template:` frontmatter, backticked `\u003cflow-root>/…` paths in steps and skills) resolves in both built packages, or the run fails and names it; scanner suppressions are updated by hand and the scan is rerun."},{"id":"R15","p":"P1","t":"write-spec stays synced and attributed.","ac":"Given the write-spec pack, when the weekly sync runs, then it updates through its adapter; a sync that removes a sentence an override marker quotes fails check-repo and names the marker; the pack carries its upstream LICENSE and THIRD_PARTY.md names Apache-2.0."},{"id":"R16","p":"P1","t":"One interview.","ac":"Given Phase 2, when the spec is written, then brainstorming asks the questions and write-spec only shapes the text; write-spec's own interview, connector steps and follow-up offers do not run."},{"id":"R17","p":"P2","t":"The page reads on a phone.","ac":"Given a 390px-wide screen, when the page opens, then nothing scrolls sideways except the graph."}],"mustNotChange":[{"where":"plugins/flows/skills/build-feature/SKILL.md:34","what":"`flow: feature` stays, so old runs resume and /implement's feature branch still matches. A flow.md with no `flow:` line is still `feature` (:35)."},{"where":"plugins/flows/skills/implement/SKILL.md:37","what":"/implement resumes straight to Phase 3 with the run's plan.md: no Read, no Confirm, no new gate; the method comes from Gate 2's `execution:`."},{"where":"plugins/flows/steps/state.toml:7","what":"`phase:` must be a key from the `phases:` line. /design-feature meets it by listing `execute` and `finish`, not by an exception. At a stop, `now:` starts with `Waiting for you` (:11)."},{"where":"plugins/flows/steps/gate.toml:9","what":"Gate line `- Gate \u003cn>, \u003cwhat>: \u003cdate>[, execution: ...]` and `Reopened \u003cdate>: \u003cwhy>`. Only a plan gate offers the execution method (:15). /implement reads it."},{"where":"plugins/flows/skills/review-code/SKILL.md:83","what":"Intent lookup: the first flow.md whose `phase:` isn't `done`. A run parked at `execute` still counts."},{"where":"plugins/flows/skills/tidy/SKILL.md:51","what":"`remove` needs `phase: done` in the checkout and every worktree, so a parked run is never removed."},{"where":"plugins/flows/skills/build-feature/references/flow-template.md:67","what":"The build sections stay. compose.ts:289-298 checks /implement's `writes` against both templates it names."},{"where":"plugins/flows/steps/gate.toml:18","what":"The shared gate step sends every spec or plan gate to diagrams. It stays as it is; other conductors keep today's page."},{"where":"plugins/flows/skills/diagrams/scripts/render.mjs:528","what":"renderPage calls checkMarkdown, which spawns `npm ci` (check.mjs:222) and node (check.mjs:238); the CDN constants are at :12-13. The gate page imports and calls none of them."},{"where":"plugins/flows/steps/seams.toml:16","what":"Writes each seam line into the spec, and plan-shape.toml:6 copies them. seams.toml is shared with /refactor (refactor:65); plan-shape.toml with /refactor and /upgrade (refactor:78, upgrade:88). So /design-feature redirects them in its own text."},{"where":"scripts/flows-uses.mjs:109","what":"checkOverrides fails with file:line when a quoted sentence is gone (run by check-repo.mjs:123). checkPackPaths (:178) needs the pack folder to exist."}],"dec":[{"id":"D1","q":"Where does the how live before Gate 1?","a":"plan.md starts in Phase 1 with only its Design section; Gate 1 approves spec.md and that section; tasks come after."},{"id":"D2","q":"What comes from visual-explainer?","a":"Its ideas only (new, gone and key boxes, a stage player, the figure first; flow.md's reopen of \"visual-explainer: what gets vendored\"). Our own script builds the page from spec.md and plan.md; no browser opens and no other node process starts."},{"id":"D3","q":"What does the gate page look like?","a":"gate-v7: read-only, decisions and the verdict asked in chat, no `box:` field."},{"id":"D4","q":"Who places boxes and draws arrows?","a":"The agent gives each box a grid spot; our own drawer, from gate-v7's code, draws it and fails when an arrow crosses a box. Nothing is vendored (reopened in the grill: flow.mjs can't draw gate-v7)."},{"id":"D5","q":"Where does a design run stop after Gate 2?","a":"`phase: execute` with `now: Waiting for you: /implement \u003cslug>`; no new phase key."},{"id":"D6","q":"How is write-spec adapted?","a":"Trimmed by override markers to Summary, Problem, Goals, Non-goals and Requirements (P0-P2, R ids, Given/When/Then); Success Metrics and Timeline dropped; saved to `docs/features/\u003cslug>/spec.md`; open questions go to the grill and chat; connector steps skipped."},{"id":"D7","q":"Where do the shared files go?","a":"glance.mjs to `plugins/flows/scripts/`; plan-review.md, prior-art.md and flow-template.md to `plugins/flows/references/`; the build (checkBuilt) checks that every backticked `\u003cflow-root>/…` path resolves in both built packages."},{"id":"D8","q":"How does plan.md write the Flow?","a":"A `flow` fence, one box, arrow or stage caption per line; any other line fails the render and names its plan.md line."},{"id":"D9","q":"What does Gate 2 show?","a":"The gate page in plan mode: tasks in build order, which requirements each task delivers, files one line each with task ids, must not change, decided. Plan-review findings and the execution method are asked in chat."},{"id":"D10","q":"Which gates get the new page?","a":"Only /design-feature's. gate.toml stays; flows:diagrams branches on a spec.md plus a Design-section plan.md."},{"id":"D11","q":"Do the symbol and Mermaid checks stay on these gates?","a":"No. The path checks stay, in-process; /flows:diagrams still runs on request."},{"id":"D12","q":"Where does \"must not change\" come from?","a":"The wiring map rows of kind `must not change`."},{"id":"D13","q":"Who resumes a run at execute or finish?","a":"/implement, finish included. /design-feature names `/implement \u003cslug>` and stops; a bare /design-feature skips such runs."},{"id":"D14","q":"Can Gate 1 reopen after approval?","a":"Yes, when a Plan or Evaluate decision changes the Design section; its Gate line records `Reopened \u003cdate>: \u003cwhy>`."},{"id":"D15","q":"Where do decisions live?","a":"In this Decisions list in plan.md's Design section; the page reads it."},{"id":"D16","q":"Who interviews the user in Phase 2?","a":"Brainstorming only; write-spec shapes the text and its own interview, connector steps and follow-up offers don't run."},{"id":"D17","q":"How do the moved scripts ship?","a":"`scripts` is added to flows' resources in plugins/catalog.json."},{"id":"D18","q":"Which phase does a Gate 1 reopen leave the run in?","a":"Unlike the gate step's phase reset, a Design-section reopen keeps `phase: plan` (or `evaluate`) while the Design section is edited and Gate 1 is approved again; this is an explicit exception in /design-feature's own text, and gate.toml stays untouched."},{"id":"D19","q":"Which runs get the gate page?","a":"Only a run whose spec.md has `## Requirements` and whose plan.md has `## Design`; flows:diagrams gives any other run, an older /design-feature run included, today's diagrams page."},{"id":"D20","q":"Which handoff phases does /design-feature list?","a":"`execute` and `finish` (`handoff: execute, finish`), so its phases line ends `… | execute | finish | done` and /implement can write either key into the run's flow.md."},{"id":"D21","q":"How does /implement get this run's mock?","a":"This run's folder (`docs/features/design-feature/`, `mocks/gate-v7.html` included), GLOSSARY.md and ADR 0019 are committed at the hand-off after Gate 2, so /implement reads them from the branch."}],"files":{"add":8,"change":37,"remove":0},"graph":{"boxes":[{"id":"you","col":1,"row":1,"t":"You","stage":1,"line":126},{"id":"design","col":2,"row":1,"t":"/design-feature","sub":"renamed","stage":1,"key":true,"line":127},{"id":"wiring","col":3,"row":1,"t":"Design section","sub":"map, flow, files","stage":2,"new":true,"line":128},{"id":"spec","col":2,"row":2,"t":"spec.md","sub":"write-spec pack","stage":2,"new":true,"db":true,"line":129},{"id":"page","col":3,"row":2,"t":"Gate page","sub":"read-only","stage":3,"new":true,"line":130},{"id":"chat","col":3,"row":3,"t":"Chat","sub":"decisions, verdict","stage":3,"line":131},{"id":"impl","col":4,"row":3,"t":"/implement","sub":"phase: execute","stage":4,"line":132},{"id":"old","col":5,"row":3,"t":"Execute, Finish","sub":"in design run","stage":4,"gone":true,"line":133},{"id":"shared","col":4,"row":2,"t":"Shared files","sub":"scripts, references","stage":5,"new":true,"line":134}],"edges":[{"from":"you","to":"design","label":"starts","stage":1,"line":136,"route":"line"},{"from":"design","to":"wiring","label":"first","stage":2,"line":137,"route":"line"},{"from":"design","to":"spec","label":"then","stage":2,"line":138,"route":"line"},{"from":"wiring","to":"page","label":"renders","stage":3,"line":139,"route":"line"},{"from":"spec","to":"page","label":"renders","stage":3,"line":140,"route":"line"},{"from":"page","to":"chat","label":"asks","stage":3,"line":141,"route":"line"},{"from":"chat","to":"impl","label":"approved","stage":4,"hot":true,"line":142,"route":"line"},{"from":"old","to":"impl","label":"moves to","stage":4,"gone":true,"line":143,"route":"line"},{"from":"shared","to":"impl","label":"uses","stage":5,"new":true,"line":144,"route":"line"}],"stages":["You start /design-feature on a request.","Agents draw the Design section first; brainstorming and write-spec then give spec.md.","Each gate shows one read-only page; every decision is asked in chat.","After Gate 2 the run stops at phase: execute, and /implement builds it.","glance and the shared references move out of the conductor's folder for every conductor."],"aria":"Flow. You starts /design-feature. /design-feature first Design section. /design-feature then spec.md. Design section renders Gate page. spec.md renders Gate page. Gate page asks Chat. Chat approved /implement. Execute, Finish (gone) moves to /implement. Shared files uses /implement.","layouts":{"full":{"W":1390,"H":492,"n":{"you":[29,46,140,56],"design":[298,24,198,100],"wiring":[596,24,198,100],"spec":[298,204,198,100],"page":[596,204,198,100],"chat":[596,384,198,100],"impl":[894,384,198,100],"old":[1192,384,198,100],"shared":[894,204,198,100]},"e":[{"d":"M169 74H295","mid":[232,74],"label":[232,65,"middle"]},{"d":"M496 74H593","mid":[544.5,74],"label":[544.5,65,"middle"]},{"d":"M397 124V201","mid":[397,162.5],"label":[409,162.5,"start"]},{"d":"M695 124V201","mid":[695,162.5],"label":[707,162.5,"start"]},{"d":"M496 254H593","mid":[544.5,254],"label":[544.5,245,"middle"]},{"d":"M695 304V381","mid":[695,342.5],"label":[707,342.5,"start"]},{"d":"M794 434H891","mid":[842.5,434],"label":[842.5,425,"middle"]},{"d":"M1192 434H1095","mid":[1143.5,434],"label":[1143.5,425,"middle"]},{"d":"M993 304V381","mid":[993,342.5],"label":[1005,342.5,"start"]}]},"wide":{"W":1206,"H":488,"n":{"you":[17,47,140,58],"design":[258,24,174,104],"wiring":[516,24,174,104],"spec":[258,200,174,104],"page":[516,200,174,104],"chat":[516,376,174,104],"impl":[774,376,174,104],"old":[1032,376,174,104],"shared":[774,200,174,104]},"e":[{"d":"M157 76H255","mid":[206,76],"label":[206,67,"middle"]},{"d":"M432 76H513","mid":[472.5,76],"label":[472.5,67,"middle"]},{"d":"M345 128V197","mid":[345,162.5],"label":[357,162.5,"start"]},{"d":"M603 128V197","mid":[603,162.5],"label":[615,162.5,"start"]},{"d":"M432 252H513","mid":[472.5,252],"label":[472.5,243,"middle"]},{"d":"M603 304V373","mid":[603,338.5],"label":[615,338.5,"start"]},{"d":"M690 428H771","mid":[730.5,428],"label":[730.5,419,"middle"]},{"d":"M1032 428H951","mid":[991.5,428],"label":[991.5,419,"middle"]},{"d":"M861 304V373","mid":[861,338.5],"label":[873,338.5,"start"]}]},"col":{"W":590,"H":442,"n":{"you":[5,37,140,32],"design":[0,112,150,58],"wiring":[0,200,150,58],"spec":[220,112,150,58],"page":[220,200,150,58],"chat":[440,200,150,58],"impl":[440,288,150,58],"old":[440,376,150,58],"shared":[220,288,150,58]},"e":[{"d":"M75 69V109","mid":[75,89],"label":[87,89,"start"]},{"d":"M75 170V197","mid":[75,183.5],"label":[87,183.5,"start"]},{"d":"M150 141H217","mid":[183.5,141],"label":[183.5,132,"middle"]},{"d":"M150 229H217","mid":[183.5,229],"label":[183.5,220,"middle"]},{"d":"M295 170V197","mid":[295,183.5],"label":[307,183.5,"start"]},{"d":"M370 229H437","mid":[403.5,229],"label":[403.5,220,"middle"]},{"d":"M515 258V285","mid":[515,271.5],"label":[527,271.5,"start"]},{"d":"M515 376V349","mid":[515,362.5],"label":[527,362.5,"start"]},{"d":"M370 317H437","mid":[403.5,317],"label":[403.5,308,"middle"]}]}}}}</script>
+<script>(function client(DATA) {
+const $ = (q, r = document) => r.querySelector(q);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+/* Given / when / then read as the criterion's spine */
+const gwt = (t) => fmt(t).replace(/(^|, )(Given|when|then)\b/g, '$1<span class="w">$2</span>');
+const nOf = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const NS = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, ...kids) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const G = DATA.graph;
+$('#gateline').innerHTML = `<b>Gate ${esc(DATA.gate)}</b><span class="sl">/</span>${esc(DATA.title)}`;
+const openD = DATA.dec.filter((d) => d.a == null).length;
+const inchat = $('#inchat');
+if (openD) inchat.textContent = `${nOf(openD, 'decision')} ${openD === 1 ? 'is' : 'are'} asked in chat`;
+else inchat.remove();
+$('#h1').innerHTML = fmt(DATA.summary);
+$('#why').innerHTML = fmt(DATA.problem);
+
+/* ---------- graph: hand-placed layouts; edges run in the gaps, never through a box.
+   Every stroke, label and arrowhead is sized in screen pixels (--k = user units per pixel),
+   so the drawing stays hairline-crisp whatever width it is scaled to. ---------- */
+const svg = $('#g'), fig = $('#fig'), plot = $('#plot');
+svg.setAttribute('aria-label', G.aria);
+let layout = null, lastW = 0;
+  const gone = new Set(G.boxes.filter((b) => b.gone).map((b) => b.id));
+  function draw(name) {
+    layout = name;
+    const L = G.layouts[name], col = name === 'col';
+    // the phone layout keeps its own width and scrolls sideways where the screen is narrower; full and wide are picked
+    // only on a plot at least their width (pick), so in every layout a unit is at most one screen pixel
+    svg.style.width = col ? `${L.W}px` : '';
+    const cw = svg.getBoundingClientRect().width || plot.clientWidth || L.W;
+    const k = L.W / cw;
+    svg.style.setProperty('--k', k.toFixed(4));
+    svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+    svg.setAttribute('class', `is-${name}`);
+  const ms = 8 * k;
+  const mk = (id, fill) => s('marker', { id, viewBox: '0 0 10 10', refX: 10, refY: 5, markerUnits: 'userSpaceOnUse', markerWidth: ms, markerHeight: ms, orient: 'auto' },
+    s('path', { d: 'M0 1.5L10 5L0 8.5L1.6 5z', style: `fill:var(${fill})` }));
+    svg.replaceChildren(s('defs', {}, mk('ah', '--line'), mk('ahf', '--faint'), mk('ahs', '--strong'), mk('ahn', '--ok')));
+    G.edges.forEach((edge, i) => {
+      const { d, label: [lx, ly, anchor], mid: [mx, my] } = L.e[i];
+      // a gone arrow from a gone box is work that moves; from any other box, a call that goes away
+      const cls = edge.gone ? (gone.has(edge.from) ? 'is-moves' : 'is-gone') : edge.hot ? 'is-hot' : edge.new ? 'is-new' : '';
+      svg.append(s('path', { class: `edge ${cls}`, d, pathLength: edge.gone ? null : 1, 'data-s': edge.stage }));
+      if (cls === 'is-gone') {
+        const r = 4.5 * k;
+        svg.append(s('path', { class: 'xm', d: `M${mx - r} ${my - r}l${2 * r} ${2 * r}M${mx + r} ${my - r}l${-2 * r} ${2 * r}`, 'data-s': edge.stage }));
+      }
+      if (edge.label) svg.append(s('text', { class: 'elab', x: lx, y: ly, 'text-anchor': anchor, 'data-s': edge.stage }, edge.label));
+      if (!edge.gone) svg.append(s('circle', { class: 'tok', r: 3 * k, 'data-s': edge.stage, style: `offset-path: path('${d}')` }));
+    });
+    const ty = -8 * k, rx = 5 * k;
+    for (const B of G.boxes) {
+      const [x, y, w, hh] = L.n[B.id];
+      const g = s('g', { class: 'node', transform: `translate(${x} ${y})`, 'data-s': B.stage, 'data-id': B.id });
+      if (B.id === 'you') {
+        g.classList.add('is-you');
+        g.append(s('rect', { class: 'sh', width: w, height: hh, rx: hh / 2 }), s('text', { class: 't', x: w / 2, y: hh / 2 }, B.t));
+      } else {
+        const ry = Math.min(6 * k, hh / 8);
+        if (B.db) {
+          g.append(s('path', { class: 'sh', d: `M0 ${ry}V${hh - ry}A${w / 2} ${ry} 0 0 0 ${w} ${hh - ry}V${ry}` }),
+            s('ellipse', { class: 'sh', cx: w / 2, cy: ry, rx: w / 2, ry }));
+        } else g.append(s('rect', { class: 'sh', width: w, height: hh, rx }));
+        const rows = [['t', (col ? 18 : 26) * k]];
+        if (!col && B.sub) rows.push(['s', 18 * k]);
+        const off = B.db ? ry : 0;
+        let yy = (hh + off - rows.reduce((a, r) => a + r[1], 0)) / 2;
+        for (const [cl, rh] of rows) {
+          const cy = yy + rh / 2; yy += rh;
+          g.append(s('text', { class: cl, x: w / 2, y: cy }, cl === 't' ? B.t : B.sub));
+        }
+        const tag = B.gone ? 'gone' : B.new ? 'new' : null;
+        if (tag) g.append(s('text', { class: `tag ${tag}`, x: 0, y: ty }, tag.toUpperCase()));
+        if (B.key) g.classList.add('is-key');
+        if (B.gone) {
+          g.classList.add('is-gone');
+          g.append(s('title', {}, `Gone: ${B.t}${B.sub ? `, ${B.sub}` : ''}`));
+        }
+      }
+      svg.append(g);
+    }
+    for (const B of G.boxes) {
+      const w = L.n[B.id][2];
+      for (const t of svg.querySelectorAll(`[data-id="${B.id}"] .t, [data-id="${B.id}"] .s`)) {
+        const room = w - 20 * k, len = t.getComputedTextLength();
+        if (len > room) t.style.fontSize = `${(parseFloat(getComputedStyle(t).fontSize) * room / len).toFixed(2)}px`; }
+    }
+    showStage(stage, true);
+  }
+const pick = (wd) => (wd >= G.layouts.full.W ? 'full' : wd >= G.layouts.wide.W ? 'wide' : 'col');
+/* ---------- stage player: a quiet text control on the Flow row ---------- */
+const STAGES = G.stages, NSTAGE = STAGES.length;
+let stage = 0, timer = null;
+const playBtn = $('#play'), stepnav = $('#stepnav'), cap = $('#cap'), ticks = $('#ticks');
+ticks.append(...STAGES.map(() => h('i', {})));
+if (!NSTAGE) $('#player').hidden = true;
+function showStage(k, quiet) {
+  stage = k;
+  fig.classList.toggle('is-stage', k > 0);
+  for (const el of svg.querySelectorAll('[data-s]')) {
+    const v = +el.dataset.s;
+    el.classList.toggle('off', k > 0 && v > k);
+    el.classList.toggle('now', k > 0 && v === k);
+    if (!quiet && el.classList.contains('now') && el.matches('.edge, .tok')) { el.style.animation = 'none'; el.getBoundingClientRect(); el.style.animation = ''; }
+  }
+  [...ticks.children].forEach((t, i) => t.classList.toggle('on', k > 0 && i < k));
+  stepnav.style.display = k === 0 ? 'none' : 'inline-flex';
+  if (k > 0) {
+    cap.innerHTML = `<span class="n">${k}/${NSTAGE}</span>${fmt(STAGES[k - 1])}`;
+  } else cap.textContent = '';
+  playBtn.textContent = timer ? 'Stop' : k > 0 ? 'Show all' : `Play the ${NSTAGE} stages`;
+  playBtn.classList.toggle('is-on', !!timer);
+  playBtn.classList.toggle('is-all', !timer && k > 0);
+}
+function stopPlay() { clearInterval(timer); timer = null; }
+playBtn.addEventListener('click', () => {
+  if (timer) { stopPlay(); showStage(stage); return; }
+  if (stage > 0) { showStage(0); return; }
+  let k = 1; timer = setInterval(() => { k++; if (k > NSTAGE) { stopPlay(); showStage(NSTAGE); return; } showStage(k); }, 2200);
+  showStage(1);
+});
+$('#prev').addEventListener('click', () => { stopPlay(); showStage(Math.max(1, stage - 1)); });
+$('#next').addEventListener('click', () => { stopPlay(); showStage(Math.min(NSTAGE, stage + 1)); });
+/* ---------- the reading part: one row per section, its name in the label column ---------- */
+const row = (cls, name, count, ...content) => h('section', { class: `row ${cls || ''}` },
+  h('div', { class: 'lab' }, h('h2', {}, name), count != null ? h('p', { class: 'cnt' }, count) : null), content);
+const li = (k, html) => h('li', { class: 'li' }, h('span', { class: 'k' }, k), h('span', { html }));
+const parts = [];
+
+// a long path breaks after a slash, never inside a name; the file itself reads darker than its folder
+const where = (p, col) => {
+  const segs = esc(p).split('/'), fn = segs.pop();
+  return h('code', { class: `where ${col}`, html: segs.map((x) => `<span>${x}/</span><wbr>`).join('') + `<span class="fn">${fn}</span>` });
+};
+if (!DATA.tasks) {
+const ng = DATA.nongoals.length;
+parts.push(row('', 'Goals and non-goals', `${DATA.goals.length} goals · ${ng} non-goals`,
+  h('ul', { class: 'ids c-l' }, DATA.goals.map((g) => li(g.id, fmt(g.t)))),
+  h('ul', { class: 'ids ng c-r' }, DATA.nongoals.map((t) => li('not', fmt(t))))));
+
+// requirements grouped by priority; each group fills its left column first, rows share their tops
+const groups = {};
+DATA.req.forEach((r) => (groups[r.p] ||= []).push(r));
+parts.push(row('', 'What you get', nOf(DATA.req.length, 'requirement'),
+  h('div', { class: 'c-full sub' }, Object.entries(groups).map(([p, rs]) => {
+    const half = Math.ceil(rs.length / 2);
+    return h('div', { class: `grp sub ${p.toLowerCase()}`, style: 'grid-column: 1 / -1' },
+      h('h3', {}, h('b', {}, p), h('span', {}, String(rs.length))),
+      h('div', { class: 'rq sub' }, rs.map(({ id, t, ac }, i) => {
+        const a = h('article', { class: 'req li', style: `grid-column: ${i < half ? '1 / 6' : '6 / -1'}; grid-row: ${(i % half) + 1}` },
+          h('span', { class: 'k' }, id),
+          h('div', {}, h('p', { class: 'rt', html: fmt(t) }), h('p', { class: 'ac', html: gwt(ac) })));
+        return a;
+      })));
+  }))));
+
+} else {
+  const P = DATA.tasks;
+  const nl = Math.max(...P.list.map((t) => t.layer));
+  parts.push(row('', 'Tasks', `${nOf(P.list.length, 'task')} · ${nOf(nl, 'layer')}`,
+    h('div', { class: 'c-full sub' }, Array.from({ length: nl }, (_, i) => {
+      const ts = P.list.filter((t) => t.layer === i + 1);
+      return h('div', { class: 'grp sub', style: 'grid-column: 1 / -1' },
+        h('h3', {}, h('b', {}, `Layer ${i + 1}`), h('span', {}, String(ts.length))),
+        h('ul', { class: 'pairs sub', style: 'grid-column: 1 / -1' }, ts.map((t) => h('li', { class: 'pr dec sub', style: 'grid-column: 1 / -1' },
+          h('span', { class: 'm li' }, h('span', { class: 'k' }, t.id), h('span', { class: 'q', html: fmt(t.title) })),
+          h('span', { class: 'where x' }, (t.delivers.length ? t.delivers.join(', ') : 'prep') + (t.depends.length ? ` · after ${t.depends.join(', ')}` : ''))))));
+    }))));
+  const delivered = P.cover.filter((c) => c.tasks.length).length;
+  parts.push(row('', 'Coverage', `${delivered} of ${P.cover.length} delivered`,
+    h('ul', { class: 'pairs c-full sub' }, P.cover.map((c) => h('li', { class: `pr dec sub${c.tasks.length ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
+      h('span', { class: 'm li' }, h('span', { class: 'k' }, c.id), h('span', { class: 'q', html: fmt(c.t) })),
+      h('span', { class: 'where x' }, c.tasks.length ? `Task ${c.tasks.join(', ')}` : 'no task delivers it'))))));
+  const unlisted = P.files.filter((f) => !f.listed).length;
+  parts.push(row('', 'Files', unlisted ? `${P.files.length} · ${unlisted} not in the Design` : String(P.files.length),
+    h('ul', { class: 'pairs c-full sub' }, P.files.map((f) => h('li', { class: `pr sub${f.listed ? '' : ' miss'}`, style: 'grid-column: 1 / -1' },
+      h('span', { class: 'm' }, h('span', { class: 'mk' }, f.marker), where(f.path, '')),
+      h('span', { class: 'where x' }, f.tasks.join(', ') + (f.listed ? '' : " · not in the Design's Files")))))));
+}
+if (DATA.mustNotChange.length) parts.push(row('', 'Must not change', String(DATA.mustNotChange.length),
+  h('ul', { class: 'pairs c-full sub' }, DATA.mustNotChange.map(({ where: w, what }) => h('li', { class: 'pr sub', style: 'grid-column: 1 / -1' },
+    h('span', { class: 'm', html: fmt(what) }), where(w, 'x'))))));
+const decided = DATA.dec.filter((d) => d.a != null);
+if (decided.length) parts.push(row('', 'Decided', String(decided.length),
+  h('ul', { class: 'pairs c-full sub' }, decided.map(({ id, q, a }) => h('li', { class: 'pr dec sub', style: 'grid-column: 1 / -1' },
+    h('span', { class: 'm li' }, h('span', { class: 'k' }, id), h('span', { class: 'q', html: fmt(q) })),
+    h('span', { class: 'a x', html: fmt(a) }))))));
+
+const F = DATA.files;
+if (!DATA.tasks) parts.push(h('footer', { class: 'row end' }, h('div', { class: 'lab' }, h('h2', {}, 'Files')),
+  h('p', { class: 'files' }, h('b', {}, String(F.add)), ' new', h('span', { class: 'sep' }, '·'), h('b', {}, String(F.change)), ' changed', h('span', { class: 'sep' }, '·'), h('b', {}, String(F.remove)), ' removed')));
+$('#doc').replaceChildren(...parts);
+new ResizeObserver(([e]) => {
+  const wd = e.contentRect.width; if (Math.abs(wd - lastW) < 1) return; lastW = wd;
+  draw(pick(wd));
+}).observe(plot);
+lastW = plot.getBoundingClientRect().width;
+draw(pick(lastW || 1000));
+})(JSON.parse(document.getElementById('data').textContent));</script>
+</body>
+</html>

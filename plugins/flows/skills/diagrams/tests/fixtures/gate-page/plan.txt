@@ -1,0 +1,232 @@
+# /design-feature: plan
+
+## Design
+
+### Wiring map
+
+#### Rename and hand-off (R1-R4)
+
+| kind            | where                                                               | what                                                                                                                                                                                                   | req        |
+| --------------- | ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------- |
+| entry point     | `plugins/flows/skills/build-feature/SKILL.md:2`                     | `name: build-feature` becomes `name: design-feature`, and the folder becomes `skills/design-feature/`: compose keys the conductor's templates and uses by its folder (compose.ts:188-191).             | R1         |
+| module touched  | `plugins/flows/skills/build-feature/SKILL.md:3,10,24,150,152,164`   | Description, heading and the run rule "nothing is built before Gate 2" now say the run stops at the approved plan. Phase 6 Execute and Phase 7 Finish go; their steps stay in use by other conductors. | R1, R3     |
+| module touched  | `plugins/flows/skills/build-feature/SKILL.md:43`                    | `[step: start]`. Own rule added: a run at `execute` or `finish` names `/implement <slug>` and stops; a bare resume skips it. The shared rule at start.toml:15 stays.                                   | R2         |
+| module touched  | `plugins/flows/skills/build-feature/SKILL.md:144`                   | Gate 2 shows the gate page in plan mode. After it: `phase: execute`, `now: Waiting for you: /implement <slug>`, stop.                                                                                  | R3, R4, R8 |
+| module touched  | `tools/harness-compiler/src/flows/compose.ts:238`                   | The phases line is the conductor's own Phase headings plus `done`. With Execute and Finish gone, `execute` and `finish` are listed as hand-off keys (D20).                                             | R3         |
+| module touched  | `plugins/flows/skills/implement/SKILL.md:35,36,40-41`               | Feature-run branch: offer `/design-feature <slug>`; resume `finish` itself; `now:` names `/implement <slug>` only (the sentence that runs over :40-41).                                                | R2, R4     |
+| call site       | `plugins/flows/skills/implement/SKILL.md:3,5,6,11,27,30,60,71,84`   | `/build-feature` wording becomes `/design-feature`; `template:` (:6) points at the moved flow-template.md.                                                                                             | R1, R4     |
+| call site       | `plugins/flows/skills/research-feature/SKILL.md:3,28,130,135`       | Wording only; run C owns the file. The same in evaluate/SKILL.md:111, which run B owns.                                                                                                                | R1         |
+| call site       | `plugins/flows/skills/understand/SKILL.md:82`                       | Hand-off names `/build-feature`. Same wording in review-code/references/harden-all.md:39 and the mattpocock.ts:39 comment.                                                                             | R1         |
+| module touched  | `plugins/flows/README.md:11,35,144`                                 | Command row, the generated uses tree (loses the execute and finish steps) and the rename note.                                                                                                         | R1, R3     |
+| must not change | `plugins/flows/skills/build-feature/SKILL.md:34`                    | `flow: feature` stays, so old runs resume and /implement's feature branch still matches. A flow.md with no `flow:` line is still `feature` (:35).                                                      | R2         |
+| must not change | `plugins/flows/skills/implement/SKILL.md:37`                        | /implement resumes straight to Phase 3 with the run's plan.md: no Read, no Confirm, no new gate; the method comes from Gate 2's `execution:`.                                                          | R4         |
+| must not change | `plugins/flows/steps/state.toml:7`                                  | `phase:` must be a key from the `phases:` line. /design-feature meets it by listing `execute` and `finish`, not by an exception. At a stop, `now:` starts with `Waiting for you` (:11).                | R3         |
+| must not change | `plugins/flows/steps/gate.toml:9`                                   | Gate line `- Gate <n>, <what>: <date>[, execution: ...]` and `Reopened <date>: <why>`. Only a plan gate offers the execution method (:15). /implement reads it.                                        | R4, R6     |
+| must not change | `plugins/flows/skills/review-code/SKILL.md:83`                      | Intent lookup: the first flow.md whose `phase:` isn't `done`. A run parked at `execute` still counts.                                                                                                  | R3         |
+| must not change | `plugins/flows/skills/tidy/SKILL.md:51`                             | `remove` needs `phase: done` in the checkout and every worktree, so a parked run is never removed.                                                                                                     | R3         |
+| must not change | `plugins/flows/skills/build-feature/references/flow-template.md:67` | The build sections stay. compose.ts:289-298 checks /implement's `writes` against both templates it names.                                                                                              | R4         |
+
+#### Shared files (R14)
+
+| kind           | where                                                             | what                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | req     |
+| -------------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| module touched | `plugins/flows/skills/build-feature/scripts/glance.mjs:1,124,170` | Moves to `plugins/flows/scripts/glance.mjs`; it imports only node:fs and node:url. `layers()` (:170) gets exported for the gate page's build order. `parse()` (:124) gets an optional `delivers` field from a task's `**Delivers:** R1, R3` line (R ids), which Gate 2's coverage reads. The field is optional and the glance block doesn't print it, so `glance --check` (plan-check.toml; /implement, /refactor, /upgrade) accepts a plan with or without it; a bold line already ends a task's Files list (:160).                                                                                                                                                                                                                                                                                                                                                          | R8, R14 |
+| module touched | `plugins/flows/skills/build-feature/tests/glance.test.mjs:7`      | Moves with glance and stays a sibling of `scripts/`: its CLI path (:173) and symlink test (:274) use `../scripts`. Gains a test that `**Delivers:**` parses and that a plan without it still passes `--check`. Its scanner suppression (skill-scanner.yaml:42-45, scoped `skills: [build-feature]`) is deleted: at `plugins/flows/tests/` the file is in no skill folder, and skill-scanner 2.3.2 (uvx, in `nix develop`) on a scratch copy of that layout scanned only the folders holding a SKILL.md and never reported the file. Rerun the scan after the move to confirm.                                                                                                                                                                                                                                                                                                 | R14     |
+| module touched | `plugins/catalog.json:12`                                         | flows resources are skills, references, packs, agents. Add `scripts`, or the moved glance doesn't ship.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | R14     |
+| call site      | `plugins/flows/steps/plan-check.toml:3,10`                        | glance path in write and `--check` mode. Composed by implement:66, refactor:80 and upgrade:90 too.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | R14     |
+| call site      | `plugins/flows/steps/prior-art.toml:8`                            | Backticked `<flow-root>/skills/build-feature/references/prior-art.md`. No check covers it today. evaluate:69 and research-feature:66 read it through this step.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | R14     |
+| call site      | `plugins/flows/skills/build-feature/SKILL.md:7,26,34,136`         | `template:` frontmatter and the links to prior-art.md, flow-template.md and plan-review.md. refactor/SKILL.md:82 also links `../build-feature/references/plan-review.md`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | R14     |
+| call site      | `plugins/flows/skills/diagrams/scripts/check.mjs:13`              | Imports `parse` from `../../build-feature/scripts/glance.mjs`. The test's temp layout (check.test.mjs:195-199) has to mirror the new path.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | R14     |
+| call site      | `scripts/flows-uses.mjs:134`                                      | TEMPLATE_FILES names the flow-template.md path. Same path in flows-uses.test.mjs:254; repo-scripts.test.mjs:78 uses build-feature/SKILL.md as a sample.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | R14     |
+| module touched | `tools/harness-compiler/src/flows/compose.ts:305`                 | Only a .md under `skills/<conductor>/` adds its tokens to uses. Moved to references/, prior-art.md's `{{web-search}}` and `{{web-fetch}}` (:20, :59) count for no conductor. Today build-feature gets `web-mcp: search` and WebSearch (README.md:36,44) only from that file; fetch stays, through missing-piece.toml:10. No check catches the drop: expectedDeps (flows-uses.mjs:223-226) is a union over all conductors, and evaluate, fix and research-feature still use search, so web-mcp stays a dependency; check-repo.mjs:134 flags only a stale uses tree, which a regen clears. So prior-art.toml's own text names both tokens, keeping those uses for every conductor that composes the step (build-feature:51, evaluate:69, research-feature:66). The README uses tree is regenerated (`node scripts/flows-uses.mjs`) and still shows search under design-feature. | R14     |
+| module touched | `tools/harness-compiler/src/flows/compose.ts:356`                 | checkBuilt resolves `node <flow-root>/…` paths (:356-359) and `references/` links (:361-363) per target (build.ts:112); a missing `template:` file fails the build (:289-291). It gains one check: every backticked `<flow-root>/…` path in the built text resolves through `placed()` (:347-352), so a path in a folder flows doesn't ship fails too. Placeholder paths (`<name>`, `…`, `*`; call-conductor.toml:5) are skipped; folders count (run-rules.toml:53). check-repo runs the build (check-repo.mjs:52), so `npm test` fails on it as well.                                                                                                                                                                                                                                                                                                                        | R14     |
+
+#### Gate page (R5-R13, R17)
+
+| kind            | where                                                    | what                                                                                                                                                                                                                                                                                                                   | req          |
+| --------------- | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------ |
+| entry point     | `plugins/flows/skills/build-feature/SKILL.md:115`        | Gate 1 approves spec.md and the Design section in one answer, shows the gate page, and asks open decisions in chat.                                                                                                                                                                                                    | R6, R8, R10  |
+| module touched  | `plugins/flows/skills/build-feature/SKILL.md:45`         | Phase 1 writes plan.md's Design section (wiring map, `flow` fence, `files` fence) before brainstorming asks anything.                                                                                                                                                                                                  | R5           |
+| module touched  | `plugins/flows/skills/build-feature/SKILL.md:108`        | Phase 3: seam lines and settled decisions go to the Design section, not the spec (:108-113).                                                                                                                                                                                                                           | R7, R10      |
+| module touched  | `plugins/flows/skills/build-feature/SKILL.md:132`        | Phase 5: a change to the Design section reopens Gate 1, as a spec edit does today (:138-139).                                                                                                                                                                                                                          | R6           |
+| module touched  | `plugins/flows/skills/build-feature/SKILL.md:128`        | Phase 4 (:120-130), in /design-feature's own text after `[step: plan-shape]`: every task also gets `**Delivers:** R<n>, …` (the requirements it delivers) below its heading. plan-shape.toml is shared with /refactor and /upgrade, so the line isn't added there. Gate 2's page marks a requirement no task delivers. | R8           |
+| module touched  | `plugins/flows/skills/diagrams/SKILL.md:70`              | Steps get a branch: a spec.md with `## Requirements` plus a plan.md with `## Design` runs the gate-page script; any other run keeps today's page (D19). The inline-or-path rule (:85) is reused; the description (:3) says so.                                                                                         | R8, R12      |
+| new file        | `plugins/flows/skills/diagrams/scripts/gate-page.mjs`    | Beside render.mjs, so it ships under `skills`. Reads spec.md and plan.md, writes one HTML file.                                                                                                                                                                                                                        | R8-R13, R17  |
+| new file        | `plugins/flows/skills/diagrams/scripts/files-block.mjs`  | The `files` fence parser (`parseFilesBlock`, from check.mjs:51-89) and the verb-to-marker map (`MARKER`, check.mjs:91), with no imports. check.mjs imports both and re-exports `parseFilesBlock`; the gate page reads them without loading check.mjs's `node:child_process` import (the render.mjs:528 row).           | R12, R13     |
+| new file        | `plugins/flows/skills/diagrams/tests/gate-page.test.mjs` | Picked up by the `plugins/**/*.test.mjs` glob (scripts/test.mjs:13).                                                                                                                                                                                                                                                   | R9, R11, R13 |
+| must not change | `plugins/flows/steps/gate.toml:18`                       | The shared gate step sends every spec or plan gate to diagrams. It stays as it is; other conductors keep today's page.                                                                                                                                                                                                 | R8           |
+| must not change | `plugins/flows/skills/diagrams/scripts/render.mjs:528`   | renderPage calls checkMarkdown, which spawns `npm ci` (check.mjs:222) and node (check.mjs:238); the CDN constants are at :12-13. The gate page imports and calls none of them.                                                                                                                                         | R12          |
+| must not change | `plugins/flows/steps/seams.toml:16`                      | Writes each seam line into the spec, and plan-shape.toml:6 copies them. seams.toml is shared with /refactor (refactor:65); plan-shape.toml with /refactor and /upgrade (refactor:78, upgrade:88). So /design-feature redirects them in its own text.                                                                   | R7           |
+
+#### write-spec pack (R15-R16)
+
+| kind            | where                                                                                      | what                                                                                                                                                                                                                                                                    | req     |
+| --------------- | ------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| new file        | `tools/upstream-sync/src/adapters/write-spec.ts`                                           | Sparse clone of `product-management/skills/write-spec`, refuse symlinks, copy `product-management/LICENSE` (the plugin folder's, beside the skill, as flow.md's Grounding names it; not the repo root's), write UPSTREAM (like hallmark.ts:95-105 and paper-lookup.ts). | R15     |
+| module touched  | `tools/upstream-sync/src/sources.ts:14,289-308`                                            | Adapter import and a write-spec entry. application.test.mjs:53 counts sources and adapters.                                                                                                                                                                             | R15     |
+| module touched  | `plugins/flows/steps/run-rules.toml:52`                                                    | The Packs list adds write-spec; repo-facts.test.mjs:67 fails until it does.                                                                                                                                                                                             | R15     |
+| call site       | `plugins/flows/skills/build-feature/SKILL.md:60`                                           | Phase 2: brainstorming asks, write-spec only shapes the text, through override markers next to brainstorming's (:64-98). `uses:` (:6) adds `write-spec:write-spec`.                                                                                                     | R7, R16 |
+| call site       | `upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:23` | Sentences the markers quote: its interview (:23, :31, :36), connectors (:55), sections (:59, :64, :66, :67, :68), follow-up offers (:75), technical notes (:124). The CONNECTORS.md link (:9) is stripped or overridden.                                                | R16     |
+| module touched  | `THIRD_PARTY.md:31-33`                                                                     | A write-spec section: source, Apache-2.0, LICENSE path (copied from upstream's `product-management/LICENSE`), adapter, UPSTREAM. :152 gets the rename.                                                                                                                  | R15     |
+| must not change | `scripts/flows-uses.mjs:109`                                                               | checkOverrides fails with file:line when a quoted sentence is gone (run by check-repo.mjs:123). checkPackPaths (:178) needs the pack folder to exist.                                                                                                                   | R15     |
+
+Full sweep (238 rows, verifier fixes inline; pre-rebase line numbers, a record from before the rebase onto af99638e): [wiring-table.md](wiring-table.md).
+
+### Flow
+
+```flow
+you     @1,1  You                                 {stage 1}
+design  @2,1  /design-feature | renamed           {key, stage 1}
+wiring  @3,1  Design section | map, flow, files   {new, stage 2}
+spec    @2,2  spec.md | write-spec pack           {new, db, stage 2}
+page    @3,2  Gate page | read-only               {new, stage 3}
+chat    @3,3  Chat | decisions, verdict           {stage 3}
+impl    @4,3  /implement | phase: execute         {stage 4}
+old     @5,3  Execute, Finish | in design run     {gone, stage 4}
+shared  @4,2  Shared files | scripts, references  {new, stage 5}
+
+you    -> design: starts      {stage 1}
+design -> wiring: first       {stage 2}
+design -> spec:   then        {stage 2}
+wiring -> page:   renders     {stage 3}
+spec   -> page:   renders     {stage 3}
+page   -> chat:   asks        {stage 3}
+chat   -> impl:   approved    {hot, stage 4}
+old    -> impl:   moves to    {gone, stage 4}
+shared -> impl:   uses        {new, stage 5}
+
+stage 1: You start /design-feature on a request.
+stage 2: Agents draw the Design section first; brainstorming and write-spec then give spec.md.
+stage 3: Each gate shows one read-only page; every decision is asked in chat.
+stage 4: After Gate 2 the run stops at phase: execute, and /implement builds it.
+stage 5: glance and the shared references move out of the conductor's folder for every conductor.
+```
+
+### Files
+
+```files
+> plugins/flows/skills/build-feature/SKILL.md -> plugins/flows/skills/design-feature/SKILL.md  renamed; Design section in Phase 1, write-spec in Phase 2, gate page, stops at Gate 2
+> plugins/flows/skills/build-feature/scripts/glance.mjs -> plugins/flows/scripts/glance.mjs  shared; exports layers(); parse() reads an optional **Delivers:** line
+> plugins/flows/skills/build-feature/tests/glance.test.mjs -> plugins/flows/tests/glance.test.mjs  stays a sibling of scripts/; Delivers parses, --check passes without it
+> plugins/flows/skills/build-feature/references/flow-template.md -> plugins/flows/references/flow-template.md  Gate 1 line covers the Design section
+> plugins/flows/skills/build-feature/references/plan-review.md -> plugins/flows/references/plan-review.md  naming.md link becomes a sibling link
+> plugins/flows/skills/build-feature/references/prior-art.md -> plugins/flows/references/prior-art.md
++ plugins/flows/skills/diagrams/scripts/gate-page.mjs  reads spec.md and plan.md, writes one HTML file
++ plugins/flows/skills/diagrams/tests/gate-page.test.mjs
++ plugins/flows/skills/diagrams/scripts/files-block.mjs  files fence parser and verb-to-marker map, no imports; shared by check.mjs and the gate page
+~ plugins/flows/skills/diagrams/SKILL.md  branch for a spec.md with ## Requirements plus a plan.md with ## Design
+~ plugins/flows/skills/diagrams/scripts/check.mjs  glance import path; parseFilesBlock and MARKER move to files-block.mjs, re-exported
+~ plugins/flows/skills/diagrams/tests/check.test.mjs  temp layout follows the move
+~ plugins/flows/skills/implement/SKILL.md  wording, template path, resumes finish
+~ plugins/flows/skills/refactor/SKILL.md  plan-review link
+~ plugins/flows/skills/understand/SKILL.md  wording
+~ plugins/flows/skills/review-code/references/harden-all.md  wording
+~ plugins/flows/skills/research-feature/SKILL.md  wording only (run C)
+~ plugins/flows/skills/evaluate/SKILL.md  wording only (run B)
+~ plugins/flows/steps/plan-check.toml  glance path
+~ plugins/flows/steps/prior-art.toml  prior-art path; names {{web-search}} and {{web-fetch}} so the uses stay
+~ plugins/flows/steps/run-rules.toml  Packs list adds write-spec
+~ plugins/flows/README.md  conductor row, uses tree regenerated, rename note, Packs, diagrams row
+~ plugins/catalog.json  flows resources add scripts
++ plugins/flows/packs/write-spec/skills/write-spec/SKILL.md  written by the sync only
++ plugins/flows/packs/write-spec/LICENSE  Apache-2.0, written by the sync
++ plugins/flows/packs/write-spec/UPSTREAM  written by the sync
++ tools/upstream-sync/src/adapters/write-spec.ts
++ tools/upstream-sync/src/adapters/write-spec.test.mjs  the transform's test
+~ tools/upstream-sync/src/sources.ts  write-spec source
+~ tools/upstream-sync/src/application.test.mjs  source and adapter counts
+~ tools/upstream-sync/src/adapters/mattpocock.ts  comment wording
+~ tools/harness-compiler/src/flows/compose.ts  phases line names execute and finish as hand-off keys; checkBuilt checks backticked flow-root paths
+~ tools/harness-compiler/test/compose.test.ts  phases line test; flow-root path test
+~ scripts/flows-uses.mjs  TEMPLATE_FILES path
+~ scripts/flows-uses.test.mjs  template path
+~ scripts/repo-scripts.test.mjs  sample path
+~ .github/skill-scanner.yaml  glance test suppression deleted by hand (no longer scanned; rescan after the move); a gate-page entry only if its scan finds a benign issue
+~ AGENTS.md  conductor list
+~ README.md  conductor name, packs list
+~ docs/components/flows.md  conductor list, plan-review path, gate page
+~ docs/components/packs.md  write-spec note, brainstorming diff wording
+~ docs/vendor-a-pack.md  stale plugin.json bullet
+~ THIRD_PARTY.md  write-spec section, rename wording
+~ GLOSSARY.md  Design section, Wiring map, Gate page, Hand-off phase
+~ docs/adr/0019-design-runs-stop-at-the-plan.md  new on this branch, drafted; add write-spec and the moved files
+```
+
+### Seams
+
+- run state: resolved in flow.md (`phase:`, `now:`, the Gates list); never seen by gate-page.mjs, which reads only
+  spec.md and plan.md and gets the gate number from the conductor.
+- gate decisions: resolved in chat by the conductor, which writes each answer to the Design section's Decisions list
+  before the page renders; never seen by the page as answers or comments (it reads the list and counts what is open).
+- graph layout: resolved in plan.md's `flow` fence (grid spots the agent writes, drawn by gate-page.mjs); never seen by
+  spec.md or the conductor text.
+- upstream wording: resolved in /design-feature's override markers and the write-spec adapter; never seen by the
+  vendored pack, which only the sync writes.
+- page choice: resolved in flows:diagrams by the documents' shape; never seen by steps/gate.toml or the other
+  conductors.
+
+### Decisions
+
+- **D1** Where does the how live before Gate 1? → plan.md starts in Phase 1 with only its Design section; Gate 1
+  approves spec.md and that section; tasks come after.
+- **D2** What comes from visual-explainer? → Its ideas only (new, gone and key boxes, a stage player, the figure
+  first; flow.md's reopen of "visual-explainer: what gets vendored"). Our own script builds the page from spec.md and
+  plan.md; no browser opens and no other node process starts.
+- **D3** What does the gate page look like? → gate-v7: read-only, decisions and the verdict asked in chat, no `box:`
+  field.
+- **D4** Who places boxes and draws arrows? → The agent gives each box a grid spot; our own drawer, from gate-v7's code,
+  draws it and fails when an arrow crosses a box. Nothing is vendored (reopened in the grill: flow.mjs can't draw
+  gate-v7).
+- **D5** Where does a design run stop after Gate 2? → `phase: execute` with `now: Waiting for you: /implement <slug>`;
+  no new phase key.
+- **D6** How is write-spec adapted? → Trimmed by override markers to Summary, Problem, Goals, Non-goals and
+  Requirements (P0-P2, R ids, Given/When/Then); Success Metrics and Timeline dropped; saved to
+  `docs/features/<slug>/spec.md`; open questions go to the grill and chat; connector steps skipped.
+- **D7** Where do the shared files go? → glance.mjs to `plugins/flows/scripts/`; plan-review.md, prior-art.md and
+  flow-template.md to `plugins/flows/references/`; the build (checkBuilt) checks that every backticked `<flow-root>/…`
+  path resolves in both built packages.
+- **D8** How does plan.md write the Flow? → A `flow` fence, one box, arrow or stage caption per line; any other line
+  fails the render and names its plan.md line.
+- **D9** What does Gate 2 show? → The gate page in plan mode: tasks in build order, which requirements each task
+  delivers, files one line each with task ids, must not change, decided. Plan-review findings and the execution
+  method are asked in chat.
+- **D10** Which gates get the new page? → Only /design-feature's. gate.toml stays; flows:diagrams branches on a
+  spec.md plus a Design-section plan.md.
+- **D11** Do the symbol and Mermaid checks stay on these gates? → No. The path checks stay, in-process;
+  /flows:diagrams still runs on request.
+- **D12** Where does "must not change" come from? → The wiring map rows of kind `must not change`.
+- **D13** Who resumes a run at execute or finish? → /implement, finish included. /design-feature names
+  `/implement <slug>` and stops; a bare /design-feature skips such runs.
+- **D14** Can Gate 1 reopen after approval? → Yes, when a Plan or Evaluate decision changes the Design section; its
+  Gate line records `Reopened <date>: <why>`.
+- **D15** Where do decisions live? → In this Decisions list in plan.md's Design section; the page reads it.
+- **D16** Who interviews the user in Phase 2? → Brainstorming only; write-spec shapes the text and its own interview,
+  connector steps and follow-up offers don't run.
+- **D17** How do the moved scripts ship? → `scripts` is added to flows' resources in plugins/catalog.json.
+- **D18** Which phase does a Gate 1 reopen leave the run in? → Unlike the gate step's phase reset, a Design-section
+  reopen keeps `phase: plan` (or `evaluate`) while the Design section is edited and Gate 1 is approved again; this is
+  an explicit exception in /design-feature's own text, and gate.toml stays untouched.
+- **D19** Which runs get the gate page? → Only a run whose spec.md has `## Requirements` and whose plan.md has
+  `## Design`; flows:diagrams gives any other run, an older /design-feature run included, today's diagrams page.
+- **D20** Which handoff phases does /design-feature list? → `execute` and `finish` (`handoff: execute, finish`), so its
+  phases line ends `… | execute | finish | done` and /implement can write either key into the run's flow.md.
+- **D21** How does /implement get this run's mock? → This run's folder (`docs/features/design-feature/`,
+  `mocks/gate-v7.html` included), GLOSSARY.md and ADR 0019 are committed at the hand-off after Gate 2, so /implement
+  reads them from the branch.
+
+D12-D17 were folded in the grill without a question
+([flow.md](flow.md#grill-fixes-folded-into-the-spec-without-a-question)); flow.md has no Picked line for them. D18
+was asked in chat at plan review round 2. D19-D21 were answered at Gate 2.
+
+Open: none.
+
+### Approach
+
+/build-feature moves to a `design-feature` folder, ends at Gate 2 with `phase: execute`, and /implement builds it.
+Agents draw this Design section first; brainstorming asks and write-spec, a new pack, shapes spec.md. Each gate shows
+one read-only page that our own script derives from spec.md and plan.md, with in-process path, drift and crossing
+checks. Shared files leave the conductor's folder behind a new path check. Rejected: a new parked phase, vendoring
+visual-explainer's renderer or flow.mjs, the new page at every conductor's gate, and keeping the symbol check. See
+[flow.md#options](flow.md#options).
+
+<!-- prettier-ignore-start -->

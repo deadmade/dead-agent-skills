@@ -19,6 +19,16 @@ The synced upstream commit is in `skills/paper-lookup/UPSTREAM`.
 `tools/upstream-sync/src/adapters/simple.ts` (weekly via GitHub Actions). `/review-code`'s hardening pass reads its domain files and candidate-verifier
 prompt by path. The synced upstream commit is in `plugins/flows/packs/security-audit/UPSTREAM`.
 
+## write-spec
+
+`plugins/flows/packs/write-spec/skills/write-spec/` is vendored from the write-spec skill of the product-management
+plugin in [anthropics/knowledge-work-plugins](https://github.com/anthropics/knowledge-work-plugins) (Apache License
+2.0, published by Anthropic, PBC; full text in `plugins/flows/packs/write-spec/LICENSE`, copied from upstream's
+`product-management/LICENSE`). It is synced by `tools/upstream-sync/src/adapters/write-spec.ts` (weekly via GitHub
+Actions), which removes only the line linking the plugin's `CONNECTORS.md` (not vendored). `/design-feature` reads
+it by path to shape a run's spec; its override markers drop the interview, the connector step, the follow-up offers
+and the sections the spec doesn't keep. The synced upstream commit is in `plugins/flows/packs/write-spec/UPSTREAM`.
+
 ## MCP servers (dead-skills, mcp-github)
 
 - **Context7**: hosted service by Upstash (https://context7.com), used over HTTP; nothing vendored.
@@ -148,7 +158,7 @@ License, Copyright its authors), with changed and added colors. Nothing is vendo
 
 ## agent-review
 
-The self-audit lines in `plugins/default/rules.md` and the review steps in review-code and build-feature are adapted from
+The self-audit lines in `plugins/default/rules.md` and the review steps in review-code and design-feature are adapted from
 the method of [captivus/agent-review](https://github.com/captivus/agent-review) (MIT License, Copyright (c) 2026 Corey
 Gallon).
 

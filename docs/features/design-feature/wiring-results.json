@@ -1,0 +1,2447 @@
+{
+  "summary": "Draw the Design section wiring map for /design-feature with file:line rows, then verify every row",
+  "agentCount": 8,
+  "logs": [],
+  "result": [
+    {
+      "area": "rename",
+      "rows": [
+        {
+          "kind": "entry point",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:2",
+          "what": "`name: build-feature`; the folder becomes skills/design-feature/ and the name design-feature (skill id = folder name)",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:3",
+          "what": "description says 'then execute, verify and finish' and 'Use for /build-feature'; rewrite to stop at the approved plan",
+          "req": "R1,R3"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:7",
+          "what": "`template: skills/build-feature/references/flow-template.md`; repoint when the template moves",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:10",
+          "what": "`# build-feature` heading",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:24",
+          "what": "'nothing is built before Gate 2' run rule; becomes 'nothing is built in this run'",
+          "req": "R3"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:34",
+          "what": "`flow: feature` stays (old runs resume; /implement's feature branch keys on it); a flow.md with no flow: line is still feature",
+          "req": "R2"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:41",
+          "what": "Start or resume uses [step: start]; add own rule: run at execute/finish names `/implement <slug>` and stops; bare resume skips them",
+          "req": "R2"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:144",
+          "what": "Gate 2 (plan + execution method in one answer); after it set `phase: execute`, `now: Waiting for you: /implement <slug>` and stop",
+          "req": "R3,R4"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:150",
+          "what": "## Phase 6: Execute (worktree, builder-brief, deviations, execute steps) removed from the conductor",
+          "req": "R3"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:164",
+          "what": "## Phase 7: Finish (call-conductor, finish, decide, close steps) removed; all steps stay used by other conductors",
+          "req": "R3"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/harness-compiler/src/flows/compose.ts:238",
+          "what": "phases line = own `## Phase N:` headings + done; with Execute gone, `execute` must be listed explicitly as the hand-off key (compiler or SKILL wording)",
+          "req": "R3"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/flows/compose.ts:188",
+          "what": "skill id comes from skills/<folder>/; no alias mechanism, so the rename is a folder move",
+          "req": "R1"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/steps/state.toml:5",
+          "what": "shared rule: a phase not on the phases: line is 'an unknown phase'; design-feature satisfies it by listing execute, not by an exception",
+          "req": "R3"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/steps/state.toml:11",
+          "what": "`now:` starts with `Waiting for you` at a stop; the parked design run's now: relies on it",
+          "req": "R3"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/steps/start.toml:15",
+          "what": "shared bare-resume rule (phase not done, own flow:); the execute/finish skip lives in design-feature's own text",
+          "req": "R2"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/steps/start.toml:9",
+          "what": "a flow: other than this conductor's stops; /implement's feature-run branch is exempt by its own text",
+          "req": "R2"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/references/flow-template.md:6",
+          "what": "phase list ground..evaluate | execute | finish | done; template moves out of the conductor folder (see R14)",
+          "req": "R2,R3"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/build-feature/references/flow-template.md:12",
+          "what": "`flow: feature` in the template",
+          "req": "R2"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/build-feature/references/flow-template.md:67",
+          "what": "build sections (Tasks, Rulings, Parking lot, Deviations, Walkthrough, Review, Learned, Run verdict) stay: implement's steps' `writes` are checked against every named template (compose.ts:289-298)",
+          "req": "R4"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:6",
+          "what": "`template: references/build-template.md, skills/build-feature/references/flow-template.md`; repoint to moved template",
+          "req": "R1,R4"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:3",
+          "what": "description names /build-feature twice (ticket with open design; run's slug past Gate 2)",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:5",
+          "what": "argument-hint 'a /build-feature run's slug'",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:11",
+          "what": "'Planning is /build-feature's.'",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:27",
+          "what": "'A /build-feature run keeps its own flow.md and template.'",
+          "req": "R1"
+        },
+        {
+          "kind": "entry point",
+          "where": "plugins/flows/skills/implement/SKILL.md:30",
+          "what": "feature-run branch keyed on `flow: feature` (lines 30-41); wording rename, logic kept",
+          "req": "R2,R4"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:35",
+          "what": "Gate 2 open or phase before execute: offer `/build-feature <slug>` -> `/design-feature <slug>`",
+          "req": "R1,R2"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/implement/SKILL.md:36",
+          "what": "finish rule: 'at finish, offer /build-feature <slug>, which resumes it' -> /implement resumes finish itself; only done stops",
+          "req": "R2"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/implement/SKILL.md:37",
+          "what": "resume straight to Phase 3 with the run's plan.md, no Read/Confirm/new gate, method from Gate 2's `execution:`",
+          "req": "R4"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/implement/SKILL.md:40",
+          "what": "'as in /build-feature' and now: '/build-feature <slug> or /implement <slug> resumes it' -> name /implement <slug> only",
+          "req": "R2,R4"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:60",
+          "what": "ticket gap or too big: offer `/build-feature`",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:71",
+          "what": "not a ticket or plan: offer `/build-feature`",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:84",
+          "what": "offer `/build-feature` when the user wants the design reopened",
+          "req": "R1"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/steps/gate.toml:9",
+          "what": "gate line `- Gate <n>, <what>: <date>[, execution: ...]` and reopen format; /implement reads execution: from it",
+          "req": "R4"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/steps/gate.toml:15",
+          "what": "only a plan gate offers the execution method, picked with the plan in one answer",
+          "req": "R4"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/review-code/SKILL.md:83",
+          "what": "intent lookup: first docs/features/*/flow.md whose phase isn't done; a parked run at execute still counts (no new phase key)",
+          "req": "R3"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/tidy/SKILL.md:51",
+          "what": "remove rule needs `phase: done` in checkout and every worktree; parked execute runs are never removed",
+          "req": "R3"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/tidy/SKILL.md:47",
+          "what": "close is always asked; a non-done copy in another worktree is named",
+          "req": "R3"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/steps/plan-check.toml:3",
+          "what": "`node \"<flow-root>/skills/build-feature/scripts/glance.mjs\"`; repoint to moved glance (node path checked by compose.ts:356-359)",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/steps/plan-check.toml:10",
+          "what": "glance `--check` path names skills/build-feature",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/steps/prior-art.toml:8",
+          "what": "backticked `<flow-root>/skills/build-feature/references/prior-art.md`; plain path no build check resolves",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:26",
+          "what": "relative link references/prior-art.md (breaks if file moves out)",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:136",
+          "what": "relative link references/plan-review.md (breaks if file moves out)",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/refactor/SKILL.md:82",
+          "what": "link ../build-feature/references/plan-review.md",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:13",
+          "what": "`import { parse } from '../../build-feature/scripts/glance.mjs'`",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/diagrams/tests/check.test.mjs:195",
+          "what": "test copies glance.mjs into a temp build-feature/scripts folder (lines 195-198)",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:7",
+          "what": "imports ../scripts/glance.mjs; moves with glance (scripts/test.mjs:13 globs plugins/**/*.test.mjs)",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "scripts/flows-uses.mjs:134",
+          "what": "TEMPLATE_FILES names skills/build-feature/references/flow-template.md (checkShapes)",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "scripts/flows-uses.test.mjs:254",
+          "what": "TEMPLATES list names skills/build-feature/references/flow-template.md",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "scripts/repo-scripts.test.mjs:68",
+          "what": "release allowlist example path plugins/flows/skills/build-feature/SKILL.md",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": ".github/skill-scanner.yaml:43",
+          "what": "suppression `skills: [build-feature]` for tests/glance.test.mjs; follows the test's new skill/path",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/README.md:11",
+          "what": "command table row `/build-feature <what>`; job and runs change (no execute/finish)",
+          "req": "R1,R3"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/README.md:35",
+          "what": "generated uses tree root `build-feature`; regenerate with node scripts/flows-uses.mjs (loses execute/finish steps' uses)",
+          "req": "R1,R3"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/README.md:144",
+          "what": "'Renamed in 2026-11' note; add /build-feature -> /design-feature",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "AGENTS.md:24",
+          "what": "conductor list names `/build-feature`",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "README.md:62",
+          "what": "flows blurb names `/build-feature`",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "docs/components/flows.md:5",
+          "what": "conductor list names `/build-feature`",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "docs/components/flows.md:28",
+          "what": "`build-feature/references/plan-review.md` path",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "docs/components/packs.md:39",
+          "what": "brainstorming diff 'against build-feature' and its Gate 1",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "THIRD_PARTY.md:155",
+          "what": "'review steps in review-code and build-feature are adapted'",
+          "req": "R1"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/upstream-sync/src/adapters/mattpocock.ts:39",
+          "what": "comment 'ideas in /build-feature's Test seams' (hand-written adapter, not vendored)",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/understand/SKILL.md:82",
+          "what": "hand-off `/build-feature <the change>; map and why: ...`",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/review-code/references/harden-all.md:39",
+          "what": "may turn into a `/build-feature` or `/implement`",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/research-feature/SKILL.md:132",
+          "what": "wording only (run B/C owns file): offer `/build-feature docs/features/<slug>/research.md`; also :28, :127",
+          "req": "R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/evaluate/SKILL.md:111",
+          "what": "wording only (run B/C owns file): `/build-feature add <tool>; evaluation: <path>`",
+          "req": "R1"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/catalog.json:12",
+          "what": "flows resources [skills, references, packs, agents]; no skill names listed, so catalog needs no rename"
+        }
+      ],
+      "notes": [
+        "All rows were read at the cited line in the worktree. Grounding line numbers were checked again: compose.ts:188 (skill id = folder) and :238 (phases line) still match. state.toml's 'unknown phase' rule is at :4-5, not :6-7.",
+        "No hits for build-feature in plugins/default, plugins/flows/skills/fix, docs/solutions, docs/vendor-a-pack.md, harness-compiler sources/tests or catalog.json. git grep excluded docs/features, docs/adr and docs/audits, which count as history.",
+        "compose.ts checks `node <flow-root>/...` paths (:356-359) and markdown links containing references/ (:361-363) in the built tree. The backticked prior-art.md path in prior-art.toml:8 is checked by neither, which is the gap behind R14's new check-repo rule.",
+        "implement lists both templates. compose.ts:289-298 fails the build if a step's `writes` section is missing from either one, so the moved flow-template must keep its build sections even though design-feature no longer writes them.",
+        "Phase 6/7 steps (worktree, builder-brief, deviations, execute, call-conductor, finish, decide, close) all stay used by implement and others. Removing them from design-feature shrinks its generated uses tree in plugins/flows/README.md."
+      ],
+      "check": {
+        "results": [
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:2",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:3",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:7",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:10",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:24",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:34",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:41",
+            "ok": false,
+            "fix": "Line 41 is `[step: state]`. `[step: start]` is at plugins/flows/skills/build-feature/SKILL.md:43, and the `## Start or resume` section starts at :32. Anchor the row at :43, or at :32 for the section where the conductor's own execute/finish rule goes."
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:144",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:150",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:164",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:238",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:188",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/state.toml:5",
+            "ok": false,
+            "fix": "The rule that `phase:` is a key from the `phases:` line is at plugins/flows/steps/state.toml:7-8. Lines 4-5 only say that a literal `phase: <first phase>` placeholder is 'an unknown phase'. Anchor at state.toml:7 with this wording: `phase:` must be a key from the `phases:` line under the phase table."
+          },
+          {
+            "where": "plugins/flows/steps/state.toml:11",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/start.toml:15",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/start.toml:9",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/references/flow-template.md:6",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/references/flow-template.md:12",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/references/flow-template.md:67",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:6",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:3",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:5",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:11",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:27",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:30",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:35",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:36",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:37",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:40",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:60",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:71",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:84",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/gate.toml:9",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/gate.toml:15",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/review-code/SKILL.md:83",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/tidy/SKILL.md:51",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/tidy/SKILL.md:47",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/plan-check.toml:3",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/plan-check.toml:10",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/prior-art.toml:8",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:26",
+            "ok": true,
+            "fix": "Correct, but the break is caught: compose.ts:361-363 (checkBuilt LINK) resolves every relative `references/` link in the built tree, so the build fails until the link is repointed."
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:136",
+            "ok": true,
+            "fix": "Correct. checkBuilt (compose.ts:361-363) catches the broken link at build time."
+          },
+          {
+            "where": "plugins/flows/skills/refactor/SKILL.md:82",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:13",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/tests/check.test.mjs:195",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:7",
+            "ok": true
+          },
+          {
+            "where": "scripts/flows-uses.mjs:134",
+            "ok": true
+          },
+          {
+            "where": "scripts/flows-uses.test.mjs:254",
+            "ok": true
+          },
+          {
+            "where": "scripts/repo-scripts.test.mjs:68",
+            "ok": true
+          },
+          {
+            "where": ".github/skill-scanner.yaml:43",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/README.md:11",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/README.md:35",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/README.md:144",
+            "ok": true
+          },
+          {
+            "where": "AGENTS.md:24",
+            "ok": true
+          },
+          {
+            "where": "README.md:62",
+            "ok": true
+          },
+          {
+            "where": "docs/components/flows.md:5",
+            "ok": true
+          },
+          {
+            "where": "docs/components/flows.md:28",
+            "ok": true
+          },
+          {
+            "where": "docs/components/packs.md:39",
+            "ok": true
+          },
+          {
+            "where": "THIRD_PARTY.md:155",
+            "ok": true,
+            "fix": "The sentence starts on line 154 ('...the review steps in') and ends on line 155 ('review-code and build-feature are adapted from its method.'). The anchor :155 is right."
+          },
+          {
+            "where": "tools/upstream-sync/src/adapters/mattpocock.ts:39",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/understand/SKILL.md:82",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/review-code/references/harden-all.md:39",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/research-feature/SKILL.md:132",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/evaluate/SKILL.md:111",
+            "ok": true
+          },
+          {
+            "where": "plugins/catalog.json:12",
+            "ok": true
+          }
+        ],
+        "missed": [
+          {
+            "kind": "module touched",
+            "where": ".github/skill-scanner.yaml:44",
+            "what": "`paths: [tests/glance.test.mjs]` is relative to the skill named on :43. The path and the reason on :45 ('the skill's own scripts/glance.mjs') must follow glance's new folder (R14)."
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:173",
+            "what": "CLI path `join(import.meta.dirname, '..', 'scripts', 'glance.mjs')`, and the symlink at :274. Keep the test and the script as siblings `tests/` and `scripts/` when they move."
+          },
+          {
+            "kind": "must not change",
+            "where": "tools/harness-compiler/src/flows/compose.ts:361",
+            "what": "checkBuilt resolves every relative `](...references/...)` link in the built tree (LINK, :336). A moved plan-review.md or prior-art.md that is not repointed fails the build (R14)."
+          },
+          {
+            "kind": "must not change",
+            "where": "tools/harness-compiler/src/flows/compose.ts:356",
+            "what": "checkBuilt resolves `node <flow-root>/...` script paths (NODE, :335). This covers glance's new path in plan-check.toml."
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/evaluate/SKILL.md:69",
+            "what": "`[step: prior-art]`: evaluate reads prior-art.md through prior-art.toml:8, so the moved reference must still resolve for it (R14)."
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/research-feature/SKILL.md:66",
+            "what": "`[step: prior-art]`: research-feature also reads the moved prior-art.md (R14). Its :72 names 'the source check in prior-art.md' by file name only."
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/implement/SKILL.md:66",
+            "what": "`[step: plan-check]`: implement runs glance at its moved path (R14)."
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/refactor/SKILL.md:80",
+            "what": "`[step: plan-check]`: refactor runs glance at its moved path (R14)."
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/upgrade/SKILL.md:90",
+            "what": "`[step: plan-check]`: upgrade runs glance at its moved path (R14)."
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/research-feature/SKILL.md:28",
+            "what": "'building and measuring is `/build-feature`'s job': rename to /design-feature, or to /implement for the building part (R1)."
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/research-feature/SKILL.md:127",
+            "what": "'A \"do now\" line goes into the `/build-feature` request offered below' (R1)."
+          },
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/skills/build-feature/SKILL.md:152",
+            "what": "Phase 6's runs comment (superpowers `subagent-driven-development` or `executing-plans`) feeds the phase table and the README uses tree. It goes away with Phase 6 (R3)."
+          },
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/skills/build-feature/SKILL.md:35",
+            "what": "'A flow.md with no `flow:` line is an older run of this conductor: treat it as `feature`'. Kept, but 'this conductor' is now /design-feature (R2)."
+          },
+          {
+            "kind": "module touched",
+            "where": "scripts/flows-uses.mjs:131",
+            "what": "checkShapes comment and TEMPLATE_FILES (:133-137). The moved flow-template.md must keep every flow.md section that glance and the gates rely on."
+          }
+        ]
+      }
+    },
+    {
+      "area": "shared",
+      "rows": [
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:1",
+          "what": "Moves to plugins/flows/scripts/glance.mjs (decided in flow.md:223); imports only node:fs and node:url (:6-7), so it has no relative imports to fix",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:276",
+          "what": "CLI guard uses realpath(argv[1]) vs import.meta.url so it still runs through a symlinked folder; keep it as is",
+          "req": "R14"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:170",
+          "what": "layers(tasks) is private today; grill D6 follow-on says to export it after the move so the gate renderer shares glance's build order",
+          "req": "R8"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:7",
+          "what": "Moves with glance (e.g. plugins/flows/tests/); imports '../scripts/glance.mjs', which still resolves if it sits one level below plugins/flows/",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:173",
+          "what": "--check test builds the CLI path as join(import.meta.dirname, '..', 'scripts', 'glance.mjs')",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:274",
+          "what": "Symlinked-folder test links join(import.meta.dirname, '..', 'scripts') and spawns node on it",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "scripts/test.mjs:13",
+          "what": "The node suite globs plugins/**/*.test.mjs, so the moved glance.test.mjs keeps running anywhere under plugins/; layoutProblems (:41) fails if a tracked test isn't run",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/steps/plan-check.toml:3",
+          "what": "`node \"<flow-root>/skills/build-feature/scripts/glance.mjs\" \"<plan.md>\"`, the write-mode path to glance",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/steps/plan-check.toml:10",
+          "what": "`node \"<flow-root>/skills/build-feature/scripts/glance.mjs\" --check \"<plan>\"`, the check-mode path to glance",
+          "req": "R14"
+        },
+        {
+          "kind": "entry point",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:130",
+          "what": "[step: plan-check]. Other conductors that compose this step: implement/SKILL.md:66, refactor/SKILL.md:80, upgrade/SKILL.md:90",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:13",
+          "what": "import { parse } from '../../build-feature/scripts/glance.mjs'. Becomes '../../../scripts/glance.mjs' and resolves only if flows ships scripts/",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/diagrams/tests/check.test.mjs:195",
+          "what": "The temp layout copies glance to root/build-feature/scripts/ (:195-198), next to root/diagrams. After the move it must mirror the new relative path (root/skills/diagrams plus root/scripts)",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": ".github/skill-scanner.yaml:46",
+          "what": "The diagrams scripts/check.mjs execFile suppression (:46-49) stays; check.mjs keeps its place",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": ".github/skill-scanner.yaml:43",
+          "what": "The suppression is keyed by skills: [build-feature] and paths: [tests/glance.test.mjs] (:42-45); it has to follow glance.test.mjs to its new place",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "package.json:14",
+          "what": "scan-skills runs skill-scanner scan-all on plugins --recursive and on .claude-plugin/flows/skills with .github/skill-scanner.yaml, so a suppression with a stale skill or path fails here",
+          "req": "R14"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/references/plan-review.md:20",
+          "what": "Moves to plugins/flows/references/plan-review.md; its relative link [naming.md](../../../references/naming.md) must become naming.md",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/skills/build-feature/references/plan-review.md:19",
+          "what": "`<packs>/ponytail/skills/ponytail-review/SKILL.md`. Check 7 needs it to stay in the uses of every conductor that links plan-review.md",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:136",
+          "what": "Phase 5 links [references/plan-review.md](references/plan-review.md); the link is relative to the conductor folder",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/refactor/SKILL.md:82",
+          "what": "Links [plan-review.md](../build-feature/references/plan-review.md); refactor uses ponytail:ponytail-review (:6)",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "docs/components/flows.md:28",
+          "what": "Names `build-feature/references/plan-review.md` as the place of plan review's Naming angle",
+          "req": "R14"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/references/prior-art.md:45",
+          "what": "Moves to plugins/flows/references/prior-art.md; it holds the prompt and the source-check text; no relative links inside",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/steps/prior-art.toml:8",
+          "what": "Backticked `<flow-root>/skills/build-feature/references/prior-art.md`, not a node command or link, so no check covers it today",
+          "req": "R14"
+        },
+        {
+          "kind": "entry point",
+          "where": "plugins/flows/skills/evaluate/SKILL.md:69",
+          "what": "[step: prior-art]. Also composed by build-feature/SKILL.md:51 and research-feature/SKILL.md:66",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:26",
+          "what": "run-rules addendum links [references/prior-art.md](references/prior-art.md)",
+          "req": "R14"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/skills/build-feature/references/flow-template.md:1",
+          "what": "Moves to plugins/flows/references/flow-template.md; it is the feature run's flow.md template",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:7",
+          "what": "Frontmatter template: skills/build-feature/references/flow-template.md (plugin-relative)",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:34",
+          "what": "Start links [references/flow-template.md](references/flow-template.md)",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/implement/SKILL.md:6",
+          "what": "template: references/build-template.md, skills/build-feature/references/flow-template.md (plugin-relative list)",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/flows/compose.ts:290",
+          "what": "A writes-step whose template: file is missing fails the build (existsSync(join(pluginDir, template)) at :289-291); this already guards the template: path",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "scripts/flows-uses.mjs:134",
+          "what": "TEMPLATE_FILES hardcodes `${FLOWS}/skills/build-feature/references/flow-template.md` for checkShapes",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "scripts/flows-uses.test.mjs:254",
+          "what": "The TEMPLATES fixture list repeats 'plugins/flows/skills/build-feature/references/flow-template.md'",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "scripts/check-repo.mjs:125",
+          "what": "check-repo runs checkShapes('.') next to checkOverrides and checkPackPaths (:123-124)",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "scripts/flows-uses.mjs:103",
+          "what": "conductorDocs walks every flows .md recursively (packs/ and agents/ left out), so the moved references stay under the override and pack-path checks",
+          "req": "R14"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/catalog.json:12",
+          "what": "The flows resources are [\"skills\", \"references\", \"packs\", \"agents\"]; \"scripts\" must be added or plugins/flows/scripts/ doesn't ship",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/emit/build.ts:73",
+          "what": "The build copies only plugin.resources (plus license files and hook dirs) into each package",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/load.ts:37",
+          "what": "A resource listed in the catalog that doesn't exist throws 'Missing package resource'",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/emit/fs.ts:20",
+          "what": "SKIPPED_DIRS includes 'tests', so the moved glance.test.mjs never ships",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/flows/compose.ts:155",
+          "what": "A step that names <skill-dir> fails; shared paths in steps go through <flow-root>",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "plugins/flows/steps/run-rules.toml:23",
+          "what": "Defines `<flow-root>` as the flows plugin folder, two levels above a SKILL.md",
+          "req": "R14"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/harness-compiler/src/flows/compose.ts:340",
+          "what": "checkBuilt is where a new check goes: each backticked `<flow-root>/…` path must exist in the built tree, through placed() (:347-352). Paths with a placeholder such as <name> are skipped",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/flows/compose.ts:359",
+          "what": "Existing check: a `node <path>` (NODE regex :335) that doesn't resolve in the built tree is a problem",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/flows/compose.ts:363",
+          "what": "Existing check: a markdown link into references/ (LINK regex :336) that doesn't resolve in the built tree is a problem",
+          "req": "R14"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/flows/compose.ts:377",
+          "what": "Check 7: the pack paths in a conductor and in the references it links must be in its uses (:377-399)",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "tools/harness-compiler/src/emit/build.ts:106",
+          "what": "The build runs checkBuilt per target (claude-code and codex) and adds its problems to the build's problems",
+          "req": "R14"
+        },
+        {
+          "kind": "call site",
+          "where": "tools/harness-compiler/test/compose.test.ts:413",
+          "what": "The test of checkBuilt's node and references-link problems; a test for the backticked <flow-root> path belongs beside it",
+          "req": "R14"
+        }
+      ],
+      "notes": [
+        "I read every row at its line in this worktree; I edited no files. The move targets come from flow.md:223 (plugins/flows/scripts/ and plugins/flows/references/). glance.test.mjs's new folder isn't decided anywhere; plugins/flows/tests/ is an assumption that keeps its '../scripts' imports.",
+        "The flow.md:223 decision says the <flow-root> path check goes in check-repo. The spec's R14 asks that paths resolve 'in both built packages', which fits checkBuilt (compose.ts:340), since it already checks node and link paths per target. Today no check catches a backticked path such as prior-art.toml:8 (flows-uses PACK_PATH at :177 covers only packs paths).",
+        "I can't tell from the repo whether skill-scanner scans files outside a SKILL.md folder, such as plugins/flows/scripts/ or plugins/flows/tests/. Run scan-skills after the move to see whether the glance.test.mjs suppression is still needed and under what skill and path.",
+        "The new folder layout is free of name clashes: plugins/flows/references/ holds build-template.md, naming.md, resource-index.md, spec-compliance.md and stack-packs.md, and plugins/flows/scripts/ doesn't exist yet.",
+        "These are out of my area (R1 rename) and I didn't map them: the build-feature wording in implement/SKILL.md:3,5,60; scripts/repo-scripts.test.mjs:68, which uses build-feature/SKILL.md as its release-trigger sample path; and the uses tree in plugins/flows/README.md:35.",
+        "The doc string at AGENTS.md:135 ('glance's symlinked-folder test') names no path and needs no change."
+      ],
+      "check": {
+        "results": [
+          {
+            "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:1",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:276",
+            "ok": false,
+            "fix": "plugins/flows/skills/build-feature/scripts/glance.mjs:277 is the guard (`if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))`); :276 is only its comment"
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:170",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:7",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:173",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/tests/glance.test.mjs:274",
+            "ok": true,
+            "fix": "Wording: :274 links the scripts folder; the node spawn on join(dir, 'scripts', 'glance.mjs') is at :277"
+          },
+          {
+            "where": "scripts/test.mjs:13",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/plan-check.toml:3",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/plan-check.toml:10",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:130",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:13",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/tests/check.test.mjs:195",
+            "ok": true,
+            "fix": "Also :197 reads the source as join(SKILL, '..', 'build-feature', 'scripts', 'glance.mjs'); it becomes join(SKILL, '..', '..', 'scripts', 'glance.mjs')"
+          },
+          {
+            "where": ".github/skill-scanner.yaml:46",
+            "ok": true
+          },
+          {
+            "where": ".github/skill-scanner.yaml:43",
+            "ok": true,
+            "fix": "Line verified. Caveat: a plugins/flows/tests/ location is outside every skill folder, so no skill name fits `skills:`. Whether the suppression moves or goes away depends on how scan-all treats files outside skills, and that hasn't been checked"
+          },
+          {
+            "where": "package.json:14",
+            "ok": false,
+            "fix": "The line is right: scan-skills runs skill-scanner 2.3.2 scan-all over plugins --recursive and over .claude-plugin/flows/skills with --policy .github/skill-scanner.yaml --fail-on-severity high. But the line doesn't say that a stale suppression skill or path fails the run. It fails only on an unsuppressed high or critical finding. Reword: 'a moved glance.test.mjs whose suppression no longer matches fails here on its COMMAND_INJECTION finding'"
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/references/plan-review.md:20",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/references/plan-review.md:19",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:136",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/refactor/SKILL.md:82",
+            "ok": true
+          },
+          {
+            "where": "docs/components/flows.md:28",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/references/prior-art.md:45",
+            "ok": true,
+            "fix": "Wording: :45 is where the source-check text starts. The file has no markdown links, but it does carry {{web-fetch}} (:20, :59) and {{web-search}} (:59) tokens, which matter for uses (see missed rows)"
+          },
+          {
+            "where": "plugins/flows/steps/prior-art.toml:8",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/evaluate/SKILL.md:69",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:26",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/references/flow-template.md:1",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:7",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:34",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/implement/SKILL.md:6",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:290",
+            "ok": true
+          },
+          {
+            "where": "scripts/flows-uses.mjs:134",
+            "ok": true
+          },
+          {
+            "where": "scripts/flows-uses.test.mjs:254",
+            "ok": true
+          },
+          {
+            "where": "scripts/check-repo.mjs:125",
+            "ok": true
+          },
+          {
+            "where": "scripts/flows-uses.mjs:103",
+            "ok": true
+          },
+          {
+            "where": "plugins/catalog.json:12",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/emit/build.ts:73",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/load.ts:37",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/emit/fs.ts:20",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:155",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/run-rules.toml:23",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:340",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:359",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:363",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:377",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/emit/build.ts:106",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/test/compose.test.ts:413",
+            "ok": true
+          }
+        ],
+        "missed": [
+          {
+            "kind": "must not change",
+            "where": "tools/harness-compiler/src/flows/compose.ts:184",
+            "what": "composed.files holds every .md under skills/ and references/, so checkBuilt still scans the moved plan-review.md, prior-art.md and flow-template.md in plugins/flows/references/"
+          },
+          {
+            "kind": "module touched",
+            "where": "tools/harness-compiler/src/flows/compose.ts:305",
+            "what": "`if (!conductor) continue`: only a .md under skills/<conductor>/ (:188-191) adds its {{token}} uses to that conductor. Moved to references/, prior-art.md's {{web-fetch}}/{{web-search}} and plan-review.md's {{model:*}} count for no conductor"
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/build-feature/references/prior-art.md:59",
+            "what": "{{web-search}} and {{web-fetch}} (also :20) give web-mcp fetch/search and claude-code WebFetch/WebSearch (templates/hosts/claude-code.ts:13-17). After the move, build-feature's uses and flows' deps drop them unless another file supplies them, and check-repo's currentDeps/expectedDeps comparison catches it"
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/build-feature/references/plan-review.md:11",
+            "what": "{{model:other}}, {{model:strongest}}, {{model:standard}} tokens still resolve from plugins/flows/references/ (resolve runs for every file); they carry no uses"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/skills/build-feature/references/plan-review.md:44",
+            "what": "Names prior-art.md by bare filename ('the options format from prior-art.md'); it stays correct because both move to plugins/flows/references/"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/steps/call-conductor.toml:5",
+            "what": "Backticked `<flow-root>/skills/<name>/SKILL.md` (also run-rules.toml:66): a placeholder path the new backticked-path check must skip"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/steps/run-rules.toml:53",
+            "what": "Backticked bare `<flow-root>/packs`, a folder, not a file; the new check must accept a folder that exists"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/steps/plan-shape.toml:9",
+            "what": "Existing backticked `<flow-root>/references/stack-packs.md` (also builder-brief.toml:22, run-rules.toml:65 resource-index.md, finish.toml:12,18, gate.toml:18, ground-code.toml:21) that the new check will scan and must find in the built tree"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/references/spec-compliance.md:5",
+            "what": "Backticked `<flow-root>/packs/tob-picks/skills/spec-to-code-compliance/SKILL.md` and :17 `<flow-root>/agents/spec-compliance-checker.md`: paths under references/ that the new check also scans"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/skills/research-feature/SKILL.md:64",
+            "what": "Backticked `<flow-root>/packs/paper-lookup/...` (also :122 skills/learn, understand/SKILL.md:64): skill-text paths that the new check covers"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/skills/diagrams/SKILL.md:75",
+            "what": "`node \"<flow-root>/skills/diagrams/scripts/check.mjs\"` (also :81 render.mjs): check.mjs stays put, so only its own import of glance (:13) changes"
+          },
+          {
+            "kind": "must not change",
+            "where": ".github/workflows/release.yml:26",
+            "what": "'!**/tests/**' keeps a move of glance.test.mjs alone from releasing, wherever under plugins/ it lands"
+          },
+          {
+            "kind": "new file",
+            "where": "plugins/flows/README.md:154",
+            "what": "README names `<flow-root>/packs`; the README isn't composed (not under skills/ or references/), so checkBuilt never scans it"
+          }
+        ]
+      }
+    },
+    {
+      "area": "page",
+      "rows": [
+        {
+          "kind": "entry point",
+          "req": "R8, R10",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:115",
+          "what": "Gate 1 text: five-line summary, approve the spec only; R6/R8 make it spec + Design section, gate page, open decisions asked in chat"
+        },
+        {
+          "kind": "entry point",
+          "req": "R8",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:144",
+          "what": "Gate 2 text: re-run glance, show its block, Test seams and findings, plan.md linked; becomes the v7 page in plan mode"
+        },
+        {
+          "kind": "call site",
+          "req": "R8",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:118",
+          "what": "[step: gate] for Gate 1; the composed gate step pulls in flows:diagrams"
+        },
+        {
+          "kind": "call site",
+          "req": "R8",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:148",
+          "what": "[step: gate] for Gate 2"
+        },
+        {
+          "kind": "module touched",
+          "req": "R5",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:45",
+          "what": "Phase 1 Ground: starts ground-code and prior-art; writes Grounding into flow.md (:53-54); R5 makes it write plan.md's Design section (wiring map, Flow fence, files block)"
+        },
+        {
+          "kind": "module touched",
+          "req": "R5, R7",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:56",
+          "what": "Phase 2 Brainstorm: runs [step: seams] (:62), Options recorded in flow.md (:74-78), Exit links the spec (:94-96); the spec it writes feeds the gate page"
+        },
+        {
+          "kind": "module touched",
+          "req": "R7, R10",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:108",
+          "what": "Phase 3 Grill: 'Each answer is that concern's seam line in the spec' (:108-109) and 'Fold every settled decision back into the spec' (:113); R7 moves seam lines and decisions to the Design section the page reads"
+        },
+        {
+          "kind": "module touched",
+          "req": "R8",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:120",
+          "what": "Phase 4 Plan: before-you-write, plan-shape, plan-check; writes plan.md the Gate 2 page reads (today 'from the approved spec', :124)"
+        },
+        {
+          "kind": "module touched",
+          "req": "R6, R8",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:132",
+          "what": "Phase 5 Evaluate: findings with options asked to user; spec edit reopens Gate 1 (:138-139); R6 adds Design-section edits reopening it"
+        },
+        {
+          "kind": "must not change",
+          "req": "R8 non-goal",
+          "where": "plugins/flows/steps/gate.toml:18",
+          "what": "Shared gate step: 'read <flow-root>/skills/diagrams/SKILL.md and follow it'; used by upgrade:95, fix:83, implement:87, review-code:135,185, refactor:96, research-feature:118; Q3 picked: gate step stays as is"
+        },
+        {
+          "kind": "must not change",
+          "req": "R6",
+          "where": "plugins/flows/steps/gate.toml:9",
+          "what": "Gate line format `- Gate <n>, <what>: <date>[, execution: ...]` and `Reopened <date>: <why>` (:10-12); plan gate offers execution method (:15-17)"
+        },
+        {
+          "kind": "module touched",
+          "req": "R8, R12",
+          "where": "plugins/flows/steps/gate.toml:2",
+          "what": "uses = [\"flows:diagrams\"]: the only link from the gate step to the page; the branch has to live in diagrams/SKILL.md (Q3)"
+        },
+        {
+          "kind": "module touched",
+          "req": "R8, R12",
+          "where": "plugins/flows/skills/diagrams/SKILL.md:70",
+          "what": "Steps section is the branch point: check.mjs (:73-77), render.mjs into scratchpad (:79-83), show inline or path (:85-86); add a branch for spec.md + Design-section plan.md to run the gate-page script instead"
+        },
+        {
+          "kind": "must not change",
+          "req": "R8 non-goal",
+          "where": "plugins/flows/skills/diagrams/SKILL.md:88",
+          "what": "350 MB cache download and 'not parser-checked'/'not outlined' warnings stay for other conductors' pages; the design branch must not trigger them (R12)"
+        },
+        {
+          "kind": "module touched",
+          "req": "R8",
+          "where": "plugins/flows/skills/diagrams/SKILL.md:85",
+          "what": "'inline if the host has a tool that renders an HTML page ... otherwise print the file's path': the R8 appearance rule already exists here; reuse for the gate page"
+        },
+        {
+          "kind": "must not change",
+          "req": "R8 non-goal, R12",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:12",
+          "what": "MERMAID_URL and MARKED_URL (:12-13) jsdelivr CDN constants; stay for today's page, must not be imported or emitted by the gate page (R12 no remote URL)"
+        },
+        {
+          "kind": "must not change",
+          "req": "R12",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:382",
+          "what": "script() emits `import { marked } from MARKED_URL` and mermaid with layout 'elk' (:382-390); the gate page must not reuse script()"
+        },
+        {
+          "kind": "call site",
+          "req": "R12, R13",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:528",
+          "what": "renderPage calls checkMarkdown, which spawns npm ci and node (parse.mjs, outline.mjs); the gate page must not call renderPage or checkMarkdown"
+        },
+        {
+          "kind": "call site",
+          "req": "R13",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:545",
+          "what": "planMap(markdown) used in-process to build the plan's file map; the same pure call the gate page can reuse for Gate 2 files with task ids"
+        },
+        {
+          "kind": "must not change",
+          "req": "R12",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:452",
+          "what": "doc.innerHTML = clean(marked.parse(md)) client-side: the Markdown-in-one-column page the Problem names; stays for other conductors"
+        },
+        {
+          "kind": "must not change",
+          "req": "R12",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:426",
+          "what": "marked code renderer intercepts only mermaid and known files fences, returns false otherwise (:426-431); a new `flow` fence shows as a raw code block on today's page"
+        },
+        {
+          "kind": "entry point",
+          "req": "R12",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:601",
+          "what": "CLI `node render.mjs <doc.md> <out.html>`, writeFileSync(out, ...) at :615, root = process.cwd(); the gate-page script's CLI shape to mirror (one script that writes a file)"
+        },
+        {
+          "kind": "must not change",
+          "req": "R17",
+          "where": "plugins/flows/skills/diagrams/scripts/render.mjs:282",
+          "what": "css(): system fonts from THEME (:17-20), html/body overflow-x: clip (:285); precedent for no web font and no sideways scroll"
+        },
+        {
+          "kind": "module touched",
+          "req": "R13",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:116",
+          "what": "export planMap: pure, glance parse + task files fences, throws on a Files item with no backticked path; safe to import in-process"
+        },
+        {
+          "kind": "module touched",
+          "req": "R13",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:341",
+          "what": "a plan's `+ path already exists` is only a warning; R13 needs it to fail on the gate page (new check, not a change to checkMarkdown)"
+        },
+        {
+          "kind": "module touched",
+          "req": "R13",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:343",
+          "what": "`~`/`-` path no earlier task creates and missing on disk is an error, existsSync only (here() at :278); the in-process path check to reuse"
+        },
+        {
+          "kind": "must not change",
+          "req": "R12",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:170",
+          "what": "run() wraps execFile (imported :7); installParser npm ci (:203-231), runInCache node child (:234-238); called by parseDiagrams :250 and outlineFiles :259; the gate page must not call these"
+        },
+        {
+          "kind": "module touched",
+          "req": "R11, R13",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:40",
+          "what": "extractBlocks keeps only mermaid and files fences (:40, :46) with the opening fence line (:35); a `flow` fence needs this extended or its own extractor"
+        },
+        {
+          "kind": "module touched",
+          "req": "R13",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:57",
+          "what": "export parseFilesBlock: strict line grammar for + ~ - > lines; reusable for the Design section's files block"
+        },
+        {
+          "kind": "module touched",
+          "req": "R14, R8",
+          "where": "plugins/flows/skills/diagrams/scripts/check.mjs:13",
+          "what": "imports parse from ../../build-feature/scripts/glance.mjs; moves with glance to plugins/flows/scripts/ per Options"
+        },
+        {
+          "kind": "module touched",
+          "req": "R8, R9",
+          "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:124",
+          "what": "export parse(text): tasks with id, title, depends, does, adds, size, entries; no requirement/Covers field today; layers() at :170 not exported"
+        },
+        {
+          "kind": "must not change",
+          "req": "R12",
+          "where": "plugins/flows/skills/diagrams/scripts/outline.mjs:9",
+          "what": "LANGS export loads without web-tree-sitter (dynamic import only under CLI guard, :95-96), so importing check.mjs does not load grammars"
+        },
+        {
+          "kind": "module touched",
+          "req": "R7",
+          "where": "plugins/flows/steps/seams.toml:16",
+          "what": "'Each seam goes into the spec as one line: <concern>: resolved in <module>; never seen by <modules>'; R7 moves seam lines to plan.md's Design section; step also used by refactor/SKILL.md:65"
+        },
+        {
+          "kind": "module touched",
+          "req": "R7, R8",
+          "where": "plugins/flows/steps/plan-shape.toml:6",
+          "what": "copies each seam line verbatim into Global Constraints (:6-8), Test seams list (:11-13), per-task Does/Depends on/Adds/Size (:15-19); shared with refactor:78 and upgrade:88"
+        },
+        {
+          "kind": "must not change",
+          "req": "R13",
+          "where": "plugins/flows/steps/plan-shape.toml:21",
+          "what": "Files entries are plain backticked paths, optional files fence below (:21-25); the input planMap and the gate page read"
+        },
+        {
+          "kind": "must not change",
+          "req": "R8",
+          "where": "plugins/flows/steps/plan-check.toml:3",
+          "what": "glance.mjs path (moves per R14) writes the task block into plan.md after every edit; shared with implement:66, refactor:80, upgrade:90"
+        },
+        {
+          "kind": "must not change",
+          "req": "R12",
+          "where": "plugins/catalog.json:12",
+          "what": "flows ships resources skills, references, packs, agents only; a script under plugins/flows/skills/diagrams/scripts/ ships with no catalog change"
+        },
+        {
+          "kind": "module touched",
+          "req": "R12",
+          "where": "AGENTS.md:92",
+          "what": "Dependency updates names the Mermaid and marked CDN constants in render.mjs; stays true (only today's page loads them)"
+        },
+        {
+          "kind": "module touched",
+          "req": "R8",
+          "where": "docs/components/flows.md:44",
+          "what": "'steps/gate.toml has every gate that shows a spec or plan run both' (check and render); no longer true for /design-feature's gates"
+        },
+        {
+          "kind": "must not change",
+          "req": "R12",
+          "where": ".github/skill-scanner.yaml:46",
+          "what": "COMMAND_INJECTION suppression scoped to diagrams scripts/check.mjs only; a gate-page script that spawns nothing needs no new suppression"
+        },
+        {
+          "kind": "new file",
+          "req": "R8-R13, R17",
+          "where": "plugins/flows/skills/diagrams/scripts/gate-page.mjs",
+          "what": "proposed: beside render.mjs (ships under catalog 'skills'); CLI `<spec.md> <plan.md> <out.html>`, one writeFileSync; may import in-process only ./check.mjs's extractBlocks, parseFilesBlock, planMap and glance's parse, plus node:fs/node:path/node:url"
+        },
+        {
+          "kind": "new file",
+          "req": "R9, R11, R13",
+          "where": "plugins/flows/skills/diagrams/tests/gate-page.test.mjs",
+          "what": "proposed test; picked up automatically by scripts/test.mjs:13 glob 'plugins/**/*.test.mjs'"
+        }
+      ],
+      "notes": [
+        "Gate-page script location: put it at plugins/flows/skills/diagrams/scripts/gate-page.mjs. Three reasons. Q3 has flows:diagrams branch for a spec.md plus a Design-section plan.md. catalog.json:12 already ships 'skills'. It can import ./check.mjs directly. plugins/flows/scripts/ would need a new catalog resource (flow.md:271 says it must ship), and today that folder would hold only glance.",
+        "In-process imports allowed: from check.mjs, only extractBlocks, parseFilesBlock and planMap. They use existsSync and nothing else. symbolMatches is pure too but has no use once the symbol check is dropped (Q5). Also glance parse and node built-ins. Importing check.mjs runs nothing at load: the CLI guard at check.mjs:385 and outline.mjs:95 stops it, and execFile is only imported. The script must never call checkMarkdown, parseDiagrams, outlineFiles, renderPage or render.mjs's script()/css() with CDN imports.",
+        "Gaps found: (1) check.mjs:341 only warns on a plan `+ path already exists`; R13 needs a failure, so the gate page needs its own check. (2) glance parse has no requirement or Covers field, so R8's 'which requirements each task delivers' needs a new plan-shape line and parser support, as the grill proposed. (3) seams.toml:16 and plan-shape.toml:6 are shared with /refactor and /upgrade, so moving seam lines out of the spec (R7) must not change their behaviour. The likely fix is to override in the design-feature conductor rather than edit the shared step text.",
+        "Every row was read at the cited line in this worktree. The new-file rows are proposals, not existing lines."
+      ],
+      "check": {
+        "results": [
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:115",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:144",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:118",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:148",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:45",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:56",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:108",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:120",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:132",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/gate.toml:18",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/gate.toml:9",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/gate.toml:2",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/SKILL.md:70",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/SKILL.md:88",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/SKILL.md:85",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:12",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:382",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:528",
+            "ok": true,
+            "fix": "renderPage is declared at :527 and calls checkMarkdown at :528. It also calls parseDiagrams on the overview Mermaid at :558, which spawns node too. Wording: 'renderPage (:527) calls checkMarkdown (:528) and parseDiagrams (:558); both spawn npm ci/node'"
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:545",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:452",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:426",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:601",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:282",
+            "ok": false,
+            "fix": "Use render.mjs:281. `const css =` is at :281, and :282 is the first line of its template (the 'system fonts' comment). THEME fonts at :17-20 and overflow-x: clip at :285 are correct."
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:116",
+            "ok": true,
+            "fix": "It is right, with one addition. Each entry's `task` is 'Task <id>: <title>' (:121), and that is where Gate 2's file-to-task ids come from. Importing check.mjs loads node:child_process (:7) and outline.mjs (:14) but runs neither at import."
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:341",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:343",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:170",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:40",
+            "ok": true,
+            "fix": "Optional: anchor at :28, where `export function extractBlocks` is declared. The filter at :40/:46 and the opening line at :35 are correct. A block keeps only the opening fence's line number, so a plan.md line for each flow item has to be computed from it."
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:57",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/check.mjs:13",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/scripts/glance.mjs:124",
+            "ok": true,
+            "fix": "Small correction: parse returns { title, tasks }, with tasks sorted by id (:167). Each task also has `files` (a count) and `lines`. layers() at :170 is not exported, which is right."
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/outline.mjs:9",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/seams.toml:16",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/plan-shape.toml:6",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/plan-shape.toml:21",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/steps/plan-check.toml:3",
+            "ok": true,
+            "fix": "The glance path appears a second time at :10, in the --check form for a plan the run was given. Both move under R14."
+          },
+          {
+            "where": "plugins/catalog.json:12",
+            "ok": false,
+            "fix": "Kind is wrong. It is true that gate-page.mjs under skills/ needs no catalog change. But per the flow.md grill fixes, R14 needs 'plugins/flows/scripts must ship: catalog resources', so :12 gains \"scripts\" when glance.mjs moves. Make it 'module touched (R14)': 'flows resources are skills, references, packs, agents; add scripts for the moved glance.mjs; the gate-page script under skills/ needs nothing'."
+          },
+          {
+            "where": "AGENTS.md:92",
+            "ok": true
+          },
+          {
+            "where": "docs/components/flows.md:44",
+            "ok": true
+          },
+          {
+            "where": ".github/skill-scanner.yaml:46",
+            "ok": true,
+            "fix": "The block runs from :46 to :49, with paths [scripts/check.mjs] at :48. See the missed row for :52: a new test that spawns node needs a suppression there."
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/scripts/gate-page.mjs",
+            "ok": true,
+            "fix": "It does not exist yet, which is right for a new file. The folder holds only check.mjs, outline.mjs, parse.mjs and render.mjs."
+          },
+          {
+            "where": "plugins/flows/skills/diagrams/tests/gate-page.test.mjs",
+            "ok": true,
+            "fix": "It does not exist yet, which is right. The scripts/test.mjs:13 glob 'plugins/**/*.test.mjs' is verified."
+          }
+        ],
+        "missed": [
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/README.md:20",
+            "what": "/flows:diagrams row says 'every gate that shows a spec or plan runs both' (check.mjs and render.mjs); no longer true for /design-feature's gates (R8), same as flows.md:44"
+          },
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/skills/diagrams/SKILL.md:3",
+            "what": "description 'Use when a spec or plan is about to go to a gate': the skill the gate step loads; must say a /design-feature spec + Design-section plan takes the gate-page branch (R8, Q3)"
+          },
+          {
+            "kind": "call site",
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:558",
+            "what": "renderPage parse-checks the overview Mermaid with parseDiagrams (runInCache, spawns node); the gate page must not call it (R12)"
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/skills/diagrams/scripts/render.mjs:9",
+            "what": "render.mjs imports checkMarkdown, extractBlocks, parseDiagrams, parseFilesBlock, planMap, symbolMatches from ./check.mjs in-process; precedent for gate-page.mjs importing only the pure ones"
+          },
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/skills/build-feature/references/flow-template.md:39",
+            "what": "'- Gate 1, spec approved:' line; R6 makes Gate 1 approve spec.md plus plan.md's Design section (Gate 2 line at :40)"
+          },
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/skills/build-feature/SKILL.md:24",
+            "what": "'Nothing is planned before Gate 1 and nothing is built before Gate 2.': conflicts with R5 (plan.md Design section written in Phase 1) and R3 (design run builds nothing)"
+          },
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/skills/diagrams/tests/check.test.mjs:195",
+            "what": "cold-cache test copies glance.mjs from build-feature/scripts beside the skill copy ('check.mjs imports glance.mjs from here', :195-198); breaks when glance moves (R14)"
+          },
+          {
+            "kind": "module touched",
+            "where": ".github/skill-scanner.yaml:52",
+            "what": "diagrams tests suppression paths [tests/check.test.mjs, tests/render.test.mjs]; a gate-page.test.mjs that spawnSync's node on the CLI needs adding here"
+          },
+          {
+            "kind": "must not change",
+            "where": ".github/dependabot.yml:23",
+            "what": "npm entry for /plugins/flows/skills/diagrams (Mermaid, jsdom, tree-sitter); the gate page adds no package to it (R12)"
+          },
+          {
+            "kind": "module touched",
+            "where": "GLOSSARY.md:145",
+            "what": "'Gate page' term (read-only, graph first, decisions in chat; avoid 'diagrams page'), already edited uncommitted on this branch; the wording the conductor and docs must use"
+          }
+        ]
+      }
+    },
+    {
+      "area": "vendor",
+      "rows": [
+        {
+          "kind": "new file",
+          "where": "tools/upstream-sync/src/adapters/write-spec.ts:1",
+          "req": "R15",
+          "what": "New adapter (not yet written; model is paper-lookup.ts:54-79): sparseClone product-management/skills/write-spec, refuse symlinks, cp to packs/write-spec/skills/write-spec, cp root LICENSE, finish() writes UPSTREAM"
+        },
+        {
+          "kind": "new file",
+          "where": "tools/upstream-sync/src/adapters/write-spec.test.mjs:1",
+          "req": "R15",
+          "what": "Test beside the adapter, needed only when the transform has logic (vendor-a-pack.md:7-8), e.g. stripping the CONNECTORS.md line; model is paper-lookup.test.mjs:1-30"
+        },
+        {
+          "kind": "new file",
+          "where": "plugins/flows/packs/write-spec/skills/write-spec/SKILL.md:1",
+          "req": "R15",
+          "what": "Written only by the sync (packs/** are never hand-edited); the pack folder also holds LICENSE (Apache-2.0) and UPSTREAM, like packs/security-audit/{LICENSE,UPSTREAM}"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/upstream-sync/src/adapters/hallmark.ts:95",
+          "req": "R15",
+          "what": "Pattern to copy: sparseClone of one skill path, :99-101 refuses symlinks, :105 copies the clone root's LICENSE (in cone mode the sparse clone still has root files)"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/upstream-sync/src/adapters/simple.ts:33",
+          "req": "R15",
+          "what": "Alternative: an unchanged single-skill pack as a ctx.argument branch (security-audit: LICENSE at the pack root :49, UPSTREAM at the pack root :51); use it only if no transform is needed"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/upstream-sync/src/sources.ts:7",
+          "req": "R15",
+          "what": "Add the adapter import next to the others (:5-15); sources() is the registry the weekly sync reads"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/upstream-sync/src/sources.ts:165",
+          "req": "R15",
+          "what": "Add a write-spec entry modelled on paper-lookup's (:165-180): paths packs/write-spec, check exists SKILL.md/LICENSE, returns sha from UPSTREAM, commitPr(... 'anthropics/knowledge-work-plugins') :50-54"
+        },
+        {
+          "kind": "module touched",
+          "where": "tools/upstream-sync/src/application.test.mjs:53",
+          "req": "R15",
+          "what": "Asserts 15 source names (:53) and 11 distinct adapters (:54); new source -> 16, new adapter file -> 12 (or stays 11 if it is a simple.ts branch); :56 runs every source's check on the current tree"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/steps/run-rules.toml:52",
+          "req": "R15",
+          "what": "The Packs list names each pack folder (superpowers ... security-audit); add write-spec"
+        },
+        {
+          "kind": "must not change",
+          "where": "scripts/repo-facts.test.mjs:67",
+          "req": "R15",
+          "what": "The test that run-rules' Packs list equals packs() (the folder names under plugins/flows/packs, scripts/flows-uses.mjs:32-38); it fails until :52 lists write-spec"
+        },
+        {
+          "kind": "must not change",
+          "where": "scripts/flows-uses.mjs:109",
+          "req": "R15",
+          "what": "checkOverrides already does what R15 asks: for each <!-- overrides <pack>/<path>: \"...\" --> it fails with file:line when the pack file lacks the sentence (:121-125, flat() ignores * _ and wraps :101); it scans only conductor .md and steps/*.toml, not packs/ or agents/ (:103-108)"
+        },
+        {
+          "kind": "must not change",
+          "where": "scripts/check-repo.mjs:123",
+          "req": "R15",
+          "what": "check-repo runs checkOverrides and checkPackPaths (:124); no new check needed for R15"
+        },
+        {
+          "kind": "must not change",
+          "where": ".github/workflows/sync.yml:73",
+          "req": "R15",
+          "what": "Sync job runs repo checks (scripts/test.mjs --strict repo) and then scan-skills (:76-78) before its PR; the matrix comes from cli.ts list (:37,:46), so a new source is picked up without editing the workflow"
+        },
+        {
+          "kind": "must not change",
+          "where": "treefmt.toml:10",
+          "req": "R15",
+          "what": "plugins/flows/packs/** is already in excludes; nothing to add for the new pack"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/lint-allowlist.json:3",
+          "req": "R15",
+          "what": "plugins/flows/packs is on the lint allowlist, so write-spec's text (/write-spec $ARGUMENTS) does not trip harness lint"
+        },
+        {
+          "kind": "must not change",
+          "where": "tools/harness-compiler/src/flows/compose.ts:337",
+          "req": "R16",
+          "what": "PACK regex checks <packs>/<pack>/skills/<name> paths in built conductor text, so a conductor path to packs/write-spec/skills/write-spec must exist"
+        },
+        {
+          "kind": "must not change",
+          "where": "package.json:14",
+          "req": "R15",
+          "what": "scan-skills scans plugins/ recursively at high severity, so the new pack's SKILL.md gets scanned (and so does each sync PR)"
+        },
+        {
+          "kind": "must not change",
+          "where": "docs/adr/0015-packs-live-inside-flows.md:3",
+          "req": "R15",
+          "what": "Packs live in plugins/flows/packs, are read by path and are never plugins; write-spec follows this rule (no plugin.json, no marketplace entry)"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:6",
+          "req": "R16",
+          "what": "The conductor's uses: line (superpowers:brainstorming ...); add write-spec:write-spec so flows-uses.mjs regenerates the README tree; this file becomes design-feature/SKILL.md under R1"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:60",
+          "req": "R16",
+          "what": "Phase 2 runs brainstorming with overrides as bullets (:64-98, markers at :69-98); write-spec's shaping and its markers go here: brainstorming asks, write-spec only shapes the text"
+        },
+        {
+          "kind": "call site",
+          "where": "plugins/flows/skills/build-feature/SKILL.md:94",
+          "req": "R16",
+          "what": "The Exit bullet: once the spec is written, stop for Gate 1; the spec location and the 'don't invoke writing-plans' overrides (:97-98) sit next to where write-spec's follow-up offers are overridden"
+        },
+        {
+          "kind": "call site",
+          "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:9",
+          "req": "R15",
+          "what": "Line \"If you see unfamiliar placeholders ... see [CONNECTORS.md](../../CONNECTORS.md)\" links outside the vendored folder; the adapter must strip it or the conductor must override it"
+        },
+        {
+          "kind": "call site",
+          "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:23",
+          "req": "R16",
+          "what": "Override marker: \"Ask the user what they want to spec.\" (its own interview, step 1)"
+        },
+        {
+          "kind": "call site",
+          "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:31",
+          "req": "R16",
+          "what": "Override marker: \"Ask the user for the following. Be conversational — do not dump all questions at once.\" (step 2 interview, :33-37; Success metrics :35, Technical constraints :36)"
+        },
+        {
+          "kind": "call site",
+          "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:55",
+          "req": "R16",
+          "what": "Override marker for connector step 3 (:39-55, ~~project tracker/knowledge base/design): \"If these tools are not connected, work entirely from what the user provides.\""
+        },
+        {
+          "kind": "call site",
+          "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:59",
+          "req": "R16",
+          "what": "Override marker: \"Produce a structured PRD with these sections.\" The trim drops User Stories :64, Success Metrics :66, Open Questions :67 (to the grill and chat) and Timeline :68"
+        },
+        {
+          "kind": "call site",
+          "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:75",
+          "req": "R16",
+          "what": "Override marker for the follow-up offers: \"Offer to create follow-up artifacts (design brief, engineering ticket breakdown, stakeholder pitch)\"; step 5 also asks about sections and offers to expand them (:73-74)"
+        },
+        {
+          "kind": "call site",
+          "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:124",
+          "req": "R16",
+          "what": "Override marker (R7: no how in the spec): \"Note any technical considerations or constraints\"; requirements carry no R ids upstream (:121-125), so the conductor adds them"
+        },
+        {
+          "kind": "must not change",
+          "where": "upstream knowledge-work-plugins@0f94653 LICENSE:1",
+          "req": "R15",
+          "what": "Verified Apache License 2.0 at the repo root and in product-management/LICENSE; no NOTICE at the root; SKILL.md last changed in 2d6f7e2 (2026-03-13)"
+        },
+        {
+          "kind": "module touched",
+          "where": "THIRD_PARTY.md:102",
+          "req": "R15",
+          "what": "Add a '## write-spec' section naming the source, Apache-2.0 (Copyright Anthropic, PBC), the LICENSE path, the adapter and UPSTREAM; follow review-code's Apache entry :102-110 and paper-lookup's :14-23"
+        },
+        {
+          "kind": "module touched",
+          "where": "THIRD_PARTY.md:155",
+          "req": "R1",
+          "what": "\"review steps in review-code and build-feature are adapted\": a rename wording line, owned by the rename work"
+        },
+        {
+          "kind": "module touched",
+          "where": "docs/vendor-a-pack.md:18",
+          "req": "R15",
+          "what": "Stale bullet: it says a pack still carries .claude-plugin/plugin.json, but no pack under plugins/flows/packs has one; fix it while using this checklist (:7-39)"
+        },
+        {
+          "kind": "module touched",
+          "where": "README.md:66",
+          "req": "R15",
+          "what": "Root README lists the packs flows carries (:66-67, superpowers ... Trail of Bits picks); add write-spec"
+        },
+        {
+          "kind": "module touched",
+          "where": "plugins/flows/README.md:151",
+          "req": "R15",
+          "what": "## Packs list (:151-152, ending 'tob-picks, paper-lookup and security-audit'); add write-spec. The uses tree (:32-135) is regenerated by node scripts/flows-uses.mjs"
+        },
+        {
+          "kind": "module touched",
+          "where": "docs/components/packs.md:21",
+          "req": "R15",
+          "what": "The paragraph on override markers and checkOverrides (:21-24); add a write-spec note (LICENSE at the pack root, CONNECTORS link stripped, which sentences are overridden)"
+        },
+        {
+          "kind": "module touched",
+          "where": "docs/components/packs.md:39",
+          "req": "R15",
+          "what": "The quote check section (:35-40) says to read a superpowers sync's brainstorming diff 'against build-feature'; rename it, and add the same caution for a write-spec sync's interview and offers"
+        },
+        {
+          "kind": "module touched",
+          "where": "docs/components/flows.md:5",
+          "req": "R1",
+          "what": "Lists the conductors starting with `/build-feature`; also :28 cites build-feature/references/plan-review.md (moved under R14)"
+        },
+        {
+          "kind": "module touched",
+          "where": "GLOSSARY.md:103",
+          "req": "R16",
+          "what": "Flows section (Conductor, Evaluation page, Flow step, Naming rubric, Host token); uncommitted additions at :135-153 (Design section, Wiring map, Gate page, Hand-off phase); no Pack or override-marker term exists"
+        },
+        {
+          "kind": "new file",
+          "where": "docs/adr/0018-design-runs-stop-at-the-plan.md:1",
+          "what": "0018 is the next free number (HEAD's docs/adr ends at 0017); already drafted, untracked, 34 lines; it does not mention write-spec or packs"
+        }
+      ],
+      "notes": [
+        "Pack name: the mocks and flow.md use `packs/write-spec/`; the convention is one pack per upstream repo, so a broader name (for example knowledge-work-picks) is a naming choice nobody has made yet. The rows use write-spec.",
+        "Upstream was read with gh api at 0f9465302d18cc503f46846404d270678dc2e971; the copy is saved at /tmp/claude-1000/-home-deadmade--t3-worktrees-dead-claude-skills-design-feature-30c35d7e1fec6407/abf89298-65ab-439e-b3f1-d0f17484a1a3/scratchpad/ws/write-spec-SKILL.md. The upstream line numbers shift if the adapter strips line 9 and its blank line.",
+        "A correction to the grill evidence (grill-results.json:253): 'Technical constraints' is at SKILL.md:36, and :34 is Target users. Both checked.",
+        "The overrides MARKER regex captures greedily up to the closing quote before `-->`, so a quoted sentence that itself holds double quotes (such as :64's user-story example) is still read.",
+        "Upstream SKILL.md has no Summary section and no save path. R7's Summary and the spec.md location come from the conductor text, not from markers.",
+        "New-file rows (the adapter, its test, the pack files) can't be read yet; each one names the existing file it is modelled on, and that file was read."
+      ],
+      "check": {
+        "results": [
+          {
+            "where": "tools/upstream-sync/src/adapters/write-spec.ts:1",
+            "ok": true,
+            "fix": "Model verified at paper-lookup.ts:54-79 (sparseClone :58, symlink refusal :62-64, cp :67, finish :78, return ctx.result :79). Upstream skill folder holds only SKILL.md (verified via gh api @0f94653)."
+          },
+          {
+            "where": "tools/upstream-sync/src/adapters/write-spec.test.mjs:1",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/packs/write-spec/skills/write-spec/SKILL.md:1",
+            "ok": true,
+            "fix": "packs/security-audit holds LICENSE, UPSTREAM and skills/ (verified). Note that paper-lookup keeps LICENSE.md and UPSTREAM inside the skill folder instead, so pick one layout."
+          },
+          {
+            "where": "tools/upstream-sync/src/adapters/hallmark.ts:95",
+            "ok": true,
+            "fix": "Symlink refusal is at :98-101 (comment at :98). :105 copies LICENSE into DEST, the skill folder, not a pack root. Cone mode comes from system/context.ts:65, which passes --no-cone only on request."
+          },
+          {
+            "where": "tools/upstream-sync/src/adapters/simple.ts:33",
+            "ok": true
+          },
+          {
+            "where": "tools/upstream-sync/src/sources.ts:7",
+            "ok": true,
+            "fix": "The import block is :5-15, alphabetical, so write-spec goes after :15 (tob)."
+          },
+          {
+            "where": "tools/upstream-sync/src/sources.ts:165",
+            "ok": true,
+            "fix": "paper-lookup's entry is :165-180, and its check reads UPSTREAM from the skill folder (:177). If LICENSE and UPSTREAM sit at the pack root, the closer model is security-audit's entry at :250-262 (UPSTREAM at `${d}/UPSTREAM`, :259)."
+          },
+          {
+            "where": "tools/upstream-sync/src/application.test.mjs:53",
+            "ok": true,
+            "fix": ":56 checks that every path exists and :57 runs each source's check; the row's ':56 runs every source's check' should say :56-57."
+          },
+          {
+            "where": "plugins/flows/steps/run-rules.toml:52",
+            "ok": true
+          },
+          {
+            "where": "scripts/repo-facts.test.mjs:67",
+            "ok": true
+          },
+          {
+            "where": "scripts/flows-uses.mjs:109",
+            "ok": true,
+            "fix": "MARKER is at :100. The scan limits are at :102-108."
+          },
+          {
+            "where": "scripts/check-repo.mjs:123",
+            "ok": true
+          },
+          {
+            "where": ".github/workflows/sync.yml:73",
+            "ok": true,
+            "fix": "The skill scan runs only when steps.run.outputs.scan == 'true' (:77), set from the source's `scan` field (types.ts:55)."
+          },
+          {
+            "where": "treefmt.toml:10",
+            "ok": true
+          },
+          {
+            "where": "tools/harness-compiler/src/lint-allowlist.json:3",
+            "ok": false,
+            "fix": "The allowlist entry exists (:3-4), but it is not why the pack passes lint. lint.ts PHRASES (:17-28) has no $ARGUMENTS rule, and upstream write-spec contains none of those phrases (grepped). CLAUDE_ONLY applies only to FLOWS_TEXT (lint.ts:30: steps/, skills/, references/), which excludes packs/. Reword: 'plugins/flows/packs is allowlisted; write-spec's text would pass lint anyway.'"
+          },
+          {
+            "where": "tools/harness-compiler/src/flows/compose.ts:337",
+            "ok": false,
+            "fix": "The PACK regex at :337 is used at :392-399 to require that each `<packs>/<pack>/skills/<name>` named in built conductor text is in that conductor's `uses` (otherwise: 'names <packs>/write-spec/skills/write-spec, but write-spec:write-spec is not in <flow>'s uses'). It does not check that the path exists; checkPackPaths does that (scripts/flows-uses.mjs:178-192)."
+          },
+          {
+            "where": "package.json:14",
+            "ok": true,
+            "fix": "It also runs a second scan over .claude-plugin/flows/skills (the composed conductors)."
+          },
+          {
+            "where": "docs/adr/0015-packs-live-inside-flows.md:3",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:6",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:60",
+            "ok": true,
+            "fix": "The Phase 2 heading is :56 and the runs comment :58. The override bullets are :64-98, with markers at :69-70, :73, :79-80, :88 and :97-98."
+          },
+          {
+            "where": "plugins/flows/skills/build-feature/SKILL.md:94",
+            "ok": false,
+            "fix": "The spec location is not here: :96 only links the spec in flow.md. The location rule and brainstorming's location override are at plugins/flows/steps/run-rules.toml:39-41. The writing-plans markers at :97-98 are correct."
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:9",
+            "ok": true,
+            "fix": "Verified. product-management/CONNECTORS.md exists upstream next to LICENSE, outside the vendored skill path."
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:23",
+            "ok": true
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:31",
+            "ok": true,
+            "fix": "The full sentence continues on :31: '... Ask the most important ones first and fill in gaps as you go:'. ':36' is '**Constraints**: Technical constraints, timeline, ...'."
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:55",
+            "ok": true
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:59",
+            "ok": true,
+            "fix": "The full sentence continues: '... See **PRD Structure** below for detailed guidance on what each section should contain.' The trimmed sections also have their own PRD Structure subsections (User Stories :97, Open Questions :127), which a marker-based trim leaves in the file."
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:75",
+            "ok": true
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 product-management/skills/write-spec/SKILL.md:124",
+            "ok": true
+          },
+          {
+            "where": "upstream knowledge-work-plugins@0f94653 LICENSE:1",
+            "ok": true,
+            "fix": "Apache License 2.0 is on :2-3 of both files (:1 is blank or indented). The root listing has no NOTICE. The last commit on SKILL.md is 2d6f7e22 (2026-03-13T15:57:57Z)."
+          },
+          {
+            "where": "THIRD_PARTY.md:102",
+            "ok": true
+          },
+          {
+            "where": "THIRD_PARTY.md:155",
+            "ok": true,
+            "fix": "The phrase spans :154-155 ('the review steps in' / 'review-code and build-feature are adapted from its method')."
+          },
+          {
+            "where": "docs/vendor-a-pack.md:18",
+            "ok": true,
+            "fix": "Verified as stale: find plugins/flows/packs -maxdepth 3 -name plugin.json returns nothing. Item :26 (add the path to AGENTS.md) is also moot for packs: AGENTS.md:82 only defers to treefmt excludes, which already cover packs/**."
+          },
+          {
+            "where": "README.md:66",
+            "ok": true
+          },
+          {
+            "where": "plugins/flows/README.md:151",
+            "ok": true
+          },
+          {
+            "where": "docs/components/packs.md:21",
+            "ok": true
+          },
+          {
+            "where": "docs/components/packs.md:39",
+            "ok": true,
+            "fix": "The section heading is :35, and the build-feature mention is at :38-39."
+          },
+          {
+            "where": "docs/components/flows.md:5",
+            "ok": true
+          },
+          {
+            "where": "GLOSSARY.md:103",
+            "ok": true,
+            "fix": "The uncommitted hunk is +135,20 (Design section :135, Wiring map :140, Gate page :145, Hand-off phase :150). 'Plugin version' (:70-72) mentions 'a vendored pack', but there is no Pack term."
+          },
+          {
+            "where": "docs/adr/0018-design-runs-stop-at-the-plan.md:1",
+            "ok": true
+          }
+        ],
+        "missed": [
+          {
+            "kind": "must not change",
+            "where": "scripts/flows-uses.mjs:66",
+            "what": "checkUseNames treats write-spec as a pack because its folder exists under packs/, and requires packs/write-spec/skills/write-spec/SKILL.md (:84-90). Otherwise it fails 'not a plugin of this marketplace, a pack, ...' (:68-69)."
+          },
+          {
+            "kind": "must not change",
+            "where": "scripts/flows-uses.mjs:223",
+            "what": "expectedDeps drops pack names, so adding write-spec:write-spec to uses adds no catalog or plugin.json dependency."
+          },
+          {
+            "kind": "must not change",
+            "where": "scripts/flows-uses.mjs:178",
+            "what": "checkPackPaths (run by check-repo :124): every `<packs>/...` or `<flow-root>/packs/...` path in conductor .md and steps/*.toml must exist, so the conductor's write-spec path fails until the sync has written the pack."
+          },
+          {
+            "kind": "must not change",
+            "where": "tools/harness-compiler/src/flows/compose.ts:403",
+            "what": "Each uses entry must be named in the conductor or a linked reference, or the build fails (:418). write-spec is not in SHORT_NAMES (:39), so the bare name 'write-spec' anywhere in the text satisfies it."
+          },
+          {
+            "kind": "must not change",
+            "where": "plugins/flows/steps/run-rules.toml:39",
+            "what": "Specs live only in docs/features/<slug>/spec.md, and brainstorming's save location is overridden at :41. write-spec names no save path, so the location needs no new marker."
+          },
+          {
+            "kind": "module touched",
+            "where": "plugins/flows/README.md:11",
+            "what": "The /build-feature row of the conductor table ('prior art, brainstorming, grilling + domain-modeling, writing-plans...') must add write-spec and follow the rename."
+          },
+          {
+            "kind": "must not change",
+            "where": "tools/upstream-sync/src/system/context.ts:65",
+            "what": "sparseClone runs sparse-checkout set in cone mode unless noCone. A product-management/skills/write-spec clone therefore also checks out the root LICENSE, product-management/LICENSE and CONNECTORS.md."
+          },
+          {
+            "kind": "must not change",
+            "where": "tools/harness-compiler/src/lint.ts:30",
+            "what": "FLOWS_TEXT (steps/, skills/, references/) excludes packs/, so the CLAUDE_ONLY lint never scans the pack. Conductor lines holding an overrides marker are exempt (:70)."
+          },
+          {
+            "kind": "must not change",
+            "where": "tools/upstream-sync/src/sources.ts:251",
+            "what": "The security-audit entry (simple adapter) keeps UPSTREAM at the pack root (check reads `${d}/UPSTREAM`, :259). It is the entry to copy if write-spec puts LICENSE and UPSTREAM at the pack root."
+          },
+          {
+            "kind": "must not change",
+            "where": "AGENTS.md:82",
+            "what": "The vendored-content rule defers to treefmt excludes, which already cover plugins/flows/packs/**, so AGENTS.md needs no new path for write-spec."
+          }
+        ]
+      }
+    }
+  ],
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Sweep"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Verify"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "sweep:rename",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "a3d1e80290a0596f1",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796140883217,
+      "queuedAt": 1796140883210,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141009271,
+      "tokens": 89824,
+      "toolCalls": 26,
+      "durationMs": 126053,
+      "resultPreview": "{\"rows\":[{\"kind\":\"entry point\",\"where\":\"plugins/flows/skills/build-feature/SKILL.md:2\",\"what\":\"`name: build-feature`; the folder becomes skills/design-feature/ and the name design-feature (skill id = folder name)\",\"req\":\"R1\"},{\"kind\":\"module touched\",\"where\":\"plugins/flows/skills/build-feature/SKILL.md:3\",\"what\":\"description says 'then execute, verify and finish' and 'Use for /build-feature'; rewr…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "sweep:shared",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "a51c33a1062bf5df8",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796140883218,
+      "queuedAt": 1796140883210,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141032227,
+      "tokens": 92974,
+      "toolCalls": 34,
+      "durationMs": 148489,
+      "resultPreview": "{\"rows\":[{\"kind\":\"module touched\",\"where\":\"plugins/flows/skills/build-feature/scripts/glance.mjs:1\",\"what\":\"Moves to plugins/flows/scripts/glance.mjs (decided in flow.md:223); imports only node:fs and node:url (:6-7), so it has no relative imports to fix\",\"req\":\"R14\"},{\"kind\":\"must not change\",\"where\":\"plugins/flows/skills/build-feature/scripts/glance.mjs:276\",\"what\":\"CLI guard uses realpath(argv[…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "sweep:page",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "a7ecd358ba29f406e",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796140883218,
+      "queuedAt": 1796140883210,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141006982,
+      "tokens": 99213,
+      "toolCalls": 28,
+      "durationMs": 123242,
+      "resultPreview": "{\"rows\":[{\"kind\":\"entry point\",\"req\":\"R8, R10\",\"where\":\"plugins/flows/skills/build-feature/SKILL.md:115\",\"what\":\"Gate 1 text: five-line summary, approve the spec only; R6/R8 make it spec + Design section, gate page, open decisions asked in chat\"},{\"kind\":\"entry point\",\"req\":\"R8\",\"where\":\"plugins/flows/skills/build-feature/SKILL.md:144\",\"what\":\"Gate 2 text: re-run glance, show its block, Test seams…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "sweep:vendor",
+      "phaseIndex": 1,
+      "phaseTitle": "Sweep",
+      "agentId": "a2cae55314c809255",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796140883218,
+      "queuedAt": 1796140883210,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141080541,
+      "tokens": 120236,
+      "toolCalls": 41,
+      "durationMs": 196800,
+      "resultPreview": "{\"rows\":[{\"kind\":\"new file\",\"where\":\"tools/upstream-sync/src/adapters/write-spec.ts:1\",\"req\":\"R15\",\"what\":\"New adapter (not yet written; model is paper-lookup.ts:54-79): sparseClone product-management/skills/write-spec, refuse symlinks, cp to packs/write-spec/skills/write-spec, cp root LICENSE, finish() writes UPSTREAM\"},{\"kind\":\"new file\",\"where\":\"tools/upstream-sync/src/adapters/write-spec.test.…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "verify:page",
+      "phaseIndex": 2,
+      "phaseTitle": "Verify",
+      "agentId": "a318aaac4db5e7d38",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796141006991,
+      "queuedAt": 1796141006987,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141106684,
+      "tokens": 92117,
+      "toolCalls": 18,
+      "durationMs": 99693,
+      "resultPreview": "{\"results\":[{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:115\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:144\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:118\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:148\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:45\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-fe…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 6,
+      "label": "verify:rename",
+      "phaseIndex": 2,
+      "phaseTitle": "Verify",
+      "agentId": "a50bd4a9e23a9d77a",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796141009277,
+      "queuedAt": 1796141009275,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141126316,
+      "tokens": 81350,
+      "toolCalls": 21,
+      "durationMs": 117039,
+      "resultPreview": "{\"results\":[{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:2\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:3\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:7\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:10\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/SKILL.md:24\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/S…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 7,
+      "label": "verify:shared",
+      "phaseIndex": 2,
+      "phaseTitle": "Verify",
+      "agentId": "a10a67f69755fc449",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796141032232,
+      "queuedAt": 1796141032231,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141202677,
+      "tokens": 85346,
+      "toolCalls": 30,
+      "durationMs": 170445,
+      "resultPreview": "{\"results\":[{\"where\":\"plugins/flows/skills/build-feature/scripts/glance.mjs:1\",\"ok\":true},{\"where\":\"plugins/flows/skills/build-feature/scripts/glance.mjs:276\",\"ok\":false,\"fix\":\"plugins/flows/skills/build-feature/scripts/glance.mjs:277 is the guard (`if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url))`); :276 is only its comment\"},{\"where\":\"plugins/flows/skills/…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 8,
+      "label": "verify:vendor",
+      "phaseIndex": 2,
+      "phaseTitle": "Verify",
+      "agentId": "af5a75ff9c2b7d1ff",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796141080548,
+      "queuedAt": 1796141080545,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "promptPreview": "Repo: /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407. Read /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/spec.md (the approved-direction spec, R1-R17) and the Options section of /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/flow.md.\nGroundin…",
+      "promptFramed": true,
+      "lastProgressAt": 1796141304302,
+      "tokens": 98641,
+      "toolCalls": 28,
+      "durationMs": 223753,
+      "resultPreview": "{\"results\":[{\"where\":\"tools/upstream-sync/src/adapters/write-spec.ts:1\",\"ok\":true,\"fix\":\"Model verified at paper-lookup.ts:54-79 (sparseClone :58, symlink refusal :62-64, cp :67, finish :78, return ctx.result :79). Upstream skill folder holds only SKILL.md (verified via gh api @0f94653).\"},{\"where\":\"tools/upstream-sync/src/adapters/write-spec.test.mjs:1\",\"ok\":true},{\"where\":\"plugins/flows/packs/wr…"
+    }
+  ],
+  "totalTokens": 759701,
+  "totalToolCalls": 226
+}

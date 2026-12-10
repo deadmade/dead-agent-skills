@@ -1,0 +1,216 @@
+{
+  "summary": "Draft two graph-first, calm gate-page mocks, judge them for overwhelm, polish the winner",
+  "agentCount": 5,
+  "logs": ["totals {\"graph-nav\":98,\"graph-then-steps\":90}; polishing graph-nav"],
+  "result": {
+    "designs": [
+      {
+        "key": "graph-nav",
+        "path": "/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/calm-graph-nav.html",
+        "text": "/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/calm-graph-nav.html\n\n- **First screen at 1440 (9 elements):** a one-line mono eyebrow (\"Gate 1 · spec + plan Design · sample\"), an \"Everything\" link, the two-line answer (the spec's Summary), one dim \"why\" line (Problem: 21 of 44 reopened, 19 of 22), Request changes, Approve, the graph, a \"Play the 4 steps\" button and a quiet hint (\"3 decisions open · select a box\"). The graph is about 500px tall and spans the full width. It has the 5 boxes, a \"You\" start pill, the struck-through red \"GONE: Execute inside the design run\" box and edge labels. A \"Reply · n\" link appears only after the reader has done something.\n- **Boxes as navigation:** each box shows a quiet \"n req\" pill and, if the box holds a decision, an amber \"D1 open\" pill. That pill turns into a green \"D1 ✓\" once answered, and a \"1 note\" pill appears after a comment. Click, Enter or Space on a box opens one right-hand panel for it. The panel shows the decision first (options, recommended tag and reason, comment), then the requirements (P0/P1 and Given/When/Then rows, an \"Also on …\" link for R3, comment), then the wiring rows (kind, dimmed directory plus bright file:line, what, comment). Inside the panel, ← → move between boxes, × or Esc closes it and focus goes back to the box. Arrow keys also move between boxes on the graph.\n- **Other routes:** the hint opens the first box that still has an open decision. \"Everything\" opens the same panel holding all of content.md, with a mono jump row: Summary/Problem, Goals/Non-goals, R1–R6 (each with a link to its box), D1–D3 (answerable, with the note that Q1 asks the same as D3), the 8 wiring rows, Approach/Seams, Files (+4 ~3 −1), and the Gone and box-field note. Approve or Request changes opens the reply panel. It has a verdict toggle, the open decisions with \"answer →\" links, a \"take the recommended option\" button, an overall comment box, Copy reply, and a live preview of the one Markdown message (verdict, every decision, every comment). All levels stay within 2.\n- **Stepper:** it reuses kit.js's data-s rules. Each step dims later parts, draws the current edge in amber and moves a dot along it. The captions come from the steps in content.md plus R2, R3, R4 and R1.\n- **Round 1 (1440 light):** I dropped the single-row graph. At 1:1 it was small and left half the screen empty, and \"approved\" collided with a box. The two-row loop is now used at every width of 600px or more, which renders it about 1.4× larger.\n- **Round 2 (1440 dark, 390, panel open, reply):** I widened the gaps between boxes. I stopped the phone eyebrow from wrapping by hiding \"sample\" there. The \"why\" line is now hidden while a panel is open, and Copy reply moved above the Markdown preview, which was pushing it below the fold. Edges touching the selected box are drawn thicker.\n- **Round 3 (step state, phone):** I quieted the count pills to a hairline border so only the amber decision pills stand out. On the phone, the Play button and the hint now stack instead of overlapping. The GONE box and its edge stay red while stepping.\n- **Preview limits:** html_preview rejects `100vh`, so every check ran on scratch copies with 900px (844px for the phone) in its place. Interaction states were triggered by scripts in those copies. The real file keeps `100vh`.\n- **Still weak:**\n  - With a panel open at 1440 the graph shrinks to about 0.9× and the answer wraps to 3 lines.\n  - On a 390px phone the fixed verdict bar covers part of the graph while scrolling, and a box panel replaces the graph entirely.\n  - Item comments can't be edited from the reply panel, only from their box.\n  - Request changes doesn't require a comment.\n  - There are no hover tooltips on the pills.\n  - The \"You\" pill and the GONE box take space on a first screen that is meant to be calm."
+      },
+      {
+        "key": "graph-then-steps",
+        "path": "/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/calm-graph-then-steps.html",
+        "text": "/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/calm-graph-then-steps.html\n\n- **First screen at 1440 (7 elements):**\n  1. A thin top progress bar: `Gate 1 · /design-feature`, steps 1 to 4, and `Verdict open`.\n  2. The answer line: the spec Summary.\n  3. One \"Why\" line with 21 of 44.\n  4. The big graph, about 1290 px wide. It has 7 boxes, the gone Execute box and a small new/key/gone legend in the empty corner. Each box's subtitle shows its IDs, for example `R4 R5 · D2`. Open decision IDs are amber and turn green once answered.\n  5. The step player: ← → and a one-line caption.\n  6. Play.\n  7. Approve and Request changes.\n\n  At 390 the bar shows only the numbers 1 2 3 4 ✓. The graph switches to a vertical layout, and the whole first screen fits in 844 px.\n- **How a reader gets to the requirements, decisions and wiring rows:** clicking or pressing Enter on a graph box, or clicking a bar segment, scrolls to that step's band and flashes its rows. Each band is one step. Beside it at 960 px and wider, a small sticky vertical graph shows the current step in amber, with later steps faded but still labelled. Each item is one line: ID, title, P0/P1 or the decision state, and a +. Clicking it opens the acceptance criterion, the decision options (with the recommended one marked), or the full path and what it does. Hovering a row lights its box, and hovering a box lights its rows. The wiring kind \"must not change\" is shown in red.\n- **How a reader comments and replies:** every item has a Comment button inside its open row. A saved comment shows as a quote with Edit and Remove, and the one-line row gets a \"comment\" tag. Copy reply opens a dialog with one Markdown message: verdict, then D1 to D3 (each unanswered one written as \"no answer (recommended: X)\"), then comments. Then \"Copy to clipboard\". Everything is kept in localStorage, wrapped in try/catch.\n- **The rest of content.md:** it sits in the final Verdict band as 7 closed rows: Problem, Goals G1 to G3, Non-goals, Approach and seams, Files (8, marked + − ~), Q1 (pointing to D3, which asks the same thing), and \"About this page\" (the sample note, the proposed `box:` field and the full mapping table). That keeps disclosure at most 2 levels deep. Step 4 shows \"Gone: Execute inside the design run.\"\n- **Round 1 (1440 light) changes:** the graph was wide and short, so I made the rows taller (viewBox 1008×328) and it now fills the screen. I dropped the kit's gradient node fill, drop shadows, glow and dotted stage background in favour of flat surfaces and hairlines. At 390, the bar had lost its step numbers; I fixed that in round 2.\n- **Round 2 (1440 dark, 390, after a scripted approve / answer D1 / comment on R2 / open D2 / step to 3/4 / hover R4) changes:** Copy reply now stays out of the top bar until something has been recorded. It also appears, with \"answer D2 / answer D3\" links, only after a verdict is picked. Before that the first screen has no reply controls at all.\n- **Round 3 (dialog open, light and dark) changes:** reply lines read `R2 \"Agents draw…\".: text`, so titles are now quoted to remove the stray punctuation. I removed one unused script line. There were no console errors in any round.\n- **Preview workaround:** the preview tool rejects `svh`/`vh` units, so each round used scratch copies with fixed heights (900 px and 844 px) and an injected script for the interaction states. The shipped file keeps `svh`.\n- **Still weak:**\n  - Short steps (1 and 3) leave the right column of their screen-height band partly empty, even with the sticky graph beside them.\n  - Clicking a box moves you to its band; there is no direct \"comment on this box\" as on the kit page.\n  - The legend and the Play button are both candidates to remove for more calm.\n  - The Verdict band is the busiest part (decision list plus 7 context rows).\n  - Hover-linking dims the whole hero graph even while the reader is scrolled far below it.\n  - The recommended decision options are not preselected, so a fast Approve sends three \"no answer\" lines."
+      }
+    ],
+    "judges": [
+      {
+        "winner": "graph-nav",
+        "scores": [
+          {
+            "key": "graph-nav",
+            "total": 48,
+            "notes": "Method: the preview tool's html_preview refused both pages because they use vh/svh units. I served the mocks folder on loopback and opened them in a preview tab at 1440x900 (light and dark) and at 390x844. Neither file loads a remote URL; the only http string in either is the SVG namespace. Scores out of 10: calm 8, graph 8, findability 7, commenting/reply 9, beauty 8, derivability 9.\n\nCalm: the first screen at 1440 has 9 elements: eyebrow, Everything, answer, why line, Request changes, Approve, graph, Play, and the '3 decisions open · select a box' hint. Nothing else competes with the graph.\n\nGraph: the snake layout has a clear cylinder for the docs, a dashed You pill, and a struck-through red GONE Execute box with no arrowhead. The pills ('1 req', 'D3 open') turn green as 'D3 ✓' when answered and add a '1 note' pill after a comment. Both of these worked when I tried them.\n\nFindability: requirements, decisions and wiring are reached only by opening a box or Everything. The boxes show counts, not IDs.\n\nCommenting and reply: the right panel puts the decision first, then the requirements as Given/When/Then rows, then the wiring rows as dim directory plus bright file:line. A '+ comment on …' link sits under every item. Approve opens one reply panel with the verdict toggle, the open decisions each with 'answer →', 'Take the recommended option', an overall comment box, Copy reply and a live Markdown preview. The Markdown was correct: verdict, D1/D2 'not answered (recommended: …)', D3 → drop both, and the R3 comment.\n\nDark mode reads well. Stepping works (3/4 showed the gate page and the renders edge in amber, with later steps faded).\n\nDerivability: the box subtitles come from the Files list and the [new]/[key] tags in content.md. The step-to-requirement mapping in the player caption is the author's choice.",
+            "fixes": [
+              "At 390 the graph does not fit: the page is 1052px tall, and the /implement box, Play and the hint sit below the 844px fold. On the way down, the 'feeds' and 'renders' arrows end inside the '2 req' pills. Shorten the col layout and move the pills off the arrow entry points.",
+              "A shared requirement is counted twice: one comment on R3 shows a '1 note' pill on both /design-feature and spec.md, plan.md, which reads like two notes. Count a note once, or mark it as shared.",
+              "Amber does too many jobs: the key-box border, the open-decision pills, the current step, the selected box, the Approve fill and the Copy reply fill are all amber. Keep amber for open decisions and the one primary action, and give the key box a neutral heavier stroke.",
+              "When a panel opens, the graph shrinks to about 885px wide (edge labels about 12px) and floats with about 150px of empty space above and below it. Top-align it, or keep a minimum scale so the selected box stays legible next to the panel.",
+              "The boxes show only counts ('2 req'), so a reader can't see where R4 or D2 lives without clicking. Show the IDs on the box ('R3 R6 · D3'). Also reword 'Take the recommended option for all 2', and reconsider the /implement subtitle 'picks up a parked run': it sits on the graph next to D1, whose recommended option is `execute`, and next to the non-goal 'A new phase key for parked runs'."
+            ]
+          },
+          {
+            "key": "graph-then-steps",
+            "total": 43,
+            "notes": "Method: as for graph-nav, the pages were served on loopback and opened in a preview tab at 1440x900 (light and dark) and at 390x844. No remote URLs. Scores out of 10: calm 7, graph 7, findability 9, commenting/reply 6, beauty 7, derivability 7.\n\nCalm: the first screen at 1440 has more parts than graph-nav: a bar with a 'Gate 1' label and 5 segments, the answer, the why line, a 7-box graph with a legend, ←, →, a caption, Play, Approve and Request changes. There is also about 130px of empty space above the h1, because align-content is center.\n\nGraph: the graph is large and legible, and the open decision IDs in each box (D1, D2, D3) are a good touch. D2 turned green after I answered it. But the edges use three colours (green for starts and feeds, grey, and an always-amber 'renders'). The gone edge has an arrowhead into Execute, so it reads like a live path.\n\nFindability: the best part of this page. Bar segments, box clicks and a sticky mini graph lead to one band per step, and each item is a single row. The verdict band adds a decision-status list plus Context rows (Problem, Goals, Non-goals, Approach, Files, Q1 = D3, and the box-field table). All of content.md is reachable.\n\nCommenting and reply: weaker. A comment needs the row expanded first. The reply dialog showed the right Markdown (D2 answer, D2 comment, verdict 'not given'), but it has no overall comment box. 'Clear everything' wipes and reloads with no confirmation.\n\nDark mode reads well. At 390 the vertical graph fits, but the verdict row lands at 831 to 869px, past the 844 fold.",
+            "fixes": [
+              "A box click leaves a stuck highlight. Clicking a graph box moves focus into the band's first row, and the focus-driven linked highlight then keeps every row in that band tinted. In the mini graph every other box dims to .35, the earlier steps too. I confirmed this after clicking Gate page: R4, R5, D2 and render.mjs:452 all stay .is-lit, and the mini SVG keeps .has-lit. Drive the highlight from hover only, or clear it once the flash ends.",
+              "There is nowhere to write a general comment. Request changes only says 'Open any item below and press Comment', and the reply dialog has no free-text field. Add one overall comment box to the verdict band or to the dialog.",
+              "Commenting costs two clicks per item: the Comment button exists only inside the expanded row. Show a comment affordance on the one-line summary row itself, on hover or focus.",
+              "Two actions can lose work silently. 'Clear everything' deletes all answers and notes and reloads with no confirmation. Clicking Approve or Request changes a second time quietly turns the verdict off. Add a confirm or undo, and make the verdict a plain two-way choice.",
+              "Simplify the graph and the opening screen. Use one neutral edge colour: today starts/feeds are green and renders is always amber (is-hot), with no source in content.md. Drop the arrowhead and the X on the gone edge, and stop Execute linking to step 4 when it hangs off step 2. Remove the roughly 130px gap above the h1 at 1440. Swap the invented band captions and the 'request' subtitle on You for text taken from content.md."
+            ]
+          }
+        ],
+        "verdict": "graph-nav wins, 48 to 43 out of 60. Its first screen is calmer (9 elements: answer, why line, verdict buttons, graph, Play and one hint). Its graph is cleaner (no arrowhead into the gone box, pills that change state), and commenting and replying are clearly easier: every item has an inline '+ comment', and Approve opens one reply panel with an overall comment, 'answer →' links, a take-the-recommended shortcut, Copy reply and a live Markdown preview. graph-then-steps is better at finding things: everything from content.md can be found by scrolling, and the bar, mini graph and verdict-band context rows are useful. It loses on the reply (no overall comment, two clicks per comment, a clear with no confirmation) and on a focus-highlight bug I confirmed: after a box click, every row in the band stays tinted and the mini graph dims every other box. Neither page loads a remote URL. Worth carrying into graph-nav from graph-then-steps: IDs on the boxes (R3 R6 · D3) and a single list view of all items."
+      },
+      {
+        "winner": "graph-nav",
+        "scores": [
+          {
+            "key": "graph-nav",
+            "total": 50,
+            "notes": "Total is the sum of six 1-10 scores, out of 60: calm 8.5, graph 8, findability 8, commenting/reply 9, beauty 8, derivable 8.5. Checked live at 1440 light, 1440 dark and 390. No remote URLs; the only URL is the SVG namespace string. At 1440 the first screen is the calmest of the two. It has the eyebrow, Everything, the answer, the why line, two verdict buttons, the graph, Play and the hint, with a lot of empty space. The dotted 'You' pill and the struck-through red Execute box read at a glance. The amber 'D1 open' pills tell a tired reader where to act without any reading. Clicking a box opens one panel: the decision comes first, then the requirements with given/when/then, then the wiring rows. Answering D3 turned its pill into a green 'D3 ✓'. A comment on R3 added a '1 note' pill to both boxes R3 sits on. Approve opens the reply panel straight away. It has a verdict toggle, the open decisions with 'answer →' links, 'Take the recommended option for all 2', an overall comment box, a live Markdown preview and Copy reply. Everything works and the reply text is correct. Weak points: with the panel open the graph shrinks to about 65%, so edge labels and box subtitles get tiny. The second row of the graph reads right to left. On a phone the Play button and the hint fall below the fold.",
+            "fixes": [
+              "Keep the graph readable while the panel is open. At 1440 the SVG shrinks to about 885px wide, so the edge labels come out around 9-10px and 'renamed conductor' is hard to read. Overlay the panel, or switch to a layout that keeps a minimum font size.",
+              "The snake layout makes the bottom row read right to left (spec.md → Gate page → /implement), so the flow ends bottom-left, far from Approve. Run both rows left to right, or end /implement on the right.",
+              "'+ comment on …' is set in --faint (#5f6964 on #121614 in dark), which is barely visible. Use --dim or brighter and a bigger target, so commenting is easy to find.",
+              "The why line disappears when the panel opens (body.is-open .why), so the layout jumps. The bottom-right hint '3 decisions open · select a box' is far from the graph and vague. Say 'answer D1 next' and put it beside the verdict buttons.",
+              "At 390 the page is about 1052px tall, so Play and the hint sit below the fixed verdict bar. The gone box drops 'inside the design run' and its edge from /design-feature is hard to see. After a note, three pills crowd one box top ('1 note · 2 req · D3 ✓'). Shorten the pills and keep the hint above the fold."
+            ]
+          },
+          {
+            "key": "graph-then-steps",
+            "total": 47,
+            "notes": "Total is the sum of six 1-10 scores, out of 60: calm 7.5, graph 8.5, findability 8, commenting/reply 7, beauty 8.5, derivable 7.5. Checked live at 1440 light, 1440 dark and 390. No remote URLs; the only URL is the SVG namespace string. The wide graph at 1440 is the better-looking figure. Boxes and labels are large, there is a legend, and the Execute edge carries a red ×. The first screen holds more, though. The top bar alone has a Gate label and five segments, and the player has ←, →, a caption and Play. About 130px of empty space sits above the H1. Open decisions show only as amber 'D3' inside box subtitles, with no 'open' word. Clicking a box scrolls to its band. There the one-line rows and the sticky mini graph work well. Expanding D3 and choosing an option updated the row tag and the box ID. A comment on R3 showed a 'comment' tag and 'Copy reply 2' in the bar. But the linked highlight turned every row in band 2 amber and stayed that way while focus was inside an item. A comment is only possible after expanding an item, and the reply has no overall comment field. Approve only adds a note line, so Copy reply is a second step. The reply's header names the mock file instead of the run. At 390 the Approve row ends around 869px, so it is cut off at 844 (the notes say it fits).",
+            "fixes": [
+              "Put the open decisions on the first screen in words, for example '3 decisions open' beside Approve, or pills like graph-nav's. Today a bare amber 'D3' in a box subtitle reads as just another ID.",
+              "Linked highlight: every row in a band shares data-ref 'design' or 'page', so hovering or focusing one row lights the whole band amber. It stays lit while focus is inside an item, which adds noise and no information. Light only the item and its box, and clear it on scroll.",
+              "Reply: let Approve or Request changes open the reply dialog directly. Add an overall comment field and 'take the recommended option for all'. Replace '(calm-graph-then-steps.html)' in the header with the run slug, and change the label 'R3 \"The spec says what users get, not how.\":' to 'R3:'.",
+              "Take the text from content.md instead of inventing it. The step-4 caption 'the run waits at phase execute' assumes D1's recommended answer. 'You · request' and the step captions are paraphrases. The amber 'renders' edge and the green edges have no meaning in the legend. Either derive them or drop them.",
+              "Tighten the first screen. At 1440x900 the hero is centred in 100svh, which leaves about 130px of dead space above the H1; anchor it to the top. At 390 the verdict row is cut off at 844px. Bar segments only jump to their anchor and don't flash rows as described. Comment only shows after expanding an item, so add a visible comment affordance on each row."
+            ]
+          }
+        ],
+        "verdict": "graph-nav wins, 50 to 47 out of 60. Its first screen is calmer, with nine quiet elements and nothing else on the page. Amber 'D1/D2/D3 open' pills on the boxes show a tired reader where to act. One click on a box opens one panel with the decision first. Approve goes straight to a reply panel that has a verdict toggle, 'take recommended for all', an overall comment and a live preview, and everything there worked when tested. graph-then-steps has the better-looking big graph and tidy one-line rows with a sticky mini graph. It loses on three things. Its open decisions show only as amber IDs. Its linked highlight lights a whole band at once. Its reply is weaker: no overall comment, approving takes an extra step, and the reply names the mock file instead of the run. Neither page loads a remote URL. graph-nav's main weaknesses are the graph shrinking to about 65% while the panel is open and its bottom row reading right to left."
+      }
+    ],
+    "totals": {
+      "graph-nav": 98,
+      "graph-then-steps": 90
+    },
+    "win": "graph-nav",
+    "polished": "I wrote the new page and checked it in the preview tool at 1440 light, 1440 dark and 390. I also checked it after a click, a note, an answer, playing the steps and opening the reply panel. Every fix you listed is applied; none was skipped.\n\nThe preview tool refuses any page that uses `100vh`, so the old page couldn't be previewed as it was. The new page keeps that height in one variable (`--vh: 100vh`), and I previewed copies in the scratchpad where it was set to 900px (844px for the phone width). States after a click were previewed the same way, from copies with a small injected script that clicks.\n\n**First screen:** a short header line, the headline, one \"why\" line, the graph, and one bar with Play, the \"Answer D1 next · 3 open\" hint, Request changes and Approve. At 1440 the page is 748px tall, with no console errors. The page links to no remote resources.\n\n**The fixes:**\n- **Phone fit:** the column layout is shorter (472 units tall instead of 748), and the headline and spacing at 390 are tighter. The page is now 802px tall, so /implement, Play and the hint all sit above the 844px fold. The hint is in the fixed bar above the buttons.\n- **Counts replaced by IDs:** the \"2 req\" and \"D3 open\" pills are gone, so no arrow ends inside one. Each box now shows its IDs, for example `R3 R6 · D3`.\n  - An open decision is amber; an answered one is green with a ✓.\n  - A commented ID is underlined. R3 sits on two boxes, so one note shows as the same underlined R3 on both, and the panel says \"One note, shown on /design-feature and spec.md, plan.md.\" Requirements shared between boxes are tagged \"shared\".\n  - Notes on wiring rows show as \"1 row note\"; each row belongs to only one box, so nothing is counted twice. When notes make the line long it shrinks a little to stay inside the box.\n- **Amber has one meaning (\"needs you\"):** it is used only for open decisions, the hint and Copy reply, which is now the one amber button. The key box has a heavier neutral stroke; the selected box, current step, lit arrows, focus ring and radio buttons use the text colour; Approve is filled in the text colour.\n- **Layout:** both rows now run left to right. The top row is You → Wiring map → /design-feature, with an × on the dashed line to the gone Execute box. The bottom row is spec.md, plan.md → Gate page → /implement. The flow ends bottom-right, just above Approve, which moved from the header into the bar under the graph. Execute sits directly above /implement with a dotted \"moves to\" line, taken from the non-goal \"Building inside the design run (moves to /implement)\".\n- **Panel open:**\n  - **At 1280px and wider:** the panel sits beside the graph, which keeps its scale at 0.85 or more (about 0.88 at 1440). Text in the graph is larger, so arrow labels are about 13px and above, and the graph is top-aligned instead of floating.\n  - **From 1001 to 1279px:** the panel lies over the graph and the graph slides left until the selected box is clear of it.\n  - The why line no longer disappears when the panel opens.\n- **Comment button:** it reads \"Comment on R3\" (or the file name for a wiring row), in `--dim` with a dashed outline and a 34px-tall target. Dark-mode `--dim`/`--faint` are also brighter.\n- **Wording:**\n  - The hint says \"Answer D1 next · 3 open\".\n  - The reply panel button says \"Use the recommended answer for D1, D2, D3\".\n  - The /implement subtitle is \"builds it\" (from the summary), so it no longer clashes with D1 or the \"parked runs\" non-goal. \"picks up a parked run\" stays only in the Files list, where the content puts it.\n  - At 390 the gone box keeps \"inside the / design run\", and its dashed line is thicker.\n\n**Idea taken from calm-graph-then-steps.html:** IDs written on the boxes, with the decision ID coloured by its state, plus the × mark on the \"gone\" line. I left out its legend and step bar, because they add things to the first screen.\n\n**Known limits:**\n- With the panel open and a step playing at 1440, the bar wraps and Approve drops to a second line.\n- At 1001–1279px the slide can push You and the Wiring map off the left edge while the panel is open.\n\nFiles are in /home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks:\n- calm-graph-nav-v2.html"
+  },
+  "workflowProgress": [
+    {
+      "type": "workflow_phase",
+      "index": 1,
+      "title": "Design"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 2,
+      "title": "Judge"
+    },
+    {
+      "type": "workflow_phase",
+      "index": 3,
+      "title": "Polish"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 1,
+      "label": "design:graph-nav",
+      "phaseIndex": 1,
+      "phaseTitle": "Design",
+      "agentId": "aa7f15f8b2163ec5a",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796086482559,
+      "queuedAt": 1796086482553,
+      "attempt": 1,
+      "lastToolName": "mcp__t3-code__html_preview",
+      "lastToolSummary": "/tmp/claude-1000/-home-deadmade--t3-worktrees-dead-claude-s…",
+      "promptPreview": "You are designing a GATE PAGE: an HTML page a developer opens to approve a feature spec before any code is written.\nHistory: the user rejected two upstream page styles, then four dense layouts. Looking at the two best dense ones\n(/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/design-trace-v2.html and /home/deadmade/.t3/worktrees/d…",
+      "promptFramed": true,
+      "lastProgressAt": 1796087185734,
+      "tokens": 142122,
+      "toolCalls": 42,
+      "durationMs": 703174,
+      "resultPreview": "/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/calm-graph-nav.html\n\n- **First screen at 1440 (9 elements):** a one-line mono eyebrow (\"Gate 1 · spec + plan Design · sample\"), an \"Everything\" link, the two-line answer (the spec's Summary), one dim \"why\" line (Problem: 21 of 44 reopened, 19 of 22), Request changes, Approve, the grap…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 2,
+      "label": "design:graph-then-steps",
+      "phaseIndex": 1,
+      "phaseTitle": "Design",
+      "agentId": "a683a0f22f45cb032",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796086482559,
+      "queuedAt": 1796086482554,
+      "attempt": 1,
+      "lastToolName": "Bash",
+      "lastToolSummary": "cd /home/deadmade/.t3/worktrees/dead-claude-skills/design-f…",
+      "promptPreview": "You are designing a GATE PAGE: an HTML page a developer opens to approve a feature spec before any code is written.\nHistory: the user rejected two upstream page styles, then four dense layouts. Looking at the two best dense ones\n(/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/design-trace-v2.html and /home/deadmade/.t3/worktrees/d…",
+      "promptFramed": true,
+      "lastProgressAt": 1796087293718,
+      "tokens": 165602,
+      "toolCalls": 34,
+      "durationMs": 810104,
+      "resultPreview": "/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/calm-graph-then-steps.html\n\n- **First screen at 1440 (7 elements):**\n  1. A thin top progress bar: `Gate 1 · /design-feature`, steps 1 to 4, and `Verdict open`.\n  2. The answer line: the spec Summary.\n  3. One \"Why\" line with 21 of 44.\n  4. The big graph, about 1290 px wide. It has 7 …"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 3,
+      "label": "judge:design",
+      "phaseIndex": 2,
+      "phaseTitle": "Judge",
+      "agentId": "a4a6b052deeecb4ef",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796087293733,
+      "queuedAt": 1796087293722,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "graph-nav",
+      "promptPreview": "Judge these gate-page mocks independently. Look at each with the preview tool (ToolSearch\n\"select:mcp__t3-code__html_preview\"; 1440 light, 1440 dark, 390) and read the source for broken interactions and\nremote URLs (forbidden). The user was overwhelmed by dense pages and wants the graph upfront, calm, beautiful, not slop,\nwith easy commenting and an easy approve/reply. Score 1-10: calm first scree…",
+      "promptFramed": true,
+      "lastProgressAt": 1796087677700,
+      "tokens": 230785,
+      "toolCalls": 67,
+      "durationMs": 383966,
+      "resultPreview": "{\"winner\":\"graph-nav\",\"scores\":[{\"key\":\"graph-nav\",\"total\":48,\"notes\":\"Method: the preview tool's html_preview refused both pages because they use vh/svh units. I served the mocks folder on loopback and opened them in a preview tab at 1440x900 (light and dark) and at 390x844. Neither file loads a remote URL; the only http string in either is the SVG namespace. Scores out of 10: calm 8, graph 8, fi…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 4,
+      "label": "judge:tired",
+      "phaseIndex": 2,
+      "phaseTitle": "Judge",
+      "agentId": "a85eab9a5c52d7434",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796087293733,
+      "queuedAt": 1796087293722,
+      "attempt": 1,
+      "lastToolName": "StructuredOutput",
+      "lastToolSummary": "graph-nav",
+      "promptPreview": "Judge these gate-page mocks independently. Look at each with the preview tool (ToolSearch\n\"select:mcp__t3-code__html_preview\"; 1440 light, 1440 dark, 390) and read the source for broken interactions and\nremote URLs (forbidden). The user was overwhelmed by dense pages and wants the graph upfront, calm, beautiful, not slop,\nwith easy commenting and an easy approve/reply. Score 1-10: calm first scree…",
+      "promptFramed": true,
+      "lastProgressAt": 1796087650095,
+      "tokens": 238464,
+      "toolCalls": 70,
+      "durationMs": 355712,
+      "resultPreview": "{\"winner\":\"graph-nav\",\"scores\":[{\"key\":\"graph-nav\",\"total\":50,\"notes\":\"Total is the sum of six 1-10 scores, out of 60: calm 8.5, graph 8, findability 8, commenting/reply 9, beauty 8, derivable 8.5. Checked live at 1440 light, 1440 dark and 390. No remote URLs; the only URL is the SVG namespace string. At 1440 the first screen is the calmest of the two. It has the eyebrow, Everything, the answer, t…"
+    },
+    {
+      "type": "workflow_agent",
+      "index": 5,
+      "label": "polish:graph-nav",
+      "phaseIndex": 3,
+      "phaseTitle": "Polish",
+      "agentId": "a599a68a733e5e320",
+      "model": "claude-opus-5-5",
+      "state": "done",
+      "startedAt": 1796087677705,
+      "queuedAt": 1796087677702,
+      "attempt": 1,
+      "lastToolName": "mcp__t3-code__html_preview",
+      "lastToolSummary": "/tmp/claude-1000/-home-deadmade--t3-worktrees-dead-claude-s…",
+      "promptPreview": "You are designing a GATE PAGE: an HTML page a developer opens to approve a feature spec before any code is written.\nHistory: the user rejected two upstream page styles, then four dense layouts. Looking at the two best dense ones\n(/home/deadmade/.t3/worktrees/dead-claude-skills/design-feature-30c35d7e1fec6407/docs/features/design-feature/mocks/design-trace-v2.html and /home/deadmade/.t3/worktrees/d…",
+      "promptFramed": true,
+      "lastProgressAt": 1796088355369,
+      "tokens": 158078,
+      "toolCalls": 46,
+      "durationMs": 677664,
+      "resultPreview": "I wrote the new page and checked it in the preview tool at 1440 light, 1440 dark and 390. I also checked it after a click, a note, an answer, playing the steps and opening the reply panel. Every fix you listed is applied; none was skipped.\n\nThe preview tool refuses any page that uses `100vh`, so the old page couldn't be previewed as it was. The new page keeps that height in one variable (`--vh: 10…"
+    }
+  ],
+  "totalTokens": 935051,
+  "totalToolCalls": 259
+}

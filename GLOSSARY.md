@@ -141,6 +141,12 @@ The one line that sums up the **Requirement states** of a document's **Evaluatio
 tell, holds with the document out of date, or holds, decided by a fixed rule.
 _Avoid_: adoption verdict, run verdict, score
 
+**Run verdict**:
+Worked as a whole and clean, yes, no or not checked each, for one build or review run: written by the model at Decide
+by fixed rules over Decide's table and the run's record (checks, the review's Verdict, rework), not asked.
+_Avoid_: adoption verdict, page verdict, score, rating, verdict (alone: the review's report and Decide's table each
+have their own)
+
 **Seeded document**:
 A made-up document with planted claims and an answer key, checked against a made-up codebase to measure a doc-vs-code
 pass against a plain model.
@@ -161,6 +167,33 @@ _Avoid_: naming guide, style guide
 A placeholder in flows text that the build replaces with the wording one harness needs, such as its question tool or
 its model names.
 _Avoid_: variable, placeholder (alone)
+
+**Design section**:
+The first section of a /design-feature run's plan.md: the wiring map, the flow graph and the files block, written
+before brainstorming asks anything, and the seam lines and decision list, which brainstorming and the grill fill. Gate 1
+approves it with the spec; tasks come after.
+_Avoid_: design doc, architecture section
+
+**Wiring map**:
+The Design section's table of entry points, call sites, modules touched and behaviour that must not change, each with
+`file:line`, drawn by agents from the code.
+_Avoid_: dependency map, code map
+
+**Flow graph**:
+The Design section's picture of the run: boxes on a grid, arrows and numbered stage captions, written as the `flow`
+fence under `### Flow`. The gate page draws it first and its player walks the stages.
+_Avoid_: Flow block, flow fence (that is its notation), graph (alone), flow (alone; a run's record is its flow.md), step
+(a Flow step is a piece of conductor text)
+
+**Gate page**:
+The read-only page a /design-feature gate shows, built from spec.md and plan.md: the flow graph first, then what you
+get, what must not change and what is decided. Its decisions are asked in chat, never on the page.
+_Avoid_: diagrams page (that is /flows:diagrams' page, still used by other conductors), review page
+
+**Handoff phase**:
+A phase key a conductor puts on its `phases:` line (its `handoff:` frontmatter) but never runs, because another
+conductor owns it: /design-feature ends at `execute`, and /implement runs `execute` and `finish`.
+_Avoid_: parked phase, done
 
 ## web-mcp
 

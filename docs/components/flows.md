@@ -2,7 +2,7 @@
 
 `plugins/flows/`, except its packs (see [packs.md](packs.md)).
 
-`plugins/flows/`: the conductor skills (`/build-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
+`plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
 `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order; the rules
 they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
@@ -48,13 +48,24 @@ drop that check allowed, but the principle cost more turns (3.4 against 9.3). So
 unchanged and the principle stays in `SKIPPED` in `tools/upstream-sync/src/adapters/pstack.ts`. Reopen it for a weaker
 session model, or if real `/fix` runs start reaching that stop (it fired in 0 of 11 recorded `/fix` runs).
 
+## /design-feature
+
+`/design-feature` ends at Gate 2: it sets `phase: execute` and `now: Waiting for you: /implement <slug>`, writes no
+code, and `/implement` builds the plan with the method on the Gate 2 line and finishes the run, `finish` included
+(`docs/adr/0019-design-runs-stop-at-the-plan.md`). `execute` and `finish` are handoff phases: the conductor's
+`handoff: execute, finish` frontmatter puts them on the composed `phases:` line before `done` (compose.ts), so the
+shared rule that `phase:` is a key from that line holds without an Execute or Finish phase. Runs keep `flow: feature`; a /design-feature run at `execute` or
+`finish` names `/implement <slug>` and stops. glance, plan-review.md, prior-art.md and flow-template.md, which other
+conductors use too, live in `scripts/` and `references/` at flows' root, and the build (checkBuilt in compose.ts)
+fails on a backticked `<flow-root>/…` path that doesn't resolve in a built package.
+
 ## /review-code
 
 `/review-code` replaced `/test-audit`, `/doc-audit`, `/harden`, `/self-review` and `/verify` (their method text is in
 its `references/`); on Claude Code its correctness lens is the built-in `code-review` for a `branch` review against the
 default branch on a clean tree (the host adapter template) and otherwise ponytail-review's brief
 (`references/lenses.md`), and the one agent it vendors is `flows:pr-test-analyzer`, next to tob's checker in `agents/`.
-Plan review's Naming angle (`build-feature/references/plan-review.md`) and the three naming lenses read
+Plan review's Naming angle (`references/plan-review.md`) and the three naming lenses read
 `references/naming.md`, the only place the naming rules live; the lenses don't run under `all`.
 `/self-review` was a plugin of its own through 0.5.0, so the installer keeps flows on a machine that had it.
 
@@ -80,7 +91,7 @@ on purpose to test a missing-piece fallback. It runs under your own output style
 flows also holds `skills/diagrams/` (`flows:diagrams`, the one flows skill Claude may load on its own; `flows-uses.mjs` treats only
 `disable-model-invocation: true` skills as conductors, so a `uses:` line may list it): `check.mjs` checks the `mermaid`
 and `files` blocks of a spec or plan, `render.mjs` writes it and its pictures as one HTML page, and `steps/gate.toml`
-has every gate that shows a spec or plan run both. The checker installs Mermaid, jsdom, web-tree-sitter and the
+has every gate that shows a spec or plan run both, except /design-feature's. The checker installs Mermaid, jsdom, web-tree-sitter and the
 grammars (JavaScript, TypeScript, Rust, C#, Python) from one `package.json` and `package-lock.json` beside `SKILL.md`
 into the user's cache folder, never into the plugin; tests that need them skip offline. `outline.mjs` reads each mapped
 file's real symbols with them. When the outlines can't be read at all (no npm,
@@ -90,3 +101,14 @@ backslash in its regexes is written twice (`/^[\\\\/]{2}/` produces `/^[\\/]{2}/
 `safe` and `clean` source, so check the output, not the template. A Dependabot Mermaid bump fails CI until
 `MERMAID_URL` is bumped by hand and `cardFor`'s id format rechecked
 (`docs/solutions/dependabot-mermaid-bump-fails-page-must-load-mermaid.md`).
+
+/design-feature's gates show the gate page instead: `gate-page.mjs` reads spec.md and plan.md's Design section and
+writes one self-contained HTML file, with no CDN, web font, npm install or child process. It shares the `files` fence
+parser and the verb-to-marker map with `check.mjs` through `files-block.mjs`, which imports nothing, and loads neither
+`check.mjs` nor `render.mjs`; a test follows every module it loads and fails on `node:child_process` or an npm
+package. It fails, naming the line (or the task), on a flow graph line it can't parse, an arrow through a box, an arrow
+label on a box, a requirement, goal, decision or must-not-change row the page would leave out, an id given twice, a
+wiring row of an unknown kind, and a wiring, files or task path that doesn't exist (or a new file or a move's new path
+that does). It is used only when spec.md has `## Requirements` and plan.md has `## Design`; an older run keeps the
+diagrams page. It has no symbol or Mermaid check; `/flows:diagrams` still runs both on request. Its input forms live
+once, in `skills/diagrams/references/gate-page.md`.

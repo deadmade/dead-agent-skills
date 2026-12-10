@@ -84,5 +84,5 @@ offered and the recommendation. -->
 
 ## Run verdict
 
-<!-- The user's, at Finish: worked as a whole: yes | no; clean: yes | no. -->
+<!-- The model's, at Decide, by Decide's rules: worked as a whole and clean, each yes | no | not checked. -->
 ```

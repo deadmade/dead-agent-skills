@@ -1,0 +1,445 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gate 1 · /design-feature</title>
+<style>
+/* Editorial gate page. System fonts only. Amber means one thing: something is asked in chat.
+   Green marks what is new, red what is gone; nothing else is coloured. */
+:root {
+  color-scheme: light dark;
+  --bg: #fcfcfb; --panel: #f3f4f1; --node: #ffffff; --line: #d0d4d0; --edge: #8b928e;
+  --text: #151816; --dim: #535b57; --faint: #8a918d; --accent: #9a5a00;
+  --ok: #1d7745; --risk: #b3391f;
+  --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", "Cascadia Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  --ease: cubic-bezier(.16,1,.3,1);
+  /* one spacing scale */
+  --s1: 4px; --s2: 8px; --s3: 12px; --s4: 16px; --s5: 24px; --s6: 32px; --s7: 48px; --s8: 64px; --s9: 96px;
+  --rail: 184px; --gap: 56px; --measure: 680px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e100f; --panel: #151817; --node: #1b1f1d; --line: #363d39; --edge: #78817c;
+    --text: #e8ebe9; --dim: #a6aeaa; --faint: #6f7773; --accent: #f0a63a;
+    --ok: #6fcf97; --risk: #ee7360;
+  }
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--bg); color: var(--text); font: 16.5px/1.6 var(--sans); -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility; }
+button { font: inherit; color: inherit; }
+code { font-family: var(--mono); font-size: .86em; }
+strong { font-weight: 600; }
+:focus-visible { outline: 2px solid var(--text); outline-offset: 3px; border-radius: 4px; }
+p, ul, ol, h1, h2, figure { margin: 0; }
+ul, ol { padding: 0; list-style: none; }
+
+.wrap { max-width: 1480px; margin: 0 auto; padding: var(--s8) clamp(16px, 4vw, 64px) var(--s9); }
+
+/* one grid: a rail for titles, a reading column for prose. The figure alone runs full width. */
+.row { display: grid; grid-template-columns: minmax(0, 1fr); row-gap: var(--s3); max-width: var(--measure); margin-inline: auto; }
+.body { min-width: 0; max-width: var(--measure); }
+.k { font: 600 14px/1.5 var(--sans); color: var(--text); letter-spacing: -.003em; }
+.k .c { margin-left: 6px; font-weight: 500; color: var(--faint); font-variant-numeric: tabular-nums; }
+
+/* ---------- top ---------- */
+.gate { font: 600 14px/1.5 var(--sans); }
+.gate span { display: block; font-weight: 500; color: var(--dim); }
+.inchat { position: relative; margin-top: var(--s3); padding-left: 15px; font-size: 13.5px; line-height: 1.45; color: var(--dim); }
+.inchat::before { content: ''; position: absolute; left: 0; top: .5em; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); }
+h1 { font-size: 29px; line-height: 1.24; font-weight: 500; letter-spacing: -.021em; text-wrap: pretty; }
+h1 code { font-size: .86em; letter-spacing: -.01em; }
+.lede { margin-top: var(--s6); }
+.why { font-size: 17.5px; line-height: 1.6; color: var(--dim); text-wrap: pretty; }
+
+/* ---------- the figure ---------- */
+.fig { margin-top: var(--s8); background: var(--panel); border-radius: 14px; padding: clamp(20px, 3.2vw, 48px) clamp(14px, 3.2vw, 48px) clamp(16px, 2.2vw, 28px); }
+.fig svg { display: block; width: 100%; height: auto; overflow: visible; }
+.edge { fill: none; stroke: var(--edge); stroke-width: calc(1.25px * var(--u)); stroke-linejoin: round; marker-end: url(#ah); transition: stroke .2s, opacity .4s var(--ease); }
+.edge.is-gone { stroke: var(--risk); stroke-dasharray: calc(4px * var(--u)) calc(4px * var(--u)); marker-end: none; }
+.edge.is-moves { stroke: var(--faint); stroke-dasharray: 0 calc(5px * var(--u)); stroke-width: calc(1.6px * var(--u)); stroke-linecap: round; marker-end: url(#ahf); }
+.xm { stroke: var(--risk); stroke-width: calc(1.5px * var(--u)); stroke-linecap: round; fill: none; }
+.elab { fill: var(--dim); font: 500 calc(12.5px * var(--u)) var(--sans); paint-order: stroke; stroke: var(--panel); stroke-width: calc(5px * var(--u)); stroke-linejoin: round; transition: opacity .4s var(--ease), fill .2s; }
+.node { transition: opacity .4s var(--ease); }
+.node .sh { fill: var(--node); stroke: var(--line); stroke-width: calc(1px * var(--u)); }
+.node .lid { fill: var(--node); }
+.node .t { fill: var(--text); font: 500 calc(15px * var(--u)) var(--sans); letter-spacing: -.005em; text-anchor: middle; dominant-baseline: central; }
+.node .s { fill: var(--faint); font: 400 calc(12px * var(--u)) var(--sans); text-anchor: middle; dominant-baseline: central; }
+.tag { font: 600 calc(11.5px * var(--u)) var(--sans); letter-spacing: .01em; }
+.tag.new { fill: var(--ok); } .tag.gone { fill: var(--risk); }
+.node.is-key .sh { stroke: var(--text); stroke-width: calc(1.5px * var(--u)); }
+.node.is-key .t { font-weight: 600; }
+.node.is-you .sh { fill: none; stroke: var(--edge); stroke-dasharray: calc(1px * var(--u)) calc(4px * var(--u)); stroke-linecap: round; stroke-width: calc(1.4px * var(--u)); }
+.node.is-you .t { fill: var(--dim); }
+.node.is-gone .sh { fill: none; stroke: var(--risk); stroke-dasharray: calc(4px * var(--u)) calc(4px * var(--u)); }
+.node.is-gone .t { fill: var(--risk); text-decoration: line-through; text-decoration-thickness: 1px; }
+.fig.is-step [data-s].off { opacity: .14; }
+.fig.is-step .node.now .sh { stroke: var(--text); stroke-width: calc(1.5px * var(--u)); }
+.fig.is-step .edge.now { stroke: var(--text); stroke-width: calc(1.6px * var(--u)); animation: draw .7s var(--ease) both; }
+.fig.is-step .elab.now { fill: var(--text); }
+.fig.is-step .node.is-gone.now .sh, .fig.is-step .edge.is-gone.now { stroke: var(--risk); animation: none; }
+.fig.is-step .edge.is-moves.now { stroke: var(--dim); animation: none; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
+.fig.is-step .edge.now:not(.is-gone):not(.is-moves) { stroke-dasharray: 1; }
+.tok { fill: var(--text); visibility: hidden; }
+.fig.is-step .tok.now { visibility: visible; animation: run 1.1s ease-in-out .15s both; }
+@keyframes run { from { offset-distance: 0%; } to { offset-distance: 100%; } }
+
+/* the step player, the page's only control: it belongs to the figure */
+.player { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s2) var(--s3); margin-top: clamp(16px, 2.4vw, 32px); min-height: 32px; }
+.pbtn { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; border: 1px solid var(--line); background: var(--node); border-radius: 999px; cursor: pointer; font: 500 13.5px/1 var(--sans); color: var(--dim); padding: 8px 14px 8px 12px; }
+.pbtn svg { width: 9px; height: 10px; fill: currentColor; }
+.pbtn:hover, .sq:hover { color: var(--text); border-color: var(--edge); }
+.sq { width: 32px; height: 32px; display: inline-grid; place-items: center; border: 1px solid var(--line); background: transparent; border-radius: 50%; cursor: pointer; color: var(--dim); font: 500 14px/1 var(--sans); padding: 0; }
+.cap { font-size: 14px; line-height: 1.45; color: var(--text); min-width: 0; flex: 1 1 260px; }
+.cap .n { font-variant-numeric: tabular-nums; color: var(--faint); margin-right: 10px; }
+.cap .rid { font: 600 12.5px var(--mono); color: var(--dim); margin-right: 6px; }
+
+/* ---------- the reading part ---------- */
+.sec { margin-top: var(--s8); }
+.fig + .sec { margin-top: var(--s8); }
+.sec + .sec.tight { margin-top: var(--s7); }
+.list > li { position: relative; }
+.list > li + li { margin-top: var(--s3); }
+.id { position: absolute; left: 0; font: 500 12.5px var(--mono); line-height: calc(16.5px * 1.6); color: var(--faint); font-variant-numeric: tabular-nums; }
+.list > li:has(> .id) { padding-left: 40px; }
+.ng > li { color: var(--dim); }
+
+.grp { display: flex; align-items: baseline; gap: 8px; padding-left: 0 !important; font: 600 12.5px/1.5 var(--mono); color: var(--dim); letter-spacing: .02em; }
+.grp .c { font-weight: 500; color: var(--faint); }
+.reqs > li + li { margin-top: 20px; }
+.reqs > li + li.grp { margin-top: var(--s7); }
+.reqs > li.grp + li { margin-top: var(--s3); }
+.rt { font-weight: 500; text-wrap: pretty; }
+.ac { margin-top: var(--s1); font-size: 15px; line-height: 1.6; color: var(--dim); text-wrap: pretty; }
+.ac code { font-size: .84em; }
+
+.must > li + li { margin-top: var(--s4); }
+.where { display: block; margin-top: 2px; font: 400 12.5px/1.6 var(--mono); color: var(--faint); }
+.where span { white-space: nowrap; }
+.dec > li + li { margin-top: var(--s4); }
+.dec .q { display: block; color: var(--dim); }
+.dec .a { display: block; font-weight: 500; }
+.files b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.files .sep { color: var(--faint); margin: 0 8px; }
+.foot { margin-top: var(--s8); font-size: 13px; color: var(--faint); }
+
+@media (min-width: 960px) {
+  .row { grid-template-columns: var(--rail) minmax(0, var(--measure)); column-gap: var(--gap); max-width: calc(var(--rail) + var(--gap) + var(--measure)); }
+  /* a long section keeps its title in view */
+  .sec > .k { position: sticky; top: var(--s5); align-self: start; }
+  /* ids hang in the gutter, so every item's text starts on the reading column's edge */
+  .list > li, .list > li:has(> .id) { padding-left: 0; }
+  .id { left: auto; right: 100%; margin-right: 18px; text-align: right; }
+  .k, .gate { padding-top: 1px; }
+}
+@media (max-width: 959px) {
+  .wrap { padding-top: var(--s7); }
+  h1 { font-size: 24px; }
+  .why { font-size: 16.5px; }
+  .sec { margin-top: var(--s7); }
+}
+@media (max-width: 520px) {
+  .wrap { padding-top: var(--s6); }
+  h1 { font-size: 22px; line-height: 1.27; }
+  .fig { margin-top: var(--s6); margin-left: -8px; margin-right: -8px; border-radius: 10px; }
+}
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } .tok { display: none; } }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="row top">
+    <div class="rail">
+      <p class="gate" id="gateline"></p>
+      <p class="inchat" id="inchat"></p>
+    </div>
+    <h1 class="body" id="h1"></h1>
+  </header>
+  <section class="row lede">
+    <h2 class="k">Problem</h2>
+    <p class="body why" id="why"></p>
+  </section>
+  <figure class="fig" id="fig">
+    <svg id="g" role="img"></svg>
+    <figcaption class="player" id="player">
+      <button type="button" class="pbtn" id="play"></button>
+      <span id="stepnav" style="display:none">
+        <button type="button" class="sq" id="prev" aria-label="Previous step">&larr;</button>
+        <button type="button" class="sq" id="next" aria-label="Next step">&rarr;</button>
+        <span class="cap" id="cap" aria-live="polite"></span>
+      </span>
+    </figcaption>
+  </figure>
+  <div id="doc"></div>
+</main>
+<script>
+{
+const DATA = {
+  gate: 'Gate 1',
+  title: '/design-feature',
+  summary: 'The design run writes a customer-facing spec and a wired plan, then stops at Gate&nbsp;2; <code>/implement</code> builds it.',
+  problem: 'Runs of /build-feature approve the spec before anyone knows the wiring: in 21 of 44 runs Gate 1 reopened, and 19 of 22 reasons name the plan review. The user and the agent build before they understand the problem.',
+  goals: [
+    ['G1', 'The wiring is known before the spec is approved.'],
+    ['G2', 'A spec reads as what users get, in under one screen per requirement.'],
+    ['G3', 'A gate page can be judged in two minutes.'] ],
+  nongoals: [
+    'Building inside the design run (moves to /implement).',
+    'A new phase key for parked runs.',
+    'Changing /evaluate, /fix or the bundle beyond the rename’s wording.' ],
+  REQ: [
+    ['R1', 'P0', 'A design run stops at an approved plan.', 'Given Gate 2 passed, when the run ends, then flow.md shows `phase: execute` and /implement continues it with no new gate.'],
+    ['R2', 'P0', 'Agents draw the wiring map before the first question.', 'Given a new run, when Phase 1 ends, then plan.md holds a Design section with entry points, call sites and must-not-change behaviour, each with file:line.'],
+    ['R3', 'P0', 'The spec says what users get, not how.', 'Given a written spec, when it is checked, then it has Problem, Goals, Non-goals, Requirements with acceptance criteria and Open questions, and no file paths.'],
+    ['R4', 'P0', 'Each gate shows a page built from spec.md and plan.md.', 'Given a requirement or decision with no block on the page, when the page renders, then the render fails and names it.'],
+    ['R5', 'P1', 'Decisions and the verdict are asked in chat; the page is read-only.', 'Given a gate with open decisions, when the page renders, then each shows its options and recommendation with no controls, and the agent asks it in chat.'],
+    ['R6', 'P1', 'Old runs still resume.', 'Given a flow.md with `flow: feature` from /build-feature, when /design-feature or /implement starts on its slug, then it resumes.'] ],
+  /* the wiring rows of kind "must not change" */
+  MUST: [
+    ['plugins/flows/skills/review-code/SKILL.md:83', 'intent = first run not done'],
+    ['plugins/flows/skills/tidy/SKILL.md:51', 'remove needs phase done'] ],
+  /* decisions: the picked answer, or null while it is open (asked in chat) */
+  DEC: [
+    ['D1', 'Which phase does a run show after Gate 2?', null],
+    ['D2', "May our renderer run upstream's figure modules in-process?", null],
+    ['D3', "Keep write-spec's Success Metrics and Timeline?", null] ],
+  /* open questions for the user that no decision already asks (Q1 is asked as D3) */
+  askQ: 0,
+  files: { add: 4, change: 3, remove: 1 },
+  footnote: 'Sample content, written for the mocks only (not the approved spec).',
+  GRAPH: {
+    aria: 'Flow. You start the wiring map, which feeds /design-feature. It writes spec.md and plan.md, which render the gate page; once approved, /implement builds it. Gone: Execute inside the design run, which moves to /implement.',
+    boxes: {
+      wire: { t: 'Wiring map', tag: 'new' }, conductor: { t: '/design-feature', key: true, sub: 'renamed conductor' },
+      docs: { t: 'spec.md, plan.md', db: true }, gate: { t: 'Gate page', tag: 'new' }, impl: { t: '/implement', sub: 'builds it' } },
+    gone: { t: 'Execute', wide: ['inside the design run'], col: ['inside the', 'design run'], title: 'Gone: Execute inside the design run. Non-goal: building inside the design run (moves to /implement).' },
+    layouts: {
+      /* full: one row left to right, for the whole page width; the gone box sits above the chain */
+      full: { W: 1740, H: 256, n: {
+          you: [0, 172, 140, 56], wire: [240, 150, 220, 100], conductor: [560, 150, 220, 100], gone: [880, 20, 220, 84],
+          docs: [880, 150, 220, 100], gate: [1200, 150, 220, 100], impl: [1520, 150, 220, 100] },
+        e: {
+          'you-wire': ['M140 200H237', 190, 191, 'middle'], 'wire-conductor': ['M460 200H557', 510, 191, 'middle'],
+          'conductor-docs': ['M780 200H877', 830, 191, 'middle'], 'docs-gate': ['M1100 200H1197', 1150, 191, 'middle'],
+          'gate-impl': ['M1420 200H1517', 1470, 191, 'middle'], 'conductor-gone': ['M670 150V62H880', 0, 0, '', [775, 62]],
+          'gone-impl': ['M1100 62H1630V147', 1365, 53, 'middle'] } },
+      wide: { W: 1008, H: 352, n: {
+          you: [0, 64, 128, 56], wire: [208, 40, 212, 104], conductor: [500, 40, 212, 104], gone: [792, 52, 212, 80],
+          docs: [208, 244, 212, 104], gate: [500, 244, 212, 104], impl: [792, 244, 212, 104] },
+        e: {
+          'you-wire': ['M128 92H205', 167, 80, 'middle'], 'wire-conductor': ['M420 92H497', 460, 80, 'middle'],
+          'conductor-docs': ['M606 144V194H314V241', 460, 186, 'middle'], 'docs-gate': ['M420 296H497', 460, 284, 'middle'],
+          'gate-impl': ['M712 296H789', 751, 284, 'middle'], 'conductor-gone': ['M712 92H789', 0, 0, '', [750, 92]],
+          'gone-impl': ['M898 132V241', 910, 192, 'start'] } },
+      col: { W: 360, H: 472, n: {
+          you: [48, 2, 132, 34], wire: [8, 64, 212, 58], conductor: [8, 150, 212, 58], gone: [256, 144, 100, 70],
+          docs: [8, 236, 212, 58], gate: [8, 322, 212, 58], impl: [8, 408, 212, 58] },
+        e: {
+          'you-wire': ['M114 36V61', 126, 53, 'start'], 'wire-conductor': ['M114 122V147', 126, 139, 'start'],
+          'conductor-docs': ['M114 208V233', 126, 225, 'start'], 'docs-gate': ['M114 294V319', 126, 311, 'start'],
+          'gate-impl': ['M114 380V405', 126, 397, 'start'], 'conductor-gone': ['M220 179H253', 0, 0, '', [237, 179]],
+          'gone-impl': ['M306 214V437H223', 296, 330, 'end'] } },
+    },
+    edges: [
+      ['you', 'wire', 'starts', 1], ['wire', 'conductor', 'feeds', 2], ['conductor', 'docs', 'writes', 2],
+      ['docs', 'gate', 'renders', 3], ['gate', 'impl', 'approved', 4], ['conductor', 'gone', '', 2, 'is-gone'],
+      ['gone', 'impl', 'moves to', 4, 'is-moves'] ],
+    nstep: { you: 0, wire: 1, conductor: 2, docs: 2, gone: 2, gate: 3, impl: 4 },
+    steps: [
+      { name: 'wiring map', r: 'R2' }, { name: 'spec and plan', r: 'R3' },
+      { name: 'gate page', r: 'R4' }, { name: '/implement', r: 'R1' } ],
+  },
+};
+/* ---------- end of content ---------- */
+
+/* ---------- helpers ---------- */
+const $ = (q, r = document) => r.querySelector(q);
+const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fmt = (t) => esc(t).replace(/`([^`]+)`/g, '<code>$1</code>').replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>');
+const nOf = (n, one) => `${n} ${one}${n === 1 ? '' : 's'}`;
+function h(tag, attrs, ...kids) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (v == null || v === false) continue;
+    if (k === 'html') e.innerHTML = v; else e.setAttribute(k, v);
+  }
+  for (const c of kids.flat(Infinity)) if (c != null && c !== false) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+const NS = 'http://www.w3.org/2000/svg';
+function s(tag, attrs, ...kids) {
+  const e = document.createElementNS(NS, tag);
+  for (const [k, v] of Object.entries(attrs || {})) if (v != null) e.setAttribute(k, v);
+  for (const c of kids.flat()) if (c != null) e.append(c.nodeType ? c : document.createTextNode(c));
+  return e;
+}
+/* an orthogonal M/H/V path with its corners rounded to radius r */
+function rounded(d, r) {
+  const pts = []; let x = 0, y = 0;
+  for (const [, c, a, b] of d.matchAll(/([MHVL])\s*(-?[\d.]+)(?:[ ,](-?[\d.]+))?/g)) {
+    if (c === 'M' || c === 'L') { x = +a; y = +b; } else if (c === 'H') x = +a; else y = +a;
+    pts.push([x, y]);
+  }
+  if (pts.length < 3) return d;
+  let out = `M${pts[0][0]} ${pts[0][1]}`;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const [px, py] = pts[i - 1], [cx, cy] = pts[i], [nx, ny] = pts[i + 1];
+    const l1 = Math.hypot(cx - px, cy - py), l2 = Math.hypot(nx - cx, ny - cy), rr = Math.min(r, l1 / 2, l2 / 2);
+    const ax = cx - (cx - px) / l1 * rr, ay = cy - (cy - py) / l1 * rr, bx = cx + (nx - cx) / l2 * rr, by = cy + (ny - cy) / l2 * rr;
+    out += `L${ax.toFixed(1)} ${ay.toFixed(1)}Q${cx} ${cy} ${bx.toFixed(1)} ${by.toFixed(1)}`;
+  }
+  const [lx, ly] = pts[pts.length - 1];
+  return out + `L${lx} ${ly}`;
+}
+
+/* ---------- top ---------- */
+const G = DATA.GRAPH;
+$('#gateline').innerHTML = `${esc(DATA.gate)}<span>${esc(DATA.title)}</span>`;
+const openD = DATA.DEC.filter((d) => d[2] == null).length;
+const asked = [openD ? nOf(openD, 'decision') : null, DATA.askQ ? nOf(DATA.askQ, 'question') : null].filter(Boolean);
+const inchat = $('#inchat');
+if (asked.length) inchat.textContent = `${asked.join(' and ')} ${openD + DATA.askQ === 1 ? 'is' : 'are'} asked in chat`;
+else inchat.remove();
+$('#h1').innerHTML = DATA.summary;
+$('#why').innerHTML = fmt(DATA.problem);
+
+/* ---------- graph: hand-placed layouts; edges run in the gaps, never through a box ----------
+   Sizes are set in screen pixels: --u is how many viewBox units one CSS pixel spans. */
+const svg = $('#g'), fig = $('#fig');
+svg.setAttribute('aria-label', G.aria);
+let layout = null, lastW = 0;
+function draw(name, width) {
+  layout = name; lastW = width;
+  const L = G.layouts[name], col = name === 'col', u = L.W / Math.max(200, width);
+  const px = (n) => n * u;
+  svg.setAttribute('viewBox', `0 0 ${L.W} ${L.H}`);
+  svg.style.setProperty('--u', u.toFixed(4));
+  svg.classList.toggle('is-col', col);
+  const aw = px(8), mk = (id, fill) => s('marker', { id, viewBox: '0 0 10 10', refX: 10, refY: 5, markerUnits: 'userSpaceOnUse', markerWidth: aw, markerHeight: aw, orient: 'auto' },
+    s('path', { d: 'M0 1.2L10 5L0 8.8z', style: `fill:var(${fill})` }));
+  svg.replaceChildren(s('defs', {}, mk('ah', '--edge'), mk('ahf', '--faint')));
+  for (const [a, b, label, st, cls] of G.edges) {
+    const [d0, lx, ly, anchor, xm] = L.e[`${a}-${b}`], d = rounded(d0, px(9));
+    // pathLength only on drawn edges: it would also stretch the dashes of the gone and moves lines
+    svg.append(s('path', { class: `edge ${cls || ''}`, d, pathLength: cls ? null : 1, 'data-s': st }));
+    if (xm) { const [x, y] = xm, r = px(5); svg.append(s('path', { class: 'xm', d: `M${x - r} ${y - r}l${2 * r} ${2 * r}M${x + r} ${y - r}l${-2 * r} ${2 * r}`, 'data-s': st })); }
+    if (label) svg.append(s('text', { class: 'elab', x: lx, y: ly, 'text-anchor': anchor, 'data-s': st }, label));
+    if (!cls) svg.append(s('circle', { class: 'tok', r: px(3.5), 'data-s': st, style: `offset-path: path('${d}')` }));
+  }
+  const ty = -px(8), rx = px(col ? 8 : 10);
+  for (const [id, [x, y, w, hh]] of Object.entries(L.n)) {
+    const g = s('g', { class: 'node', transform: `translate(${x} ${y})`, 'data-s': G.nstep[id], 'data-id': id });
+    if (id === 'you') {
+      g.classList.add('is-you');
+      g.append(s('rect', { class: 'sh', width: w, height: hh, rx: hh / 2 }), s('text', { class: 't', x: w / 2, y: hh / 2 }, 'You'));
+    } else if (id === 'gone') {
+      const X = G.gone, lines = col ? X.col : X.wide;
+      g.classList.add('is-gone');
+      g.append(s('rect', { class: 'sh', width: w, height: hh, rx }), s('text', { class: 'tag gone', x: 0, y: ty }, 'Gone'));
+      const lh = px(17), tH = px(22), tot = tH + lines.length * lh, y0 = (hh - tot) / 2;
+      g.append(s('text', { class: 't', x: w / 2, y: y0 + tH / 2 }, X.t));
+      lines.forEach((ln, i) => g.append(s('text', { class: 's', x: w / 2, y: y0 + tH + lh * i + lh / 2 }, ln)));
+      g.append(s('title', {}, X.title));
+    } else {
+      const B = G.boxes[id], ry = px(col ? 5 : 7);
+      if (B.db) {
+        g.append(s('path', { class: 'sh', d: `M0 ${ry}V${hh - ry}A${w / 2} ${ry} 0 0 0 ${w} ${hh - ry}V${ry}` }),
+          s('ellipse', { class: 'sh lid', cx: w / 2, cy: ry, rx: w / 2, ry }));
+      } else g.append(s('rect', { class: 'sh', width: w, height: hh, rx }));
+      // the name, and its one sub-line where the box has room for it
+      const rows = [['t', px(22)]];
+      if (!col && B.sub) rows.push(['s', px(18)]);
+      const off = B.db ? ry : 0;
+      let yy = (hh + off - rows.reduce((a, r) => a + r[1], 0)) / 2;
+      for (const [k, rh] of rows) {
+        const cy = yy + rh / 2; yy += rh;
+        g.append(s('text', { class: k, x: w / 2, y: cy }, k === 't' ? B.t : B.sub));
+      }
+      if (B.tag) g.append(s('text', { class: `tag ${B.tag}`, x: 0, y: ty }, B.tag === 'new' ? 'New' : 'Gone'));
+      if (B.key) g.classList.add('is-key');
+    }
+    svg.append(g);
+  }
+  // a name wider than its box shrinks to fit, so no label spills over an edge
+  for (const [id, [, , w]] of Object.entries(L.n)) {
+    const t = svg.querySelector(`[data-id="${id}"] .t`); if (!t || !t.getComputedTextLength) continue;
+    const room = w - px(20), len = t.getComputedTextLength();
+    if (len > room) t.style.fontSize = `${(parseFloat(getComputedStyle(t).fontSize) * room / len).toFixed(2)}px`;
+  }
+  showStep(step);
+}
+const pick = (wd) => (wd >= 1040 && G.layouts.full ? 'full' : wd >= 600 ? 'wide' : 'col');
+
+/* ---------- step player ---------- */
+const STEPS = G.steps, NSTEP = STEPS.length, REQT = Object.fromEntries(DATA.REQ.map((r) => [r[0], r[2]]));
+let step = 0, timer = null;
+const playBtn = $('#play'), stepnav = $('#stepnav'), cap = $('#cap');
+const ICON = {
+  play: '<svg viewBox="0 0 9 10" aria-hidden="true"><path d="M0 0.6L9 5L0 9.4z"/></svg>',
+  stop: '<svg viewBox="0 0 9 10" aria-hidden="true"><rect x="0.5" y="1" width="8" height="8" rx="1"/></svg>',
+  all: '<svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 1h10v1.6H0zM0 4.2h10v1.6H0zM0 7.4h10V9H0z"/></svg>' };
+function showStep(k) {
+  step = k;
+  fig.classList.toggle('is-step', k > 0);
+  for (const el of svg.querySelectorAll('[data-s]')) {
+    const v = +el.dataset.s;
+    el.classList.toggle('off', k > 0 && v > k);
+    el.classList.toggle('now', k > 0 && v === k);
+    if (el.classList.contains('now') && el.matches('.edge, .tok')) { el.style.animation = 'none'; el.getBoundingClientRect(); el.style.animation = ''; }
+  }
+  stepnav.style.display = k === 0 ? 'none' : 'contents';
+  if (k > 0) {
+    const st = STEPS[k - 1];
+    cap.innerHTML = `<span class="n">${k} of ${NSTEP}</span>${esc(st.name)}` + (st.r ? `<span class="n" style="margin:0 10px">·</span><span class="rid">${st.r}</span>${fmt(REQT[st.r])}` : '');
+  }
+  playBtn.innerHTML = timer ? `${ICON.stop}Stop` : k > 0 ? `${ICON.all}Show all` : `${ICON.play}Play the ${NSTEP} steps`;
+}
+function stopPlay() { clearInterval(timer); timer = null; }
+playBtn.addEventListener('click', () => {
+  if (timer) { stopPlay(); showStep(step); return; }
+  if (step > 0) { showStep(0); return; }
+  let k = 1; timer = setInterval(() => { k++; if (k > NSTEP) { stopPlay(); showStep(NSTEP); return; } showStep(k); }, 2200);
+  showStep(1);
+});
+$('#prev').addEventListener('click', () => { stopPlay(); showStep(Math.max(1, step - 1)); });
+$('#next').addEventListener('click', () => { stopPlay(); showStep(Math.min(NSTEP, step + 1)); });
+
+/* ---------- the reading part: rail title, reading column ---------- */
+const title = (t, c) => h('h2', { class: 'k' }, t, c != null ? h('span', { class: 'c' }, String(c)) : null);
+const sec = (cls, t, c, ...body) => h('section', { class: `row sec ${cls || ''}` }, title(t, c), h('div', { class: 'body' }, body));
+const item = (id, ...kids) => h('li', {}, id != null ? h('span', { class: 'id' }, id) : null, kids);
+const parts = [];
+
+parts.push(sec('', 'Goals', null, h('ol', { class: 'list' }, DATA.goals.map(([k, t]) => item(k, h('span', { html: fmt(t) }))))));
+parts.push(sec('tight', 'Non-goals', null, h('ul', { class: 'list ng' }, DATA.nongoals.map((t) => item('–', h('span', { html: fmt(t) }))))));
+
+// requirements: one calm numbered list, grouped by priority so no row needs a chip
+const byP = {}; DATA.REQ.forEach((r) => { (byP[r[1]] ||= []).push(r); });
+parts.push(sec('', 'What you get', DATA.REQ.length, h('ol', { class: 'list reqs' },
+  Object.entries(byP).map(([p, rs]) => [
+    h('li', { class: 'grp' }, p, h('span', { class: 'c' }, String(rs.length))),
+    rs.map(([id, , t, ac]) => item(id, h('p', { class: 'rt', html: fmt(t) }), h('p', { class: 'ac', html: fmt(ac) }))) ]))));
+
+// a long path breaks after a slash, never inside a name
+const where = (p) => h('code', { class: 'where', html: esc(p).split('/').map((x) => `<span>${x}</span>`).join('/<wbr>') });
+if (DATA.MUST.length) parts.push(sec('', 'Must not change', DATA.MUST.length, h('ul', { class: 'list must' },
+  DATA.MUST.map(([w, what]) => item(null, h('span', { html: fmt(what) }), where(w))))));
+const decided = DATA.DEC.filter((d) => d[2] != null);
+if (decided.length) parts.push(sec('', 'Decided', decided.length, h('ol', { class: 'list dec' },
+  decided.map(([id, q, a]) => item(id, h('span', { class: 'q', html: fmt(q) }), h('span', { class: 'a', html: fmt(a) }))))));
+
+const F = DATA.files;
+parts.push(sec('', 'Files', null, h('p', { class: 'files' },
+  h('b', {}, String(F.add)), ' new', h('span', { class: 'sep' }, '·'), h('b', {}, String(F.change)), ' changed', h('span', { class: 'sep' }, '·'), h('b', {}, String(F.remove)), ' removed')));
+parts.push(h('div', { class: 'row foot' }, h('span'), h('p', { class: 'body' }, DATA.footnote)));
+$('#doc').replaceChildren(...parts.flat());
+
+/* ---------- start ---------- */
+const svgW = () => svg.getBoundingClientRect().width || fig.getBoundingClientRect().width || 1000;
+new ResizeObserver(() => { const w = svgW(), n = pick(w); if (n !== layout || Math.abs(w - lastW) > 1) draw(n, w); }).observe(fig);
+draw(pick(svgW()), svgW());
+}
+</script><script>const p=document.getElementById("play");p.click();p.click();document.getElementById("next").click();</script><style>#doc{display:none} *{animation:none!important;transition:none!important}</style></body></html>
