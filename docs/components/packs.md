@@ -11,7 +11,7 @@ truth, not this file.
 
 pstack-picks vendors pstack's own `unslop` and `technical-writing`, so the pstack skills that cite them read them as
 siblings; `npm run sync -- apply pstack-picks --ref <hash>` syncs one commit, given as a full 40-character hash, instead of
-upstream's default branch; its entry in `tools/upstream-sync/src/sources.ts` checks the number of vendored skills (18),
+upstream's default branch; its entry in `tools/upstream-sync/src/sources.ts` checks the number of vendored skills (19),
 so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
 its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack to get past it. Mentions of the skills in
 `SKIPPED` are rewritten as plain text saying they aren't vendored, and a second, wider check (`danglingNames`) fails the

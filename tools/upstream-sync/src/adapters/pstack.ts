@@ -10,6 +10,7 @@ const UPSTREAM_URL = 'https://github.com/cursor/plugins.git';
 const SKILLS = [
   'how',
   'why',
+  'teach',
   'recall',
   'bro',
   'interrogate',
@@ -40,7 +41,6 @@ export const SKIPPED = [
   'setup-pstack',
   'swarm',
   'tdd', // ideas in /fix's runnable-check fallback
-  'teach',
   'typescript-best-practices',
   'principle-fix-root-causes',
   'principle-prove-it-works',
