@@ -954,7 +954,7 @@ pub(crate) mod tests {
     /// A context whose browser runs `agent_browser`, over a temp search dir with the extension unpacked and a dummy
     /// browser.
     fn test_ctx_with(agent_browser: &str) -> Arc<Ctx> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let search =
             std::env::temp_dir().join(format!("web-mcp-fetch-search-{}-{}", std::process::id(), {
                 static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
@@ -1131,7 +1131,7 @@ pub(crate) mod tests {
 
     #[tokio::test]
     async fn rebinding_resolver_never_connects_to_private() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
         let port = listener.local_addr().unwrap().port();
         let accepted = Arc::new(std::sync::atomic::AtomicUsize::new(0));

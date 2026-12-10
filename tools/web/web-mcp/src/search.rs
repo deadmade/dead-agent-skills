@@ -831,7 +831,7 @@ mod tests {
         rows: Vec<Found>,
         deadline: Instant,
     ) -> Result<Vec<Found>, (Outcome, String)> {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let client = fetch::client(false).unwrap();
         let page = stub.join("search?q=x").unwrap();
         resolve_goto(&client, &HostLimits::default(), &page, rows, deadline).await
@@ -1023,7 +1023,7 @@ mod tests {
     /// With every slot of the host taken, waiting for one counts against the deadline too.
     #[tokio::test]
     async fn resolve_goto_gives_up_waiting_for_a_slot() {
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let (server, seen) = goto_stub(vec![redirect("https://example.org/one")]);
         let link = goto(&server, "waiting");
         let limits = HostLimits::default();

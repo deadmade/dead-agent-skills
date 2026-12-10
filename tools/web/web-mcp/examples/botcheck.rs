@@ -48,8 +48,8 @@ const SIGNALS: [&str; 6] = ["bot", "robot", "webdriver", "automation", "headless
 async fn main() -> Result<()> {
     tie_to_process();
     let cfg = config::Config::from_env()?;
-    // ring, as in web-mcp's main.rs: browser-core picks no rustls provider.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    // aws-lc-rs, as in web-mcp's main.rs: browser-core picks no rustls provider.
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let search_dir = cfg
         .search_dir
         .clone()

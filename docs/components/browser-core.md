@@ -36,7 +36,7 @@ What web-mcp uses, and nothing else:
 ## What a consumer must do
 
 - Install a rustls crypto provider before `Profiles::new`. The crate depends on reqwest with `rustls-no-provider` and
-  picks none. web-mcp's `main.rs` installs ring first.
+  picks none. web-mcp's `main.rs` installs aws-lc-rs first.
 - `rest` and `resting` take a plain name and join it under the search folder; `consent_seen` and `set_consent_seen` join
   it under the held profile slot (the search folder until one is held). Pass one path segment: nothing checks it.
 - Session names that start with `search-`, `web-mcp-search-` or `web-mcp-fetch-`, and the name `window`, are reserved:
