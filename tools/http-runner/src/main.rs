@@ -7,8 +7,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         println!("http-runner {}", env!("CARGO_PKG_VERSION"));
         return Ok(());
     }
-    // ring, not aws-lc-rs: no cmake or C toolchain needed to build.
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     Server::new()?.serve(stdio()).await?.waiting().await?;
     Ok(())
 }

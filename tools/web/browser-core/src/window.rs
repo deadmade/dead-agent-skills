@@ -169,7 +169,7 @@ mod tests {
         std::fs::write(ext.join("manifest.json"), "{}").unwrap();
         let chrome = dir.join("browser");
         std::fs::write(&chrome, "").unwrap();
-        let _ = rustls::crypto::ring::default_provider().install_default();
+        let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
         let p = Profiles::new(Some(dir.clone()))
             .unwrap()
             .with_chrome(chrome);

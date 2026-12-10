@@ -212,7 +212,7 @@ pub fn rig_with<R: Into<Vec<u8>>>(
     confirmed: Confirmed,
     handler: impl Fn(&Seen) -> R + Send + Sync + 'static,
 ) -> Rig {
-    let _ = rustls::crypto::ring::default_provider().install_default();
+    let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let dir = tempdir(&format!("run-{tag}"));
     let store = seeded_store(&dir, confirmed);
     let out = dir.join("browser.txt");
