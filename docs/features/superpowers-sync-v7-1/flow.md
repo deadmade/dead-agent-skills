@@ -1,7 +1,7 @@
 ---
 flow: fix
-phase: finish
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: 'Done: kept on t3/fix-superpowers-sync.'
 ---
 
 # Superpowers sync v7.1.0: flow
