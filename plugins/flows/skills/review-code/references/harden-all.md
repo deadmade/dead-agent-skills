@@ -18,7 +18,7 @@ One message, in parallel, each given the scope:
   - Each candidate then goes to a fresh verifier that did not hunt it, given the
     **Candidate-verifier prompt** from `VALIDATION-AND-REPORTING.md` and the `confirmed`, `needs_validation` and
     `rejected` branches of `report-schema.json`. Rejected candidates are dropped.
-    <!-- overrides security-audit/skills/security-audit/SKILL.md: "Guidance mode: For security questions, focused reviews, methodology, triage, or investigation of specific findings, use only the relevant parts of this skill." -->
+    <!-- overrides security-audit/skills/security-audit/SKILL.md: "Guidance mode: For security questions, focused reviews, methodology, triage, or investigation of specific findings, use only the relevant parts of this skill:" -->
     <!-- overrides security-audit/skills/security-audit/VALIDATION-AND-REPORTING.md: "You did not write this candidate. Try to refute it from repository source and bounded local evidence." -->
 - **Sharp edges:** tob `sharp-edges` on the scope's public APIs, config schemas and defaults: what is easy to misuse.
 - **Bloat:** ponytail `ponytail-audit`: dead code, needless abstraction, what to delete.
@@ -36,9 +36,9 @@ to pick: list them under the table as **Needs validation**, each with its blocke
 
 A fix that changes behaviour gets a failing test first (superpowers `test-driven-development`); a deletion shows the
 suite still passes. An architecture pick runs `improve-codebase-architecture`'s grilling on it (mattpocock
-`grilling`, read by path), which may turn it into a `/design-feature` or `/implement` instead: offer that. Re-run the
-pass that found each fixed finding.
-<!-- overrides mattpocock-picks/skills/improve-codebase-architecture/SKILL.md: "Once the user picks a candidate, call the Skill tool with "grilling" to walk the decision tree with them" -->
+`grilling` and `domain-modeling`, read by path), which may turn it into a `/design-feature` or `/implement` instead:
+offer that. Re-run the pass that found each fixed finding.
+<!-- overrides mattpocock-picks/skills/improve-codebase-architecture/SKILL.md: "Once the user picks a candidate, call the Skill tool twice, for "grilling" and "domain-modeling"." -->
 
 The pick is the contract: the files its finding names are its **Files** list. A fix that needs more stops, by
 **Deviations** in the conductor's Phase 6 (the fifth stop, the brief clause, the files check, Rulings), with

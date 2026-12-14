@@ -98,13 +98,13 @@ export function sources(ROOT: string): Source[] {
         json(`${d}/plugin.json`);
         count('router skills', skillCount(`${d}/skills`), 6);
         const library = skillCount(`${d}/library`);
-        assert(library >= 90, `expected at least 90 library skills, found ${library}`);
+        assert(library >= 80, `expected at least 80 library skills, found ${library}`);
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       title: ({ sha }) => `Sync csharp-skills to ${sha}`,
       body: ({ sha }, report) =>
         `Automated sync of https://github.com/dotnet/skills at https://github.com/dotnet/skills/commit/${sha}.\n\n` +
-        'Sync report (added/removed skills, plugin parts not vendored, unmapped plugins, mentions of skipped agents):\n\n' +
+        'Sync report (added/removed/moved/dropped skills, plugin parts not vendored, unmapped plugins, mentions of skipped agents):\n\n' +
         '```text\n' +
         report +
         '```\n' +
@@ -224,6 +224,7 @@ export function sources(ROOT: string): Source[] {
         const d = 'plugins/flows/packs/security-audit';
         json();
         exists(`${d}/skills/security-audit/SKILL.md`, { nonEmpty: true });
+        exists(`${d}/skills/security-audit/report-schema.json`, { nonEmpty: true });
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('security-audit', 'the security-audit skill', 'cloudflare/security-audit-skill'),

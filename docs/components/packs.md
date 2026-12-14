@@ -27,6 +27,11 @@ plugin's `LICENSE` and the `UPSTREAM` stamp at the pack root; its adapter remove
 interview (brainstorming asks), the connector step, the follow-up offers and every section but Problem, Goals,
 Non-goals and Requirements, and the conductor adds the Summary and the G and R ids.
 
+security-audit vendors cloudflare's security-audit skill's `.md` and `.json` files only, and refuses an upstream symlink: its
+adapter leaves out every other file (the `.cjs` and `.py` scripts, their tests, the `.yml` CI examples), which flows never
+uses (`/review-code`'s hardening pass uses guidance mode), so the skill scan needs no suppression for them. Its
+Markdown still names them.
+
 Where a conductor or step changes a pack's rule, or pastes a section of one, it quotes each sentence in an
 `<!-- overrides <pack>/<path>: "..." -->` marker in flows' own `.md` and `steps/*.toml` files (the build strips them);
 `checkOverrides` (`scripts/flows-uses.mjs`, run by check-repo and by every pack sync before its PR) fails when the
