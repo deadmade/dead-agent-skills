@@ -31,7 +31,8 @@ export function run(ctx: SyncContext): AdapterResult {
   }
 
   if (ctx.argument === 'security-audit') {
-    // Vendor cloudflare/security-audit-skill's security-audit skill, unchanged, into plugins/flows/packs/security-audit/.
+    // Vendor cloudflare/security-audit-skill's security-audit skill into plugins/flows/packs/security-audit/: its Markdown and JSON
+    // files unchanged, without its scripts (flows uses guidance mode only and runs none of them).
     // /review-code's hardening pass reads its domain files ("When to use this file") and its candidate-verifier prompt by path.
     // Idempotent: re-running against the same upstream commit produces no diff.
 
@@ -45,7 +46,14 @@ export function run(ctx: SyncContext): AdapterResult {
       fail('upstream skills/security-audit/SKILL.md not found (renamed or removed?)');
 
     rmSync(DEST, { recursive: true, force: true });
-    cpSync(src, DEST, { recursive: true });
+    cpSync(src, DEST, {
+      recursive: true,
+      filter: (s) => {
+        const st = lstatSync(s);
+        if (st.isSymbolicLink()) fail(`upstream ${s.slice(src.length + 1)} is a symlink`);
+        return st.isDirectory() || /\.(md|json)$/.test(s);
+      },
+    });
     cpSync(join(up, 'LICENSE'), join(PLUGIN, 'LICENSE'));
 
     finish('security-audit', git('-C', up, 'rev-parse', 'HEAD'), join(PLUGIN, 'UPSTREAM'), PLUGIN);

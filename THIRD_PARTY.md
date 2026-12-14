@@ -13,10 +13,10 @@ The synced upstream commit is in `skills/paper-lookup/UPSTREAM`.
 
 ## security-audit
 
-`plugins/flows/packs/security-audit/skills/security-audit/` is vendored unchanged from
+`plugins/flows/packs/security-audit/skills/security-audit/` is vendored from
 [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) (MIT License, Copyright (c)
 2025-2026 Cloudflare, Inc.; full text in `plugins/flows/packs/security-audit/LICENSE`) by
-`tools/upstream-sync/src/adapters/simple.ts` (weekly via GitHub Actions). `/review-code`'s hardening pass reads its domain files and candidate-verifier
+`tools/upstream-sync/src/adapters/simple.ts` (weekly via GitHub Actions). Only its Markdown and JSON files are vendored, unchanged; its scripts, their tests and its CI examples are left out. `/review-code`'s hardening pass reads its domain files and candidate-verifier
 prompt by path. The synced upstream commit is in `plugins/flows/packs/security-audit/UPSTREAM`.
 
 ## write-spec
