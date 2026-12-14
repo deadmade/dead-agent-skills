@@ -234,16 +234,46 @@ pub async fn get(
             let task = tokio::spawn(async move {
                 let guard = guard;
                 let (ctx, url) = (&guard.0, &guard.1.0);
+                let mut opts = opts;
                 let until = tokio::time::Instant::now() + deadline;
+                let ms = |since: tokio::time::Instant| {
+                    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+                };
+                let path = url.path().to_ascii_lowercase();
+                if opts.use_browser == UseBrowser::OnRefusal
+                    && !opts.images
+                    && ![".pdf", ".json", ".md"].iter().any(|e| path.ends_with(e))
+                    && passed(ctx, url)
+                {
+                    let started = tokio::time::Instant::now();
+                    match blocked_in_browser(ctx, url, Sent::Passed, until).await {
+                        Ok(f) => return Ok(f),
+                        Err(e) => {
+                            if matches!(e, FetchError::NotCleared(_)) {
+                                ctx.log_check(&host(url), false, ms(started)).await;
+                            }
+                            // The pass no longer holds: the plain request, and no second browser wait.
+                            ctx.passed_hosts
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .remove(&host(url));
+                            opts.use_browser = UseBrowser::Never;
+                        }
+                    }
+                }
                 let on_refusal = opts.use_browser == UseBrowser::OnRefusal;
-                match run(ctx, url, deadline, opts).await {
+                let left = until.saturating_duration_since(tokio::time::Instant::now());
+                match run(ctx, url, left, opts).await {
                     // Only `download` answers a status.
                     Err(FetchError::Status {
                         code: s @ (403 | 503),
                         html: true,
-                    }) if on_refusal => blocked_in_browser(ctx, url, Some(s), until).await,
+                    }) if on_refusal => blocked_in_browser(ctx, url, Sent::Refused(s), until).await,
                     Err(FetchError::BotCheck(_)) if on_refusal => {
-                        blocked_in_browser(ctx, url, None, until).await
+                        let started = tokio::time::Instant::now();
+                        let r = blocked_in_browser(ctx, url, Sent::Check, until).await;
+                        ctx.log_check(&host(url), r.is_ok(), ms(started)).await;
+                        r
                     }
                     r => r,
                 }
@@ -470,36 +500,73 @@ fn still_a_check(html: &str, title: &str) -> bool {
     bot_check::is_page(html) || (bot_check::is_title(title) && bot_check::is_short(html))
 }
 
-/// A public site's 403 or 503 HTML page to the plain request (`plain`, often a bot check), or a page recognised as a
-/// bot check (`plain` is `None`), loaded once in the browser tab after the host's request slot, with up to
-/// `CHECK_WAIT` for a check to clear. A read that is still a check, and a batch that ran out of the deadline while it
-/// waited, is `NotCleared`, whatever the wait answered. A failed or near-empty rendering keeps the plain answer, with
-/// the browser's reason, and so does a load the browser got 400 or more for too (a real refusal, not a check the
-/// browser passed); a status the browser can't tell counts as passed. A private or loopback host's answer is its real
-/// one and stays as it is. The browser gets what is left of the fetch's deadline (`until`); with nothing left the plain
-/// answer stays too.
+/// Whether `url`'s host passed a bot check in this process.
+fn passed(ctx: &Ctx, url: &Url) -> bool {
+    ctx.passed_hosts
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .contains(&host(url))
+}
+
+/// Why `blocked_in_browser` loads a page.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Sent {
+    /// The plain request got this 403 or 503 HTML page, often a bot check.
+    Refused(u16),
+    /// The plain answer was a recognised bot check.
+    Check,
+    /// The host passed a check before, so no plain request was made.
+    Passed,
+}
+
+/// A page loaded once in the browser tab, after the host's request slot, with up to `CHECK_WAIT` for a check to clear:
+/// for a public site's 403 or 503 HTML page, a recognised bot check, or a host that passed one (`sent`). The host's
+/// check lock is held through the load, unless the host has passed (meanwhile, too), so one tab waits on its check at
+/// a time; a `Check` whose read cleared marks the host as passed before the lock goes. A read that is still a check,
+/// and a batch that ran out of the deadline while it waited, is `NotCleared`, whatever the wait answered. A failed or
+/// near-empty rendering keeps the plain answer, with the browser's reason, and so does a load the browser got 400 or
+/// more for too (a real refusal, not a check the browser passed); a status the browser can't tell counts as passed. A
+/// private or loopback host's answer is its real one and stays as it is. The browser gets what is left of the fetch's
+/// deadline (`until`); with nothing left the plain answer stays too.
+#[allow(clippy::too_many_lines)] // one pass: take the turn, load, judge the read, archive
 async fn blocked_in_browser(
     ctx: &Ctx,
     url: &Url,
-    plain: Option<u16>,
+    sent: Sent,
     until: tokio::time::Instant,
 ) -> Result<Fetched, FetchError> {
-    let (refused, why, note) = match plain {
-        Some(code) => (
+    let (refused, why, note) = match sent {
+        Sent::Refused(code) => (
             FetchError::Status { code, html: true },
             format!("(The plain request got HTTP {code}, and the browser"),
             format!("(The plain request got HTTP {code}; this is the browser's rendering.)"),
         ),
-        None => (
+        Sent::Check => (
             FetchError::BotCheck(host(url)),
             "(The page was a bot check, and the browser".to_owned(),
             "(The page was a bot check; this is the browser's rendering after it cleared.)"
                 .to_owned(),
         ),
+        // `get` falls back to the plain request on any error here.
+        Sent::Passed => (
+            net("no time was left for the browser"),
+            "(The host's bot check cleared earlier, and the browser".to_owned(),
+            "(The host's bot check cleared earlier; this is the browser's rendering.)".to_owned(),
+        ),
     };
     if private_landing(url).await {
         return Err(refused);
     }
+    let lock = Arc::clone(
+        ctx.check_locks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(host(url))
+            .or_default(),
+    );
+    let held = lock.lock().await;
+    // A host that passed, meanwhile too, has its cookie in the profile: its load has no check to wait on.
+    let turn = (!passed(ctx, url)).then_some(held);
     let Rendered {
         html,
         landed,
@@ -541,6 +608,13 @@ async fn blocked_in_browser(
             "{why}'s rendering looks empty.)"
         )));
     }
+    if sent == Sent::Check {
+        ctx.passed_hosts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(host(url));
+    }
+    drop(turn);
     let item = Item::Page {
         url: url.clone(),
         final_url: landed.clone(),
@@ -1103,6 +1177,8 @@ pub(crate) mod tests {
             lookup: crate::lookup::Cache::default(),
             browser,
             turns: crate::engines::Turns::new(),
+            passed_hosts: Mutex::default(),
+            check_locks: Mutex::default(),
         })
     }
 

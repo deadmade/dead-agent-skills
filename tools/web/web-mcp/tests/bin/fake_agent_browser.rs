@@ -8,7 +8,9 @@
 //! answers the opened one, and a file `<last path segment>.status` the number its `eval` of the navigation's
 //! `responseStatus` answers (else 200). After a `wait` that did not fail, `get html body` answers the file
 //! `<last path segment>.cleared.html` when there is one (a bot check that cleared), and `get title` answers the
-//! file `<last path segment>.title`, else the URL; both files are in `$FAKE_AB_PAGES`, else in `<state>`. A batch
+//! file `<last path segment>.title`, else the URL; both files are in `$FAKE_AB_PAGES`, else in `<state>`. With a file
+//! `<last path segment>.waitms` there, each `wait` that did not fail sleeps that many ms, logging a line with `event`
+//! `wait-start` before and `wait-end` after, each with `ms`, the wall clock in ms. A batch
 //! with an `open` stores its URL in `<state>/<session>.url`: the session's tab keeps that page, so a batch without
 //! an `open` answers for the stored URL (its `engine_page`, its `get url`, the host lookups and `wait` failures
 //! keyed on the URL), and `tab new` removes it (a blank tab). `get cdp-url` answers
@@ -53,20 +55,33 @@ fn main() {
             .filter(|_| !config.is_empty())
             .map(|d| d.join("calls.jsonl").to_string_lossy().into_owned())
     });
-    if let Some(log) = log {
-        let env: serde_json::Map<String, Value> = std::env::vars()
-            .filter(|(k, _)| k.starts_with("AGENT_BROWSER_"))
-            .map(|(k, v)| (k, json!(v)))
-            .collect();
-        let cwd = std::env::current_dir().unwrap();
-        let line = json!({"args": args, "stdin": stdin, "env": env, "cwd": cwd});
-        let mut f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-            .unwrap();
-        f.write_all(format!("{line}\n").as_bytes()).unwrap(); // one write: parallel calls must not interleave
-    }
+    let append = |line: &Value| {
+        if let Some(log) = &log {
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log)
+                .unwrap();
+            f.write_all(format!("{line}\n").as_bytes()).unwrap(); // one write: parallel calls must not interleave
+        }
+    };
+    let env: serde_json::Map<String, Value> = std::env::vars()
+        .filter(|(k, _)| k.starts_with("AGENT_BROWSER_"))
+        .map(|(k, v)| (k, json!(v)))
+        .collect();
+    let cwd = std::env::current_dir().unwrap();
+    append(&json!({"args": args, "stdin": stdin, "env": env, "cwd": cwd}));
+    // A held wait's start or end, with the wall clock in ms; `args` keeps the line shaped like a call.
+    let event = |name: &str| {
+        let ms = u64::try_from(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis(),
+        )
+        .unwrap();
+        append(&json!({"args": args, "event": name, "ms": ms}));
+    };
     let rest = command(&args);
     let session = flag("--session");
     let state = state_dir(config);
@@ -91,7 +106,7 @@ fn main() {
         }
         Some("batch") => {
             let bail = rest.iter().any(|a| a == "--bail");
-            batch(&stdin, &state, session, tab_gone, bail)
+            batch(&stdin, &state, session, tab_gone, bail, &event)
         }
         Some("open") if rest.get(1).is_some_and(|u| u.contains("fail")) => {
             println!(
@@ -137,8 +152,16 @@ fn stored_url(state: &Path, session: &str) -> PathBuf {
 
 /// A batch's answer to the commands in `stdin`, for the page it `open`s, else the one its session's tab holds
 /// (`stored_url`; none: blank). With `tab_gone`, its first command answers `tab_gone` and opens nothing; with
-/// `bail`, the entries stop after the first failed one.
-fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -> Value {
+/// `bail`, the entries stop after the first failed one. A held wait on a page with a `<seg>.waitms` file sleeps that
+/// many ms, calling `event` with `wait-start` before and `wait-end` after.
+fn batch(
+    stdin: &str,
+    state: &Path,
+    session: &str,
+    tab_gone: bool,
+    bail: bool,
+    event: &dyn Fn(&str),
+) -> Value {
     let cmds: Vec<Vec<String>> = serde_json::from_str(stdin).unwrap();
     let opens = cmds.iter().any(|c| c[0] == "open");
     if !opens && cmds.iter().any(|c| c[0] == "click") {
@@ -209,6 +232,14 @@ fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -
         };
         if c[0] == "wait" {
             held = entry["success"] == true;
+            if let Some(ms) = canned("waitms")
+                .and_then(|ms| ms.trim().parse().ok())
+                .filter(|_| held)
+            {
+                event("wait-start");
+                std::thread::sleep(Duration::from_millis(ms));
+                event("wait-end");
+            }
         }
         if push_bailed(&mut entries, entry, bail) {
             break;

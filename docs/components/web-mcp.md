@@ -102,6 +102,20 @@ clears onto a private address is dropped like any private landing. The near-empt
 a note, when its rendering is still a check, and archives nothing of that rendering. The in-flight key holds the
 browser mode, so a `Never` caller never joins an `OnRefusal` fetch.
 
+A pass carries over. A host whose plain answer was a recognised check and whose browser read then cleared goes into
+`Ctx::passed_hosts` for the life of the process (a 403 or 503 the browser rescued without a check marker doesn't).
+Its later `OnRefusal` fetches with no `images` and no `.pdf`, `.json` or `.md` path go to the browser first, with no
+plain request, the note saying the host's check cleared earlier; the rendering is not cached. When that load fails, is
+refused (400 or more), reads near-empty or is still a check, the host is forgotten and the fetch makes the plain request
+at once as a `Never` fetch, so one fetch never waits on a check twice. The pass is the check's cookie in the window's
+profile slot: another process's session in another slot doesn't have it, and a cookie that expires shows up as a
+browser-first load that is still a check. `Ctx::check_locks` holds one lock per host, taken before the browser load and
+held through the wait until the read is judged and a pass recorded, so one tab waits on a host's check at a time; the
+host's 4 request slots can't do that. A caller that gets the lock after the host passed (two fetches of one checked
+host at once) releases it and loads without holding it. Each check `fetch` meets gets a block-log line
+(`Ctx::log_check`): a plain answer that was a check, cleared or not, and a passed host's browser-first load that is still
+one (not cleared); a browser-first load that met no check writes none.
+
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, a
 private-network refusal (`FetchError::Blocked`, and a browser landing on a private address) names only the host, and
@@ -140,7 +154,9 @@ rest adds `until`, the end of that rest. `typed` stays beside `load` and is true
 older web-mcp, which have neither, read the same. Every web-mcp process on the machine appends to the same file
 (`Ctx::append_block_log`), each line with one append-mode write; a failed write is ignored. A line holds no query and no
 URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser window can't start logs no line: the
-engines never run.
+engines never run. A bot check `fetch` met (see Bot checks) adds a line with `at`, `outcome` `check`, `host` (the host
+only, never a path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock and archiving
+included) and `pid`, and no `engine`.
 
 | outcome        | meaning                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------- |
@@ -155,6 +171,7 @@ engines never run.
 | `unrecognised` | a page the parser knows as neither results nor a block                                       |
 | `unresolved`   | Google answered its result links but none resolved (its usual soft block)                    |
 | `error`        | the browser's error, an unusable profile folder, or Google's page on a private address       |
+| `check`        | not an engine run: a bot check `fetch` met on `host`                                         |
 
 A block rests its engine for a length fixed by its kind (`search::rest_length`, no doubling): Google's Verifying page 1
 minute, Brave's check 10 minutes, a CAPTCHA or a consent page met again 30 minutes, Google's 403 page 2 hours.
