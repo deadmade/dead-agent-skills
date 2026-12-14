@@ -13,8 +13,10 @@ they pull is archived in `.web/` in the project before Claude sees it.
   if none answers, the call says why. See "How search reads engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up to six
   content images come back downscaled. A page that is empty without JavaScript is re-fetched through the browser, and so
-  is a public site's HTTP 403 or 503 HTML page (once, often a bot check; the browser's copy comes without images and is
-  not reused by a later fetch). A 403 or 503 that isn't HTML (JSON, a PDF) stays an error, and so does one the browser's
+  is a public site's HTTP 403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled "Just a
+  moment..."): once, waiting up to 15 s for a check to clear, never clicking or reloading it. A check page is never
+  returned or cached; one that doesn't clear is an error that says so. The browser's copy comes without images and is
+  not reused by a later fetch. A 403 or 503 that isn't HTML (JSON, a PDF) stays an error, and so does one the browser's
   own load gets 400 or more for too. The reply's text is capped at 50,000 characters, counted in UTF-16 code units; a
   longer page ends with the archive path of the whole page. An error names a server's content type by its plain
   characters only, and a refused redirect by its scheme or host, not its full URL. A URL

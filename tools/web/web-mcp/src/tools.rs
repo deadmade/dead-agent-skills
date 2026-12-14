@@ -19,7 +19,7 @@ use url::Url;
 
 use crate::Ctx;
 use crate::archive::Item;
-use crate::fetch::{self, GetOpts};
+use crate::fetch::{self, GetOpts, UseBrowser};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::images;
 use crate::{lookup, pace, papers, rows, search};
@@ -394,7 +394,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Fetch one http(s) page, PDF or JSON document as markdown or text, localhost included. A long page returns its start plus an archive path under .web/ to read the rest. A public site's HTTP 403 or 503 is retried once in the browser, as is a page that looks empty without JavaScript; use the browser tool only to interact with a page or when the content you need is still missing.",
+        description = "Fetch one http(s) page, PDF or JSON document as markdown or text, localhost included. A long page returns its start plus an archive path under .web/ to read the rest. A public site's HTTP 403 or 503 or bot check is loaded once in the browser, which waits up to 15 s for a check to clear; a check page is never returned. A page that looks empty without JavaScript is re-rendered there too; use the browser tool only to interact with a page or when the content you need is still missing.",
         annotations(read_only_hint = true)
     )]
     async fn fetch(&self, Parameters(args): Parameters<FetchArgs>) -> CallToolResult {
@@ -404,9 +404,9 @@ impl Server {
         };
         let images = args.images.unwrap_or(false);
         let opts = GetOpts {
+            use_browser: UseBrowser::OnRefusal,
             images,
             allow_private: true, // the user's own localhost sites are fair game
-            ..GetOpts::default()
         };
         match fetch::get(&self.ctx, &url, FETCH_DEADLINE, opts).await {
             Ok(f) => fetch::render(&self.ctx, &f, images, FETCH_CAP).await,
@@ -439,7 +439,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Drive a tab of web-mcp's browser window through agent-browser. Each `session` is its own tab; close it when done. Per action: open needs url; snapshot lists the page with @eN refs; click needs ref; fill and type need ref and text; press needs key; scroll takes text = <up|down|left|right> [px]; eval needs js; screenshot, console, network and close need nothing more. A ref is an @eN from the latest snapshot."
+        description = "Drive a tab of web-mcp's browser window through agent-browser. Each `session` is its own tab; close it when done. Per action: open needs url; snapshot lists the page with @eN refs; click needs ref; fill and type need ref and text; press needs key; scroll takes text = <up|down|left|right> [px]; eval needs js; screenshot, console, network and close need nothing more. A ref is an @eN from the latest snapshot. A 'Just a moment...' page is a bot check: wait, snapshot again, don't reload."
     )]
     async fn browser(&self, Parameters(args): Parameters<BrowserArgs>) -> CallToolResult {
         browse(&self.ctx, args).await.unwrap_or_else(|e| e)

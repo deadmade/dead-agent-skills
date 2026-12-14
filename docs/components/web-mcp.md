@@ -78,6 +78,28 @@ because the browser was refused too and the rendering is the refusal page. A sta
 `undefined`, a failed read) counts as passed. The rendering is archived but not cached, so the next fetch asks the site
 again.
 
+### Bot checks
+
+`bot_check.rs` recognises a bot check, for `fetch` only (the engines have their own markers): a 403 or 503 with
+`cf-mitigated: challenge` (any case; read before the 429/503 retry, so a challenge's `Retry-After` is not slept), a
+`<script>` that assigns `_cf_chl_opt` (Cloudflare's page, whatever its length), or a short page (under
+`SHORT_PAGE_CHARS`, 2,000 characters of whitespace-collapsed body text, scripts and styles left out) whose `<title>`
+is one of `TITLES` ("Just a moment...", "Making sure you're not a bot!", "Checking your browser", "Verifying your
+browser") or whose text says "Verify you are human". A long page with a check title, or one whose text quotes
+`window._cf_chl_opt={`, is the page. Widget scripts (Turnstile, reCAPTCHA, `/cdn-cgi/challenge-platform/`) are no
+marker: they sit on ordinary pages. A private host's answer is never checked.
+
+A recognised check is `FetchError::BotCheck` before the page is extracted or archived, so a check page is never cached.
+`GetOpts.use_browser` says what follows: `UseBrowser::OnRefusal` (the `fetch` tool) loads the page in the browser as for
+a 403 or 503, the note then saying the page was a bot check; `Never` (`search`'s page fetches, `lookup wayback`)
+keeps the error. The browser waits up to `CHECK_WAIT` (15 s, two `wait --fn` of `bot_check::CLEARED` at 7.5 s each),
+then reads the title and the body. Whether the check cleared is decided from that read, not from `Rendered.wait_held`:
+a body that `is_page`, or a check title on a short page, is `FetchError::NotCleared` ("didn't clear in the browser
+within 15 s"), and so is a batch that ran out of the deadline while it waited; nothing of it is archived. A check that
+clears onto a private address is dropped like any private landing. The near-empty re-render keeps the plain page, with
+a note, when its rendering is still a check, and archives nothing of that rendering. The in-flight key holds the
+browser mode, so a `Never` caller never joins an `OnRefusal` fetch.
+
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, a
 private-network refusal (`FetchError::Blocked`, and a browser landing on a private address) names only the host, and

@@ -17,7 +17,7 @@ use url::Url;
 use crate::Ctx;
 use crate::archive::Item;
 use crate::engines::{Block, Engine, Found, Parsed};
-use crate::fetch::{self, GetOpts, slash};
+use crate::fetch::{self, GetOpts, UseBrowser, slash};
 use crate::fuse::{final_order, fuse, normalise};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::limits::HostLimits;
@@ -731,7 +731,7 @@ pub async fn web(
 
     let fused = fuse(&lists, 60.0);
     let opts = GetOpts {
-        browser_fallback: false,
+        use_browser: UseBrowser::Never,
         ..GetOpts::default()
     };
     let fetches = join_all(fused.iter().take(TOP).map(|r| async {

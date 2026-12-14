@@ -9,7 +9,7 @@ use url::Url;
 
 use super::{Outcome, Part, deadline};
 use crate::Ctx;
-use crate::fetch::{self, GetOpts};
+use crate::fetch::{self, GetOpts, UseBrowser};
 
 const SOURCE: &str = "Wayback CDX";
 
@@ -45,7 +45,7 @@ pub async fn run(ctx: &Arc<Ctx>, target: &str, at: Option<&str>) -> CallToolResu
     }
     // A capture never changes, so it is cached and indexed like any page; no browser re-render of a raw capture.
     let opts = GetOpts {
-        browser_fallback: false,
+        use_browser: UseBrowser::Never,
         images: false,
         allow_private: false,
     };
