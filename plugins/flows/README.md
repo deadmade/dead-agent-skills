@@ -107,7 +107,7 @@ review-code
 ├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
 ├ flows: diagrams
-├ mattpocock-picks: grilling, improve-codebase-architecture
+├ mattpocock-picks: domain-modeling, grilling, improve-codebase-architecture
 ├ ponytail: ponytail-audit, ponytail-review
 ├ pstack-picks: blast-radius, interrogate, principle-boundary-discipline
 ├ security-audit: security-audit
