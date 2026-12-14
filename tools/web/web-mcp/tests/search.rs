@@ -695,6 +695,24 @@ fn blocked_engine_rests_and_others_answer() {
     assert_eq!(opened(&pages, "www.bing.com"), 1);
 }
 
+/// Google's Verifying page rests it a minute, not the half hour of a CAPTCHA.
+#[cfg(debug_assertions)]
+#[test]
+fn interstitial_rests_a_minute() {
+    let (_fx, pages) = setup();
+    let verifying = include_str!("fixtures/engines/google-interstitial.html");
+    std::fs::write(pages.join("google.html"), verifying).unwrap();
+    let mut mcp = start(&pages, &[]);
+    let t = text(&search(&mut mcp, json!({"query": "zebra"}))).to_owned();
+    assert!(t.contains("(skipped: google: blocked (.web/"), "{t}");
+    let until: jiff::Timestamp = std::fs::read_to_string(mcp.search.join("google/rest"))
+        .unwrap()
+        .parse()
+        .unwrap();
+    let ahead = until.duration_since(jiff::Timestamp::now()).as_secs_f64();
+    assert!((50.0..=70.0).contains(&ahead), "{ahead}");
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn consent_clears_by_the_next_search() {

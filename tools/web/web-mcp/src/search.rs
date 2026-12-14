@@ -25,8 +25,6 @@ use crate::rank::{Hit, MemIndex, PassageDoc};
 
 pub use crate::engines::Since;
 
-/// How long a blocked engine sits out.
-pub const REST: Duration = Duration::from_mins(30);
 /// Each engine's whole budget in a search, from the moment it wins its turn.
 pub const ENGINE_DEADLINE: Duration = ATTACHED_TIMEOUT.saturating_add(READ_MARGIN);
 
@@ -291,7 +289,7 @@ pub async fn run_engine(
                 return Err(fail(Outcome::Consent, "consent (clearing)".into()));
             }
             Parsed::Blocked(b) => {
-                profiles.rest(e.name(), Timestamp::now() + REST);
+                profiles.rest(e.name(), Timestamp::now() + rest_length(b));
                 // After the rest, a consent page gets a fresh clearing pass.
                 profiles.set_consent_seen(e.name(), false);
                 match b {
@@ -477,6 +475,16 @@ async fn typed_page(
     let parsed = e.parse(&html, &landed);
     let ours = landed.query_pairs().any(|(k, v)| k == "q" && v == query);
     (ours || matches!(parsed, Parsed::Blocked(_))).then_some((html, landed, parsed))
+}
+
+/// How long a block of this kind sits its engine out: each kind's length is fixed, with no doubling.
+fn rest_length(b: Block) -> Duration {
+    match b {
+        Block::Interstitial => Duration::from_mins(1),
+        Block::ProofOfWork => Duration::from_mins(10),
+        Block::Captcha | Block::Consent => Duration::from_mins(30),
+        Block::Refused => Duration::from_hours(2),
+    }
 }
 
 /// Whether this search types its query into the result page the engine's tab holds: the engine's last search here
@@ -814,6 +822,20 @@ mod tests {
             .filter_map(|p| p.strip_prefix("/goto?url="))
             .map(str::to_owned)
             .collect()
+    }
+
+    #[test]
+    fn rests_by_kind() {
+        let lengths = [
+            (Block::Interstitial, Duration::from_mins(1)),
+            (Block::ProofOfWork, Duration::from_mins(10)),
+            (Block::Captcha, Duration::from_mins(30)),
+            (Block::Consent, Duration::from_mins(30)),
+            (Block::Refused, Duration::from_hours(2)),
+        ];
+        for (block, length) in lengths {
+            assert_eq!(rest_length(block), length, "{block:?}");
+        }
     }
 
     fn row(url: &str, title: &str) -> Found {

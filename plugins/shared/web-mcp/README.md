@@ -110,10 +110,11 @@ Origin.
 v1.1.9, checked against a sha256) hides cookie banners in every tab, Bing's included. web-mcp downloads it the first time
 the window opens. A first consent page is skipped as "consent (clearing)"; only a second one rests the engine.
 
-An engine that is blocked (CAPTCHA, or consent twice) rests for 30 minutes, shared by every web-mcp process on the
-machine. A busy, slow, offline or unrecognised engine is skipped without a rest. Google and Semantic Scholar
-rate-limit bursts. Searches made at the same time wait in line for each engine's tab, and each gets the engine's full
-deadline once its turn comes; only a wait of over a minute skips the engine as busy.
+An engine that is blocked rests, shared by every web-mcp process on the machine: 30 minutes for a CAPTCHA or consent
+twice, 10 minutes for Brave's check, 1 minute for Google's "Verifying your request" page and 2 hours for Google's 403
+page. A shorter rest never cuts a longer one short. A busy, slow, offline or unrecognised engine is skipped without a
+rest. Google and Semantic Scholar rate-limit bursts. Searches made at the same time wait in line for each engine's tab,
+and each gets the engine's full deadline once its turn comes; only a wait of over a minute skips the engine as busy.
 
 Every engine run (except one cancelled) adds a line to `blocks.jsonl` in the search folder: when, the engine, what came
 of it (`ok`, `empty`, `captcha`, `consent`, `blocked`, `busy`, `timeout`, `resting`, `unrecognised`, `unresolved` or

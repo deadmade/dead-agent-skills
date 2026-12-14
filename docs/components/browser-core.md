@@ -18,7 +18,7 @@
 A second server can use the window without taking web-mcp's search, fetch and rows code. The three files import none of
 it (`engines`, `search`, `fetch`, `archive`, `rows`, `papers`, `tools`, `api`, `lookup`), and as a separate crate the
 compiler enforces that. They still carry web-mcp's session-name conventions: see the reserved names below. Search policy stays in web-mcp: which engine, its turn, the `search-<engine>` session name, the
-10 s engine deadline and the 30 min rest.
+10 s engine deadline and how long each kind of block rests.
 
 ## Public API
 
@@ -39,6 +39,10 @@ What web-mcp uses, and nothing else:
   picks none. web-mcp's `main.rs` installs aws-lc-rs first.
 - `rest` and `resting` take a plain name and join it under the search folder; `consent_seen` and `set_consent_seen` join
   it under the held profile slot (the search folder until one is held). Pass one path segment: nothing checks it.
+- `rest` keeps the later end: it writes only when the new end is after the running rest's, or the old rest has ended
+  (an unreadable `rest` file counts as ended), so a short rest never cuts a longer one short. The `rest` file stays one
+  RFC 3339 timestamp, which an older web-mcp reads. Two processes writing at the same instant can still overwrite each
+  other: the later write wins, whichever end it holds.
 - Session names that start with `search-`, `web-mcp-search-` or `web-mcp-fetch-`, and the name `window`, are reserved:
   `check_session` rejects them, and a key with the fetch prefix is named differently from a user's.
 - Build `fake-agent-browser` before the crate's unit tests: `cargo build --locked -p web-mcp --bin fake-agent-browser`.

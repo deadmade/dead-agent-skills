@@ -127,6 +127,10 @@ the engines never run.
 | `unresolved`   | Google answered its result links but none resolved (its usual soft block)                    |
 | `error`        | the browser's error, an unusable profile folder, or Google's page on a private address       |
 
+A block rests its engine for a length fixed by its kind (`search::rest_length`, no doubling): Google's Verifying page 1
+minute, Brave's check 10 minutes, a CAPTCHA or a consent page met again 30 minutes, Google's 403 page 2 hours.
+`Profiles::rest` keeps the later end, so another web-mcp's shorter block never cuts a running longer rest short.
+
 ## Typing
 
 The `browser` tool's `type` sends `type <ref> --delay N -- <text>`: N is drawn from 30–60 ms per character

@@ -256,6 +256,11 @@ A search that types its query into the search box of the engine's result page al
 Enter, instead of loading a result URL.
 _Avoid_: reuse, follow-up URL
 
+**Rest**:
+The time an engine is skipped after a block (a bot check, or a consent page met again), on every web-mcp on the
+machine. Its length depends on the kind of block; a shorter rest never cuts a longer one short.
+_Avoid_: ban, suspension, cooldown
+
 ## Harness compiler
 
 **Capability diagnostic**:
