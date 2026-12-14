@@ -130,9 +130,9 @@ pub struct Rendered {
     pub status: Option<u16>,
     /// The page's `<title>`, which the `<body>` read doesn't have.
     pub title: String,
-    /// Whether the last of the two waits succeeded, that is, did not time out. agent-browser 0.45.0 answered a wait
-    /// with success and `"result": false` once (a Cloudflare page, cause unknown), so this doesn't prove the expression
-    /// held: judge the page by what was read. The page is read either way.
+    /// Whether the last of the two waits succeeded, that is, did not time out, and did not answer `"result": false`:
+    /// agent-browser 0.45.0 answered a wait with success and `"result": false` (a Cloudflare page, cause unknown). The
+    /// page is read either way.
     pub wait_held: bool,
 }
 
@@ -858,7 +858,8 @@ impl Browser {
         let title = wait.map_or_else(String::new, |_| {
             field(&result(n - 3), "title").unwrap_or_default()
         });
-        let wait_held = wait.is_some() && answer[n - 4]["success"] == true;
+        let wait_held =
+            wait.is_some() && answer[n - 4]["success"] == true && result(n - 4)["result"] != false;
         html.zip(landed)
             .map(|(html, landed)| Rendered {
                 html,

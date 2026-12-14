@@ -626,7 +626,7 @@ fn browser_retry_waits_for_a_check() {
     assert_eq!(waits.len(), 2, "{sent:?}");
     for w in waits {
         assert_eq!(w[1], "--fn");
-        assert!(w[2].as_str().unwrap().contains("_cf_chl_opt"), "{w}");
+        assert!(w[2].as_str().unwrap().contains("Just a moment..."), "{w}");
         assert_eq!((&w[3], &w[4]), (&json!("--timeout"), &json!("7500")));
     }
 }

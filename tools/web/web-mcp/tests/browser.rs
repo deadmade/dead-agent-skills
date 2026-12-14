@@ -422,7 +422,10 @@ fn app_shell_falls_back_to_browser() {
             [&wait[0], &wait[1], &wait[3], &wait[4]],
             ["wait", "--fn", "--timeout", "7500"]
         );
-        assert!(wait[2].as_str().unwrap().contains("_cf_chl_opt"), "{wait}");
+        assert!(
+            wait[2].as_str().unwrap().contains("Just a moment..."),
+            "{wait}"
+        );
     }
     assert_eq!(batch[3], json!(["get", "title"]));
     assert_eq!(batch[4], json!(["get", "html", "body"]));

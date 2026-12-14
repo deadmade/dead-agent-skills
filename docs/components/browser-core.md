@@ -50,9 +50,9 @@ What web-mcp uses, and nothing else:
   `wait --fn` stops at its first failed evaluation, which a reload of the page causes (read in its source, v0.43.0 and
   v0.45.0), and the second wait carries on in the document the reload brought. Neither wait fails the batch, nor the
   status read. The same batch then reads the title (`get title`: the body read has no `<head>`), the body, the URL and the
-  navigation's status. `Rendered.wait_held` is whether the second wait succeeded, that is, did not time out. agent-browser
-  0.45.0 answered a wait with success and `"result": false` once (a live Cloudflare page, cause unknown), so it says
-  little of the page: the caller decides from what was read. A batch that runs out of the deadline is
+  navigation's status. `Rendered.wait_held` is whether the second wait succeeded, that is, did not time out, and did not
+  answer `"result": false`: agent-browser 0.45.0 answered a wait with success and `"result": false` (a live Cloudflare
+  page, cause unknown). It is a report: the caller decides from what was read. A batch that runs out of the deadline is
   `BrowserError::Timeout`. The waits carry their own `--timeout`, so `ATTACHED_TIMEOUT` stays. The crate never learns what
   the expression means; `render` and `rendered_html` send no wait.
 - Session names that start with `search-`, `web-mcp-search-` or `web-mcp-fetch-`, and the name `window`, are reserved:
