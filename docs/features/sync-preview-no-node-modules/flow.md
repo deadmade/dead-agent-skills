@@ -1,7 +1,7 @@
 ---
 flow: fix
-phase: finish
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: 'Done: PR handed over for sync-preview-no-node-modules.'
 ---
 
 # sync preview without node_modules: flow
