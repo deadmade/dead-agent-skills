@@ -21,6 +21,7 @@ export const codex: Target = {
   marketplaceFile: '.agents/plugins/marketplace.json',
   marketplacePrefix: './.agents/plugins',
   manifestFile: '.codex-plugin/plugin.json',
+  pluginRoot: ROOT,
   events: {
     'session.started': { event: 'SessionStart' },
     'turn.finished': { event: 'Stop' },

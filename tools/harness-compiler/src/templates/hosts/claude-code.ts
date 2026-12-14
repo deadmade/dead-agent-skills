@@ -21,6 +21,9 @@ export const TOKENS: HostTokens = {
   'model:other': { text: 'fable' },
   'watch-checks': { text: '`Monitor` on `gh pr checks <pr> --watch`', uses: { 'claude-code': ['Monitor'] } },
   'user-runs': { text: 'a `! <command>` line to type' },
+  'write-block': {
+    text: "This host's write block refuses every other tool call while /tutor is on: a refused call is the block, so say so in one line and go on teaching; never look for another tool.",
+  },
   adapter: {
     text: adapter,
     uses: {

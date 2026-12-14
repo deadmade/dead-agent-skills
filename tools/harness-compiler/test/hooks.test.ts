@@ -1,7 +1,10 @@
 import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { test } from 'node:test';
 import type { Hook } from '../src/model.ts';
-import { nativeHooks, selectHooks } from '../src/targets/hooks.ts';
+import { nativeHooks, renderSkillHooks, selectHooks } from '../src/targets/hooks.ts';
 import { TARGETS, targetById } from '../src/targets/index.ts';
 
 const hook = (over: Partial<Hook>): Hook => ({
@@ -70,4 +73,31 @@ test('every target maps each tool and the shared events agree on names', () => {
     for (const tool of ['*', 'shell', 'file.write', 'ask-user'] as const) assert.ok(t.tools[tool], `${t.id} ${tool}`);
   assert.equal(claude.events['question.asked']!.matcher, '^AskUserQuestion$');
   assert.equal(codex.events['question.asked']!.matcher, '^request_user_input$');
+});
+
+const dir = mkdtempSync(join(tmpdir(), 'skill-hooks-'));
+mkdirSync(join(dir, 'skills/t/scripts'), { recursive: true });
+writeFileSync(join(dir, 'skills/t/scripts/w.mjs'), '');
+const HOOKED = `---\nname: t\nhooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/t/scripts/w.mjs"}]'\n---\n# t\n`;
+test('renderSkillHooks writes the native skill hook for Claude Code', () => {
+  const { text, diagnostics } = renderSkillHooks(HOOKED, claude, dir);
+  assert.equal(
+    text.split('\n')[2],
+    'hooks: {"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"node","args":["${CLAUDE_PLUGIN_ROOT}/skills/t/scripts/w.mjs"]}]}]}',
+  );
+  assert.deepEqual(diagnostics, []);
+});
+test('renderSkillHooks drops the line on Codex and says so', () => {
+  const { text, diagnostics } = renderSkillHooks(HOOKED, codex, dir);
+  assert.doesNotMatch(text, /hooks:/);
+  assert.equal(diagnostics.length, 1);
+  assert.match(diagnostics[0].message, /tool\.starting is unavailable on codex/);
+});
+test('renderSkillHooks leaves other text alone and refuses a bad hook', () => {
+  assert.equal(renderSkillHooks('---\nname: t\n---\n', claude, dir).text, '---\nname: t\n---\n');
+  assert.throws(() => renderSkillHooks(HOOKED.replace('w.mjs', 'gone.mjs'), claude, dir), /gone\.mjs/);
+  assert.throws(() =>
+    renderSkillHooks(`---\nhooks: '[{"event":"nope","script":"skills/t/scripts/w.mjs"}]'\n---\n`, claude, dir),
+  );
+  assert.throws(() => renderSkillHooks(`---\nhooks: 'not json'\n---\n`, claude, dir));
 });

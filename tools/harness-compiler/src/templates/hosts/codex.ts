@@ -19,5 +19,8 @@ export const TOKENS: HostTokens = {
   'model:other': model,
   'watch-checks': { text: 'run `gh pr checks <pr>` every minute until none is pending' },
   'user-runs': { text: 'ask the user to run it and paste the output' },
+  'write-block': {
+    text: 'This host has no write block: say once, in your first reply, that file edits are held back by these rules alone.',
+  },
   adapter: { text: adapter },
 };
