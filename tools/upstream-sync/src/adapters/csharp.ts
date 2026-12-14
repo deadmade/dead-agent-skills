@@ -1,6 +1,6 @@
 // Vendor every skill of Microsoft's dotnet/skills marketplace into plugins/opt-in/implementation/csharp-skills/library/, indexed by
 // six C#-only router skills under skills/ (ROUTERS). Idempotent: same upstream commit, same output.
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { fail, frontmatterDescription, summary } from '../text.ts';
 import type { SyncContext, AdapterResult } from '../types.ts';
@@ -160,6 +160,11 @@ const REWRITES: [string, RegExp, string | ((match: string) => string)][] = [
     /^1\. \*\*Generate a binlog\*\*: [^\n]*\n2\. Use the \*\*binlog MCP server\*\*[\s\S]*?\n### Alternate flow when MCP is unavailable: binlog replay to text logs\n/m,
     '### Binlog replay to text logs\n',
   ],
+  [
+    'msbuild/SKILL.md',
+    /prefer the binlog MCP tools when available \(overview and errors, then targeted\n\s*searches\); otherwise replay/,
+    'replay',
+  ],
   ['check-bin-obj-clash/SKILL.md', /^Use this only when the MCP server cannot be started\.\n\n/m, ''],
   ['check-bin-obj-clash/SKILL.md', /the same signals the MCP tools surface:/, 'the clash signals:'],
   [
@@ -182,6 +187,8 @@ export const entrySummary = (name: string, desc: string | null) => SUMMARY_OVERR
 // Upstream's binlog MCP server isn't vendored, so its troubleshooting skill isn't either, and the binlog skills keep
 // only their text-log replay workflows (dropBinlogMcp, then the binlog rewrites above).
 const DROPPED = ['troubleshoot-binlog-mcp'];
+// Upstream leaves a moved skill's folder behind with only a README.md pointing to its new home.
+export const isMovedStub = (dir: string) => statSync(dir).isDirectory() && readdirSync(dir).join() === 'README.md';
 // Anything still naming the server after the rewrites fails the sync.
 export const BINLOG_MCP = /binlog MCP|BinlogMcp|binlog-mcp|MCP is unavailable|the MCP (?:server|tools)\b/;
 
@@ -240,7 +247,11 @@ export function run(ctx: SyncContext): AdapterResult {
         continue;
       }
       const md = join(dir, name, 'SKILL.md');
-      if (!existsSync(md)) fail(`upstream plugins/${plugin}/skills/${name}/SKILL.md not found`);
+      if (!existsSync(md)) {
+        if (!isMovedStub(join(dir, name))) fail(`upstream plugins/${plugin}/skills/${name}/SKILL.md not found`);
+        report(`moved: ${plugin}/${name}`);
+        continue;
+      }
       const text = readFileSync(md, 'utf8');
       if (fmName(text) !== name) fail(`plugins/${plugin}/skills/${name}/SKILL.md: name is "${fmName(text)}"`);
       if (frontmatterDescription(text) === null)
