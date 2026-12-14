@@ -65,6 +65,23 @@ test('one neutral source compiles to two native distributions', () => {
     './.agents/plugins/a',
   );
 });
+test("a vendored pack's skills ship, its own hooks and a hook's fixtures don't", () => {
+  const root = fixture();
+  const catalog = JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8'));
+  catalog[0].resources.push('packs');
+  put(root, 'plugins/catalog.json', catalog);
+  put(root, 'plugins/a/packs/p/skills/x/SKILL.md', '---\nname: x\ndescription: d\n---\n');
+  put(root, 'plugins/a/packs/p/hooks/h.js', '');
+  put(root, 'plugins/a/hooks/fixtures/f.json', '{}');
+  const out = join(root, 'out');
+  buildTree(root, out);
+  for (const dir of ['.claude-plugin', '.agents/plugins']) {
+    assert.ok(existsSync(join(out, dir, 'a/packs/p/skills/x/SKILL.md')), dir);
+    assert.equal(existsSync(join(out, dir, 'a/packs/p/hooks')), false, dir);
+    assert.equal(existsSync(join(out, dir, 'a/hooks/fixtures')), false, dir);
+  }
+  assert.ok(existsSync(join(out, '.claude-plugin/a/hooks/p.mjs')));
+});
 test('claude maps plugin.root in a server command and ships no launcher', () => {
   const root = fixture();
   const catalog = JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8'));

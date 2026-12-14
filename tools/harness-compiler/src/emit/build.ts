@@ -53,7 +53,7 @@ export function buildTree(root: string, output: string): Build {
       const dest = join(output, target.pluginsDir, plugin.name);
       mkdirSync(dest, { recursive: true });
       if (plugin.dir) {
-        for (const resource of plugin.resources) copy(join(plugin.dir, resource), join(dest, resource));
+        for (const resource of plugin.resources) copy(join(plugin.dir, resource), join(dest, resource), plugin.dir);
         for (const file of readdirSync(plugin.dir))
           if (/^(LICENSE|NOTICE|UPSTREAM|COPYING|THIRD_PARTY)/.test(file))
             copy(join(plugin.dir, file), join(dest, file));
@@ -61,7 +61,7 @@ export function buildTree(root: string, output: string): Build {
       // A hook script ships with its sibling modules.
       if (plugin.dir)
         for (const dir of new Set(hooks.filter((h: Hook) => h.script).map((h) => dirname(h.script!))))
-          copy(join(plugin.dir, dir), join(dest, dir));
+          copy(join(plugin.dir, dir), join(dest, dir), plugin.dir);
       if (plugin.manifest?.hooks) rmSync(join(dest, plugin.manifest.hooks), { force: true });
       if (hooks.some((h: Hook) => h.handler)) {
         for (const file of RUNTIME_FILES) copy(join(RUNTIME, file), join(dest, 'hooks/runtime', file));
