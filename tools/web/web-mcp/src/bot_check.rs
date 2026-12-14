@@ -28,18 +28,23 @@ pub fn is_title(title: &str) -> bool {
     TITLES.contains(&title.trim())
 }
 
-/// Whether `html` is a bot check: a `<script>` assigns `_cf_chl_opt` (Cloudflare), or the page is short and its
-/// `<title>` (in the head or the body) is a check title or its text says "Verify you are human". Widget scripts
+/// Whether `html` is a bot check: an executable `<script>` assigns `_cf_chl_opt` (Cloudflare), or the page is short
+/// and its `<title>` (in the head or the body) is a check title or its text says "Verify you are human". Widget scripts
 /// (Turnstile, reCAPTCHA, `challenge-platform`) are no marker: they sit on ordinary pages.
 pub fn is_page(html: &str) -> bool {
     let doc = dom_query::Document::from(html);
-    let assigns = |js: &str| {
-        js.match_indices("_cf_chl_opt").any(|(i, m)| {
-            let rest = js[i + m.len()..].trim_start();
-            rest.starts_with('=') && !rest.starts_with("==")
+    // A data script (`__NEXT_DATA__`, JSON-LD) carries the page's text and runs nothing.
+    let runs = |t: Option<&str>| {
+        t.is_none_or(|t| {
+            let t = t.trim().to_ascii_lowercase();
+            t.is_empty() || t == "module" || t.ends_with("javascript") || t.ends_with("ecmascript")
         })
     };
-    if doc.select("script").iter().any(|s| assigns(&s.text())) {
+    if doc
+        .select("script")
+        .iter()
+        .any(|s| runs(s.attr("type").as_deref()) && assigns_cf_chl_opt(&s.text()))
+    {
         return true;
     }
     let titled = doc.select("title").iter().any(|t| is_title(&t.text()));
@@ -58,6 +63,30 @@ pub fn is_cf_challenge(headers: &HeaderMap) -> bool {
         .get("cf-mitigated")
         .and_then(|v| v.to_str().ok())
         .is_some_and(|v| v.trim().eq_ignore_ascii_case("challenge"))
+}
+
+/// Whether the script `js` assigns `_cf_chl_opt` outside a string literal: a quote of it in a string (a Next.js
+/// `self.__next_f.push([1,"…"])` payload) assigns nothing.
+fn assigns_cf_chl_opt(js: &str) -> bool {
+    let (mut quote, mut escaped) = (None, false);
+    for (i, c) in js.char_indices() {
+        match quote {
+            Some(_) if escaped => escaped = false,
+            Some(_) if c == '\\' => escaped = true,
+            Some(q) if c == q => quote = None,
+            Some(_) => {}
+            None if matches!(c, '\'' | '"' | '`') => quote = Some(c),
+            None => {
+                if let Some(rest) = js[i..].strip_prefix("_cf_chl_opt") {
+                    let rest = rest.trim_start();
+                    if rest.starts_with('=') && !rest.starts_with("==") {
+                        return true;
+                    }
+                }
+            }
+        }
+    }
+    false
 }
 
 /// The body's text a reader sees, whitespace collapsed: scripts, styles and templates left out.
@@ -126,6 +155,8 @@ mod tests {
         assert!(is_page(&page("Stack Overflow", script)));
         let spaced = "<script>window._cf_chl_opt = {cvId: '3'};</script>";
         assert!(is_page(&page("", &(article(5_000) + spaced))));
+        let typed = r#"<script type="text/javascript">var s = "x"; window._cf_chl_opt={cvId: '3'};</script>"#;
+        assert!(is_page(&page("", &(article(5_000) + typed))));
     }
 
     #[test]
@@ -137,6 +168,15 @@ mod tests {
         // A script that only reads it doesn't assign it.
         let reads = "<script>if (window._cf_chl_opt == null) {}</script>";
         assert!(!is_page(&page("Docs", &(article(5_000) + reads))));
+        // Data scripts and string literals carry the article's text; they assign nothing.
+        for data in [
+            r#"<script id="__NEXT_DATA__" type="application/json">{"props":{"body":"window._cf_chl_opt={cvId:'3'}"}}</script>"#,
+            r#"<script type="application/ld+json">{"articleBody":"window._cf_chl_opt = {cvId:'3'}"}</script>"#,
+            r#"<script>self.__next_f.push([1,"<pre>He said \"hi\"; window._cf_chl_opt={cvId:'3'}</pre>"])</script>"#,
+            "<script>const shown = `window._cf_chl_opt={cvId: '3'}`;</script>",
+        ] {
+            assert!(!is_page(&page("Blog", &(article(6_000) + data))), "{data}");
+        }
     }
 
     #[test]

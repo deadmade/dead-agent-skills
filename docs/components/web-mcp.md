@@ -82,12 +82,14 @@ again.
 
 `bot_check.rs` recognises a bot check, for `fetch` only (the engines have their own markers): a 403 or 503 with
 `cf-mitigated: challenge` (any case; read before the 429/503 retry, so a challenge's `Retry-After` is not slept), a
-`<script>` that assigns `_cf_chl_opt` (Cloudflare's page, whatever its length), or a short page (under
+script that runs (no `type`, a JavaScript one or `module`) and assigns `_cf_chl_opt` outside a string literal
+(Cloudflare's page, whatever its length), or a short page (under
 `SHORT_PAGE_CHARS`, 2,000 characters of whitespace-collapsed body text, scripts and styles left out) whose `<title>`
 is one of `TITLES` ("Just a moment...", "Making sure you're not a bot!", "Checking your browser", "Verifying your
 browser") or whose text says "Verify you are human". A long page with a check title, or one whose text quotes
-`window._cf_chl_opt={`, is the page. Widget scripts (Turnstile, reCAPTCHA, `/cdn-cgi/challenge-platform/`) are no
-marker: they sit on ordinary pages. A private host's answer is never checked.
+`window._cf_chl_opt={` (in its text, a data script such as `__NEXT_DATA__` or JSON-LD, or a string such as a Next.js
+`self.__next_f.push` payload), is the page. Widget scripts (Turnstile, reCAPTCHA, `/cdn-cgi/challenge-platform/`) are no
+marker: they sit on ordinary pages. A private host's answer is never checked, nor is its near-empty re-render.
 
 A recognised check is `FetchError::BotCheck` before the page is extracted or archived, so a check page is never cached.
 `GetOpts.use_browser` says what follows: `UseBrowser::OnRefusal` (the `fetch` tool) loads the page in the browser as for

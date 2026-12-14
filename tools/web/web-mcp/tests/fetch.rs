@@ -932,6 +932,21 @@ fn rerender_that_is_still_a_check_is_not_returned() {
     }
 }
 
+#[test]
+fn private_rerender_that_looks_like_a_check_is_kept() {
+    let fx = Fixture::start("127.0.0.1");
+    let shell = "<html><head><title>App</title></head><body><div id=\"root\"><p>Loading the app</p></div></body></html>";
+    fx.route("/wait-fail", vec![Resp::html(shell)]);
+    let (mut mcp, log) = with_browser(&[("wait-fail.title", "Just a moment...")]);
+    let url = format!("http://localhost:{}/wait-fail", fx.addr.port());
+    let r = fetch(&mut mcp, &url);
+    assert!(!is_error(&r), "{r}");
+    assert!(opened(&log, &url), "{r}");
+    let (inside, after) = guarded(text(&r));
+    assert!(inside.contains("Rendered page for"), "{r}");
+    assert_eq!(after, "");
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn check_that_clears_onto_a_private_address_is_dropped() {

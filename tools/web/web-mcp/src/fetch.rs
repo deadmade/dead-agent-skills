@@ -397,7 +397,8 @@ async fn run(
                         Ok(Rendered { html, title, .. }) => {
                             let h = html.clone();
                             let got = tokio::task::spawn_blocking(move || {
-                                (!still_a_check(&h, &title)).then(|| extract_html(&h, &base))
+                                (private || !still_a_check(&h, &title))
+                                    .then(|| extract_html(&h, &base))
                             })
                             .await
                             .map_err(net)?;
