@@ -21,8 +21,8 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   (`rules.md`, a SessionStart hook) and Context7 (`mcpServers` in `plugin.json`). night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them.
 - `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-  `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only
-  skill in it that loads on its own. Each conductor except `/tidy` runs other plugins' skills in order; the rules the conductors share live
+  `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/tutor`), plus `flows:diagrams`, the only
+  skill in it that loads on its own. Each conductor except `/tidy` and `/tutor` runs other plugins' skills in order; the rules the conductors share live
   once in `plugins/flows/steps/*.toml`, composed into each conductor at build time. Keep Claude-only names out of flows'
   steps, skills and references (`harness-compiler lint`). Read `docs/components/flows.md` before changing it.
 - `plugins/flows/packs/`: the vendored skill packs the conductors run, read by path; nothing there loads on its own.
@@ -172,7 +172,9 @@ or harness paths. Each local plugin has a neutral `plugin.json` (description, au
 `lsp`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
 `tool.completed`; tools such as `file.write`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
 `${project.dir}` and `${plugin.root}` (the installed plugin's folder, Claude Code only; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources,
-dependencies and targets.
+dependencies and targets. The one script under `plugins/` that reads a harness's native hook input is
+`plugins/flows/skills/tutor/scripts/write-block.mjs`, because only Claude Code ever runs it: Codex drops `/tutor`'s
+skill hook.
 
 `tools/harness-compiler/` is the one tool that turns these sources into `.agents/plugins/` (Codex) and `.claude-plugin/` plus both marketplaces. Read `docs/components/harness-compiler.md` before changing it or adding a harness.
 Commands: `npm run build:harnesses` (`harness-compiler build`, which exits 1 on a built-text problem after writing),
