@@ -1,5 +1,6 @@
 mod api;
 mod archive;
+mod bot_check;
 mod config;
 mod engines;
 mod extract;

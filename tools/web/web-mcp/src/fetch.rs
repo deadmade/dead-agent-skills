@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use base64::Engine as _;
+use browser_core::browser::{Rendered, Wait};
 use futures::future::{BoxFuture, FutureExt as _, Shared};
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use rmcp::model::{CallToolResult, ContentBlock};
@@ -15,6 +16,7 @@ use url::{Host, Url};
 
 use crate::Ctx;
 use crate::archive::{Archived, Item, is_private, is_private_ip};
+use crate::bot_check;
 use crate::extract::{Page, extract_html, extract_pdf, near_empty};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::images;
@@ -32,6 +34,8 @@ const MAX_REDIRECTS: usize = 10;
 const GUARD_MARGIN: usize = 2_000;
 /// The longest final URL a Source line shows; an absurd one would crowd out the page.
 const SHOWN_URL: usize = 300;
+/// How long a bot check may take to clear in the browser: two waits of half each, inside the fetch's deadline.
+const CHECK_WAIT: Duration = Duration::from_secs(15);
 
 #[derive(Clone, Copy)]
 pub struct GetOpts {
@@ -363,8 +367,8 @@ async fn run(
                 if wants_fallback(opts, &page) {
                     let why = "(This page looks empty without JavaScript, and the browser fallback";
                     let (within, allow) = (ctx.browser.fallback_deadline, opts.allow_private);
-                    match browser_page(ctx, &final_url, allow, why, within, false).await {
-                        Ok((html, ..)) => {
+                    match browser_page(ctx, &final_url, allow, why, within).await {
+                        Ok(Rendered { html, .. }) => {
                             let h = html.clone();
                             page = blocking(Box::new(move || extract_html(&h, &base))).await?;
                             rendered = Some(html);
@@ -425,10 +429,11 @@ fn wants_fallback(opts: GetOpts, page: &Page) -> bool {
 }
 
 /// A public site's 403 or 503 HTML page to the plain request (often a bot check), loaded once in the browser tab
-/// after the host's request slot. A failed or near-empty rendering keeps the status, with the browser's reason, and
-/// so does a load the browser got 400 or more for too (a real refusal, not a check the browser passed); a status the
-/// browser can't tell counts as passed. A private or loopback host's status is its real answer and stays as it is.
-/// The browser gets what is left of the fetch's deadline (`until`); with nothing left the status stays too.
+/// after the host's request slot, with up to `CHECK_WAIT` for a check to clear. A failed or near-empty rendering keeps
+/// the status, with the browser's reason, and so does a load the browser got 400 or more for too (a real refusal, not
+/// a check the browser passed); a status the browser can't tell counts as passed. A private or loopback host's status
+/// is its real answer and stays as it is. The browser gets what is left of the fetch's deadline (`until`); with
+/// nothing left the status stays too.
 async fn blocked_in_browser(
     ctx: &Ctx,
     url: &Url,
@@ -443,7 +448,12 @@ async fn blocked_in_browser(
         return Err(refused);
     }
     let why = format!("(The plain request got HTTP {status}, and the browser");
-    let (html, landed, got) = {
+    let Rendered {
+        html,
+        landed,
+        status: got,
+        ..
+    } = {
         let _slot = ctx.limits.acquire(url).await;
         let left = until
             .saturating_duration_since(tokio::time::Instant::now())
@@ -451,7 +461,7 @@ async fn blocked_in_browser(
         if left.is_zero() {
             return Err(refused);
         }
-        browser_page(ctx, url, false, &why, left, true)
+        browser_page(ctx, url, false, &why, left)
             .await
             .map_err(FetchError::Network)?
     };
@@ -498,35 +508,34 @@ async fn blocked_in_browser(
     })
 }
 
-/// The page rendered by agent-browser, where it ended and, when `status` asks for it, the HTTP status of its load
-/// (`None`: not asked, or unknown). The browser follows redirects on its own, so where it ended is checked like a
-/// fetch hop: a landing on a private address is dropped unless `allow_private`. The `Err` is a note for the reader,
-/// opened by `why` (the reason the browser was asked); it names a private landing by host only, as the redirect's
-/// path is the server's text.
+/// The page rendered by agent-browser, after it has waited up to `CHECK_WAIT` for a bot check to clear (`Rendered`:
+/// where it ended, the HTTP status of its load and what the wait did). The browser follows redirects on its own, so
+/// where it ended is checked like a fetch hop: a landing on a private address is dropped unless `allow_private`. The
+/// `Err` is a note for the reader, opened by `why` (the reason the browser was asked); it names a private landing by
+/// host only, as the redirect's path is the server's text.
 async fn browser_page(
     ctx: &Ctx,
     url: &Url,
     allow_private: bool,
     why: &str,
     deadline: Duration,
-    status: bool,
-) -> Result<(String, Url, Option<u16>), String> {
-    let rendered = if status {
-        ctx.browser.rendered_page(url, deadline).await
-    } else {
-        ctx.browser
-            .rendered_html(url, deadline)
-            .await
-            .map(|(html, landed)| (html, landed, None))
+) -> Result<Rendered, String> {
+    let wait = Wait {
+        js: bot_check::CLEARED,
+        timeout: CHECK_WAIT,
     };
-    let (html, landed, status) = rendered.map_err(|e| format!("{why} failed: {e})"))?;
-    if !allow_private && private_landing(&landed).await {
-        let host = landed.host_str().unwrap_or_default();
+    let page = ctx
+        .browser
+        .rendered_page(url, deadline, wait)
+        .await
+        .map_err(|e| format!("{why} failed: {e})"))?;
+    if !allow_private && private_landing(&page.landed).await {
+        let host = page.landed.host_str().unwrap_or_default();
         return Err(format!(
             "{why} ended on {host}, a private-network address this fetch may not reach, so its content was dropped.)"
         ));
     }
-    Ok((html, landed, status))
+    Ok(page)
 }
 
 /// Private by URL or by any resolved address; unresolvable counts as private.
@@ -1093,15 +1102,15 @@ pub(crate) mod tests {
         let ctx = test_ctx_with(&fake.to_string_lossy());
         let url = Url::parse("http://example.com/redirect-private").unwrap();
         let within = ctx.browser.fallback_deadline;
-        let dropped = browser_page(&ctx, &url, false, "(Why", within, false)
+        let dropped = browser_page(&ctx, &url, false, "(Why", within)
             .await
             .unwrap_err();
         assert!(dropped.contains("ended on 127.0.0.1,"), "{dropped}");
         assert!(!dropped.contains("/admin"), "{dropped}");
-        let (own, ..) = browser_page(&ctx, &url, true, "(Why", within, false)
+        let own = browser_page(&ctx, &url, true, "(Why", within)
             .await
             .unwrap();
-        assert!(own.contains("Rendered page for"), "{own}");
+        assert!(own.html.contains("Rendered page for"), "{}", own.html);
     }
 
     #[tokio::test]

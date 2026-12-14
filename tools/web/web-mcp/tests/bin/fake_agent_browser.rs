@@ -6,12 +6,14 @@
 //! `<last path segment of the URL>.html` there when it exists (else the canned page). A file `<engine>.landed` there
 //! (another host: `<last path segment>.landed`) holds the URL its `get url` answers (`engine_landed`), else it
 //! answers the opened one, and a file `<last path segment>.status` the number its `eval` of the navigation's
-//! `responseStatus` answers (else 200). A batch with an `open` stores its URL in
-//! `<state>/<session>.url`: the session's tab keeps that page, so a batch without an `open` answers for the stored
-//! URL (its `engine_page`, its `get url`, the host lookups and `wait` failures keyed on the URL), and `tab new`
-//! removes it (a blank tab). `get cdp-url` answers `ws://127.0.0.1:<port>/devtools/browser/<chrome>`, `<chrome>` being
-//! the contents of `<state>/chrome` (a changed one: Chrome relaunched, default 1) and `<port>` those of
-//! `<state>/cdp-port` (default 9222, where nothing listens); with `$FAKE_AB_OWNER_DELAY_MS`, an owner's (`*-window`)
+//! `responseStatus` answers (else 200). After a `wait` that did not fail, `get html body` answers the file
+//! `<last path segment>.cleared.html` when there is one (a bot check that cleared), and `get title` answers the
+//! file `<last path segment>.title`, else the URL; both files are in `$FAKE_AB_PAGES`, else in `<state>`. A batch
+//! with an `open` stores its URL in `<state>/<session>.url`: the session's tab keeps that page, so a batch without
+//! an `open` answers for the stored URL (its `engine_page`, its `get url`, the host lookups and `wait` failures
+//! keyed on the URL), and `tab new` removes it (a blank tab). `get cdp-url` answers
+//! `ws://127.0.0.1:<port>/devtools/browser/<chrome>`, `<chrome>` being the contents of `<state>/chrome` (a changed
+//! one: Chrome relaunched, default 1) and `<port>` those of `<state>/cdp-port` (default 9222, where nothing listens); with `$FAKE_AB_OWNER_DELAY_MS`, an owner's (`*-window`)
 //! `open` sleeps that long first. `<state>` is `$FAKE_AB_STATE`, else `--config`'s folder. On a `--cdp` call,
 //! `<state>/dead-g<n>` makes a `-g<n>-` session answer agent-browser's dead-Chrome connect error, and
 //! `<state>/<session>.gone` makes a call other than `tab …` (in a batch: its first command) answer `tab_gone`,
@@ -158,6 +160,16 @@ fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -
     // A typed search that never navigated: this read's wait runs out.
     let stuck = !opens && !tab_gone && std::fs::remove_file(stuck_mark(state, session)).is_ok();
     let url = url.as_str();
+    let seg = url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.path_segments()?.next_back().map(str::to_owned));
+    let canned = |ext: &str| {
+        seg.as_ref()
+            .and_then(|s| canned_file(state, &format!("{s}.{ext}")))
+    };
+    let title = canned("title").unwrap_or_else(|| url.to_owned());
+    let cleared = canned("cleared.html");
+    let mut held = false;
     let page = engine_page(url);
     let html = match &page {
         Some(Ok(html)) => html.clone(),
@@ -178,6 +190,8 @@ fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -
             json!({"command": c, "success": false, "result": null, "error": e})
         } else if c[0] == "wait" && wait_fails(url, c, stuck) {
             json!({"command": c, "success": false, "result": null, "error": "timed out"})
+        } else if c[0] == "get" && c.get(1).is_some_and(|a| a == "title") {
+            json!({"command": c, "success": true, "result": {"title": title}})
         } else if c[0] == "eval" && c.get(1).is_some_and(|js| js.contains("responseStatus")) {
             json!({"command": c, "success": true, "result": {"result": page_status(url)}})
         } else if let Some(answer) = eval_literal(c) {
@@ -187,12 +201,15 @@ fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -
             }
         } else {
             let result = match c.get(1).map(String::as_str) {
-                Some("html") => json!({"html": html}),
+                Some("html") => json!({"html": cleared.as_ref().filter(|_| held).unwrap_or(&html)}),
                 Some("url") => json!(landed),
                 _ => json!({"url": url}),
             };
             json!({"command": c, "success": true, "result": result})
         };
+        if c[0] == "wait" {
+            held = entry["success"] == true;
+        }
         if push_bailed(&mut entries, entry, bail) {
             break;
         }
@@ -468,6 +485,15 @@ fn page_status(url: &str) -> u64 {
         .and_then(|(n, d)| std::fs::read_to_string(d.join(format!("{n}.status"))).ok())
         .and_then(|s| s.trim().parse().ok())
         .unwrap_or(200)
+}
+
+/// The text of the file `name` in `$FAKE_AB_PAGES`, else in `state`.
+fn canned_file(state: &Path, name: &str) -> Option<String> {
+    pages_dir()
+        .iter()
+        .map(PathBuf::as_path)
+        .chain([state])
+        .find_map(|dir| std::fs::read_to_string(dir.join(name)).ok())
 }
 
 /// `$FAKE_AB_PAGES`.

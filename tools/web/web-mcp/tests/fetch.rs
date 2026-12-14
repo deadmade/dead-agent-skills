@@ -600,6 +600,39 @@ fn blocked_public_page_is_loaded_in_the_browser() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn browser_retry_waits_for_a_check() {
+    let fx = Fixture::start(PUBLIC);
+    blocked(&fx, "/guarded", 403);
+    let cleared = format!(
+        "<html><body><main><article><h1>Cleared</h1><p>The page after its check. {}</p></article></main></body></html>",
+        "Plenty of words once the check is gone. ".repeat(8)
+    );
+    let (mut mcp, log) = with_browser(&[("guarded.cleared.html", cleared.as_str())]);
+    let r = fetch(&mut mcp, &fx.url("/guarded"));
+    assert!(!is_error(&r), "{r}");
+    let t = text(&r);
+    assert!(guarded(t).0.contains("The page after its check."), "{t}");
+    assert!(!t.contains("Rendered page for"), "{t}");
+    let sent: Vec<serde_json::Value> = common::logged(&log)
+        .iter()
+        .filter_map(|c| serde_json::from_str(c["stdin"].as_str()?).ok())
+        .collect();
+    let waits: Vec<_> = sent[0]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c[0] == "wait")
+        .collect();
+    assert_eq!(waits.len(), 2, "{sent:?}");
+    for w in waits {
+        assert_eq!(w[1], "--fn");
+        assert!(w[2].as_str().unwrap().contains("_cf_chl_opt"), "{w}");
+        assert_eq!((&w[3], &w[4]), (&json!("--timeout"), &json!("7500")));
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn browser_rendering_of_a_blocked_page_is_not_cached() {
     let fx = Fixture::start(PUBLIC);
     blocked(&fx, "/guarded", 403);
