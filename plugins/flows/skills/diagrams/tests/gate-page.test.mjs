@@ -8,9 +8,10 @@ import { gatePage, pageData, run } from '../scripts/gate-page.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'gate-page');
-// This run's Gate 1 documents: spec.md, and plan.md's title and Design section.
-const SPEC = readFileSync(join(FIXTURES, 'spec.txt'), 'utf8');
-const PLAN = readFileSync(join(FIXTURES, 'plan.txt'), 'utf8');
+// This run's Gate 1 documents: spec.md, and plan.md's title and Design section. A Windows checkout gives them CRLF,
+// and the tests below parse and edit them with LF.
+const SPEC = readFileSync(join(FIXTURES, 'spec.txt'), 'utf8').replaceAll('\r\n', '\n');
+const PLAN = readFileSync(join(FIXTURES, 'plan.txt'), 'utf8').replaceAll('\r\n', '\n');
 // A temporary repository holding, 2000 lines each, every file the plan's Design section names as existing: wiring rows
 // other than `new file` and `upstream` ones, and the files fence's `~`, `-` and `>` sources. The path checks then pass on
 // the fixture whatever the real tree holds by now. Every root is removed once the file's tests end.
@@ -645,4 +646,11 @@ test('the Gate 2 page fails on a Delivers line that names no requirement, naming
   assert.throws(() => pageData(SPEC, plan, { gate: 2, root: readRoot(PLAN) }), {
     message: /^plan\.md: Task 1: \*\*Delivers:\*\* names no requirement \("the parser"\)$/m,
   });
+});
+
+test('a CRLF spec and plan, as Windows editors write them, give the same page data as LF', () => {
+  const plan = withTasks(task('1', { delivers: 'R1', files: ['- Modify: `plugins/flows/README.md`'] }));
+  const crlf = (text) => text.replaceAll('\n', '\r\n');
+  const opts = { gate: 2, root: readRoot(PLAN) };
+  assert.deepEqual(pageData(crlf(SPEC), crlf(plan), opts), pageData(SPEC, plan, opts));
 });
