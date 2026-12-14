@@ -36,9 +36,9 @@ to pick: list them under the table as **Needs validation**, each with its blocke
 
 A fix that changes behaviour gets a failing test first (superpowers `test-driven-development`); a deletion shows the
 suite still passes. An architecture pick runs `improve-codebase-architecture`'s grilling on it (mattpocock
-`grilling`, read by path), which may turn it into a `/design-feature` or `/implement` instead: offer that. Re-run the
-pass that found each fixed finding.
-<!-- overrides mattpocock-picks/skills/improve-codebase-architecture/SKILL.md: "Once the user picks a candidate, call the Skill tool with "grilling" to walk the decision tree with them" -->
+`grilling` and `domain-modeling`, read by path), which may turn it into a `/design-feature` or `/implement` instead:
+offer that. Re-run the pass that found each fixed finding.
+<!-- overrides mattpocock-picks/skills/improve-codebase-architecture/SKILL.md: "Once the user picks a candidate, call the Skill tool twice, for "grilling" and "domain-modeling"." -->
 
 The pick is the contract: the files its finding names are its **Files** list. A fix that needs more stops, by
 **Deviations** in the conductor's Phase 6 (the fifth stop, the brief clause, the files check, Rulings), with
