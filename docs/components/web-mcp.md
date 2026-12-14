@@ -108,10 +108,15 @@ changes nothing.
 
 Each engine run of a `search` (papers' Scholar and Semantic Scholar included), except a cancelled one, appends one
 JSON line to `blocks.jsonl` in the search folder: `at`, `engine`, `outcome`, `ms` (from the won turn until the outcome
-is known, archiving a block page included; 0 without a turn) and `typed` (whether a typed follow-up was tried). Every
-web-mcp process on the machine appends to the same file, each line with one append-mode write; a failed write is
-ignored. Nothing rotates or caps it (about 110 bytes a line). A search whose browser window can't start logs no line:
-the engines never run.
+is known, archiving a block page included; 0 without a turn), `typed` (whether a typed follow-up was tried), `block`
+(the kind of block the page was: `captcha`, `consent`, `interstitial`, `proof-of-work` or `refused`; null when none),
+`tab` (`open` when this process already had the engine's tab before the run, else `new`), `load` (`typed`; `fallback`
+when typing was tried and the result URL loaded instead; `url`) and `pid` (the web-mcp process). A block that started a
+rest adds `until`, the end of that rest. `typed` stays beside `load` and is true for both typed loads, so lines from an
+older web-mcp, which have neither, read the same. Every web-mcp process on the machine appends to the same file
+(`Ctx::append_block_log`), each line with one append-mode write; a failed write is ignored. A line holds no query and no
+URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser window can't start logs no line: the
+engines never run.
 
 | outcome        | meaning                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------- |

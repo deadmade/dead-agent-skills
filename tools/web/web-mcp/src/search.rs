@@ -160,6 +160,26 @@ impl Outcome {
     }
 }
 
+/// How an engine's page was loaded, as `blocks.jsonl` names it.
+#[derive(Clone, Copy)]
+enum Load {
+    /// Typed into the result page the tab held.
+    Typed,
+    /// Typing was tried and the result URL loaded instead.
+    Fallback,
+    Url,
+}
+
+impl Load {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Typed => "typed",
+            Self::Fallback => "fallback",
+            Self::Url => "url",
+        }
+    }
+}
+
 /// One engine's result page for `query`, read in its tab of the window within `budget` of winning the engine's turn;
 /// the caller warmed the window first.
 ///
@@ -172,8 +192,11 @@ impl Outcome {
 ///
 /// Each run but a cancelled one appends one line to `blocks.jsonl` in the search folder, shared by every web-mcp on
 /// the machine: when, the engine, its `Outcome`, `ms` (from the won turn until the outcome is known, archiving the
-/// page of a block included; 0 without a turn) and whether it tried typing, so block rates can be counted. The line is written before this returns; a failed write is
-/// ignored.
+/// page of a block included; 0 without a turn), whether it tried typing (`typed`), the kind of block met (`block`,
+/// else null), whether this process had the engine's tab open before the run (`tab`: `new` or `open`), how the page
+/// loaded (`load`, a `Load`) and the process (`pid`), so block rates and their causes can be counted. A block that
+/// started a rest adds `until`, the end of that rest. No query or URL goes into a line. The line is written before this
+/// returns; a failed write is ignored.
 ///
 /// # Errors
 /// Why the engine is skipped: resting, busy (no turn within `QUEUE_WAIT`), cancelled while in line, a first consent
@@ -188,9 +211,19 @@ pub async fn run_engine(
     budget: Duration,
     request: &RequestContext<RoleServer>,
 ) -> Result<Vec<Found>, String> {
-    // When the turn was won, and whether a typed follow-up was tried: the log line's `ms` and `typed`.
+    let session = format!("search-{}", e.name());
+    let tab = if ctx.browser.has_tab(&session) {
+        "open"
+    } else {
+        "new"
+    };
+    // When the turn was won, whether a typed follow-up was tried, how the page loaded, the block met and the end of
+    // the rest it started: the log line's `ms`, `typed`, `load`, `block` and `until`.
     let mut won: Option<Instant> = None;
     let mut tried = false;
+    let mut load = Load::Url;
+    let mut block: Option<Block> = None;
+    let mut until: Option<Timestamp> = None;
     // The error's outcome is `None` only when cancelled: that run logs nothing.
     let got: Result<Vec<Found>, (Option<Outcome>, String)> = async {
         let fail = |o: Outcome, why: String| (Some(o), why);
@@ -223,7 +256,6 @@ pub async fn run_engine(
         if let Some(why) = resting() {
             return Err(why);
         }
-        let session = format!("search-{}", e.name());
         let url = e.url(query, since);
         let typed = match e.search_box() {
             Some(sel) if types(e, prev.as_deref(), query, since) => {
@@ -233,12 +265,16 @@ pub async fn run_engine(
             _ => None,
         };
         let (html, landed, parsed) = if let Some(page) = typed {
+            load = Load::Typed;
             page
         } else {
             // The tab's first search, or typing that can't be trusted: load the result URL.
             let left = deadline.saturating_duration_since(Instant::now());
             if left < READ_MARGIN {
                 return Err(fail(Outcome::Timeout, "timed out".into()));
+            }
+            if tried {
+                load = Load::Fallback;
             }
             let run = SearchRun {
                 ready_js: e.ready_js(),
@@ -284,12 +320,15 @@ pub async fn run_engine(
                 };
             }
             Parsed::Blocked(Block::Consent) if !profiles.consent_seen(e.name()) => {
+                block = Some(Block::Consent);
                 profiles.set_consent_seen(e.name(), true);
                 let _ = keep_page(ctx, url, landed, html).await;
                 return Err(fail(Outcome::Consent, "consent (clearing)".into()));
             }
             Parsed::Blocked(b) => {
-                profiles.rest(e.name(), Timestamp::now() + rest_length(b));
+                let end = Timestamp::now() + rest_length(b);
+                (block, until) = (Some(b), Some(end));
+                profiles.rest(e.name(), end);
                 // After the rest, a consent page gets a fresh clearing pass.
                 profiles.set_consent_seen(e.name(), false);
                 match b {
@@ -318,7 +357,7 @@ pub async fn run_engine(
         Ok(_) => Some(Outcome::Ok),
         Err((outcome, _)) => *outcome,
     };
-    if let (Some(outcome), Some(dir)) = (outcome, &ctx.cfg.search_dir) {
+    if let Some(outcome) = outcome {
         let ms = won.map_or(0, |t| {
             u64::try_from(t.elapsed().as_millis()).unwrap_or(u64::MAX)
         });
@@ -328,20 +367,15 @@ pub async fn run_engine(
             "outcome": outcome.as_str(),
             "ms": ms,
             "typed": tried,
-        })
-        .to_string();
-        line.push('\n');
-        let path = dir.join("blocks.jsonl");
-        // One `write_all` on an append-mode file: concurrent engines and processes never interleave inside a line.
-        let _ = tokio::task::spawn_blocking(move || {
-            use std::io::Write as _;
-            std::fs::OpenOptions::new()
-                .append(true)
-                .create(true)
-                .open(path)?
-                .write_all(line.as_bytes())
-        })
-        .await;
+            "block": block.map(Block::as_str),
+            "tab": tab,
+            "load": load.as_str(),
+            "pid": std::process::id(),
+        });
+        if let Some(until) = until {
+            line["until"] = json!(until.to_string());
+        }
+        ctx.append_block_log(line).await;
     }
     got.map_err(|(_, why)| why)
 }

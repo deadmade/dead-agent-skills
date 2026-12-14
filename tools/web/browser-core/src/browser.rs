@@ -409,6 +409,21 @@ impl Browser {
         }
     }
 
+    /// Whether this process has `key`'s tab (a key from `session`) open in the window as last seen.
+    ///
+    /// # Panics
+    /// When another thread panicked holding the window or session lock.
+    #[must_use]
+    pub fn has_tab(&self, key: &str) -> bool {
+        let live = self.live.lock().expect("window").clone();
+        live.is_some_and(|l| {
+            self.ran
+                .lock()
+                .expect("sessions")
+                .contains_key(&name(key, l.r#gen))
+        })
+    }
+
     /// Closes `key`'s tab (a key from `session`) and forgets it; a session this process never ran is left alone.
     ///
     /// # Errors

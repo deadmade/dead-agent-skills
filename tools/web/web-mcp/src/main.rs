@@ -41,6 +41,29 @@ pub struct Ctx {
     pub turns: engines::Turns,
 }
 
+impl Ctx {
+    /// Appends `line` to `blocks.jsonl` in the search folder, shared by every web-mcp on the machine. Nothing is
+    /// written without a search folder, and a failed write is ignored.
+    pub async fn append_block_log(&self, line: serde_json::Value) {
+        let Some(dir) = &self.cfg.search_dir else {
+            return;
+        };
+        let mut line = line.to_string();
+        line.push('\n');
+        let path = dir.join("blocks.jsonl");
+        // One `write_all` on an append-mode file: concurrent engines and processes never interleave inside a line.
+        let _ = tokio::task::spawn_blocking(move || {
+            use std::io::Write as _;
+            std::fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(path)?
+                .write_all(line.as_bytes())
+        })
+        .await;
+    }
+}
+
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tie_to_process();

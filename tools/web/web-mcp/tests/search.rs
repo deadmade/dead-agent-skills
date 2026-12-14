@@ -1284,7 +1284,8 @@ fn each_engine_logs_one_line() {
         assert_eq!(l["outcome"], "ok", "{l}");
         assert!(l["ms"].is_u64(), "{l}");
         assert_eq!(l["typed"], false, "{l}");
-        assert_eq!(l.as_object().unwrap().len(), 5, "{l}");
+        // `at`, `engine`, `outcome`, `ms`, `typed`, `block`, `tab`, `load` and `pid`: no `until` without a rest.
+        assert_eq!(l.as_object().unwrap().len(), 9, "{l}");
     }
     all_answer(&mut mcp, json!({"query": "zebra stripes"}));
     let lines = blocks(&mcp);
@@ -1292,6 +1293,92 @@ fn each_engine_logs_one_line() {
     for l in &lines[3..] {
         assert_eq!(l["outcome"], "ok", "{l}");
         assert_eq!(l["typed"], true, "{l}");
+    }
+}
+
+/// The lines of `engine`, in order.
+fn lines_of(mcp: &Mcp, engine: &str) -> Vec<Value> {
+    blocks(mcp)
+        .into_iter()
+        .filter(|l| l["engine"] == engine)
+        .collect()
+}
+
+/// Google and Bing only, so the lines don't depend on how `DuckDuckGo` reaches its search box.
+#[cfg(debug_assertions)]
+#[test]
+fn log_line_names_load_and_tab() {
+    let (_fx, pages) = setup();
+    let mut mcp = start(&pages, &[]);
+    let both = |query| json!({"query": query, "engines": "google,bing"});
+    search(&mut mcp, both("zebra"));
+    let first = blocks(&mcp);
+    assert_eq!(first.len(), 2);
+    for l in &first {
+        assert_eq!(l["load"], "url", "{l}");
+        assert_eq!(l["typed"], false, "{l}");
+        assert_eq!(l["tab"], "new", "{l}");
+        assert!(l["block"].is_null(), "{l}");
+        assert_eq!(l["pid"], mcp.pid(), "{l}");
+        assert!(l.get("until").is_none(), "{l}");
+    }
+    search(&mut mcp, both("zebra stripes"));
+    let all = blocks(&mcp);
+    assert_eq!(all.len(), 4);
+    for l in &all[2..] {
+        assert_eq!(l["load"], "typed", "{l}");
+        assert_eq!(l["typed"], true, "{l}");
+        assert_eq!(l["tab"], "open", "{l}");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn log_line_names_the_rest_it_started() {
+    let (_fx, pages) = setup();
+    mark(&pages, "google.blocked");
+    let mut mcp = start(&pages, &[]);
+    search(&mut mcp, json!({"query": "zebra"}));
+    let blocked = lines_of(&mcp, "google");
+    assert_eq!(blocked.len(), 1);
+    assert_eq!(blocked[0]["block"], "captcha", "{}", blocked[0]);
+    assert_eq!(blocked[0]["outcome"], "captcha", "{}", blocked[0]);
+    let rest = std::fs::read_to_string(mcp.search.join("google/rest")).unwrap();
+    assert_eq!(blocked[0]["until"], rest.trim(), "{}", blocked[0]);
+    search(&mut mcp, json!({"query": "zebra"}));
+    let resting = &lines_of(&mcp, "google")[1];
+    assert_eq!(resting["outcome"], "resting", "{resting}");
+    assert!(resting.get("until").is_none(), "{resting}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn failed_typing_logs_fallback() {
+    let (_fx, pages) = setup();
+    mark(&pages, "google.nobox");
+    let mut mcp = start(&pages, &[]);
+    for query in ["zebra", "zebra stripes"] {
+        search(&mut mcp, json!({"query": query, "engines": "google"}));
+    }
+    let lines = lines_of(&mcp, "google");
+    assert_eq!(lines.len(), 2);
+    assert_eq!(lines[1]["load"], "fallback", "{}", lines[1]);
+    assert_eq!(lines[1]["typed"], true, "{}", lines[1]);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn log_lines_hold_no_query() {
+    let (_fx, pages) = setup();
+    let mut mcp = start(&pages, &[]);
+    all_answer(&mut mcp, json!({"query": "zebra"}));
+    mark(&pages, "google.blocked");
+    search(&mut mcp, json!({"query": "zebra stripes"}));
+    let raw = std::fs::read_to_string(mcp.search.join("blocks.jsonl")).unwrap();
+    assert!(raw.lines().count() >= 6, "{raw}");
+    assert!(raw.contains("until"), "{raw}");
+    for part in ["zebra", "stripes", "http", "/"] {
+        assert!(!raw.contains(part), "{part}: {raw}");
     }
 }
 

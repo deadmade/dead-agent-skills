@@ -70,6 +70,19 @@ pub enum Block {
     Refused,
 }
 
+impl Block {
+    /// The kind's name in `blocks.jsonl`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Captcha => "captcha",
+            Self::Consent => "consent",
+            Self::Interstitial => "interstitial",
+            Self::ProofOfWork => "proof-of-work",
+            Self::Refused => "refused",
+        }
+    }
+}
+
 #[derive(Debug, PartialEq, Eq)]
 pub enum Parsed {
     /// Empty is the engine's own no-results page.

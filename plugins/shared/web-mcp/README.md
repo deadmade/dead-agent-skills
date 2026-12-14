@@ -118,8 +118,10 @@ and each gets the engine's full deadline once its turn comes; only a wait of ove
 
 Every engine run (except one cancelled) adds a line to `blocks.jsonl` in the search folder: when, the engine, what came
 of it (`ok`, `empty`, `captcha`, `consent`, `blocked`, `busy`, `timeout`, `resting`, `unrecognised`, `unresolved` or
-`error`), how long it took and whether it typed. A search whose browser window can't start logs no line. Every web-mcp on the
-machine writes to it, and nothing trims it; delete it when you like.
+`error`), how long it took, whether it typed, the kind of block met if any, whether the engine's tab was already open, how
+the page loaded (typed, a fallback to the URL after typing failed, or the URL) and which web-mcp process ran it; a block that
+rested the engine adds when the rest ends. No query or URL goes in a line. A search whose browser window can't start logs
+no line. Every web-mcp on the machine writes to it, and nothing trims it; delete it when you like.
 
 ## The archive
 
