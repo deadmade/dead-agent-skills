@@ -81,7 +81,7 @@ left out of the indexes. csharp-expert gets a note that its specialists are alre
 install, restart and update blocks are rewritten, and it gets a fixed index summary. Upstream's agents, binlog MCP
 server, bundled LSP and dotnet-experimental plugin are not vendored, so neither is the troubleshoot-binlog-mcp skill, and
 the binlog skills' MCP workflows are cut down to their text-log replay ones. Synced weekly via GitHub Actions
-(`sync.yml`), whose PR body lists added, removed, skipped and unmapped skills and agent mentions; the
+(`sync.yml`), whose PR body lists added, removed, moved, dropped, skipped and unmapped skills and agent mentions; the
 synced upstream commit is in `plugins/opt-in/implementation/csharp-skills/UPSTREAM`.
 
 ## postgres
