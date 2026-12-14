@@ -19,6 +19,8 @@ tab's `click`/`press`, agent-browser's install and a Windows Chrome quirk).
 The browser, window and profile code (the agent-browser driver, the one window, the profile slots and the cookie
 extension download) lives in the `tools/web/browser-core/` library crate, which web-mcp depends on
 (`docs/components/browser-core.md`). The search policy (engines, their turns, rests and deadlines) stays here.
+A search that names no engines runs Google, Bing and DuckDuckGo (`WEB` in `search.rs`); Brave runs only when a search
+names it, because its proof-of-work check needs a click and its `/go/v1` result links aren't decoded.
 
 `rows` opens its pages as a tab of that window too, holds a 1 s gap per host, and its group detection is tested on
 captured pages in `tests/fixtures/rows/` (`docs/adr/0013-rows-tool-and-shop-skill.md`). Its tree walk is bounded by a
@@ -95,6 +97,13 @@ clears itself is left out of `READY`, so the wait sits it out within its budget:
 engine's block detection, so a page that still shows them when the wait ends is read as a CAPTCHA; only a page that
 won't clear on its own (a CAPTCHA form, a `/sorry` or `/challenge` path) ends the wait early.
 
+Three more pages end the wait early: Brave's proof-of-work check (`.captcha-wrapper`, which needs a click on Verify;
+`Block::ProofOfWork`), Google's "Verifying your request" page (a `title` inside the body, whose Continue button appears
+after 10 s; `Block::Interstitial`) and Google's 403 page (a first `p` starting "403. That's an error", which the page
+spells with `’`; `Block::Refused`, a refusal that won't clear). Empty pages are Google's `#result-stats` starting "About 0 results" and
+Semantic Scholar's `[data-test-id="no-papers-found"]`. Rows win over every marker, so a snippet that quotes one
+changes nothing.
+
 ## The block log
 
 Each engine run of a `search` (papers' Scholar and Semantic Scholar included), except a cancelled one, appends one
@@ -104,19 +113,19 @@ web-mcp process on the machine appends to the same file, each line with one appe
 ignored. Nothing rotates or caps it (about 110 bytes a line). A search whose browser window can't start logs no line:
 the engines never run.
 
-| outcome        | meaning                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `ok`           | results                                                                                 |
-| `empty`        | a results page with none                                                                |
-| `captcha`      | a CAPTCHA page; the engine rests 30 minutes                                             |
-| `consent`      | a first consent page, skipped while the cookie extension clears it; no rest             |
-| `blocked`      | a consent page met again; the engine rests                                              |
-| `busy`         | no turn on the engine's tab within a minute                                             |
-| `timeout`      | the deadline ran out, or a Google link walk was cut by a failed request or the deadline |
-| `resting`      | the engine rests from an earlier block                                                  |
-| `unrecognised` | a page the parser knows as neither results nor a block                                  |
-| `unresolved`   | Google answered its result links but none resolved (its usual soft block)               |
-| `error`        | the browser's error, an unusable profile folder, or Google's page on a private address  |
+| outcome        | meaning                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `ok`           | results                                                                                      |
+| `empty`        | a results page with none                                                                     |
+| `captcha`      | a CAPTCHA page; the engine rests 30 minutes                                                  |
+| `consent`      | a first consent page, skipped while the cookie extension clears it; no rest                  |
+| `blocked`      | a consent page met again, or Brave's check, Google's Verifying or 403 page; the engine rests |
+| `busy`         | no turn on the engine's tab within a minute                                                  |
+| `timeout`      | the deadline ran out, or a Google link walk was cut by a failed request or the deadline      |
+| `resting`      | the engine rests from an earlier block                                                       |
+| `unrecognised` | a page the parser knows as neither results nor a block                                       |
+| `unresolved`   | Google answered its result links but none resolved (its usual soft block)                    |
+| `error`        | the browser's error, an unusable profile folder, or Google's page on a private address       |
 
 ## Typing
 

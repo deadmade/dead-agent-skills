@@ -62,6 +62,12 @@ pub struct Found {
 pub enum Block {
     Captcha,
     Consent,
+    /// Google's "Verifying your request" page, which shows a Continue button after 10 s.
+    Interstitial,
+    /// Brave's proof-of-work check, which waits for a click on Verify.
+    ProofOfWork,
+    /// Google's 403 page: the client may not get the URL at all.
+    Refused,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -408,6 +414,26 @@ mod tests {
             !Engine::Bing
                 .ready_js()
                 .contains("challenges.cloudflare.com")
+        );
+    }
+
+    #[test]
+    fn ready_ends_on_every_new_marker() {
+        // Brave's check and Google's two pages need a click, so the wait must not sit them out. Google's 403 page
+        // spells its apostrophe as `’`, hence `.`.
+        for (e, marker) in [
+            (Engine::Brave, ".captcha-wrapper"),
+            (Engine::Google, "Verifying your request"),
+            (Engine::Google, r"403\. That.s an error"),
+            (Engine::Google, "About 0 results"),
+            (Engine::SemanticScholar, "no-papers-found"),
+        ] {
+            assert!(e.ready_js().contains(marker), "{e:?}: {marker}");
+        }
+        assert!(
+            !Engine::Google
+                .ready_js()
+                .contains("did not match any documents")
         );
     }
 

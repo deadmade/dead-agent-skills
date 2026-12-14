@@ -1,5 +1,5 @@
-//! The `search` tool's web side: Google, Bing, `DuckDuckGo` and Brave read in web-mcp's own browser, fused, the top
-//! pages fetched, then BM25 over this search's own snippets and pages.
+//! The `search` tool's web side: Google, Bing and `DuckDuckGo` (Brave when a search names it) read in web-mcp's own
+//! browser, fused, the top pages fetched, then BM25 over this search's own snippets and pages.
 
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};
@@ -44,12 +44,8 @@ const TYPED_WAIT: Duration = Duration::from_secs(4);
 const QUEUE_WAIT: Duration = Duration::from_mins(1);
 /// Passages BM25 hands to the final order.
 const RANKED: usize = 50;
-const WEB: [Engine; 4] = [
-    Engine::Google,
-    Engine::Bing,
-    Engine::DuckDuckGo,
-    Engine::Brave,
-];
+/// The engines a search runs when it names none; Brave runs only when a search names it.
+const WEB: [Engine; 3] = [Engine::Google, Engine::Bing, Engine::DuckDuckGo];
 
 #[derive(Debug)]
 pub enum SearchError {
@@ -137,7 +133,7 @@ enum Outcome {
     Captcha,
     /// A first consent page, which waits a search out to clear.
     Consent,
-    /// A consent page met again: the engine rests.
+    /// A consent page met again, or Brave's or Google's check or 403 page: the engine rests.
     Blocked,
     Busy,
     Timeout,
@@ -301,6 +297,9 @@ pub async fn run_engine(
                 match b {
                     Block::Captcha => (Outcome::Captcha, "captcha"),
                     Block::Consent => (Outcome::Blocked, "consent"),
+                    Block::Interstitial | Block::ProofOfWork | Block::Refused => {
+                        (Outcome::Blocked, "blocked")
+                    }
                 }
             }
             Parsed::Unrecognised => (Outcome::Unrecognised, "unrecognised page"),

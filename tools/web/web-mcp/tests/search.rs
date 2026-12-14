@@ -12,7 +12,8 @@ use common::{
 };
 use serde_json::{Value, json};
 
-const ENGINES: [&str; 4] = ["google", "bing", "duckduckgo", "brave"];
+/// The engines a search runs when it names none.
+const ENGINES: [&str; 3] = ["google", "bing", "duckduckgo"];
 
 /// `mcp`'s agent-browser session for engine `e` in generation `g`.
 fn engine_session(mcp: &Mcp, g: u32, e: &str) -> String {
@@ -89,7 +90,7 @@ fn all_answer(mcp: &mut Mcp, args: Value) {
     assert!(!is_error(&r), "{r}");
     let t = text(&r);
     assert!(
-        first_line(t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+        first_line(t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
 }
@@ -197,20 +198,20 @@ fn any_rest(mcp: &Mcp) -> bool {
 
 #[cfg(debug_assertions)]
 #[test]
-fn search_fuses_all_four_engines() {
+fn search_runs_three_web_engines_by_default() {
     let (fx, pages) = setup();
     fx.route(
         "/zebra/bing",
         vec![page("Zebra page bing", "zebra", 3).delay(Duration::from_secs(5))],
     );
-    fx.route("/zebra/duckduckgo", vec![Resp::new(404, "text/plain", "")]);
-    // Brave's second result is on the user's own network.
+    fx.route("/zebra/google", vec![Resp::new(404, "text/plain", "")]);
+    // DuckDuckGo's second result is on the user's own network.
     let private = Fixture::start("127.0.0.1");
     private.route("/p", vec![page("Private", "zebra", 3)]);
-    let brave = std::fs::read_to_string(pages.join("brave.html")).unwrap();
+    let ddg = std::fs::read_to_string(pages.join("duckduckgo.html")).unwrap();
     std::fs::write(
-        pages.join("brave.html"),
-        brave.replace(&fx.url("/zebra/brave"), &private.url("/p")),
+        pages.join("duckduckgo.html"),
+        ddg.replace(&fx.url("/zebra/duckduckgo"), &private.url("/p")),
     )
     .unwrap();
     let mut mcp = start(&pages, &[]);
@@ -218,7 +219,7 @@ fn search_fuses_all_four_engines() {
     assert!(!is_error(&r), "{r}");
     let t = text(&r);
     assert!(
-        first_line(t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+        first_line(t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
     assert!(
@@ -253,7 +254,7 @@ fn search_fuses_all_four_engines() {
     assert!(
         t.contains(&format!(
             "\n\nNot fetched: {} (HTTP 404)\nTry those with the fetch tool",
-            fx.url("/zebra/duckduckgo")
+            fx.url("/zebra/google")
         )),
         "{t}"
     );
@@ -495,8 +496,7 @@ fn typed_block_rests_without_a_second_load() {
     mark(&pages, "google.blocked");
     let t = text(&search(&mut mcp, json!({"query": "zebra stripes"}))).to_owned();
     assert!(
-        first_line(&t)
-            .starts_with("Source: bing, duckduckgo, brave (skipped: google: captcha (.web/"),
+        first_line(&t).starts_with("Source: bing, duckduckgo (skipped: google: captcha (.web/"),
         "{t}"
     );
     let b = session_batches(&pages, &engine_session(&mcp, 1, "google"));
@@ -563,7 +563,7 @@ fn engine_tab_is_rebound_once() {
     std::fs::write(mcp.state.join(format!("{bing}.gone")), "").unwrap();
     let t = text(&search(&mut mcp, json!({"query": "zebra"}))).to_owned();
     assert!(
-        first_line(&t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+        first_line(&t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
     assert_eq!(ran(&pages, "tab new"), [(bing.clone(), true)]);
@@ -581,7 +581,7 @@ fn dead_chrome_is_replaced() {
     std::fs::write(mcp.state.join("dead-g1"), "").unwrap();
     let t = text(&search(&mut mcp, json!({"query": "zebra"}))).to_owned();
     assert!(
-        first_line(&t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+        first_line(&t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
     let mut both = engine_sessions(&mcp, 1, 1);
@@ -619,7 +619,7 @@ fn closed_window_rebinds_every_engine() {
     }
     let t = text(&search(&mut mcp, json!({"query": "zebra"}))).to_owned();
     assert!(
-        first_line(&t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+        first_line(&t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
     let mut rebound: Vec<String> = ran(&pages, "tab new").into_iter().map(|s| s.0).collect();
@@ -660,7 +660,7 @@ fn window_start_is_outside_the_engine_deadline() {
     );
     let t = text(&search(&mut mcp, json!({"query": "zebra"}))).to_owned();
     assert!(
-        first_line(&t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+        first_line(&t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
 }
@@ -675,8 +675,7 @@ fn blocked_engine_rests_and_others_answer() {
     assert!(!is_error(&r), "{r}");
     let t = text(&r);
     assert!(
-        first_line(t)
-            .starts_with("Source: bing, duckduckgo, brave (skipped: google: captcha (.web/"),
+        first_line(t).starts_with("Source: bing, duckduckgo (skipped: google: captcha (.web/"),
         "{t}"
     );
     let archived = t
@@ -709,7 +708,7 @@ fn consent_clears_by_the_next_search() {
     let t = text(&r);
     assert!(
         first_line(t).starts_with(
-            "Source: bing, duckduckgo, brave (skipped: google: consent (clearing)) (searched "
+            "Source: bing, duckduckgo (skipped: google: consent (clearing)) (searched "
         ),
         "{t}"
     );
@@ -719,7 +718,7 @@ fn consent_clears_by_the_next_search() {
 
     let t = text(&search(&mut mcp, json!({"query": "zebra"}))).to_owned();
     assert!(
-        first_line(&t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+        first_line(&t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
     assert!(!seen.exists());
@@ -817,7 +816,7 @@ fn google_without_a_resolved_link_is_skipped_without_rest() {
     let t = text(&r);
     assert!(
         first_line(t).starts_with(
-            "Source: bing, duckduckgo, brave (skipped: google: its result links did not resolve) (searched "
+            "Source: bing, duckduckgo (skipped: google: its result links did not resolve) (searched "
         ),
         "{t}"
     );
@@ -845,7 +844,7 @@ fn google_links_on_a_private_address_are_not_asked() {
     let t = text(&r);
     assert!(
         first_line(t).starts_with(
-            "Source: bing, duckduckgo, brave (skipped: google: its result links are on a private address) (searched "
+            "Source: bing, duckduckgo (skipped: google: its result links are on a private address) (searched "
         ),
         "{t}"
     );
@@ -896,15 +895,13 @@ fn no_results_rests_nothing() {
     for e in ENGINES {
         mark(&pages, &format!("{e}.none"));
     }
+    mark(&pages, "brave.none");
     let mut mcp = start(&pages, &[]);
     let r = search(&mut mcp, json!({"query": "zebra"}));
     assert!(!is_error(&r), "{r}");
     let t = text(&r);
-    // Brave has no no-results page: it loosens the query, and a page without rows is unrecognised.
     assert!(
-        first_line(t).starts_with(
-            "Source: google, bing, duckduckgo (skipped: brave: unrecognised page (.web/"
-        ),
+        first_line(t).starts_with("Source: google, bing, duckduckgo (searched "),
         "{t}"
     );
     assert!(
@@ -912,9 +909,18 @@ fn no_results_rests_nothing() {
         "{t}"
     );
     assert!(!any_rest(&mcp));
-    for e in ["google", "bing", "duckduckgo"] {
+    for e in ENGINES {
         assert_eq!(last_outcome(&mcp, e), "empty", "{e}");
     }
+    // Brave has no no-results page: it loosens the query, and a page without rows is unrecognised.
+    let r = search(&mut mcp, json!({"query": "zebra", "engines": "brave"}));
+    assert!(is_error(&r), "{r}");
+    assert!(
+        text(&r).starts_with("No engine answered: brave: unrecognised page (.web/"),
+        "{}",
+        text(&r)
+    );
+    assert!(!mcp.search.join("brave/rest").exists());
     assert_eq!(last_outcome(&mcp, "brave"), "unrecognised");
 }
 
@@ -939,7 +945,7 @@ fn offline_engine_skips_without_rest() {
 #[test]
 fn slow_engine_does_not_hold_up_others() {
     let (_fx, pages) = setup();
-    mark(&pages, "brave.slow");
+    mark(&pages, "bing.slow");
     let mut mcp = start(&pages, &[]);
     let t0 = Instant::now();
     let r = search(&mut mcp, json!({"query": "zebra"}));
@@ -947,7 +953,7 @@ fn slow_engine_does_not_hold_up_others() {
     assert!(t0.elapsed() < Duration::from_secs(25), "{:?}", t0.elapsed());
     assert!(!is_error(&r), "{r}");
     let t = text(&r);
-    assert!(first_line(t).contains("(skipped: brave: timed out)"), "{t}");
+    assert!(first_line(t).contains("(skipped: bing: timed out)"), "{t}");
     assert!(
         log(&pages).iter().any(|l| {
             let args: Vec<&str> = l["args"]
@@ -956,13 +962,13 @@ fn slow_engine_does_not_hold_up_others() {
                 .iter()
                 .map(|a| a.as_str().unwrap())
                 .collect();
-            args.contains(&"close") && args.iter().any(|a| a.ends_with("-brave"))
+            args.contains(&"close") && args.iter().any(|a| a.ends_with("-bing"))
         }),
         "{:?}",
         log(&pages)
     );
     assert!(!any_rest(&mcp));
-    assert_eq!(last_outcome(&mcp, "brave"), "timeout");
+    assert_eq!(last_outcome(&mcp, "bing"), "timeout");
 }
 
 #[cfg(debug_assertions)]
@@ -972,8 +978,10 @@ fn all_blocked_names_each_reason() {
     for e in ENGINES {
         mark(&pages, &format!("{e}.blocked"));
     }
+    mark(&pages, "brave.blocked");
     let mut mcp = start(&pages, &[]);
-    let r = search(&mut mcp, json!({"query": "zebra"}));
+    let all = "google,bing,duckduckgo,brave";
+    let r = search(&mut mcp, json!({"query": "zebra", "engines": all}));
     assert!(is_error(&r), "{r}");
     let t = text(&r);
     assert!(
@@ -984,6 +992,27 @@ fn all_blocked_names_each_reason() {
         assert!(t.contains(&format!("{e}: captcha (.web/")), "{t}");
         assert!(mcp.search.join(e).join("rest").exists(), "{e}");
     }
+    // Brave's check is a proof of work, not a CAPTCHA page.
+    assert!(t.contains("brave: blocked (.web/"), "{t}");
+    assert!(mcp.search.join("brave/rest").exists());
+}
+
+/// Brave runs only when a search names it, and its check page rests it.
+#[cfg(debug_assertions)]
+#[test]
+fn brave_runs_when_named() {
+    let (_fx, pages) = setup();
+    mark(&pages, "brave.blocked");
+    let mut mcp = start(&pages, &[]);
+    let r = search(&mut mcp, json!({"query": "zebra", "engines": "brave"}));
+    assert!(is_error(&r), "{r}");
+    let t = text(&r);
+    assert!(
+        t.starts_with("No engine answered: brave: blocked (.web/"),
+        "{t}"
+    );
+    assert_eq!(opened(&pages, "search.brave.com"), 1);
+    assert!(mcp.search.join("brave/rest").exists());
 }
 
 #[cfg(debug_assertions)]
@@ -997,7 +1026,7 @@ fn concurrent_searches_in_one_server_both_answer() {
         // Each engine's turn waits for the other search instead of skipping it as busy.
         let t = text(&r);
         assert!(
-            first_line(t).starts_with("Source: google, bing, duckduckgo, brave (searched "),
+            first_line(t).starts_with("Source: google, bing, duckduckgo (searched "),
             "{t}"
         );
     }
@@ -1145,7 +1174,7 @@ fn render_scrubs_env_and_sets_cwd() {
     let mut mcp = start(&pages, &[("AGENT_BROWSER_AUTO_CONNECT", "1".into())]);
     assert!(!is_error(&search(&mut mcp, json!({"query": "zebra"}))));
     let calls = log(&pages);
-    assert_eq!(calls.len(), 6, "{calls:?}"); // the owner's open and get cdp-url, a batch per engine
+    assert_eq!(calls.len(), 5, "{calls:?}"); // the owner's open and get cdp-url, a batch per engine
     for c in &calls {
         let args = common::argv(c);
         let at = args
@@ -1230,7 +1259,7 @@ fn each_engine_logs_one_line() {
         .map(|l| l["engine"].as_str().unwrap())
         .collect();
     engines.sort_unstable();
-    assert_eq!(engines, ["bing", "brave", "duckduckgo", "google"]);
+    assert_eq!(engines, ["bing", "duckduckgo", "google"]);
     for l in &lines {
         let at = l["at"].as_str().unwrap_or_default();
         assert!(at.parse::<jiff::Timestamp>().is_ok(), "{l}");
@@ -1241,8 +1270,8 @@ fn each_engine_logs_one_line() {
     }
     all_answer(&mut mcp, json!({"query": "zebra stripes"}));
     let lines = blocks(&mcp);
-    assert_eq!(lines.len(), 8);
-    for l in &lines[4..] {
+    assert_eq!(lines.len(), 6);
+    for l in &lines[3..] {
         assert_eq!(l["outcome"], "ok", "{l}");
         assert_eq!(l["typed"], true, "{l}");
     }
@@ -1259,7 +1288,7 @@ fn captcha_then_resting_are_logged() {
     assert_eq!(last_outcome(&mcp, "bing"), "ok");
     search(&mut mcp, json!({"query": "zebra"}));
     assert_eq!(last_outcome(&mcp, "google"), "resting");
-    assert_eq!(blocks(&mcp).len(), 8);
+    assert_eq!(blocks(&mcp).len(), 6);
 }
 
 #[cfg(debug_assertions)]
@@ -1285,7 +1314,7 @@ fn unresolved_google_links_are_logged() {
     assert_eq!(last_outcome(&mcp, "google"), "unresolved");
 }
 
-/// Review Focus 5: two servers on one search folder, each running four engines at once, still leave whole lines.
+/// Review Focus 5: two servers on one search folder, each running three engines at once, still leave whole lines.
 #[cfg(debug_assertions)]
 #[test]
 fn concurrent_lines_stay_whole() {
@@ -1300,5 +1329,5 @@ fn concurrent_lines_stay_whole() {
     });
     let raw = std::fs::read_to_string(a.search.join("blocks.jsonl")).unwrap();
     assert!(raw.ends_with('\n'), "{raw}");
-    assert_eq!(blocks(&a).len(), 8, "{raw}");
+    assert_eq!(blocks(&a).len(), 6, "{raw}");
 }

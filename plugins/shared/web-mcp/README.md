@@ -3,14 +3,14 @@
 A stdio MCP server (`web-mcp`, Rust) with five tools, available to Claude as `mcp__plugin_web-mcp_web__*`. Everything
 they pull is archived in `.web/` in the project before Claude sees it.
 
-- `search { query, papers?, max_passages?, engines?, since? }`: reads Google, Bing, DuckDuckGo and Brave result pages
+- `search { query, papers?, max_passages?, engines?, since? }`: reads Google, Bing and DuckDuckGo result pages
   in web-mcp's own browser, fuses them, fetches the top five results, and returns the best passages word for word
   (default 8, at most 20), each with its URL, title and archive path. Ranking is BM25 over this search's own pages;
   there are no embeddings. `engines` (comma-separated: `google`, `bing`, `duckduckgo`, `brave`) and `since` (`day`,
-  `week`, `month`, `year`) narrow it. With `papers: true` it queries OpenAlex, arXiv and Crossref plus Google Scholar
-  and Semantic Scholar (`engines` picks among those two; the paper APIs always run), merged by DOI or arXiv id, one
-  record per paper with its abstract. One engine failing never fails the search; if none answers, the call says why.
-  See "How search reads engines" below.
+  `week`, `month`, `year`) narrow it; Brave runs only when `engines` names it. With `papers: true` it queries OpenAlex,
+  arXiv and Crossref plus Google Scholar and Semantic Scholar (`engines` picks among those two; the paper APIs always
+  run), merged by DOI or arXiv id, one record per paper with its abstract. One engine failing never fails the search;
+  if none answers, the call says why. See "How search reads engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up to six
   content images come back downscaled. A page that is empty without JavaScript is re-fetched through the browser, and so
   is a public site's HTTP 403 or 503 HTML page (once, often a bot check; the browser's copy comes without images and is
@@ -74,10 +74,10 @@ tab change while Claude works, and a window in the background may take the focus
 measured). Only one tab can be in front, so engines type one at a time: a typed follow-up search takes about the sum of
 its engines' typing, not the longest. An engine that has waited 5 s for its turn brings its own tab forward and types
 anyway, which takes the front from the engine typing then: either may lose its keys, and its search loads the result
-URL instead. With four engines that happens once each engine's typing takes about 1.7 s. Search typing presses the keys
-as fast as the browser takes them, with no human pace: a paced version was measured and left out, because at a
-human pace only about 16 characters fit in an engine's time. A long query may still not fit, which skips the engine as
-timed out.
+URL instead. With the three default engines that happens once each engine's typing takes about 2.5 s (1.7 s with
+four). Search typing presses the keys as fast as the browser takes them, with no human pace: a paced version was
+measured and left out, because at a human pace only about 16 characters fit in an engine's time. A long query may
+still not fit, which skips the engine as timed out.
 
 Google's result links are redirects on its own site, with no address in the page. web-mcp reads each one's target with
 a plain request of its own, not through the browser: one request per result, in rank order, with the `web-mcp/<version>`

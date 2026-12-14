@@ -38,7 +38,7 @@ pub struct SearchArgs {
     pub papers: Option<bool>,
     /// Passages to return, 1-20 (default 8).
     pub max_passages: Option<u32>,
-    /// Comma-separated engines: google, bing, duckduckgo, brave; with papers: scholar, semanticscholar (the paper APIs always run)
+    /// Comma-separated engines: google, bing, duckduckgo (the default) and brave (only when named); with papers: scholar, semanticscholar (the paper APIs always run)
     pub engines: Option<String>,
     /// Only results from the last day, week, month or year
     pub since: Option<search::Since>,
@@ -364,7 +364,7 @@ impl Server {
 #[tool_router]
 impl Server {
     #[tool(
-        description = "Search the web through Google, Bing, DuckDuckGo and Brave, read in web-mcp's own browser; returns ranked passages and snippets with sources. With papers: true it searches OpenAlex and arXiv (Crossref for DOIs), Google Scholar and Semantic Scholar instead and recognises DOIs and arXiv ids. Optional engines and since (day, week, month, year) narrow it. For one site, put site:example.com in the query.",
+        description = "Search the web through Google, Bing and DuckDuckGo (Brave when engines names it), read in web-mcp's own browser; returns ranked passages and snippets with sources. With papers: true it searches OpenAlex and arXiv (Crossref for DOIs), Google Scholar and Semantic Scholar instead and recognises DOIs and arXiv ids. Optional engines and since (day, week, month, year) narrow it. For one site, put site:example.com in the query.",
         annotations(read_only_hint = true)
     )]
     async fn search(
