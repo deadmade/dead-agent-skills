@@ -38,14 +38,14 @@ report. A skipped check never counts as passed. Preserve all approval gates and 
 
 - Specs and plans live only in `docs/features/<slug>/` (`spec.md`, `plan.md`), next to flow.md, not where
   `brainstorming` and `writing-plans` save them.
-  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Where it goes: in a software repo, `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, committed." -->
+  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Where it goes: in a software repo, `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, committed by path so nothing else already staged goes in with it:" -->
   <!-- overrides superpowers/skills/writing-plans/SKILL.md: "Save plans to: `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`" -->
 - Commit or push only when the user asks, unless a sub-skill's own step does it with the user's agreement (an approved
   plan's commit steps count). The spec and plan aren't committed when written.
 - A commit message is one sentence, with no co-author lines. A commit meant to cover all uncommitted work stages with
   `git add -u` plus the new paths by name; every other commit stages only its own paths (`git add -- <paths>`). Never
   `git add -A`. A plan's commit steps follow this, not `writing-plans`' example.
-  <!-- overrides superpowers/skills/writing-plans/SKILL.md: "git commit -m "feat: add specific feature"" -->
+  <!-- overrides superpowers/skills/writing-plans/SKILL.md: "git commit -m "add specific feature"" -->
 
 **Loading skills.**
 
