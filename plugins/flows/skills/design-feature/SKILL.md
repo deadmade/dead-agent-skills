@@ -87,11 +87,13 @@ change it:
   spec says what users get.
 - The approaches message (**Options**, below) names the seam of each cross-cutting concern, so the user picks it with
   the approach.
-- **First message.** It ends with a question, never with the spec draft, even when nothing looks open: the report
-  needs the time, and the approaches come from it. Approving a design in chat isn't Gate 1, which is the user's review
-  of the written spec and the Design section.
+- **First message.** It ends with a question, never with the spec draft or a design to take whole ("If I were
+  designing this myself"), even when nothing looks open: the report needs the time, and the approaches come from it.
+  Approving a design in chat isn't Gate 1, which is the user's review of the written spec and the Design section.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If nothing is open when you write your first message and there's one sensible way, steps 1 to 3 happen in that message (see Your First Message)." -->
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Their approval covers the approach and the design: write the short design doc as approved and go on to the plan." -->
+  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "After your question, end with the design you'd build if it were your call, so they can take it whole:" -->
+  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If they say so, that's their approval of the approach and the design: write the short design doc as you stated it and go on to the plan." -->
 - **Recon.** It may look further in the codebase when the grounding leaves a gap. It doesn't search the web: the web
   recon is already running (or done, from a research run), with its source check.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Do recon. Once you have a bit of grounding and looking further would help, go look:" -->
@@ -105,20 +107,26 @@ change it:
 
 [step: smallest-option]
 
-- **Size.** A quick task (everything that matters is in the request) doesn't need this flow: say so and offer to
-  leave it. Only on the user's yes, set `phase: done` with a note and offer `/implement <the task as a ticket>`. A
-  small change stays in the flow: its short spec draft is the spec, and Gate 1, the seam lines and the plan's Global
-  Constraints all apply. The user may skip the Grill for it; record that in flow.md.
+- **Size.** A quick task (everything that matters is in the request, or a new standalone thing that fits in one file)
+  doesn't need this flow: say so and offer to leave it. Only on the user's yes, set `phase: done` with a note and offer
+  `/implement <the task as a ticket>`. A small change stays in the flow: its short spec draft is the spec, and Gate 1,
+  the seam lines and the plan's Global Constraints all apply. For a change small enough to show whole, brainstorming
+  writes no draft: write it yourself. The user may skip the Grill for a small change; record that in flow.md.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "This is a quick, clear task. Do it, and say what you did." -->
-- **Skip.** If the user takes brainstorming's offer to skip the questions, brainstorming ends without a spec. Write it
-  yourself from the request and the grounding, mark every choice you made as your call, and go to Phase 3; the grill
-  stands in for the builder check. Gate 1 still applies.
+  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Build it, and say what you built and which defaults you chose." -->
+  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "With their yes, make it, test-first where there's behavior to test." -->
+  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "There's no design doc and no plan for a change you showed whole." -->
+- **Skip.** If the user tells brainstorming to skip the questions or just build it, brainstorming ends without a spec.
+  Write it yourself from the request and the grounding, mark every choice you made as your call, and go to Phase 3;
+  the grill stands in for the builder check. Gate 1 still applies.
+  <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If they tell you instead to skip the questions or just build it, this skill is done:" -->
 - **Spike.** A spike the user agrees to is allowed. Record it in flow.md as throwaway: it isn't building, it doesn't
   pass Gate 2, and keeping its code goes through the plan like any other code.
 - **Spec shape.** brainstorming asks every question; write-spec only shapes the text. When the spec draft is written
-  (brainstorming's, or your own under **Skip**), read write-spec at `<packs>/write-spec/skills/write-spec/SKILL.md`
-  and follow its PRD Structure and Acceptance Criteria guidance for these sections only, in this order: `## Summary`
-  (one or two sentences on what the user gets; write-spec has no such section), `## Problem`, `## Goals`
+  (brainstorming's, or your own under **Skip** or for a change shown whole), read write-spec at
+  `<packs>/write-spec/skills/write-spec/SKILL.md` and follow its PRD Structure and Acceptance Criteria guidance for
+  these sections only, in this order: `## Summary` (one or two sentences on what the user gets; write-spec has no such
+  section), `## Problem`, `## Goals`
   (`- G<n> <goal>`), `## Non-goals` and `## Requirements`, split into `### P0`, `### P1` and `### P2`, each
   requirement `- **R<n>** <what the user gets>` with indented `- Given …, when …, then …` lines. P0 to P2 rank what
   the feature delivers, all of it: P0 must work for the feature to be worth having, P1 makes it good, P2 is the polish
