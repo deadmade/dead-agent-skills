@@ -1,7 +1,7 @@
 ---
 flow: fix
-phase: finish
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: 'Done: PR handed over for flows-uses-catalog-formatting.'
 ---
 
 # flows-uses.mjs catalog formatting: flow
