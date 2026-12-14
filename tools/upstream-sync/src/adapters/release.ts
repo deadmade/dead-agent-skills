@@ -12,7 +12,7 @@ import type { SyncContext, AdapterResult } from '../types.ts';
 export const PLUGINS: Record<string, { repo: string; skipped: string[]; otherHosts: string[]; entry: string }> = {
   ponytail: {
     repo: 'DietrichGebert/ponytail',
-    // shortcut: commands/ holds Gemini's .toml commands at v5.3.2 and is skipped whole; check its contents if upstream adds Claude .md commands.
+    // shortcut: commands/ holds Gemini's .toml commands at v5.4.0 and is skipped whole; check its contents if upstream adds Claude .md commands.
     skipped: ['commands'],
     otherHosts: ['copilot-hooks.json', 'cursor-hooks.json', 'qoder-hooks.json'],
     entry: 'skills/ponytail/SKILL.md',
