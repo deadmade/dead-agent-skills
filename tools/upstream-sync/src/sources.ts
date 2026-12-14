@@ -224,6 +224,7 @@ export function sources(ROOT: string): Source[] {
         const d = 'plugins/flows/packs/security-audit';
         json();
         exists(`${d}/skills/security-audit/SKILL.md`, { nonEmpty: true });
+        exists(`${d}/skills/security-audit/report-schema.json`, { nonEmpty: true });
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('security-audit', 'the security-audit skill', 'cloudflare/security-audit-skill'),

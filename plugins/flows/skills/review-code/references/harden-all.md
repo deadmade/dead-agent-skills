@@ -18,7 +18,7 @@ One message, in parallel, each given the scope:
   - Each candidate then goes to a fresh verifier that did not hunt it, given the
     **Candidate-verifier prompt** from `VALIDATION-AND-REPORTING.md` and the `confirmed`, `needs_validation` and
     `rejected` branches of `report-schema.json`. Rejected candidates are dropped.
-    <!-- overrides security-audit/skills/security-audit/SKILL.md: "Guidance mode: For security questions, focused reviews, methodology, triage, or investigation of specific findings, use only the relevant parts of this skill." -->
+    <!-- overrides security-audit/skills/security-audit/SKILL.md: "Guidance mode: For security questions, focused reviews, methodology, triage, or investigation of specific findings, use only the relevant parts of this skill:" -->
     <!-- overrides security-audit/skills/security-audit/VALIDATION-AND-REPORTING.md: "You did not write this candidate. Try to refute it from repository source and bounded local evidence." -->
 - **Sharp edges:** tob `sharp-edges` on the scope's public APIs, config schemas and defaults: what is easy to misuse.
 - **Bloat:** ponytail `ponytail-audit`: dead code, needless abstraction, what to delete.
