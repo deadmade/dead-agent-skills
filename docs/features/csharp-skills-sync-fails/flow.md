@@ -1,7 +1,7 @@
 ---
 flow: fix
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: kept on fix-csharp-skills-sync.'
 ---
 
 # csharp-skills sync fails: flow
