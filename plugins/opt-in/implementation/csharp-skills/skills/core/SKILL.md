@@ -33,7 +33,7 @@ SKILL.md with the Read tool, and follow it. When a skill names another skill, re
 | dotnet-trace-collect | Guide developers through capturing diagnostic artifacts to diagnose production .NET performance issues. | `${CLAUDE_PLUGIN_ROOT}/library/dotnet-trace-collect/SKILL.md` |
 | dump-collect | Configure and collect crash dumps for modern .NET applications. | `${CLAUDE_PLUGIN_ROOT}/library/dump-collect/SKILL.md` |
 | microbenchmarking | Activate this skill when BenchmarkDotNet (BDN) is involved in the task — creating, running, configuring, or reviewing BDN benchmarks. | `${CLAUDE_PLUGIN_ROOT}/library/microbenchmarking/SKILL.md` |
-| msbuild | Use before MSBuild custom-target or incremental-generation repairs, XML/import/hook review, .binlog capture/replay, or assessing supported/unsupported build-speedup claims and controlled timings, even… | `${CLAUDE_PLUGIN_ROOT}/library/msbuild/SKILL.md` |
+| msbuild | MSBuild build-infrastructure troubleshooting and authoring. | `${CLAUDE_PLUGIN_ROOT}/library/msbuild/SKILL.md` |
 | nuget-trusted-publishing | Set up NuGet trusted publishing (OIDC) on a GitHub Actions repo — replaces long-lived API keys with short-lived tokens. | `${CLAUDE_PLUGIN_ROOT}/library/nuget-trusted-publishing/SKILL.md` |
 | process-api-net11 | Launch and supervise executable child processes on .NET 11 or later with System.Diagnostics.Process or SafeProcessHandle. | `${CLAUDE_PLUGIN_ROOT}/library/process-api-net11/SKILL.md` |
 | setup-local-sdk | Install a .NET SDK locally for safe preview testing, specific-version pinning, or reproducible team setups — without modifying the system-wide installation. | `${CLAUDE_PLUGIN_ROOT}/library/setup-local-sdk/SKILL.md` |
