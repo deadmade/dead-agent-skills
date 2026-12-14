@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createContext, execute } from './system/context.ts';
@@ -98,10 +98,13 @@ export function preview(
   source(root, name);
   const temp = mkdtempSync(join(tmpdir(), 'sync-preview-'));
   const checkout = join(temp, 'checkout');
+  // The checkout holds only tracked files; the harness build sync runs there needs the repo's packages.
+  const modules = join(checkout, 'node_modules');
   let added = false;
   try {
     runner('git', ['worktree', 'add', '--detach', checkout, 'HEAD'], root);
     added = true;
+    symlinkSync(join(root, 'node_modules'), modules, 'junction');
     log('Previewing committed HEAD; uncommitted changes are excluded.');
     const spec = source(checkout, name);
     const result = perform(checkout, spec, join(temp, 'upstreams'), ref, runner, log);
@@ -110,6 +113,8 @@ export function preview(
     return runner('git', ['diff', '--cached', '--binary'], checkout);
   } finally {
     try {
+      // Unlinked first, so removing the worktree can't reach into the repo's own node_modules.
+      rmSync(modules, { force: true });
       if (added) runner('git', ['worktree', 'remove', '--force', checkout], root);
     } finally {
       rmSync(temp, { recursive: true, force: true });
