@@ -43,8 +43,9 @@ quoted sentence is gone. `docs/vendor-a-pack.md` is the checklist for a new pack
 release (`npm run sync -- apply <name>`, ADR 0002): ponytail's skills and its
 SessionStart/SubagentStart/UserPromptSubmit hooks and band mod (the hooks and band don't load); superpowers' skills and
 SessionStart hook (its `run-hook.cmd` and `session-start` stay LF via `.gitattributes`). Other hosts' adapters are left
-out. The sync PR carries upstream's release notes, and the sync fails on a `plugin.json` component or default folder it
-doesn't know.
+out. A pack's `hooks/` folder stays in the source only: the build doesn't ship it (`shippable` in
+`tools/harness-compiler/src/emit/fs.ts`). The sync PR carries upstream's release notes, and the sync fails on a
+`plugin.json` component or default folder it doesn't know.
 
 ## The quote check
 

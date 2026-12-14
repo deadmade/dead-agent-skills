@@ -31,7 +31,8 @@ export const shippable = (path: string) => {
     (part) => SKIPPED_DIRS.includes(part) || /(?:\.test\.|\.tsbuildinfo$|^tsconfig(?:\.|$))/.test(part),
   );
 };
-export const copy = (source: string, destination: string) => {
+// root: the folder shippable's paths start at, so a plugin's resource is checked as packs/<pack>/..., not <pack>/...
+export const copy = (source: string, destination: string, root = source) => {
   mkdirSync(dirname(destination), { recursive: true });
-  cpSync(source, destination, { recursive: true, filter: (path) => shippable(relative(source, path)) });
+  cpSync(source, destination, { recursive: true, filter: (path) => shippable(relative(root, path)) });
 };
