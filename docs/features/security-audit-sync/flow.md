@@ -1,7 +1,7 @@
 ---
 flow: fix
-phase: finish
-now: Waiting for you: pick how the branch ends.
+phase: done
+now: Done: kept on t3/fix-security-audit-sync.
 ---
 
 # security-audit weekly sync fails: flow
