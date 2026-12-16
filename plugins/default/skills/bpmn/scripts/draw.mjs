@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Draws a process file: node draw.mjs <name>.process.json writes <name>.bpmn beside it.
+// Draws a process file: node draw.mjs <name>.process.json writes <name>.bpmn and <name>.png beside it.
 // The libraries run from a cache folder, never from the plugin folder.
 import { execFile } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -22,6 +22,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
 import { routeArrows } from './arrows.mjs';
 import { convert } from './convert.mjs';
+import { takePictures } from './picture.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const WIN = process.platform === 'win32';
@@ -182,10 +183,17 @@ async function draw(path) {
     shape.$attrs['bioc:fill'] = shape.$attrs['color:background-color'] = colour.fill;
     shape.$attrs['bioc:stroke'] = shape.$attrs['color:border-color'] = colour.stroke;
   }
-  const bpmn = `${path.slice(0, -SUFFIX.length)}.bpmn`;
-  writeFileSync(bpmn, (await moddle.toXML(definitions, { format: true })).xml);
-  console.log(`Wrote ${bpmn}`);
+  const base = path.slice(0, -SUFFIX.length);
+  const bpmn = (await moddle.toXML(definitions, { format: true })).xml;
+  writeFileSync(`${base}.bpmn`, bpmn);
+  console.log(`Wrote ${base}.bpmn`);
   if (messy.length) console.log(['Look at these arrows:', ...messy].join('\n  '));
+  try {
+    const viewer = join(packages, 'node_modules/bpmn-js/dist/bpmn-navigated-viewer.production.min.js');
+    console.log(['Open and look at:', ...(await takePictures(bpmn, viewer, base))].join('\n  '));
+  } catch (e) {
+    console.log(`No picture: ${e.message}\nNobody has seen this diagram.`);
+  }
 }
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.

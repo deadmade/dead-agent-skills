@@ -2,11 +2,13 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { inflateSync } from 'node:zlib';
 import { packagesFolder } from '../scripts/draw.mjs';
+import { takePictures } from '../scripts/picture.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
 const temp = () => mkdtempSync(join(tmpdir(), 'bpmn-'));
@@ -210,4 +212,93 @@ test('two first runs at once', { skip: NEEDS_PACKAGES }, async () => {
     assert.equal(code, 0, err);
     assert.ok(existsSync(bpmn));
   }
+});
+
+// The width, height and bytes of a PNG's pixels.
+function png(file) {
+  const data = readFileSync(file);
+  assert.equal(data.toString('latin1', 1, 4), 'PNG');
+  const pixels = [];
+  for (let at = 8; at < data.length; at += 12 + data.readUInt32BE(at))
+    if (data.toString('latin1', at + 4, at + 8) === 'IDAT')
+      pixels.push(data.subarray(at + 8, at + 8 + data.readUInt32BE(at)));
+  return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), bytes: inflateSync(Buffer.concat(pixels)) };
+}
+const SHORT = { pools: [{ name: 'P', steps: { a: 'start', b: 'task: Work', c: 'end' }, arrows: ['a > b > c'] }] };
+const first = PACKAGES && (await draw(SHORT));
+const NEEDS_BROWSER = NEEDS_PACKAGES || (first.out.includes('No picture: No browser') && 'no browser on this machine');
+
+test('a picture', { skip: NEEDS_BROWSER }, async () => {
+  const { code, out, folder } = await draw(ORDER);
+  assert.equal(code, 0);
+  const file = join(folder, 'order.png');
+  const { width, height, bytes } = png(file);
+  assert.ok(width > 1000 && height > 1000, `${width} by ${height}`);
+  // A blank picture has three at most.
+  assert.ok(new Set(bytes).size > 20);
+  assert.ok(out.includes(`Open and look at:\n  ${file}`), out);
+});
+
+test('close-ups, and fewer of them than before', { skip: NEEDS_BROWSER }, async () => {
+  const folder = temp();
+  writeFileSync(join(folder, 'big-1.png'), 'another diagram');
+  const ids = Array.from({ length: 60 }, (_, i) => `t${i}`);
+  const long = { s: 'start', ...Object.fromEntries(ids.map((id) => [id, `task: Do ${id}`])), e: 'end' };
+  const pool = { name: 'P', steps: long, arrows: [`s > ${ids.join(' > ')} > e`] };
+  const { out, bpmn } = await draw({ pools: [pool] }, { name: 'big', folder });
+  const parts = readdirSync(folder).filter((f) => /^big\.part-\d+\.png$/.test(f));
+  for (const name of ['big.png', ...parts]) assert.ok(out.includes(join(folder, name)), name);
+  assert.equal(png(join(folder, 'big.png')).width, 2000);
+  const { drawn } = await read(bpmn);
+  const { width } = drawn.find((d) => d.bpmnElement.$type === 'bpmn:Participant').bounds;
+  const covered = parts.reduce((sum, f) => sum + png(join(folder, f)).width - 200, 200);
+  assert.ok(parts.length > 3 && covered >= width, `${covered} of ${width}`);
+
+  await draw(SHORT, { name: 'big', folder });
+  const left = readdirSync(folder).filter((f) => f.endsWith('.png'));
+  assert.deepEqual(left.sort(), ['big-1.png', 'big.png']);
+});
+
+test('every step is drawn', { skip: NEEDS_BROWSER }, async () => {
+  const steps = { constructor: 'start', toString: 'task: Work', e: 'end' };
+  const { out, bpmn, folder } = await draw({ pools: [{ name: 'P', steps, arrows: ['constructor > toString > e'] }] });
+  assert.ok(existsSync(join(folder, 'order.png')), out);
+  const viewer = join(PACKAGES, 'node_modules/bpmn-js/dist/bpmn-navigated-viewer.production.min.js');
+  const bare = readFileSync(bpmn, 'utf8').replaceAll('s_constructor', 'constructor');
+  await assert.rejects(takePictures(bare, viewer, join(folder, 'bare')), /missing/);
+  assert.ok(!existsSync(join(folder, 'bare.png')));
+});
+
+test('a broken browser', { skip: NEEDS_BROWSER }, async () => {
+  const home = temp();
+  const browsers = join(home, '.agent-browser', 'browsers');
+  mkdirSync(join(browsers, 'chrome-9999.0.0.0'), { recursive: true });
+  const name = process.platform === 'win32' ? 'chrome.exe' : 'chrome';
+  writeFileSync(join(browsers, 'chrome-9999.0.0.0', name), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const real = join(homedir(), '.agent-browser', 'browsers');
+  for (const folder of existsSync(real) ? readdirSync(real) : [])
+    symlinkSync(join(real, folder), join(browsers, folder), 'junction');
+  const cache = process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache');
+  const env = { HOME: home, USERPROFILE: home, XDG_CACHE_HOME: cache, WEB_MCP_CHROME: '' };
+  const { out, folder } = await draw(SHORT, { env });
+  assert.ok(existsSync(join(folder, 'order.png')), out);
+});
+
+test('spaces and umlauts in the folder', { skip: NEEDS_BROWSER }, async () => {
+  const folder = join(temp(), 'Prozesse für Müller');
+  mkdirSync(folder);
+  const { out } = await draw(ORDER, { folder });
+  assert.ok(existsSync(join(folder, 'order.bpmn')) && existsSync(join(folder, 'order.png')), out);
+});
+
+test('no browser', { skip: NEEDS_PACKAGES }, async () => {
+  const folder = temp();
+  writeFileSync(join(folder, 'order.png'), 'an older picture');
+  const env = { WEB_MCP_CHROME: join(folder, 'missing') };
+  const { code, out, bpmn } = await draw(SHORT, { folder, env });
+  assert.equal(code, 0);
+  assert.ok(existsSync(bpmn));
+  assert.ok(!existsSync(join(folder, 'order.png')));
+  assert.match(out, /^No picture: .*WEB_MCP_CHROME.*$/m);
+  assert.match(out, /^Nobody has seen this diagram\.$/m);
 });
