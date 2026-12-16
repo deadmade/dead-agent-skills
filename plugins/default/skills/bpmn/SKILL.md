@@ -50,7 +50,7 @@ the picture and fix the process file until a reader who does not know the proces
 - **On a step**: `timer on <id>` and `message on <id>` stop that step and go another way. With `continuing` in front the
   step goes on.
 - **Arrows** stay inside a pool; the label belongs to the last arrow of its line. **Messages** go between pools, from a
-  task or a `message end` to a task or a message event.
+  task or a `message end` to a task or a message event, never into an end.
 - **Colours**: every department gets its own. `colours` is for single steps: blue, orange, green, purple, red.
 
 ## Draw it
@@ -76,7 +76,8 @@ If it says `No picture:`, tell the user the reason and that nobody has seen the 
 ## What makes it readable
 
 - Steps are verb and object ("Check order"). Decisions are questions, with the answers on their arrows.
-- A decision or an end belongs to the department where it happens, which may not be the one that started the work.
+- A decision or an end belongs to the department where it happens, which may not be the one that started the work. An
+  `and` that splits belongs with the step before it, one that joins with the step after it.
 - A reminder is `continuing timer on` the step it is about, not a loop back.
 - Every organisation that only sends or receives still gets its few steps; leave out what the reader does not need.
 - Over 50 steps, split the process into several diagrams and say which one follows which.

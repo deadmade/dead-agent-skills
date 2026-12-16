@@ -371,6 +371,34 @@ test('three pools', { skip }, async () => {
   }
 });
 
+test('three answers leave a decision by three tips', { skip }, async () => {
+  const lanes = {
+    Employee: {
+      s: 'start',
+      fix: 'user: Correct request',
+      read: 'user: Read rejection',
+      no: 'end: Request rejected',
+      standin: 'user: Arrange stand-in',
+    },
+    Lead: { review: 'user: Review request', decide: 'xor: Decision?', split: 'and' },
+    HR: { cal: 'user: Enter days', join: 'and', e: 'end' },
+  };
+  const arrows = [
+    's > review > decide',
+    'decide > fix: Sent back',
+    'decide > read: Rejected',
+    'decide > split: Approved',
+  ];
+  arrows.push('fix > review', 'read > no', 'split > cal > join', 'split > standin > join', 'join > e');
+  const drawing = await draw({ pools: [{ name: 'Company', lanes, arrows }] });
+  isStraight(drawing);
+  const { x, y, width } = drawing.all.get('decide').box;
+  const tips = drawing.arrows
+    .filter((a) => a.from === 'decide')
+    .map(({ points: [p] }) => [p.x - x - width / 2, p.y - y - width / 2].map(Math.round));
+  assert.deepEqual(tips.map(String).sort(), ['0,-25', '0,25', '25,0']);
+});
+
 test('messy names the steps', { skip }, async () => {
   // Three steps that each write to three others cannot be drawn without a crossing.
   const trio = (p, what) => {

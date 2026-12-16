@@ -108,8 +108,8 @@ export function routeArrows(definitions, Avoid) {
     for (const note of notes) router.addShape(note);
     for (const arrow of arrows)
       arrow.connector = router.addConnector(
-        { shape: arrow.from.shape, pin: arrow.isMessage ? MESSAGE : OUT },
-        { shape: arrow.to.shape, pin: arrow.isMessage ? MESSAGE : IN },
+        { shape: arrow.from.shape, pin: arrow.isMessage ? MESSAGE : (arrow.outPin ?? OUT) },
+        { shape: arrow.to.shape, pin: arrow.isMessage ? MESSAGE : (arrow.inPin ?? IN) },
       );
     router.processTransaction();
     const round = (n) => Math.round(n * 10) / 10;
@@ -124,12 +124,49 @@ export function routeArrows(definitions, Avoid) {
   // Two pins on one spot, or fewer pins than arrows, and the router silently draws an arrow straight across.
   function addPins(step) {
     const { box, kind, host, name, shape } = step;
-    const ins = arrows.filter((a) => !a.isMessage && a.to === step).map((a) => ({ pin: IN, other: a.from }));
-    const outs = arrows.filter((a) => !a.isMessage && a.from === step).map((a) => ({ pin: OUT, other: a.to }));
+    const ins = arrows.filter((a) => !a.isMessage && a.to === step).map((a) => ({ pin: IN, other: a.from, arrow: a }));
+    const outs = arrows
+      .filter((a) => !a.isMessage && a.from === step)
+      .map((a) => ({ pin: OUT, other: a.to, arrow: a }));
     const both = messages
       .filter((a) => a.from === step || a.to === step)
       .map((a) => ({ pin: MESSAGE, other: a.from === step ? a.to : a.from }));
     if (host) return side('Down', [...outs, ...both]);
+
+    // A diamond with one arrow on one side and two or three on the other: each gets the tip that faces its way.
+    const [few, many] = ins.length > 1 ? [outs, ins] : [ins, outs];
+    const hasTips = kind === 'gateway' && few.length === 1 && (many.length === 2 || many.length === 3);
+    if (hasTips && !notes.some((note) => hits(box, note, 24))) {
+      const [main, back] = many === ins ? ['Left', 'Right'] : ['Right', 'Left'];
+      side(back, few);
+      const cost = (tip, { other }) => {
+        const down = other.box.y + other.box.height / 2 - box.y - box.height / 2;
+        const isLevel = Math.abs(down) < 10;
+        const isBehind = many === ins ? other.box.x > box.x : other.box.x < box.x;
+        if (tip === main) return isBehind ? 3 : isLevel ? 0 : 1;
+        const away = tip === 'Up' ? -down : down;
+        // Of two that go the same way, the one further off takes the upper or lower tip.
+        return (isLevel ? (isBehind ? 0 : 2) : away > 0 ? 0 : 4) - away / 10000;
+      };
+      const share = ([first, ...rest], tips) =>
+        first
+          ? tips
+              .map((tip) => {
+                const others = share(
+                  rest,
+                  tips.filter((t) => t !== tip),
+                );
+                return { cost: cost(tip, first) + others.cost, tips: [tip, ...others.tips] };
+              })
+              .reduce((best, next) => (next.cost < best.cost ? next : best))
+          : { cost: 0, tips: [] };
+      share(many, ['Up', main, 'Down']).tips.forEach((tip, i) => {
+        const pin = MESSAGE + 1 + i;
+        many[i].arrow[many === ins ? 'inPin' : 'outPin'] = pin;
+        side(tip, [{ pin }]);
+      });
+      return;
+    }
 
     const isLeftCovered = !side('Left', ins);
     const isRightCovered = !side('Right', outs);
