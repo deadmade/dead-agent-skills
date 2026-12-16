@@ -47,7 +47,7 @@ registration and safe migration from existing managed global rules. It accepts `
 comma. Codex installer state lives under `$CODEX_HOME/dead-agent-skills` (default `~/.codex/dead-agent-skills`).
 The old executable name remains an alias.
 
-For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7 and my global rules. Everything else is opt-in: language
+For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams. Everything else is opt-in: language
 servers, language and database skills (rust, csharp, postgres), integrations (GitHub, [Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked, Atlassian on Codex), the shop
 skill, and tools such as [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's repeating items as numbered rows,
 passive lookups and a browser with an archive of everything it pulled.

@@ -18,7 +18,9 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   is also offered on its own but lives in `shared/`. Moving a folder doesn't touch installs (they key on the
   plugin `name`); renaming a plugin does.
 - `plugins/default/`: the dead-skills bundle. It carries the global rules
-  (`rules.md`, a SessionStart hook) and Context7 (`mcpServers` in `plugin.json`). night-city, mcp-basic and notify were plugins of
+  (`rules.md`, a SessionStart hook), Context7 (`mcpServers` in `plugin.json`) and the `bpmn` skill, whose scripts run
+  npm packages from a user cache folder: only `draw.mjs` places boxes, only `arrows.mjs` draws arrows, only `convert.mjs`
+  knows the process file (ADR 0020). night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them.
 - `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
   `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only
@@ -78,7 +80,7 @@ When what's vendored or its license changes, update THIRD_PARTY.md.
 
 ## Dependency updates
 
-Dependabot (`.github/dependabot.yml`, weekly, one grouped PR per entry) keeps GitHub Actions, the root npm packages, the root `Cargo.lock` (workspace dependency versions included), and the diagrams skill's `package-lock.json` current. The root Cargo entry ignores `reqwest` and `azure_core` on purpose: they move only together with `azure_devops_rust_api` (see `docs/components/mcp-azure.md`). These are bumped by hand, because Dependabot can't read them: the Nix inputs (`flake.lock`), the `cisco-ai-skill-scanner` pin in the `scan-skills` script, and the Mermaid and marked versions the diagrams page loads from a CDN (constants in `plugins/flows/skills/diagrams/scripts/render.mjs`). The installer's `assets/tools.json` pins and the vendored packs have their own weekly `sync.yml`.
+Dependabot (`.github/dependabot.yml`, weekly, one grouped PR per entry) keeps GitHub Actions, the root npm packages, the root `Cargo.lock` (workspace dependency versions included), and the `package-lock.json` of the diagrams and bpmn skills current. The root Cargo entry ignores `reqwest` and `azure_core` on purpose: they move only together with `azure_devops_rust_api` (see `docs/components/mcp-azure.md`). These are bumped by hand, because Dependabot can't read them: the Nix inputs (`flake.lock`), the bpmn skill's `bpmn-auto-layout` (an alpha; look at the sample diagrams before and after), the `cisco-ai-skill-scanner` pin in the `scan-skills` script, and the Mermaid and marked versions the diagrams page loads from a CDN (constants in `plugins/flows/skills/diagrams/scripts/render.mjs`). The installer's `assets/tools.json` pins and the vendored packs have their own weekly `sync.yml`.
 
 ## Versions and releases
 
