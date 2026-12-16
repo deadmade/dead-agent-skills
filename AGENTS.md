@@ -20,7 +20,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 - `plugins/default/`: the dead-skills bundle. It carries the global rules
   (`rules.md`, a SessionStart hook), Context7 (`mcpServers` in `plugin.json`) and the `bpmn` skill, whose scripts run
   npm packages from a user cache folder: only `draw.mjs` places boxes, only `arrows.mjs` draws arrows, only `convert.mjs`
-  knows the process file (ADR 0020). night-city, mcp-basic and notify were plugins of
+  checks the process file and writes BPMN from it (ADR 0020). night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them.
 - `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
   `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only

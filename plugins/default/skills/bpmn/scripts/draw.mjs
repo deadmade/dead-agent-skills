@@ -107,7 +107,7 @@ function shuffled({ pools, messages }, random) {
       ...(pool.lanes
         ? { lanes: Object.fromEntries(Object.entries(pool.lanes).map(([name, steps]) => [name, mixed(steps)])) }
         : { steps: mixed(pool.steps) }),
-      arrows: shuffle(pool.arrows),
+      arrows: shuffle(pool.arrows ?? []),
     })),
     messages,
   };

@@ -146,6 +146,18 @@ test('the tidiest of ten', { skip: NEEDS_PACKAGES }, async () => {
   assert.doesNotMatch(out, /crosses/);
 });
 
+test('an organisation without steps or arrows', { skip: NEEDS_PACKAGES }, async () => {
+  const file = {
+    pools: [
+      { name: 'Us', steps: { a: 'start', b: 'end' }, arrows: ['a > b'] },
+      { name: 'Bank', steps: {} },
+    ],
+  };
+  const { code, err, bpmn } = await draw(file);
+  assert.equal(code, 0, err);
+  assert.match(readFileSync(bpmn, 'utf8'), /name="Bank"/);
+});
+
 test('mistakes', async () => {
   const folder = temp();
   writeFileSync(join(folder, 'order.bpmn'), 'before');
