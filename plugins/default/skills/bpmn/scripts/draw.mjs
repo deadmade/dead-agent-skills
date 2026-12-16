@@ -20,11 +20,13 @@ import { delimiter, isAbsolute, join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { promisify } from 'node:util';
+import { routeArrows } from './arrows.mjs';
 import { convert } from './convert.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const WIN = process.platform === 'win32';
 const SUFFIX = '.process.json';
+const ARRANGEMENTS = 10;
 
 // An npm that can be started without a shell: `npm` on a POSIX PATH, npm-cli.js beside npm.cmd on Windows, where a
 // .cmd cannot be spawned directly. Returns [command, ...leading args], or nothing.
@@ -90,18 +92,88 @@ export async function packagesFolder() {
   }
 }
 
+// The process file with the steps inside each department and the arrows in another order, which the layout library
+// draws differently. Departments keep their order, so the colours stay.
+function shuffled({ pools, messages }, random) {
+  const shuffle = (list) => {
+    const left = [...list];
+    return list.map(() => left.splice(Math.floor(random() * left.length), 1)[0]);
+  };
+  const mixed = (steps) => Object.fromEntries(shuffle(Object.entries(steps)));
+  return {
+    pools: pools.map((pool) => ({
+      ...pool,
+      ...(pool.lanes
+        ? { lanes: Object.fromEntries(Object.entries(pool.lanes).map(([name, steps]) => [name, mixed(steps)])) }
+        : { steps: mixed(pool.steps) }),
+      arrows: shuffle(pool.arrows),
+    })),
+    messages,
+  };
+}
+
 async function draw(path) {
   if (!path?.endsWith(SUFFIX)) throw new Error(`Not a process file: ${path}. Its name must end in ${SUFFIX}.`);
-  const { xml, colours, mistakes, warnings } = convert(readFileSync(path, 'utf8'));
+  const text = readFileSync(path, 'utf8');
+  const { xml, colours, mistakes, warnings } = convert(text);
   if (mistakes.length) throw new Error(mistakes.join('\n'));
   for (const warning of warnings) console.log(`Warning: ${warning}`);
 
-  const load = async (file) => import(pathToFileURL(join(packages, 'node_modules', file)));
   const packages = await packagesFolder();
+  const load = (file) => import(pathToFileURL(join(packages, 'node_modules', file)));
   const { layoutProcess } = await load('bpmn-auto-layout/dist/index.js');
   const { BpmnModdle } = await load('bpmn-moddle/dist/index.js');
+  const { AvoidLib } = await load('libavoid-js/dist/index-node.mjs');
+  await AvoidLib.load();
   const moddle = new BpmnModdle();
-  const { rootElement: definitions } = await moddle.fromXML((await layoutProcess(xml)).xml);
+  const arrange = async (unplaced) => {
+    const { rootElement: definitions, elementsById: byId } = await moddle.fromXML(unplaced);
+    const leftOut = [];
+    const listsWith = ({ $parent, sourceRef, targetRef }) => [
+      $parent.flowElements,
+      sourceRef.outgoing,
+      targetRef.incoming,
+    ];
+    for (let source = unplaced; !definitions.diagrams?.length;) {
+      try {
+        definitions.diagrams = (await moddle.fromXML((await layoutProcess(source)).xml)).rootElement.diagrams;
+      } catch (e) {
+        // The library gives up on a process when it finds no way for one arrow. All arrows are drawn again below, so it
+        // can place the boxes without that one.
+        if (e.code !== 'ROUTING_FAILED') throw e;
+        const flow = byId[e.elementId];
+        leftOut.push(flow);
+        for (const list of listsWith(flow)) list.splice(list.indexOf(flow), 1);
+        source = (await moddle.toXML(definitions)).xml;
+      }
+    }
+    const { plane } = definitions.diagrams[0];
+    for (const di of [plane, ...plane.planeElement]) di.bpmnElement = byId[di.bpmnElement.id] ?? di.bpmnElement;
+    for (const flow of leftOut) {
+      for (const list of listsWith(flow)) list.push(flow);
+      const length = 7 * (flow.name?.length ?? 0);
+      const bounds = moddle.create('dc:Bounds', { width: Math.min(90, length), height: 14 * Math.ceil(length / 80) });
+      const label = length ? moddle.create('bpmndi:BPMNLabel', { bounds }) : undefined;
+      plane.planeElement.push(moddle.create('bpmndi:BPMNEdge', { id: `${flow.id}_di`, bpmnElement: flow, label }));
+    }
+    return { definitions, ...routeArrows(definitions, AvoidLib.getInstance()) };
+  };
+
+  // Numbers from a fixed seed, so the same file always gives the same diagram.
+  let seed = 1;
+  const random = () => (seed = (seed * 48271) % 2147483647) / 2147483647;
+  const file = JSON.parse(text.replace(/^\uFEFF/, ''));
+  const started = performance.now();
+  let best;
+  for (let i = 0; i < ARRANGEMENTS; i++) {
+    // shortcut: a process of some 150 steps and arrows gets fewer tries, which vary with the machine's speed; matters
+    // once the layout library is faster or such diagrams are common.
+    if (best && performance.now() - started > 30_000) break;
+    const next = await arrange(i ? convert(JSON.stringify(shuffled(file, random))).xml : xml);
+    if (!best || next.score < best.score) best = next;
+  }
+
+  const { definitions, messy } = best;
   definitions.$attrs['xmlns:bioc'] = 'http://bpmn.io/schema/bpmn/biocolor/1.0';
   definitions.$attrs['xmlns:color'] = 'http://www.omg.org/spec/BPMN/non-normative/color/1.0';
   for (const shape of definitions.diagrams[0].plane.planeElement) {
@@ -113,6 +185,7 @@ async function draw(path) {
   const bpmn = `${path.slice(0, -SUFFIX.length)}.bpmn`;
   writeFileSync(bpmn, (await moddle.toXML(definitions, { format: true })).xml);
   console.log(`Wrote ${bpmn}`);
+  if (messy.length) console.log(['Look at these arrows:', ...messy].join('\n  '));
 }
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.

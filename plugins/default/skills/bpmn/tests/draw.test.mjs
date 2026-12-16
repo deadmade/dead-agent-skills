@@ -124,6 +124,26 @@ test('same file, same diagram', { skip: NEEDS_PACKAGES }, async () => {
   assert.equal(readFileSync(one.bpmn, 'utf8'), readFileSync(two.bpmn, 'utf8'));
 });
 
+test('the tidiest of ten', { skip: NEEDS_PACKAGES }, async () => {
+  // Drawn in this order, three pairs of arrows cross; in another order none do.
+  const steps = {
+    letter: 'task: Write',
+    e: 'end',
+    call: 'task: Call',
+    q: 'xor: Which way?',
+    s: 'start',
+    log: 'task: Note the call',
+    visit: 'task: Visit',
+    file: 'task: File the letter',
+    f: 'end: Closed',
+  };
+  const arrows = ['log > e', 'file > f', 'visit > e', 'q > call: Phone', 's > q'];
+  arrows.push('visit > file', 'call > log', 'letter > file', 'q > visit: Visit', 'q > letter: Letter');
+  const { code, out, err } = await draw({ pools: [{ name: 'P', steps, arrows }] });
+  assert.equal(code, 0, err);
+  assert.doesNotMatch(out, /crosses/);
+});
+
 test('mistakes', async () => {
   const folder = temp();
   writeFileSync(join(folder, 'order.bpmn'), 'before');
