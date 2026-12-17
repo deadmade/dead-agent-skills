@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: "Waiting for you: pick how the branch ends. /implement bpmn-skill resumes it."
+phase: done
+now: "Done: PR handed over for bpmn-skill."
 ---
 
 # BPMN skill: flow
