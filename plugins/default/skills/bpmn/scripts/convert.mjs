@@ -111,7 +111,7 @@ export function convert(text) {
 
   const steps = new Map();
   const departments = [];
-  const pools = file.pools.map((pool, number) => {
+  const pools = file.pools.map((pool, poolIndex) => {
     const lanes = Object.entries(pool.lanes ?? { '': pool.steps }).map(([name, laneSteps]) => {
       const department = {
         name,
@@ -134,7 +134,7 @@ export function convert(text) {
               continuing: Boolean(onStep[1]),
             }
           : (KINDS.get(kind) ?? KINDS.get('task')); // an unknown kind is named once, not again by every check below
-        steps.set(id, { ...step, id, label, pool: number, department, in: [], out: [] });
+        steps.set(id, { ...step, id, label, poolIndex, department, in: [], out: [] });
       }
       return department;
     });
@@ -146,7 +146,8 @@ export function convert(text) {
     const host = steps.get(step.host);
     if (step.host && !host) mistakes.push(`${step.id}: no such step "${step.host}".`);
     if (host && !isTask(host)) mistakes.push(`${step.id}: "${step.host}" is not a task, so no event can sit on it.`);
-    if (host && host.pool !== step.pool) mistakes.push(`${step.id}: "${step.host}" is in another organisation.`);
+    if (host && host.poolIndex !== step.poolIndex)
+      mistakes.push(`${step.id}: "${step.host}" is in another organisation.`);
     if (host) step.department = host.department;
     step.department.steps.push(step);
   }
@@ -163,10 +164,10 @@ export function convert(text) {
   };
 
   let flows = 0;
-  pools.forEach((pool, number) => {
+  pools.forEach((pool, poolIndex) => {
     for (const line of pool.arrows ?? []) {
       const { ids = [], label } = chain(line) ?? {};
-      const outside = ids.filter((id) => steps.get(id).pool !== number);
+      const outside = ids.filter((id) => steps.get(id).poolIndex !== poolIndex);
       for (const id of outside) mistakes.push(`"${line}": leaves the organisation at "${id}"; use a message for that.`);
       if (outside.length) continue;
       ids.slice(1).forEach((id, i) => {
@@ -182,7 +183,8 @@ export function convert(text) {
       });
     }
     for (const id of [...Object.keys(pool.notes ?? {}), ...Object.keys(pool.colours ?? {})])
-      if (steps.get(id)?.pool !== number) mistakes.push(`${id}: no such step in "${pool.name}" for a note or colour.`);
+      if (steps.get(id)?.poolIndex !== poolIndex)
+        mistakes.push(`${id}: no such step in "${pool.name}" for a note or colour.`);
     for (const [id, colour] of Object.entries(pool.colours ?? {}))
       if (!COLOURS.has(colour))
         mistakes.push(`${id}: unknown colour "${colour}"; known are ${[...COLOURS.keys()].join(', ')}.`);
@@ -193,7 +195,8 @@ export function convert(text) {
     const { ids, label } = chain(line, true) ?? {};
     if (!ids) continue;
     const [from, to] = ids.map((id) => steps.get(id));
-    if (from.pool === to.pool) mistakes.push(`"${line}": a message inside one organisation; use an arrow for that.`);
+    if (from.poolIndex === to.poolIndex)
+      mistakes.push(`"${line}": a message inside one organisation; use an arrow for that.`);
     if (!isTask(from) && !(from.tag === 'endEvent' && from.definition))
       mistakes.push(`"${line}": "${from.id}" cannot send a message; only tasks and message ends can.`);
     if (!isTask(to) && !(to.tag !== 'endEvent' && to.definition === MESSAGE))
@@ -214,7 +217,7 @@ export function convert(text) {
 
   const colours = new Map();
   for (const step of steps.values()) {
-    const own = pools[step.pool].colours ?? {};
+    const own = pools[step.poolIndex].colours ?? {};
     colours.set(`s_${step.id}`, Object.hasOwn(own, step.id) ? COLOURS.get(own[step.id]) : step.department.colour);
   }
 

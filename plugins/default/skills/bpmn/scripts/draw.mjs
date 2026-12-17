@@ -94,7 +94,7 @@ export async function packagesFolder() {
 }
 
 // The process file with the steps inside each department and the arrows in another order, which the layout library
-// draws differently. Departments keep their order, so the colours stay.
+// draws differently. Organisations and departments keep their order, and with it the ids convert gives them.
 function shuffled({ pools, messages }, random) {
   const shuffle = (list) => {
     const left = [...list];
@@ -116,7 +116,7 @@ function shuffled({ pools, messages }, random) {
 async function draw(path) {
   if (!path?.endsWith(SUFFIX)) throw new Error(`Not a process file: ${path}. Its name must end in ${SUFFIX}.`);
   const text = readFileSync(path, 'utf8');
-  const { xml, colours, mistakes, warnings } = convert(text);
+  const { xml, colours: stepColours, mistakes, warnings } = convert(text);
   if (mistakes.length) throw new Error(mistakes.join('\n'));
   for (const warning of warnings) console.log(`Warning: ${warning}`);
 
@@ -166,18 +166,25 @@ async function draw(path) {
   const file = JSON.parse(text.replace(/^\uFEFF/, ''));
   const started = performance.now();
   let best;
-  for (let i = 0; i < ARRANGEMENTS; i++) {
-    // shortcut: a process of some 150 steps and arrows gets fewer tries, which vary with the machine's speed; matters
-    // once the layout library is faster or such diagrams are common.
+  // shortcut: over 100 steps get one try, because another can take the layout library over a minute, and close to 100 can
+  // get fewer than ten, depending on the machine's speed; matters once the library is faster or such diagrams are common.
+  const tries = stepColours.size > 100 ? 1 : ARRANGEMENTS;
+  for (let i = 0; i < tries; i++) {
     if (best && performance.now() - started > 30_000) break;
     const next = await arrange(i ? convert(JSON.stringify(shuffled(file, random))).xml : xml);
     if (!best || next.score < best.score) best = next;
   }
 
   const { definitions, messy } = best;
+  const { planeElement: drawn } = definitions.diagrams[0].plane;
+  // The library may place organisations in another order than the file's. Colours go by the drawn order, so that
+  // neighbours differ.
+  const top = (i) => drawn.find((di) => di.bpmnElement.id === `o_${i}`).bounds.y;
+  const order = file.pools.map((_, i) => i).sort((a, b) => top(a) - top(b));
+  const { colours } = convert(JSON.stringify({ ...file, pools: order.map((i) => file.pools[i]) }));
   definitions.$attrs['xmlns:bioc'] = 'http://bpmn.io/schema/bpmn/biocolor/1.0';
   definitions.$attrs['xmlns:color'] = 'http://www.omg.org/spec/BPMN/non-normative/color/1.0';
-  for (const shape of definitions.diagrams[0].plane.planeElement) {
+  for (const shape of drawn) {
     const colour = colours.get(shape.bpmnElement.id);
     if (!colour) continue;
     shape.$attrs['bioc:fill'] = shape.$attrs['color:background-color'] = colour.fill;

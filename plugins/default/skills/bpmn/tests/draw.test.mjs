@@ -80,9 +80,9 @@ async function run(path, env = {}) {
   const [code] = await once(child, 'close');
   return { code, out, err };
 }
-// Writes `process` as <name>.process.json into a folder and draws it.
-async function draw(process, { name = 'order', folder = temp(), env } = {}) {
-  writeFileSync(join(folder, `${name}.process.json`), JSON.stringify(process));
+// Writes `content` as <name>.process.json into a folder and draws it.
+async function draw(content, { name = 'order', folder = temp(), env } = {}) {
+  writeFileSync(join(folder, `${name}.process.json`), JSON.stringify(content));
   const bpmn = join(folder, `${name}.bpmn`);
   return { ...(await run(join(folder, `${name}.process.json`), env)), folder, bpmn };
 }
@@ -119,6 +119,44 @@ test('draws', { skip: NEEDS_PACKAGES }, async () => {
     assert.equal(shape.get('color:background-color'), fill);
     assert.equal(shape.get('color:border-color'), stroke);
   }
+});
+
+test('every step has the colour of its department or its own', { skip: NEEDS_PACKAGES }, async () => {
+  const file = structuredClone(ORDER);
+  file.pools[1].colours = { fix: 'red' };
+  const { drawn } = await read((await draw(file)).bpmn);
+  const fill = (id) => drawn.find((d) => d.bpmnElement.id === `s_${id}`).get('bioc:fill');
+  assert.equal(fill('check'), fill('ok'));
+  assert.notEqual(fill('check'), fill('pick'));
+  assert.equal(fill('fix'), '#FFCDD2');
+});
+
+test('five organisations: neighbours in the picture differ in colour', { skip: NEEDS_PACKAGES }, async () => {
+  const pools = [...'abcde'].map((p) => ({
+    name: p.toUpperCase(),
+    steps: { [`${p}1`]: 'start', [`${p}2`]: 'task: Work', [`${p}3`]: 'end' },
+    arrows: [`${p}1 > ${p}2 > ${p}3`],
+  }));
+  // With these messages the layout library puts E next to A.
+  const { drawn } = await read((await draw({ pools, messages: ['a2 > e2', 'e2 > b2', 'c2 > d2'] })).bpmn);
+  const tasks = drawn.filter((d) => d.bpmnElement.$type === 'bpmn:Task').sort((a, b) => a.bounds.y - b.bounds.y);
+  const fills = tasks.map((d) => d.get('bioc:fill'));
+  assert.equal(fills.length, 5);
+  for (let i = 1; i < fills.length; i++) assert.notEqual(fills[i], fills[i - 1], fills.join());
+});
+
+test('a very large process is drawn in one try', { skip: NEEDS_PACKAGES }, async () => {
+  const ids = Array.from({ length: 120 }, (_, i) => `t${i}`);
+  const lane = (n) => Object.fromEntries(ids.filter((_, i) => i % 3 === n).map((id) => [id, 'task: Work']));
+  const lanes = { One: { s: 'start', ...lane(0) }, Two: lane(1), Three: { ...lane(2), e: 'end' } };
+  const jumps = ids.slice(3).flatMap((id, i) => (i % 5 === 2 ? [`t${i} > ${id}`] : []));
+  const started = performance.now();
+  const { code, err } = await draw({
+    pools: [{ name: 'P', lanes, arrows: [['s', ...ids, 'e'].join(' > '), ...jumps] }],
+  });
+  assert.equal(code, 0, err);
+  // Ten tries stop only after 30 s.
+  assert.ok(performance.now() - started < 30_000);
 });
 
 test('same file, same diagram', { skip: NEEDS_PACKAGES }, async () => {

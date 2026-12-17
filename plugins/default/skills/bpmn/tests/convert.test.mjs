@@ -159,7 +159,7 @@ test('the label goes on the last arrow of a chain', () => {
 });
 
 test('ids named constructor and toString work like any other', () => {
-  const { xml, mistakes } = convert(
+  const { xml, colours, mistakes } = convert(
     JSON.stringify({
       pools: [
         {
@@ -176,6 +176,8 @@ test('ids named constructor and toString work like any other', () => {
   assert.equal(name(xml, 's_constructor'), 'One');
   assert.equal(name(xml, 's_toString'), 'Two');
   assert.doesNotMatch(xml, / id="(a|b|constructor|toString)"/);
+  assert.deepEqual(colours.get('s_constructor'), colours.get('s_a'));
+  assert.equal(colours.get('s_toString').fill, '#FFCDD2');
 });
 
 test('notes', () => {

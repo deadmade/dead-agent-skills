@@ -51,7 +51,8 @@ the picture and fix the process file until a reader who does not know the proces
   step goes on.
 - **Arrows** stay inside a pool; the label belongs to the last arrow of its line. **Messages** go between pools, from a
   task or a `message end` to a task or a message event, never into an end.
-- **Colours**: every department gets its own. `colours` is for single steps: blue, orange, green, purple, red.
+- **Colours**: departments get four colours in turn, so neighbours differ. `colours` is for single steps: blue, orange,
+  green, purple, red.
 
 ## Draw it
 

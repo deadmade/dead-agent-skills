@@ -1,9 +1,9 @@
 // Draws the arrows of a diagram whose boxes are placed, and puts the labels.
 
-// What an arrow attaches to on a step, by the kind of arrow.
-const IN = 1;
-const OUT = 2;
-const MESSAGE = 3;
+// The pins an arrow attaches to on a step, by the kind of arrow.
+const IN_PIN = 1;
+const OUT_PIN = 2;
+const MESSAGE_PIN = 3;
 
 const hits = (a, b, gap = 0) =>
   a.x < b.x + b.width + gap && b.x < a.x + a.width + gap && a.y < b.y + b.height + gap && b.y < a.y + a.height + gap;
@@ -24,14 +24,21 @@ export function routeArrows(definitions, Avoid) {
   const create = (type, values) => definitions.$model.create(type, values);
 
   const pools = all('bpmn:Participant').sort((a, b) => a.bounds.y - b.bounds.y);
-  const poolOf = (element) => {
+  const poolIndexOf = (element) => {
     const at = pools.findIndex((p) => p.bpmnElement === element || p.bpmnElement.processRef === element);
-    return at < 0 && element.$parent ? poolOf(element.$parent) : at;
+    return at < 0 && element.$parent ? poolIndexOf(element.$parent) : at;
   };
   const steps = new Map();
   for (const { bpmnElement: element, bounds: box, label } of all('bpmn:FlowNode')) {
     const kind = /(event|gateway|task)$/i.exec(element.$type)[0].toLowerCase();
-    steps.set(element, { element, kind, box, name: label?.bounds, pool: poolOf(element), host: element.attachedToRef });
+    steps.set(element, {
+      element,
+      kind,
+      box,
+      nameBox: label?.bounds,
+      poolIndex: poolIndexOf(element),
+      host: element.attachedToRef,
+    });
   }
   const arrows = all('bpmn:SequenceFlow', 'bpmn:MessageFlow').map((di) => {
     const { sourceRef, targetRef, $type } = di.bpmnElement;
@@ -49,11 +56,11 @@ export function routeArrows(definitions, Avoid) {
   // Gives every message between two organisations room for a line of its own.
   function widenGaps() {
     for (let i = 1; i < pools.length; i++) {
-      const crossing = messages.filter(({ from, to }) => from.pool < i !== to.pool < i).length;
+      const crossing = messages.filter(({ from, to }) => from.poolIndex < i !== to.poolIndex < i).length;
       const [above, below] = [pools[i - 1].bounds, pools[i].bounds];
       const down = Math.max(0, 50 + 34 * crossing - (below.y - above.y - above.height));
       for (const di of drawn)
-        if (poolOf(di.bpmnElement) >= i)
+        if (poolIndexOf(di.bpmnElement) >= i)
           for (const thing of [di.bounds, di.label?.bounds, ...(di.waypoint ?? [])]) if (thing) thing.y += down;
     }
   }
@@ -62,21 +69,21 @@ export function routeArrows(definitions, Avoid) {
   // comes from below.
   function moveNames() {
     for (const step of steps.values()) {
-      const { box, name, kind, pool } = step;
-      if (!name || step.host) continue;
+      const { box, nameBox, kind, poolIndex } = step;
+      if (!nameBox || step.host) continue;
       const middle = box.x + box.width / 2;
       const others = messages
         .filter((m) => m.from === step || m.to === step)
         .map((m) => (m.from === step ? m.to : m.from));
       if (kind === 'gateway') {
-        name.x = middle - name.width - 14;
-        name.y = box.y - name.height + 6;
-      } else if (others.some((other) => other.pool > pool)) {
-        name.y = box.y - name.height - 6;
-        name.x = others.some((other) => other.pool < pool) ? middle + 14 : middle - name.width / 2;
-      } else if (name.y < box.y + box.height) {
-        name.y = box.y + box.height + 6;
-        name.x = middle - name.width / 2;
+        nameBox.x = middle - nameBox.width - 14;
+        nameBox.y = box.y - nameBox.height + 6;
+      } else if (others.some((other) => other.poolIndex > poolIndex)) {
+        nameBox.y = box.y - nameBox.height - 6;
+        nameBox.x = others.some((other) => other.poolIndex < poolIndex) ? middle + 14 : middle - nameBox.width / 2;
+      } else if (nameBox.y < box.y + box.height) {
+        nameBox.y = box.y + box.height + 6;
+        nameBox.x = middle - nameBox.width / 2;
       }
     }
   }
@@ -93,23 +100,17 @@ export function routeArrows(definitions, Avoid) {
     };
     for (const [name, value] of Object.entries(parameters))
       router.setRoutingParameter(Avoid.RoutingParameter[name], value);
-    for (const name of [
-      'nudgeSharedPathsWithCommonEndPoint',
-      'penaliseOrthogonalSharedPathsAtConnEnds',
-      'performUnifyingNudgingPreprocessingStep',
-    ])
-      router.setRoutingOption(Avoid.RoutingOption[name], true);
 
     for (const step of steps.values()) {
       step.shape = router.addShape(step.box);
-      if (step.name && !step.host) router.addShape(step.name);
+      if (step.nameBox && !step.host) router.addShape(step.nameBox);
       addPins(step);
     }
     for (const note of notes) router.addShape(note);
     for (const arrow of arrows)
       arrow.connector = router.addConnector(
-        { shape: arrow.from.shape, pin: arrow.isMessage ? MESSAGE : (arrow.outPin ?? OUT) },
-        { shape: arrow.to.shape, pin: arrow.isMessage ? MESSAGE : (arrow.inPin ?? IN) },
+        { shape: arrow.from.shape, pin: arrow.isMessage ? MESSAGE_PIN : (arrow.outPin ?? OUT_PIN) },
+        { shape: arrow.to.shape, pin: arrow.isMessage ? MESSAGE_PIN : (arrow.inPin ?? IN_PIN) },
       );
     router.processTransaction();
     const round = (n) => Math.round(n * 10) / 10;
@@ -123,22 +124,24 @@ export function routeArrows(definitions, Avoid) {
 
   // Two pins on one spot, or fewer pins than arrows, and the router silently draws an arrow straight across.
   function addPins(step) {
-    const { box, kind, host, name, shape } = step;
-    const ins = arrows.filter((a) => !a.isMessage && a.to === step).map((a) => ({ pin: IN, other: a.from, arrow: a }));
+    const { box, kind, host, nameBox, shape } = step;
+    const ins = arrows
+      .filter((a) => !a.isMessage && a.to === step)
+      .map((a) => ({ pin: IN_PIN, other: a.from, arrow: a }));
     const outs = arrows
       .filter((a) => !a.isMessage && a.from === step)
-      .map((a) => ({ pin: OUT, other: a.to, arrow: a }));
+      .map((a) => ({ pin: OUT_PIN, other: a.to, arrow: a }));
     const both = messages
       .filter((a) => a.from === step || a.to === step)
-      .map((a) => ({ pin: MESSAGE, other: a.from === step ? a.to : a.from }));
-    if (host) return side('Down', [...outs, ...both]);
+      .map((a) => ({ pin: MESSAGE_PIN, other: a.from === step ? a.to : a.from }));
+    if (host) return addPinsOn('Down', [...outs, ...both]);
 
     // A diamond with one arrow on one side and two or three on the other: each gets the tip that faces its way.
     const [few, many] = ins.length > 1 ? [outs, ins] : [ins, outs];
     const hasTips = kind === 'gateway' && few.length === 1 && (many.length === 2 || many.length === 3);
     if (hasTips && !notes.some((note) => hits(box, note, 24))) {
       const [main, back] = many === ins ? ['Left', 'Right'] : ['Right', 'Left'];
-      side(back, few);
+      addPinsOn(back, few);
       const cost = (tip, { other }) => {
         const down = other.box.y + other.box.height / 2 - box.y - box.height / 2;
         const isLevel = Math.abs(down) < 10;
@@ -161,29 +164,29 @@ export function routeArrows(definitions, Avoid) {
               .reduce((best, next) => (next.cost < best.cost ? next : best))
           : { cost: 0, tips: [] };
       share(many, ['Up', main, 'Down']).tips.forEach((tip, i) => {
-        const pin = MESSAGE + 1 + i;
+        const pin = MESSAGE_PIN + 1 + i;
         many[i].arrow[many === ins ? 'inPin' : 'outPin'] = pin;
-        side(tip, [{ pin }]);
+        addPinsOn(tip, [{ pin }]);
       });
       return;
     }
 
-    const isLeftCovered = !side('Left', ins);
-    const isRightCovered = !side('Right', outs);
+    const isLeftFull = !addPinsOn('Left', ins);
+    const isRightFull = !addPinsOn('Right', outs);
     const isAbove = ({ other }) => other.box.y + other.box.height < box.y;
     const isBelow = ({ other }) => other.box.y > box.y + box.height;
-    const nameIs = kind === 'event' && name && (name.y > box.y ? 'Down' : 'Up');
+    const nameIs = kind === 'event' && nameBox && (nameBox.y > box.y ? 'Down' : 'Up');
     for (const [direction, faces] of Object.entries({ Up: isAbove, Down: isBelow })) {
       if (direction === nameIs) continue;
       const pins = [...both];
-      if (ins.length) pins.push(...(isLeftCovered ? ins : [ins.find(faces) ?? ins[0]]));
-      if (outs.length) pins.push(...(isRightCovered ? outs : [outs.find(faces) ?? outs[0]]));
-      side(direction, [...pins.filter(faces), ...pins.filter((p) => !faces(p))]);
+      if (ins.length) pins.push(...(isLeftFull ? ins : [ins.find(faces) ?? ins[0]]));
+      if (outs.length) pins.push(...(isRightFull ? outs : [outs.find(faces) ?? outs[0]]));
+      addPinsOn(direction, [...pins.filter(faces), ...pins.filter((p) => !faces(p))]);
     }
 
     // Puts the pins on one side: the first in its middle, the others next to it in turn, none where a note or an event
     // on the step is in the way. Returns false when they do not fit.
-    function side(direction, pins) {
+    function addPinsOn(direction, pins) {
       const upright = direction === 'Left' || direction === 'Right';
       const length = upright ? box.height : box.width;
       const across = { Left: 0, Up: 0, Right: box.width, Down: box.height }[direction];
@@ -215,7 +218,7 @@ export function routeArrows(definitions, Avoid) {
         });
         pin.setExclusive(true);
         // Arrows run from left to right where they can, and meet a diamond at its tips.
-        const turn = upright || classId === MESSAGE ? 0 : { task: 40, gateway: 10, event: 60 }[kind];
+        const turn = upright || classId === MESSAGE_PIN ? 0 : { task: 40, gateway: 10, event: 60 }[kind];
         pin.setConnectionCost(turn + (kind === 'gateway' && off ? 200 : Math.abs(off) / 4));
       });
       return spots.length >= pins.length;
@@ -224,7 +227,10 @@ export function routeArrows(definitions, Avoid) {
 
   // Puts the names of events on a step, and the arrows' labels, where nothing runs through them.
   function placeLabels() {
-    const taken = [...notes, ...[...steps.values()].flatMap((s) => (s.name && !s.host ? [s.box, s.name] : [s.box]))];
+    const taken = [
+      ...notes,
+      ...[...steps.values()].flatMap((s) => (s.nameBox && !s.host ? [s.box, s.nameBox] : [s.box])),
+    ];
     const borders = all('bpmn:Participant', 'bpmn:Lane').flatMap(({ bounds: { x, y, width, height } }) => [
       { x, y, width, height: 0 },
       { x, y: y + height, width, height: 0 },
@@ -242,12 +248,12 @@ export function routeArrows(definitions, Avoid) {
       taken.push(label);
     };
 
-    for (const { host, name, box } of steps.values())
-      if (host && name)
+    for (const { host, nameBox, box } of steps.values())
+      if (host && nameBox)
         place(
-          name,
+          nameBox,
           [20, 28, 36, 44].flatMap((down) => [
-            [box.x - name.width - 4, box.y + down],
+            [box.x - nameBox.width - 4, box.y + down],
             [box.x + box.width + 4, box.y + down],
           ]),
         );
@@ -290,7 +296,7 @@ export function routeArrows(definitions, Avoid) {
       for (const step of steps.values()) {
         if (step !== a.from && step !== a.to && isThrough(step.box))
           found(10, `${called(a)} runs through ${quoted(step)}`);
-        if (isThrough(step.name)) found(10, `${called(a)} runs through the name of ${quoted(step)}`);
+        if (isThrough(step.nameBox)) found(10, `${called(a)} runs through the name of ${quoted(step)}`);
       }
       for (const b of arrows)
         if (isThrough(b.di.label?.bounds)) found(10, `${called(a)} runs through the label of ${called(b)}`);
