@@ -1,7 +1,7 @@
-// D18, measured on this machine's transcripts: an agent-started T3 Code thread cannot be told from a typed one.
-// No captured record carries a field (promptSource, rowSource, turnOrigin, origin) that separates them: every T3 Code
-// prompt has turnOrigin "sdk" and entrypoint "t3-code", and promptSource/rowSource only vary with the build. The
-// limit is recorded in docs/components/flows.md and criteria.md tells the judge to disregard an agent-style brief.
+// D18. Measured on this machine's transcripts: every T3 Code prompt has turnOrigin "sdk" and entrypoint "t3-code";
+// promptSource and rowSource only vary with the build. No agent-started T3 Code thread was available to compare, so
+// that such a thread cannot be told from a typed one is assumed, not measured. Follow-up: capture one agent-started
+// thread and check its first prompt's fields; if one differs, drop that prompt in isTypedPrompt and add a test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
