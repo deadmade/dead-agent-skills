@@ -2,86 +2,151 @@
   {
     "name": "dead-skills",
     "source": "plugins/default",
-    "resources": ["rules.md", "icon.png", "hooks/rules.mjs", "hooks/lib.mjs"],
+    "resources": [
+      "rules.md",
+      "icon.png",
+      "hooks/rules.mjs",
+      "hooks/lib.mjs"
+    ],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "flows",
     "source": "plugins/flows",
-    "resources": ["skills", "references", "packs", "agents"],
-    "dependencies": ["dead-skills", "graphify", "web-mcp"],
-    "targets": ["claude-code", "codex"]
+    "resources": [
+      "skills",
+      "references",
+      "packs",
+      "agents"
+    ],
+    "dependencies": [
+      "dead-skills",
+      "serena",
+      "web-mcp"
+    ],
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
-    "name": "graphify",
-    "source": "plugins/shared/graphify",
-    "resources": ["skills"],
+    "name": "serena",
+    "source": "plugins/shared/serena",
+    "resources": [],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "hallmark",
     "source": "plugins/opt-in/hallmark",
-    "resources": ["skills"],
+    "resources": [
+      "skills"
+    ],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "rust-skills",
     "source": "plugins/opt-in/implementation/rust-skills",
-    "resources": ["skills"],
+    "resources": [
+      "skills"
+    ],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "csharp-skills",
     "source": "plugins/opt-in/implementation/csharp-skills",
-    "resources": ["skills", "library"],
+    "resources": [
+      "skills",
+      "library"
+    ],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "postgres",
     "source": "plugins/opt-in/implementation/postgres",
-    "resources": ["skills"],
+    "resources": [
+      "skills"
+    ],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "web-mcp",
     "source": "plugins/shared/web-mcp",
     "resources": [],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "shop",
     "source": "plugins/opt-in/shop",
-    "resources": ["skills"],
-    "dependencies": ["web-mcp"],
-    "targets": ["claude-code", "codex"]
+    "resources": [
+      "skills"
+    ],
+    "dependencies": [
+      "web-mcp"
+    ],
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "mcp-github",
     "source": "plugins/opt-in/mcp/mcp-github",
     "resources": [],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "mcp-azure",
     "source": "plugins/opt-in/mcp/mcp-azure",
     "resources": [],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "http-runner",
     "source": "plugins/opt-in/mcp/http-runner",
-    "resources": ["skills"],
+    "resources": [
+      "skills"
+    ],
     "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "targets": [
+      "claude-code",
+      "codex"
+    ]
   },
   {
     "name": "atlassian",
@@ -92,27 +157,39 @@
     },
     "resources": [],
     "dependencies": [],
-    "targets": ["codex"]
+    "targets": [
+      "codex"
+    ]
   },
   {
     "name": "nix-lsp",
     "source": "plugins/opt-in/implementation/nix-lsp",
     "resources": [],
     "dependencies": [],
-    "targets": ["claude-code"]
+    "targets": [
+      "claude-code"
+    ]
   },
   {
     "name": "headroom-trim",
     "source": "plugins/opt-in/headroom-trim",
-    "resources": ["server"],
+    "resources": [
+      "server"
+    ],
     "dependencies": [],
-    "targets": ["claude-code"]
+    "targets": [
+      "claude-code"
+    ]
   },
   {
     "name": "agent-review",
     "source": "plugins/shared/agent-review",
-    "resources": ["skills"],
+    "resources": [
+      "skills"
+    ],
     "dependencies": [],
-    "targets": ["claude-code"]
+    "targets": [
+      "claude-code"
+    ]
   }
 ]
