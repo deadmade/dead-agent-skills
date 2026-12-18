@@ -291,6 +291,54 @@ test('a partial last line is skipped', async () => {
   assert.equal(t.read().prompts.length, 3);
 });
 
+test('a line that is not an object or a null block is skipped, the rest is read', async () => {
+  const t = setup();
+  const nullBlocks = [
+    { ...typed('n', 'x', ago(2, 5), t.root), message: { role: 'user', content: [null] } },
+    { ...answer('x', ago(2, 6), t.root), message: { role: 'assistant', content: [null] } },
+  ];
+  t.session(t.root, 'odd', ['null', '42', ...nullBlocks, ...prompts('m', t.root, 2)]);
+  assert.equal(await t.extract(), 0);
+  const { prompts: kept, skipped } = t.read();
+  assert.deepEqual(
+    kept.map((prompt) => prompt.uuid),
+    ['m1', 'm2', 'm3'],
+  );
+  assert.deepEqual(skipped, []);
+  assert.equal(isTypedPrompt(user([null])), false);
+});
+
+test("a tool result's toolUseResult is not kept", async () => {
+  const t = setup();
+  const [first, ...rest] = prompts('m', t.root, 2);
+  const result = {
+    type: 'user',
+    uuid: 'r',
+    timestamp: ago(2, 2),
+    cwd: t.root,
+    message: { role: 'user', content: [{ type: 'tool_result', tool_use_id: 't', content: 'x'.repeat(100_000) }] },
+    toolUseResult: { stdout: 'x'.repeat(100_000) },
+  };
+  t.session(t.root, 'mine', [first, result, ...rest]);
+  // A getter counts reads of toolUseResult: copying the field into the kept record reads it.
+  let reads = 0;
+  const parse = JSON.parse;
+  JSON.parse = (...args) => {
+    const value = parse(...args);
+    if (value?.toolUseResult) {
+      Object.defineProperty(value, 'toolUseResult', { enumerable: true, get: () => (reads++, 'big') });
+    }
+    return value;
+  };
+  try {
+    assert.equal(await t.extract(), 0);
+  } finally {
+    JSON.parse = parse;
+  }
+  assert.equal(reads, 0);
+  assert.equal(t.read().prompts.length, 3);
+});
+
 test('an unreadable file is listed as skipped', async () => {
   const t = setup();
   t.session(t.root, 'mine', prompts('m', t.root, 2));

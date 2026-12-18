@@ -58,7 +58,7 @@ const contentText = (record) => {
   if (typeof content === 'string') return content;
   if (!Array.isArray(content)) return '';
   return content
-    .filter((block) => block.type === 'text')
+    .filter((block) => block?.type === 'text')
     .map((block) => block.text)
     .join('\n');
 };
@@ -79,7 +79,7 @@ export function recordText(record) {
 export function isTypedPrompt(record) {
   if (record.type !== 'user' || record.isMeta || record.isSidechain || record.isCompactSummary) return false;
   const content = record.message?.content;
-  if (Array.isArray(content) && content.some((block) => block.type === 'tool_result')) return false;
+  if (Array.isArray(content) && content.some((block) => block?.type === 'tool_result')) return false;
   const raw = contentText(record).trim();
   if (!raw || GENERATED_PREFIXES.some((prefix) => raw.startsWith(prefix))) return false;
   const command = commandOf(raw);
@@ -145,7 +145,19 @@ export function inProject(cwd, project) {
 
 const folderName = (path) => path.replace(/[^A-Za-z0-9]/g, '-').toLowerCase();
 
-// Keeps only what sessionPrompts reads: tool results, images and tool inputs are reduced to their block type.
+const KEPT = [
+  'type',
+  'uuid',
+  'timestamp',
+  'isMeta',
+  'isSidechain',
+  'isCompactSummary',
+  'turnOrigin',
+  'origin',
+  'entrypoint',
+];
+
+// Keeps only the fields sessionPrompts reads: tool results, images and tool inputs are reduced to their block type.
 function slim(record) {
   const content = record.message?.content;
   if (
@@ -153,9 +165,12 @@ function slim(record) {
     (record.type === 'assistant' && !Array.isArray(content))
   )
     return null;
-  if (!Array.isArray(content)) return record;
-  const blocks = content.map((block) => (block.type === 'text' ? block : { type: block.type }));
-  return { ...record, message: { ...record.message, content: blocks } };
+  const blocks = Array.isArray(content)
+    ? content
+        .filter((block) => block && typeof block === 'object')
+        .map((block) => (block.type === 'text' ? { type: 'text', text: block.text } : { type: block.type }))
+    : content;
+  return { ...Object.fromEntries(KEPT.map((key) => [key, record[key]])), message: { content: blocks } };
 }
 
 async function readSession(file, from, project) {
@@ -171,6 +186,7 @@ async function readSession(file, from, project) {
       } catch {
         continue; // a session still running ends mid-line
       }
+      if (!record || typeof record !== 'object') continue;
       firstAt ??= record.timestamp;
       if (cwd === undefined && record.cwd) {
         cwd = record.cwd;
