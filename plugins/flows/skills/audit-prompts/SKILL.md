@@ -45,9 +45,9 @@ Run `node "<flow-root>/skills/audit-prompts/scripts/prompts.mjs" extract "<scrat
 from the repository root; `<scratchpad>` is the session's scratchpad, else the system temp folder, never the
 repository. It keeps only the prompts typed in this project's sessions, with what followed each, and masks secrets.
 
-Exit 2 or 3: say its one line and stop, with no report. Exit 0: its line gives the sessions and prompts. Above 200
-prompts, say how many and ask with {{ask-user}} whether to grade them all or narrow the window; a narrower window
-runs this phase again.
+Exit 2 or 3: say its one line and stop, with no report. Any other exit: say its output and stop, with no report.
+Exit 0: its line gives the sessions and prompts. Above 200 prompts, say how many and ask with {{ask-user}} whether to
+grade them all or narrow the window; a narrower window runs this phase again.
 
 ## Phase 2: Judge
 
@@ -67,15 +67,16 @@ Without subagents, grade it here the same way and note for the report that it wa
 
 Run
 `node "<flow-root>/skills/audit-prompts/scripts/prompts.mjs" cite "<scratchpad>/prompt-extract.json" "<scratchpad>/findings.json" "<scratchpad>/cited.md"`.
-Exit 2: say its line and stop, with no report.
+Exit 2: say its line and stop, with no report. Any other exit: say its output and stop, with no report.
 
-Write `docs/audits/<YYYY-MM-DD>-audit-prompts.md` from [audit-template.md](references/audit-template.md). Fill **What
-was read** from the extract's fields (`windowFrom`, `firstPromptAt`, `sessionCount`, the number of prompts, `folders`,
-`skipped`), never its prompts: take the session and prompt counts from Phase 1's line and print the other fields
-without the prompts with
+Write `docs/audits/<YYYY-MM-DD>-audit-prompts.md` (when that file exists, `-2`, `-3` and so on before `.md`) from
+[audit-template.md](references/audit-template.md). Fill **What was read** from the extract's fields (`windowFrom`,
+`firstPromptAt`, `sessionCount`, the number of prompts, `folders`, `skipped`), never its prompts: take the session
+and prompt counts from Phase 1's line and print the other fields without the prompts with
 `node -e "const x=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));delete x.prompts;console.log(JSON.stringify(x,null,2))" "<scratchpad>/prompt-extract.json"`.
-Take **Habits**, **Rewrites**, **Repeated instructions** and **Not checked** from
-`cited.md` unchanged: its quotes and counts come from the extract, so don't add any of your own.
+Fill **Habits**, **Rewrites**, **Repeated instructions** and **Not checked** each with the body under `cited.md`'s
+heading of the same name, without the heading, unchanged: its quotes and counts come from the extract, so don't add any
+of your own.
 
 ## Phase 4: Apply
 

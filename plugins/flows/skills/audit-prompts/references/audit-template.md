@@ -12,15 +12,15 @@
 
 ## Habits
 
-<Habits from cited.md, unchanged>
+<the body under cited.md's ## Habits, without the heading, unchanged>
 
 ## Rewrites
 
-<Rewrites from cited.md, unchanged>
+<the body under cited.md's ## Rewrites, without the heading, unchanged>
 
 ## Repeated instructions
 
-<Repeated instructions from cited.md, unchanged>
+<the body under cited.md's ## Repeated instructions, without the heading, unchanged>
 
 ## Applied
 
@@ -32,4 +32,4 @@
 
 ## Not checked
 
-<Not checked from cited.md, unchanged, plus anything this run skipped>
+<the body under cited.md's ## Not checked, without the heading, unchanged, plus anything this run skipped>

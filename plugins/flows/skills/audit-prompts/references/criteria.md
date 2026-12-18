@@ -35,7 +35,7 @@ Leave out two kinds of text that aren't the person's own prompting:
    ([keep cost and context down](https://code.claude.com/docs/en/best-practices#keep-cost-and-context-down)).
 6. **Isn't typed again and again**: an instruction typed in two or more sessions belongs written down once, in
    AGENTS.md, CLAUDE.md, memory or a skill, like anything corrected twice already
-   ([keep the instruction file short](https://code.claude.com/docs/en/best-practices#keep-claudemd-short)). An
+   ([keep the instruction file short](https://code.claude.com/docs/en/best-practices#keep-claude-md-short)). An
    instruction already there is still a repeat, marked as already there.
 
 A vague prompt while exploring is fine; grade a prompt by what followed it. A prompt cost a round when `interrupted`
