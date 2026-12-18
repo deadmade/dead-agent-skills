@@ -6,16 +6,22 @@ text = '''
 
 Paste the text below into every builder brief: each implementer and task-review prompt, and each fix brief (the fix
 loop, a fix wave, a fix made after review). The final review's single fix subagent gets it with the union of the
-plan's **Files** lists as its list. When the main session writes the code itself, it follows the same text.
+plan's **Files** lists as its list, and so does whoever fixes a failing check in the plan's sections after the last
+task (a fix subagent, or the main session in native execution). When the main session writes the code itself, it
+follows the same text.
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "dispatching a fix subagent if a check fails" -->
 
 - **The brief clause**, verbatim: the deviation classes (the numbered list that opens **Deviations**), that a deviation
   is reported as `NEEDS_CONTEXT` and not decided, the task's **Files** list, the plan's **Global Constraints** (the seam
-  lines included), and this line, ours, after pstack's `principle-laziness-protocol` (an earlier version; upstream has
+  lines included) unless the brief hands over a task-brief file that holds the plan's `## Global Constraints` heading
+  (task-brief ends the header early at a heading such as `Phase 2` or `Group …`, so check the file), and this line, ours, after pstack's `principle-laziness-protocol` (an earlier version; upstream has
   since dropped it): "If a task asks you to pass a new signal through types, schemas, pipelines, or similar layers, stop
   and look for a more direct path." A task that seems to need one value threaded through many modules is a deviation.
   The task reviewer reports a deviation it finds as one, not as a quality note. The task reviewer's prompt also gets the
   task's `**Adds:**` and `**Size:**` lines, when it has them: anything new in the diff that `Adds:` doesn't name is a
   deviation.
+  <!-- overrides superpowers/skills/subagent-driven-development/scripts/task-brief: "Its Global Constraints bind this task." -->
+  <!-- overrides superpowers/skills/subagent-driven-development/implementer-prompt.md: "It opens with the plan header, whose Global Constraints bind you;" -->
 - **Before you write**, as its step gives it.
 - **The smallest complete change**, **Never cut** and **Tests**, verbatim as below. The copy is frozen: it leaves out
   ponytail's line on one small test or an assert-based self-check, which **Tests** replaces.
