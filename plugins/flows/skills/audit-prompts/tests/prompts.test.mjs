@@ -4,9 +4,11 @@
 // thread and check its first prompt's fields; if one differs, drop that prompt in isTypedPrompt and add a test.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isTypedPrompt, recordText, maskSecrets, sessionPrompts } from '../scripts/prompts.mjs';
+import { isTypedPrompt, recordText, maskSecrets, sessionPrompts, main } from '../scripts/prompts.mjs';
 
 const load = (name) =>
   readFileSync(fileURLToPath(new URL(`./fixtures/${name}.jsonl`, import.meta.url)), 'utf8')
@@ -140,4 +142,336 @@ test('a session of notifications yields no prompt', () => {
 
 test('the word Basic in prose is not masked', () => {
   assert.equal(maskSecrets('Basic usage of the tool'), 'Basic usage of the tool');
+});
+
+const NOW = new Date('2026-03-01T12:00:00.000Z');
+const DAY = 86_400_000;
+const ago = (days, minutes = 0) => new Date(NOW.getTime() - days * DAY + minutes * 60_000).toISOString();
+const folderName = (path) => path.replace(/[^A-Za-z0-9]/g, '-');
+
+// A temporary home with a transcripts folder, a checkout named dead-claude-skills and a fake git.
+function setup() {
+  const tmp = mkdtempSync(join(tmpdir(), 'audit-prompts-'));
+  const root = join(tmp, 'src', 'dead-claude-skills');
+  const home = join(tmp, 'home');
+  const projects = join(home, '.claude', 'projects');
+  mkdirSync(projects, { recursive: true });
+  const worktrees = [root];
+  const lines = [];
+  const io = {
+    home,
+    env: {},
+    cwd: root,
+    now: NOW,
+    out: (line) => lines.push(line),
+    git: (args) =>
+      args[0] === 'rev-parse'
+        ? join(root, '.git')
+        : worktrees.map((path) => `worktree ${path}\nHEAD 0000\nbranch refs/heads/main\n`).join('\n'),
+  };
+  const out = join(tmp, 'prompt-extract.json');
+  return {
+    tmp,
+    root,
+    home,
+    projects,
+    worktrees,
+    io,
+    lines,
+    out,
+    // Writes one transcript as Claude Code names it: <projects>/<folder name of cwd>/<name>.jsonl.
+    session(cwd, name, records, mtimeDaysAgo = 0) {
+      const dir = join(projects, folderName(cwd));
+      mkdirSync(dir, { recursive: true });
+      const file = join(dir, `${name}.jsonl`);
+      writeFileSync(file, records.map((r) => (typeof r === 'string' ? r : JSON.stringify(r))).join('\n') + '\n');
+      const mtime = new Date(NOW.getTime() - mtimeDaysAgo * DAY);
+      utimesSync(file, mtime, mtime);
+      return file;
+    },
+    extract: async (days) => main(['extract', out, ...(days ? [String(days)] : [])], io),
+    read: () => JSON.parse(readFileSync(out, 'utf8')),
+  };
+}
+
+const typed = (uuid, text, timestamp, cwd) => ({
+  type: 'user',
+  uuid,
+  timestamp,
+  cwd,
+  entrypoint: 'cli',
+  message: { role: 'user', content: text },
+});
+const answer = (text, timestamp, cwd) => ({
+  type: 'assistant',
+  timestamp,
+  cwd,
+  message: {
+    role: 'assistant',
+    content: [
+      { type: 'text', text },
+      { type: 'tool_use', id: 't', name: 'Read', input: { file_path: 'x' } },
+    ],
+  },
+});
+// n typed prompts, each with a reply, starting `days` days before NOW.
+const prompts = (prefix, cwd, days, n = 3) =>
+  Array.from({ length: n }, (_, i) => [
+    typed(`${prefix}${i + 1}`, `${prefix} prompt ${i + 1}`, ago(days, i * 10), cwd),
+    answer(`${prefix} reply ${i + 1}`, ago(days, i * 10 + 1), cwd),
+  ]).flat();
+
+test("only this project's sessions are read", async () => {
+  const t = setup();
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
+  const other = join(t.tmp, 'src', 'other-app');
+  t.session(other, 'theirs', prompts('o', other, 2));
+  assert.equal(await t.extract(), 0);
+  const extract = t.read();
+  assert.equal(extract.sessionCount, 1);
+  assert.deepEqual(
+    extract.prompts.map((p) => p.uuid),
+    ['m1', 'm2', 'm3'],
+  );
+});
+
+test("a removed worktree's sessions count", async () => {
+  const t = setup();
+  const removed = join(t.tmp, '.t3', 'worktrees', 'dead-claude-skills', 't3-x');
+  t.session(removed, 'gone', prompts('g', removed, 2));
+  assert.equal(await t.extract(), 0);
+  assert.equal(t.read().prompts.length, 3);
+});
+
+test("a worktree outside the checkout's name is read", async () => {
+  const t = setup();
+  const elsewhere = join(t.tmp, 'scratch', 'wt1');
+  t.worktrees.push(elsewhere);
+  t.session(elsewhere, 'wt', prompts('w', elsewhere, 2));
+  assert.equal(await t.extract(), 0);
+  assert.equal(t.read().prompts.length, 3);
+});
+
+test('a sibling folder with a longer name is not this project', async () => {
+  const t = setup();
+  const sibling = join(t.tmp, 'src', 'dead-claude-skills-old');
+  t.session(sibling, 'old', prompts('o', sibling, 2));
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
+  assert.equal(await t.extract(), 0);
+  assert.deepEqual(
+    t.read().prompts.map((p) => p.uuid),
+    ['m1', 'm2', 'm3'],
+  );
+});
+
+test('files older than the window are skipped unread', async () => {
+  const t = setup();
+  t.session(t.root, 'stale', prompts('s', t.root, 2), 31);
+  t.session(t.root, 'fresh', prompts('f', t.root, 2));
+  assert.equal(await t.extract(), 0);
+  assert.deepEqual(
+    t.read().prompts.map((p) => p.uuid),
+    ['f1', 'f2', 'f3'],
+  );
+});
+
+test('days changes the window', async () => {
+  const t = setup();
+  t.session(t.root, 'month-old', prompts('a', t.root, 40), 40);
+  assert.equal(await t.extract(), 3);
+  assert.equal(await t.extract(60), 0);
+  assert.equal(t.read().prompts.length, 3);
+  assert.equal(t.read().windowFrom, ago(60));
+});
+
+test('a partial last line is skipped', async () => {
+  const t = setup();
+  t.session(t.root, 'running', [...prompts('r', t.root, 2), '{"type":"user","uuid":"r4","message":{"con']);
+  assert.equal(await t.extract(), 0);
+  assert.equal(t.read().prompts.length, 3);
+});
+
+test('an unreadable file is listed as skipped', async () => {
+  const t = setup();
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
+  mkdirSync(join(t.projects, folderName(t.root), 'x.jsonl'));
+  assert.equal(await t.extract(), 0);
+  const { skipped, prompts: kept } = t.read();
+  assert.equal(kept.length, 3);
+  assert.equal(skipped.length, 1);
+  assert.match(skipped[0].file, /x\.jsonl$/);
+  assert.ok(skipped[0].reason);
+});
+
+test('a prompt copied into a resumed session counts once', async () => {
+  const t = setup();
+  const first = prompts('a', t.root, 5);
+  t.session(t.root, 'b-original', first);
+  // The resumed file sorts first by name; its first record is newer, so the original still keeps the copies.
+  t.session(t.root, 'a-resumed', [
+    answer('picking up', ago(1), t.root),
+    ...first.map((r) => ({ ...r })),
+    typed('n1', 'new prompt', ago(1, 5), t.root),
+  ]);
+  assert.equal(await t.extract(), 0);
+  const extract = t.read();
+  assert.equal(extract.prompts.length, 4);
+  assert.deepEqual(
+    extract.prompts.map((p) => `${p.session}:${p.uuid}`),
+    ['b-original:a1', 'b-original:a2', 'b-original:a3', 'a-resumed:n1'],
+  );
+  assert.equal(extract.sessionCount, 2);
+});
+
+test('no transcripts folder exits 3', async () => {
+  const t = setup();
+  t.io.home = join(t.tmp, 'empty-home');
+  assert.equal(await t.extract(), 3);
+  assert.equal(t.lines.length, 1);
+});
+
+test('no session in the window exits 3', async () => {
+  const t = setup();
+  t.session(t.root, 'stale', prompts('s', t.root, 50), 50);
+  assert.equal(await t.extract(), 3);
+  assert.equal(t.lines.length, 1);
+});
+
+test('fewer than 3 prompts exits 3', async () => {
+  const t = setup();
+  t.session(t.root, 'short', prompts('s', t.root, 2, 2));
+  assert.equal(await t.extract(), 3);
+  assert.equal(t.lines.length, 1);
+});
+
+test('outside a git repository exits 3', async () => {
+  const t = setup();
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
+  t.io.git = () => {
+    throw new Error('fatal: not a git repository');
+  };
+  assert.equal(await t.extract(), 3);
+  assert.equal(t.lines.length, 1);
+});
+
+test('an unwritable output exits 2', async () => {
+  const t = setup();
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
+  const file = join(t.tmp, 'a-file');
+  writeFileSync(file, '');
+  assert.equal(await main(['extract', join(file, 'out.json')], t.io), 2);
+});
+
+test('the extract gives ids, sessions, folders and both dates', async () => {
+  const t = setup();
+  const wt = join(t.tmp, '.t3', 'worktrees', 'dead-claude-skills', 't3-y');
+  t.session(wt, 'newer', prompts('n', wt, 1, 1));
+  t.session(t.root, 'older', prompts('o', t.root, 3));
+  assert.equal(await t.extract(), 0);
+  const extract = t.read();
+  assert.equal(extract.project, t.root);
+  assert.equal(extract.windowFrom, ago(30));
+  assert.equal(extract.firstPromptAt, ago(3));
+  assert.equal(extract.to, NOW.toISOString());
+  assert.equal(extract.sessionCount, 2);
+  assert.deepEqual(extract.folders, [t.root, wt]);
+  assert.deepEqual(extract.skipped, []);
+  assert.deepEqual(
+    extract.prompts.map((p) => `${p.id} ${p.session}`),
+    ['s1p1 older', 's1p2 older', 's1p3 older', 's2p1 newer'],
+  );
+  assert.equal(extract.prompts[0].text, 'o prompt 1');
+  assert.equal(extract.prompts[0].nextPrompt, 'o prompt 2');
+  assert.equal(extract.prompts[0].reply, 'o reply 1');
+  assert.equal(extract.prompts[0].toolCalls, 1);
+  assert.match(t.lines.at(-1), /2 sessions, 4 prompts/);
+});
+
+// Runs cite over a hand-written extract and findings; returns the exit code and the Markdown written.
+async function runCite(findings) {
+  const t = setup();
+  const p = (id, session, text, extra = {}) => ({ id, session, text, nextPrompt: null, reply: '', ...extra });
+  writeFileSync(
+    t.out,
+    JSON.stringify({
+      prompts: [
+        p('s1p1', 'one', 'x'.repeat(2000), { reply: 'the reply' }),
+        p('s1p2', 'one', 'always run the tests first'),
+        p('s2p1', 'two', 'run the tests first, as always'),
+      ],
+    }),
+  );
+  const findingsFile = join(t.tmp, 'findings.json');
+  writeFileSync(findingsFile, typeof findings === 'string' ? findings : JSON.stringify(findings));
+  const md = join(t.tmp, 'out.md');
+  const code = await main(['cite', t.out, findingsFile, md], t.io);
+  return { code, text: code === 0 ? readFileSync(md, 'utf8') : '' };
+}
+const section = (text, name) => text.split(`## ${name}`)[1].split('\n## ')[0];
+
+test('cite quotes the cited field cut to 200 characters', async () => {
+  const { code, text } = await runCite({
+    habits: [],
+    rewrites: [{ cite: 's1p1.text', rewrite: 'Say what you want.' }],
+    repeats: [],
+  });
+  assert.equal(code, 0);
+  const rewrites = section(text, 'Rewrites');
+  assert.ok(rewrites.includes('x'.repeat(200)));
+  assert.ok(!rewrites.includes('x'.repeat(201)));
+  assert.ok(rewrites.includes('Say what you want.'));
+});
+
+test("cite counts a habit's prompts and a repeat's sessions", async () => {
+  const { code, text } = await runCite({
+    habits: [{ habit: 'Vague asks', cites: ['s1p1.text', 's1p1.reply', 's1p2.text'], instead: 'Name the file.' }],
+    rewrites: [],
+    repeats: [
+      {
+        instruction: 'Run the tests first',
+        cites: ['s1p2.text', 's2p1.text'],
+        home: 'AGENTS.md',
+        inInstructions: false,
+      },
+    ],
+  });
+  assert.equal(code, 0);
+  assert.match(section(text, 'Habits'), /Vague asks \(2 prompts\)/);
+  assert.ok(section(text, 'Habits').includes('the reply'));
+  assert.match(section(text, 'Repeated instructions'), /Run the tests first \(2 sessions\)/);
+  assert.match(section(text, 'Not checked'), /None/);
+});
+
+test('cite moves an unknown id to Not checked', async () => {
+  const { code, text } = await runCite({
+    habits: [{ habit: 'Vague asks', cites: ['s1p2.text', 's9p9.text'], instead: 'Name the file.' }],
+    rewrites: [],
+    repeats: [],
+  });
+  assert.equal(code, 0);
+  assert.match(section(text, 'Habits'), /Vague asks \(1 prompt/);
+  assert.ok(!section(text, 'Habits').includes('s9p9'));
+  assert.ok(section(text, 'Not checked').includes('s9p9.text'));
+});
+
+test('cite moves a repeat from one session to Not checked', async () => {
+  const { code, text } = await runCite({
+    habits: [],
+    rewrites: [],
+    repeats: [
+      {
+        instruction: 'Run the tests first',
+        cites: ['s1p1.text', 's1p2.text'],
+        home: 'AGENTS.md',
+        inInstructions: true,
+      },
+    ],
+  });
+  assert.equal(code, 0);
+  assert.ok(!section(text, 'Repeated instructions').includes('Run the tests first'));
+  assert.ok(section(text, 'Not checked').includes('Run the tests first'));
+});
+
+test('cite with a malformed findings file exits 2', async () => {
+  assert.equal((await runCite('{"habits": [')).code, 2);
 });

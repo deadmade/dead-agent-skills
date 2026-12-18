@@ -1,5 +1,13 @@
 // Picks the prompts a person typed out of one Claude Code transcript's records, with what followed each one.
 // Node built-ins only; every text that leaves this file is masked first.
+// Run as `node prompts.mjs extract <out.json> [days]` or `node prompts.mjs cite <extract.json> <findings.json> <out.md>`.
+
+import { execFileSync } from 'node:child_process';
+import { createReadStream, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { homedir } from 'node:os';
+import { basename, dirname, join } from 'node:path';
+import { createInterface } from 'node:readline';
+import { pathToFileURL } from 'node:url';
 
 const BUILT_IN_COMMANDS = new Set([
   'clear',
@@ -120,4 +128,259 @@ export function sessionPrompts(records) {
     }
   }
   return prompts;
+}
+
+const normalize = (path) => {
+  const slashed = path.replace(/\\/g, '/').replace(/\/+$/, '');
+  return process.platform === 'win32' ? slashed.toLowerCase() : slashed;
+};
+const isAtOrBelow = (path, base) => path === base || path.startsWith(`${base}/`);
+
+export function inProject(cwd, project) {
+  const path = normalize(cwd);
+  const root = normalize(project.root);
+  if ([root, ...project.worktrees.map(normalize)].some((base) => isAtOrBelow(path, base))) return true;
+  return path.includes(`/worktrees/${basename(root)}/`);
+}
+
+const folderName = (path) => path.replace(/[^A-Za-z0-9]/g, '-').toLowerCase();
+
+// Keeps only what sessionPrompts reads: tool results, images and tool inputs are reduced to their block type.
+function slim(record) {
+  const content = record.message?.content;
+  if (
+    (record.type !== 'user' && record.type !== 'assistant') ||
+    (record.type === 'assistant' && !Array.isArray(content))
+  )
+    return null;
+  if (!Array.isArray(content)) return record;
+  const blocks = content.map((block) => (block.type === 'text' ? block : { type: block.type }));
+  return { ...record, message: { ...record.message, content: blocks } };
+}
+
+async function readSession(file, from, project) {
+  const input = createReadStream(file);
+  const records = [];
+  let cwd;
+  let firstAt;
+  try {
+    for await (const line of createInterface({ input, crlfDelay: Infinity })) {
+      let record;
+      try {
+        record = JSON.parse(line);
+      } catch {
+        continue; // a session still running ends mid-line
+      }
+      firstAt ??= record.timestamp;
+      if (cwd === undefined && record.cwd) {
+        cwd = record.cwd;
+        if (!inProject(cwd, project)) return null;
+      }
+      if (record.timestamp && Date.parse(record.timestamp) < from) continue;
+      const kept = slim(record);
+      if (kept) records.push(kept);
+    }
+  } finally {
+    input.destroy();
+  }
+  return cwd === undefined ? null : { session: basename(file, '.jsonl'), cwd, firstAt: firstAt ?? '', records };
+}
+
+async function extract([outFile, days = '30'], io) {
+  const window = Number(days);
+  if (!outFile || !(window > 0)) {
+    io.out('Usage: prompts.mjs extract <out.json> [days]');
+    return 2;
+  }
+  const projectsDir = join(io.env.CLAUDE_CONFIG_DIR || join(io.home, '.claude'), 'projects');
+  let folders;
+  try {
+    folders = readdirSync(projectsDir);
+  } catch {
+    io.out(`No transcripts folder at ${projectsDir}.`);
+    return 3;
+  }
+  let project;
+  try {
+    const root = dirname(io.git(['rev-parse', '--path-format=absolute', '--git-common-dir']).trim());
+    const worktrees = io
+      .git(['worktree', 'list', '--porcelain'])
+      .split('\n')
+      .filter((line) => line.startsWith('worktree '))
+      .map((line) => line.slice('worktree '.length).trim());
+    project = { root, worktrees };
+  } catch {
+    io.out('Not inside a git repository.');
+    return 3;
+  }
+  const names = [basename(project.root), ...project.worktrees].map(folderName);
+  const from = io.now.getTime() - window * 86_400_000;
+  const sessions = [];
+  const skipped = [];
+  for (const folder of folders.filter((name) => names.some((form) => name.toLowerCase().includes(form)))) {
+    let files;
+    try {
+      files = readdirSync(join(projectsDir, folder)).filter((name) => name.endsWith('.jsonl'));
+    } catch (error) {
+      skipped.push({ file: folder, reason: error.code ?? error.message });
+      continue;
+    }
+    for (const name of files) {
+      const file = join(projectsDir, folder, name);
+      try {
+        if (statSync(file).mtimeMs < from) continue;
+        const session = await readSession(file, from, project);
+        if (session) sessions.push(session);
+      } catch (error) {
+        skipped.push({ file: `${folder}/${name}`, reason: error.code ?? error.message });
+      }
+    }
+  }
+  sessions.sort((a, b) => a.firstAt.localeCompare(b.firstAt));
+  const seen = new Set();
+  const prompts = [];
+  let sessionCount = 0;
+  for (const { session, records } of sessions) {
+    const fresh = sessionPrompts(records).filter((prompt) => !seen.has(prompt.uuid) && seen.add(prompt.uuid));
+    if (!fresh.length) continue;
+    sessionCount++;
+    fresh.forEach((prompt, i) => prompts.push({ id: `s${sessionCount}p${i + 1}`, session, ...prompt }));
+  }
+  if (!sessionCount) {
+    io.out(`No session of this project in the last ${window} days.`);
+    return 3;
+  }
+  if (prompts.length < 3) {
+    io.out(`Only ${prompts.length} typed prompts in the last ${window} days: too few to audit.`);
+    return 3;
+  }
+  const result = {
+    project: project.root,
+    windowFrom: new Date(from).toISOString(),
+    firstPromptAt: prompts.map((prompt) => prompt.at).sort()[0],
+    to: io.now.toISOString(),
+    sessionCount,
+    folders: [...new Set(sessions.map((session) => session.cwd))],
+    prompts,
+    skipped,
+  };
+  try {
+    writeFileSync(outFile, `${JSON.stringify(result, null, 2)}\n`);
+  } catch (error) {
+    io.out(`Can't write ${outFile}: ${error.message}`);
+    return 2;
+  }
+  io.out(`${sessionCount} sessions, ${prompts.length} prompts, ${skipped.length} files skipped: wrote ${outFile}`);
+  return 0;
+}
+
+const FIELDS = ['text', 'nextPrompt', 'reply'];
+const isFindings = (findings) =>
+  Array.isArray(findings?.habits) &&
+  Array.isArray(findings.rewrites) &&
+  Array.isArray(findings.repeats) &&
+  [...findings.habits, ...findings.repeats].every((item) => Array.isArray(item?.cites)) &&
+  findings.rewrites.every((item) => typeof item?.cite === 'string');
+
+async function cite([extractFile, findingsFile, outFile], io) {
+  let prompts;
+  let findings;
+  try {
+    prompts = JSON.parse(readFileSync(extractFile, 'utf8')).prompts;
+    findings = JSON.parse(readFileSync(findingsFile, 'utf8'));
+  } catch (error) {
+    io.out(`Can't read the extract or the findings: ${error.message}`);
+    return 2;
+  }
+  if (!outFile || !Array.isArray(prompts) || !isFindings(findings)) {
+    io.out('Usage: prompts.mjs cite <extract.json> <findings.json> <out.md>, with findings shaped as the skill says.');
+    return 2;
+  }
+  const byId = new Map(prompts.map((prompt) => [prompt.id, prompt]));
+  const notChecked = [];
+  const say = (text) =>
+    maskSecrets(String(text ?? ''))
+      .replace(/\s+/g, ' ')
+      .trim();
+  const quotes = (cites, where) =>
+    cites.flatMap((ref) => {
+      const [id, field] = String(ref).split('.');
+      const prompt = byId.get(id);
+      const text = FIELDS.includes(field) ? prompt?.[field] : undefined;
+      if (!text) {
+        notChecked.push(`- \`${say(ref)}\` (${where}): no such prompt or text in the extract.`);
+        return [];
+      }
+      return [{ id, session: prompt.session, line: `- \`${id}.${field}\`: ${cut(text.replace(/\s+/g, ' '), 200)}` }];
+    });
+  const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+  const habits = findings.habits.flatMap(({ habit, cites, instead }) => {
+    const found = quotes(cites, `habit "${say(habit)}"`);
+    const ids = new Set(found.map((quote) => quote.id)).size;
+    if (!ids) return [];
+    return [
+      `### ${say(habit)} (${count(ids, 'prompt')})`,
+      '',
+      ...found.map((q) => q.line),
+      '',
+      `Instead: ${say(instead)}`,
+      '',
+    ];
+  });
+  const rewrites = findings.rewrites.flatMap(({ cite: ref, rewrite }) => {
+    const [found] = quotes([ref], 'rewrite');
+    return found ? [`### ${found.id}`, '', found.line, '', `Rewrite: ${say(rewrite)}`, ''] : [];
+  });
+  const repeats = findings.repeats.flatMap(({ instruction, cites, home, inInstructions }) => {
+    const found = quotes(cites, `repeat "${say(instruction)}"`);
+    const sessions = new Set(found.map((quote) => quote.session)).size;
+    if (sessions < 2) {
+      notChecked.push(`- Repeat "${say(instruction)}": cited from ${count(sessions, 'session')}, fewer than two.`);
+      return [];
+    }
+    const already = inInstructions ? 'yes' : 'no';
+    return [
+      `### ${say(instruction)} (${count(sessions, 'session')})`,
+      '',
+      ...found.map((q) => q.line),
+      '',
+      `Home: ${say(home)}. Already in the project's instructions: ${already}.`,
+      '',
+    ];
+  });
+  const part = (title, lines) => [`## ${title}`, '', ...(lines.length ? lines : ['None.', ''])];
+  const markdown = [
+    ...part('Habits', habits),
+    ...part('Rewrites', rewrites),
+    ...part('Repeated instructions', repeats),
+    ...part('Not checked', notChecked.length ? [...notChecked, ''] : []),
+  ].join('\n');
+  try {
+    writeFileSync(outFile, markdown);
+  } catch (error) {
+    io.out(`Can't write ${outFile}: ${error.message}`);
+    return 2;
+  }
+  io.out(`${notChecked.length} citations not checked: wrote ${outFile}`);
+  return 0;
+}
+
+export async function main(argv, io) {
+  const [command, ...args] = argv;
+  if (command === 'extract') return extract(args, io);
+  if (command === 'cite') return cite(args, io);
+  io.out('Usage: prompts.mjs extract <out.json> [days] | cite <extract.json> <findings.json> <out.md>');
+  return 2;
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const cwd = process.cwd();
+  process.exitCode = await main(process.argv.slice(2), {
+    home: homedir(),
+    env: process.env,
+    cwd,
+    git: (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
+    now: new Date(),
+    out: (line) => console.log(line),
+  });
 }
