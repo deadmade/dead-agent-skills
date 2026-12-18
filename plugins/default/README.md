@@ -4,6 +4,8 @@ The default bundle, on every machine:
 
 - **Global rules**: `rules.md`, added to the context at session start.
 - **Context7**: up-to-date library docs.
+- **[web-mcp](../shared/web-mcp/README.md)**: web search, fetch, rows, lookups and a browser, as a dependency. It is
+  built for Windows and Linux x64 only; on other platforms its server can't start.
 
 It no longer depends on superpowers, ponytail or code-review. superpowers and ponytail are skill packs inside the
 [flows](../flows/README.md) plugin that only its conductors read, so outside them Claude runs without ponytail's rules

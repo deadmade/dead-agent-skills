@@ -6,7 +6,7 @@ import { cpSync, existsSync, lstatSync, mkdirSync, readFileSync } from 'node:fs'
 import { homedir } from 'node:os';
 import { dirname, join, relative, resolve } from 'node:path';
 import { CODEX_MARKETPLACE } from '../core/agents.ts';
-import { selectTarget } from '../core/catalog.ts';
+import { portableSelection, selectTarget } from '../core/catalog.ts';
 import { readCatalog } from '../system/catalog.ts';
 import {
   type CodexState,
@@ -92,18 +92,18 @@ export async function applyCodex(io: CodexIO = {}) {
       return result.stdout;
     });
   const installed = installedCodex(JSON.parse(run('plugin', 'list', '--json')));
+  // The bundle and its dependencies are always installed, so they are no options.
+  const alwaysInstalled = portableSelection(definitions, []);
   const current = Object.fromEntries(
-    plugins.filter((p) => p.name !== 'dead-skills').map((p) => [p.name, installed.includes(p.name)]),
+    plugins.filter((p) => !alwaysInstalled.includes(p.name)).map((p) => [p.name, installed.includes(p.name)]),
   );
   const keys = Object.keys(current);
   const hidden = keys.filter(
     (k) =>
-      ['web-mcp', 'mcp-azure', 'http-runner'].includes(k) &&
+      ['mcp-azure', 'http-runner'].includes(k) &&
       !resolveTool(k === 'mcp-azure' ? 'ado-mcp' : k, process.platform, process.arch, VERSION) &&
       !findBinary(k === 'mcp-azure' ? 'ado-mcp' : k),
   );
-  const dependents = (dependency: string) =>
-    plugins.filter((p) => p.dependencies.includes(dependency)).map((p) => p.name);
   const data: Data = {
     version: VERSION,
     platform: `Codex · ${process.platform}-${process.arch}`,
@@ -114,8 +114,8 @@ export async function applyCodex(io: CodexIO = {}) {
     tokens: [],
     deps: Object.fromEntries(
       plugins
-        .filter((p) => p.dependencies.length)
-        .map((p) => [p.name, p.dependencies.filter((n) => n !== 'dead-skills')]),
+        .map((p) => [p.name, p.dependencies.filter((n) => !alwaysInstalled.includes(n))] as const)
+        .filter(([, deps]) => deps.length),
     ),
     describe: (key) => ({
       label: key,
@@ -127,20 +127,9 @@ export async function applyCodex(io: CodexIO = {}) {
       previous?.version !== VERSION
         ? keys.filter((k) => current[k]).map((id) => ({ id, from: previous?.version, to: VERSION }))
         : [],
-    core: 'Codex: shared rules + Context7, always installed',
-    hidden: hidden
-      .filter((k) => !current[k])
-      .map((key) => ({
-        key,
-        why: `no release binary on this platform${dependents(key).length ? `; ${dependents(key).join(', ')} requires ${key}` : ''}`,
-      })),
+    core: 'Codex: shared rules, Context7 and web-mcp, always installed',
+    hidden: hidden.filter((k) => !current[k]).map((key) => ({ key, why: 'no release binary on this platform' })),
   };
-  // A plugin that depends on a hidden one must not silently bypass platform restrictions.
-  const blocked = hidden.flatMap((k) => dependents(k)).filter((k) => !current[k]);
-  if (blocked.length)
-    data.pages = data.pages
-      .map((p) => ({ ...p, keys: p.keys.filter((k) => !blocked.includes(k)) }))
-      .filter((p) => p.keys.length);
   let state = initial({ ...current });
   for (;;) {
     state = await show(state, { move: (s, k) => move(s, k, data), render: (s, o) => render(s, data, o) });
@@ -238,24 +227,22 @@ export async function applyCodex(io: CodexIO = {}) {
     failures.push(`Codex Night City cleanup: ${(error as Error).message}`);
   }
   configure('dead-skills', ['--url', context7]);
-  if (plan.wanted.includes('web-mcp')) {
-    let binary = findBinary('web-mcp');
-    if (!binary) {
-      const asset = resolveTool('web-mcp', process.platform, process.arch, VERSION);
-      if (!asset) throw new Error('No web-mcp release for this platform');
-      binary = join(base, 'bin', VERSION, asset.exe);
-      if (!existsSync(binary)) await (io.download ?? downloadBin)('web-mcp', asset, binary);
-    }
-    // With no pinned agent-browser build here, keep the one on PATH, as web-mcp itself falls back to it.
-    const browser = resolveTool('agent-browser', process.platform, process.arch, VERSION)
-      ? await (io.browser ?? setUpAgentBrowser)(join(base, 'bin'))
-      : { path: findBinary('agent-browser'), works: !!findBinary('agent-browser') };
-    configure('web-mcp', [...(browser.path ? ['--env', `WEB_MCP_AGENT_BROWSER=${browser.path}`] : []), '--', binary]);
-    if (!browser.works)
-      note('Codex web-mcp', [
-        'Search browser is unavailable; search needs browser setup. Fetch and lookup can still work.',
-      ]);
+  let binary = findBinary('web-mcp');
+  if (!binary) {
+    const asset = resolveTool('web-mcp', process.platform, process.arch, VERSION);
+    if (!asset) throw new Error('No web-mcp release for this platform');
+    binary = join(base, 'bin', VERSION, asset.exe);
+    if (!existsSync(binary)) await (io.download ?? downloadBin)('web-mcp', asset, binary);
   }
+  // With no pinned agent-browser build here, keep the one on PATH, as web-mcp itself falls back to it.
+  const browser = resolveTool('agent-browser', process.platform, process.arch, VERSION)
+    ? await (io.browser ?? setUpAgentBrowser)(join(base, 'bin'))
+    : { path: findBinary('agent-browser'), works: !!findBinary('agent-browser') };
+  configure('web-mcp', [...(browser.path ? ['--env', `WEB_MCP_AGENT_BROWSER=${browser.path}`] : []), '--', binary]);
+  if (!browser.works)
+    note('Codex web-mcp', [
+      'Search browser is unavailable; search needs browser setup. Fetch and lookup can still work.',
+    ]);
   if (plan.wanted.includes('http-runner')) {
     let binary = findBinary('http-runner');
     if (!binary) {

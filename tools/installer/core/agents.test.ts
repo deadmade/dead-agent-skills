@@ -33,10 +33,11 @@ test('Codex discovery rejects unknown formats and excludes other marketplaces', 
 });
 test('Codex plans preserve existing unrelated installs and update release versions', () => {
   const previous = { version: '1.0.0', selected: ['postgres'], mcp: [] };
-  const plan = codexPlan(definitions, ['rust-skills'], ['dead-skills', 'postgres', 'foreign'], '1.0.0', previous);
+  const installed = ['dead-skills', 'web-mcp', 'postgres', 'foreign'];
+  const plan = codexPlan(definitions, ['rust-skills'], installed, '1.0.0', previous);
   assert.deepEqual(plan.install, ['rust-skills']);
   assert.deepEqual(plan.remove, ['postgres']);
-  assert.deepEqual(codexPlan(definitions, [], ['dead-skills'], '2.0.0', previous).install, ['dead-skills']);
+  assert.deepEqual(codexPlan(definitions, [], ['dead-skills'], '2.0.0', previous).install, ['dead-skills', 'web-mcp']);
 });
 test('bounded global rules preserve user instructions and are idempotent', () => {
   const once = managedRules('# Personal\nKeep this.', 'My rules');
