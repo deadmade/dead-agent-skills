@@ -195,6 +195,17 @@ A phase key a conductor puts on its `phases:` line (its `handoff:` frontmatter) 
 conductor owns it: /design-feature ends at `execute`, and /implement runs `execute` and `finish`.
 _Avoid_: parked phase, done
 
+**Plan header**:
+Everything in a plan.md above its first Task heading (glance's block, the Design section, Global Constraints, Review
+Focus, Test seams). superpowers' `task-brief` puts it at the top of the task-brief file the implementer and the task
+reviewer both read; a heading such as `Phase 2` above the tasks ends it early.
+_Avoid_: preamble, plan intro
+
+**Deferred minor**:
+A `minor (deferred)` line in superpowers' ledger: a Minor finding, or an out-of-scope observation, that a review
+recorded instead of fixing in its fix loop; the final review may still fix it.
+_Avoid_: parked finding (a finding the fix loop's breaker parked with a ruling), nit
+
 ## web-mcp
 
 **Archive**:
