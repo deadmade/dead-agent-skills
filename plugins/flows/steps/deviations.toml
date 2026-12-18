@@ -72,7 +72,14 @@ that go to the user.
 **Rulings.** Every other call the build makes on its own (a pre-flight conflict, a plan ambiguity, a parked finding,
 a private name) is one line under **Rulings** in flow.md, written as it is made:
 `<date>, Task <N>: <what was decided> — <why> — <what it costs if wrong>`. The execution skill's own ledger keeps its
-`Ruling:` lines as well. Before either executor, `subagent-driven-development` or `executing-plans`, deletes its
-workspace (and its ledger with it), copy every ledger `Ruling:` line missing from **Rulings** into it, one dated line
-each: Decide reads only flow.md.
+`Ruling:` lines as well. When the executor, `subagent-driven-development` or `executing-plans`, finishes (where Execute
+stops it before finishing), whether or not it deleted its workspace, copy each line of its final message's "Rulings I
+made" list missing from **Rulings** into it, one dated line each, and each line of its "Deferred minors" list missing
+from **Parking lot** into it as `` `<file>`: <one-liner> (deferred minor, Task <N>) ``, with "final review" in place of
+`Task <N>` for the final review's and the task's heading in place of the file when the finding names none. Leave out a
+deferred minor the final review's fixes resolved. Decide reads only flow.md.
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "and every `minor (deferred)` line under "Deferred minors". Both lists are exhaustive" -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "and every `minor (deferred)` line under "Deferred minors". Both lists are exhaustive." -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "into your final message under "Rulings I made", in the order you made them" -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Record Minor findings in the progress ledger as you go (`Task <N>: minor (deferred): <one-liner>`)" -->
 '''
