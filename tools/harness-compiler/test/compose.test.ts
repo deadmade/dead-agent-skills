@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
-import { ComposeError, checkBuilt, composeFlows, type HostTokens } from '../src/flows/compose.ts';
+import { CLAUDE_ONLY, ComposeError, checkBuilt, composeFlows, type HostTokens } from '../src/flows/compose.ts';
 import type { TargetId } from '../src/model.ts';
 import { TOKENS as CLAUDE_CODE } from '../src/templates/hosts/claude-code.ts';
 import { TOKENS as CODEX } from '../src/templates/hosts/codex.ts';
@@ -518,6 +518,24 @@ test("checkBuilt: a pack path in a conductor's text that isn't in its uses is a 
   assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0], /skills\/c\/SKILL\.md:6: .*ponytail:ponytail/);
   assert.match(problems[1], /skills\/c\/SKILL\.md:6: .*tob-picks:sharp-edges/);
+});
+
+test('instruction-audit names the bundled audit on Claude Code only', () => {
+  const claude = CLAUDE_CODE['instruction-audit'];
+  assert.deepEqual(claude.uses, { 'claude-code': ['claude-api'] });
+  for (const name of ['claude-api', 'prompt-audit', 'shared/prompt-audit.md', 'references/checks.md'])
+    assert.ok(claude.text.includes(name), name);
+  const codex = CODEX['instruction-audit'].text;
+  for (const re of CLAUDE_ONLY) assert.doesNotMatch(codex, re);
+  assert.ok(codex.includes('not checked'));
+});
+
+test('checkBuilt: Codex text naming prompt-audit or claude-api is a problem', () => {
+  const files = { 'skills/c/SKILL.md': 'A\nRun prompt-audit with claude-api.\n' };
+  const codex = checked(files, 'codex').problems;
+  assert.equal(codex.length, 1);
+  assert.match(codex[0], /prompt-audit/);
+  assert.deepEqual(checked(files, 'claude-code').problems, []);
 });
 
 test('the host maps agree', () => {

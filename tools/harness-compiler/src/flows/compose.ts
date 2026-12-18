@@ -34,6 +34,8 @@ export const CLAUDE_ONLY: RegExp[] = [
   /Explore agent/,
   /the Skill tool/,
   /\b(haiku|sonnet|opus|fable)\b/i,
+  /claude-api/,
+  /prompt-audit/,
 ];
 // Skill names that are also plain words, so only `plugin:name` or a pack path counts as naming them.
 export const SHORT_NAMES: string[] = ['how', 'why', 'fetch', 'teach'];

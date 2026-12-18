@@ -19,5 +19,6 @@ export const TOKENS: HostTokens = {
   'model:other': model,
   'watch-checks': { text: 'run `gh pr checks <pr>` every minute until none is pending' },
   'user-runs': { text: 'ask the user to run it and paste the output' },
+  'instruction-audit': { text: 'No instruction audit runs on this host: list it under not checked.' },
   adapter: { text: adapter },
 };
