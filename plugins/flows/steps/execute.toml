@@ -17,6 +17,11 @@ TDD and reviews itself, with the builder brief pasted into every brief it writes
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "Use superpowers:finishing-a-development-branch." -->
 <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Use superpowers:finishing-a-development-branch." -->
 
+Before its final review, the executor runs the checks named in the plan's sections after the last task, which no task
+brief holds.
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Before building the review package, finish the plan's own closing sections." -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "Before the review package, finish the plan's closing sections." -->
+
 A BLOCKED task is split into smaller tasks only through a deviation (the fifth stop): splitting it changes the plan.
 More context or a more capable model for the same task stays the executor's call.
 <!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "If the task is too large, break it into smaller pieces" -->
