@@ -14,7 +14,8 @@ it lists them, with your recommendation. It's the user's choice.
 
 Nothing writes flow.md between Decide's commits and the closing commit: Close's stops (this menu, a merge conflict, the
 PR gate, the push, finishing's stop before removing a worktree that holds never-committed files) leave `now:` as Decide
-set it. That last stop comes after a local merge; the closing commit is made on the base branch whatever the answer.
+set it. That last stop comes after a local merge or a confirmed discard; after a merge, the closing commit is made on
+the base branch whatever the answer.
 <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "Act only on the choice they pick." -->
 
 **A merge conflict** (its `git pull` or `git merge` stops on one): stop, and resolve nothing on your own. List the

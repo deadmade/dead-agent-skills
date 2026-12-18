@@ -16,8 +16,7 @@ Before any code is written, the run gets a branch of its own:
 
 A new worktree starts at HEAD or a commit after it (the skill moves a native tool's worktree forward to HEAD when it is
 behind, and stops to ask when the two have diverged), so it lacks the run folder: the spec, plan and flow.md aren't
-committed. Move the
-folder: copy `docs/features/<slug>/` to the same path in the worktree, confirm the copy with
+committed. Move the folder: copy `docs/features/<slug>/` to the same path in the worktree, confirm the copy with
 `diff -r <main checkout>/docs/features/<slug> <worktree>/docs/features/<slug>` (no output), then remove the main
 checkout's copy. Only one copy exists from then on, it is the one the run updates, and finishing's `git merge` doesn't
 abort on untracked files that the branch also adds. A branch made in place has nothing to move.
