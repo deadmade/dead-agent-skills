@@ -42,7 +42,7 @@ Use your own reads and read-only `git`, run from the top of the checkout, never 
 other command allowed is `references/checks.md`'s `test -L`. Drop and report any proposal missing one of its fields.
 Proposals from the instruction audit and the docs agent also pass `references/checks.md`.
 
-- **Target.** A memory target, and every note a `merge` names, must be a file directly in the memory directory whose
+- **Target.** For memory and flow proposals: a memory target, and every note a `merge` names, must be a file directly in the memory directory whose
   name matches `^[A-Za-z0-9][A-Za-z0-9_-]*\.md$` and isn't `MEMORY.md` in any letter case. A flow target must match
   `docs/features/<slug>`, with a slug of lowercase letters, digits and hyphens that starts with a letter or digit. A
   `promote` destination must be a `.md` path under `docs/adr/`, `docs/solutions/` or `docs/components/` that passes the `git ls-files` path rule under **Evidence**.
@@ -119,8 +119,9 @@ order of step 5's sections.
   landed and what didn't.
 - A `fix` replaces its old text with its new text. If the old text is gone, skip it and report it. Empty new text
   removes the quoted passage, never the file.
-- Before an instruction-file or docs proposal, run `references/checks.md`'s path and old-text checks again. Apply all
-  of its edits, or, if any fails, none, and report it.
+- Before an instruction-file or docs proposal, run `references/checks.md`'s path and old-text checks again on every
+  edit, and work out each file's new text in full before writing any; if a check fails, apply none and report it. If
+  a write then fails, put back the files already written from their backup or the last commit, and report it.
 - An `add` writes the whole note. A `delete` removes the note. A `merge` writes the resulting note to its target and
   deletes the other notes it names.
 - Keep `MEMORY.md` in step with those changes. Write each of its lines yourself, from the note's own `name` and

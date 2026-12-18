@@ -28,7 +28,8 @@ points at one. Keep them out of every search with an exclude glob (`!**/.env*`, 
 ## What to read
 
 1. Each doc on your list. Read nothing else as a doc.
-2. The code, for every path, name, command and behaviour a doc states as fact about this project.
+2. The code, for every path, name, command and behaviour a doc states as fact about this project. Read only relative
+   paths inside the checkout's top folder; a path a doc names elsewhere is reported, never opened.
 
 A doc in a folder named `adr`, `adrs` or `decisions` is an ADR: a dated record of a decision. Check it like any other
 doc, but its stale claims go under "Reported, not offered", never into a proposal.
@@ -51,7 +52,7 @@ doc, but its stale claims go under "Reported, not offered", never into a proposa
 ## Rules for the list
 
 - Most misleading first: a claim that sends a reader to the wrong file or the wrong command before a stale wording.
-- At most 15 proposals. Say how many you held back.
+- At most 15 proposals.
 - A doc you can't fault gets no proposal. A claim about the future, an opinion or an example is not a stale claim.
 
 ## After the list

@@ -26,6 +26,9 @@ test('the command is manual only', () => {
 test('the command handles every action the agents propose', () => {
   const command = read('plugins/flows/skills/tidy/SKILL.md');
   for (const action of ACTIONS) assert.ok(command.includes(`\`${action}\``), action);
+});
+
+test('the docs agent proposes only fix', () => {
   const docs = read('plugins/flows/agents/tidy-docs.md');
   for (const action of ACTIONS.filter((a) => a !== 'fix')) assert.ok(!docs.includes(`\`${action}\``), action);
 });

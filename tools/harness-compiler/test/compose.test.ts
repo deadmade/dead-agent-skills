@@ -530,11 +530,15 @@ test('instruction-audit names the bundled audit on Claude Code only', () => {
   assert.ok(codex.includes('not checked'));
 });
 
-test('checkBuilt: Codex text naming prompt-audit or claude-api is a problem', () => {
-  const files = { 'skills/c/SKILL.md': 'A\nRun prompt-audit with claude-api.\n' };
+test('checkBuilt: Codex text naming prompt-audit or claude-api is a problem, a longer name holding one is not', () => {
+  const files = {
+    'skills/c/SKILL.md':
+      'A\nRun prompt-audit.\nLoad claude-api.\nSee docs/features/tidy-prompt-audit/ and my-claude-api-notes.\n',
+  };
   const codex = checked(files, 'codex').problems;
-  assert.equal(codex.length, 1);
-  assert.match(codex[0], /prompt-audit/);
+  assert.equal(codex.length, 2, codex.join('\n'));
+  assert.match(codex[0], /SKILL\.md:2: .*prompt-audit/);
+  assert.match(codex[1], /SKILL\.md:3: .*claude-api/);
   assert.deepEqual(checked(files, 'claude-code').problems, []);
 });
 
