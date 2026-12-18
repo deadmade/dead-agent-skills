@@ -116,6 +116,7 @@ review-code
 └ web-mcp: fetch
 
 tidy
+└ claude-code: claude-api (claude-code)
 
 understand
 ├ anthropic-picks: claude-md-improver (claude-code)

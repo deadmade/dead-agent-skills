@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
@@ -28,4 +28,12 @@ test('the command handles every action the agents propose', () => {
   for (const action of ACTIONS) assert.ok(command.includes(`\`${action}\``), action);
   const docs = read('plugins/flows/agents/tidy-docs.md');
   for (const action of ACTIONS.filter((a) => a !== 'fix')) assert.ok(!docs.includes(`\`${action}\``), action);
+});
+
+test('the command starts the docs agent and runs the audit', () => {
+  const command = read('plugins/flows/skills/tidy/SKILL.md');
+  assert.ok(command.includes('flows:tidy-docs'));
+  assert.ok(command.split(/\r?\n/).includes('{{instruction-audit}}'));
+  assert.ok(command.includes('](references/checks.md)'));
+  assert.ok(existsSync(join(ROOT, 'plugins/flows/skills/tidy/references/checks.md')));
 });
