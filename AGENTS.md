@@ -134,6 +134,8 @@ Read `docs/components/ci.md` for how a release is built and published.
   commit in a scratch worktree before chasing them.
 - On Windows with `core.autocrlf=true`, `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF (npm links it as
   the `harness-compiler` bin), so it shows as modified with no content change: `git checkout --` it, don't commit it.
+  In such a checkout `writeDeps with the current dependencies leaves catalog.json and plugin.json byte for byte` fails
+  too (CRLF working copy against LF output; it fails on `main` as well): that's the machine, not your change.
 - The pre-commit hook runs the node tests with `GIT_DIR` and `GIT_INDEX_FILE` set: code that runs git on a repository
   it creates drops every `GIT_*` variable, or its commits land on the current branch and its `git init` sets
   `core.bare` in the main checkout.
