@@ -1,0 +1,10 @@
+{
+  "mcpServers": {
+    "web": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/libexec/web-mcp",
+      "env": {
+        "CLAUDE_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"
+      }
+    }
+  }
+}

@@ -1,0 +1,15 @@
+{
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CODEX_PLUGIN_ROOT}/hooks/runtime/run.mjs\" --harness codex --event session.started --handler rules",
+            "timeout": 10
+          }
+        ]
+      }
+    ]
+  }
+}

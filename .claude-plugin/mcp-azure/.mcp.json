@@ -1,0 +1,12 @@
+{
+  "mcpServers": {
+    "ado": {
+      "command": "${CLAUDE_PLUGIN_ROOT}/libexec/ado-mcp",
+      "env": {
+        "ADO_ORG_URL": "${user_config.ado_org_url}",
+        "ADO_PAT": "${user_config.ado_pat}",
+        "ADO_PROJECT_DIR": "${CLAUDE_PROJECT_DIR}"
+      }
+    }
+  }
+}
