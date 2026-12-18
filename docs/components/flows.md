@@ -3,7 +3,7 @@
 `plugins/flows/`, except its packs (see [packs.md](packs.md)).
 
 `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order; the rules
+`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/audit-prompts`). Each except `/tidy` and `/audit-prompts` runs other plugins' skills in order; the rules
 they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
 (`docs/adr/0011-conductors-composed-from-flow-steps.md`), so a SKILL.md says what it runs and names its steps
@@ -15,7 +15,7 @@ fits its job (`docs/adr/0005-agent-limits-and-models.md`). The installer's only 
 `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS=8` (`mergeSettings`); it never writes `CLAUDE_CODE_SUBAGENT_MODEL`.
 
 Conductors call each other by reading the callee's SKILL.md (`/fix` → `/review-code`). Each conductor's `uses:`
-frontmatter (`/tidy` has none), plus its steps' and host wording's `uses`, names what it may run; `scripts/flows-uses.mjs` generates flows'
+frontmatter (`/tidy` and `/audit-prompts` have none), plus its steps' and host wording's `uses`, names what it may run; `scripts/flows-uses.mjs` generates flows'
 `dependencies` and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts
 are stale.
 
@@ -76,6 +76,33 @@ proposal itself and applies it; it runs no other plugin's skill and names no ste
 names are the contract between the two files, so change them together: a renamed `promote` would stop being asked about.
 `agents/tidy.md` is hand-written, its `tools:` line is the only thing keeping it read-only, and `scripts/tidy.test.mjs`
 holds that line. `/tidy` is the one conductor without phases: it names no step, so it has no phases table.
+
+## /audit-prompts
+
+`/audit-prompts [days]` (`skills/audit-prompts/SKILL.md`) runs a script and one agent instead of other skills. Three
+things stay inside `scripts/prompts.mjs` and never reach SKILL.md, the judge agent or the report: the transcript
+format, which sessions belong to this project, and secrets (masked by named shapes before the extract is written). The
+judge cites prompts by `<id>.<field>` and `prompts.mjs cite` turns the citations into the report's quotes and counts,
+so it can't misquote or miscount.
+
+A typed prompt is decided per record (`isTypedPrompt`): records the harness writes (meta, sidechain, compact summary,
+tool results, system reminders, local command output, task notifications, interruption markers) and the built-in
+commands in `BUILT_IN_COMMANDS` drop first; then `turnOrigin` (or `origin.kind`) `human` counts, and `sdk` counts
+unless `entrypoint` starts `sdk-`; a record with neither counts unless `entrypoint` starts `sdk-`. The rule was
+measured on 90 days of the author's transcripts; the extract of this repository's last 30 days, taken while
+building it, held 17 sessions and 40 typed prompts.
+
+A T3 Code thread another agent started probably passes as typed: no field was found that marks one (every T3 Code
+prompt carries `turnOrigin: sdk` and `entrypoint: t3-code`, and `promptSource` and `rowSource` vary only with the
+build). That is assumed, not measured: no agent-started thread was on the machine to compare. So
+`references/criteria.md` tells the judge to leave out a first prompt that reads as another agent's brief; a captured
+agent-started thread would settle it.
+
+The skill reads Claude Code transcripts by design (`~/.claude/projects`, or `CLAUDE_CONFIG_DIR`), so it has a scoped
+entry in `tools/harness-compiler/src/lint-allowlist.json`. On a machine without that folder (Codex alone) the extract
+exits 3 with one line and the command stops without a report. The test fixtures in `skills/audit-prompts/tests/fixtures/` are
+records captured from three kinds of build (current, without origin fields, tagging only notifications), cut to the
+fields `prompts.mjs` reads and with invented text, ids and paths; token-shaped test strings are built at run time.
 
 ## Trying a conductor
 

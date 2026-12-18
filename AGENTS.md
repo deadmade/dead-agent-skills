@@ -22,8 +22,8 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   (`plugins/catalog.json`), so every install gets it. night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them.
 - `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-  `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only
-  skill in it that loads on its own. Each conductor except `/tidy` runs other plugins' skills in order; the rules the conductors share live
+  `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/audit-prompts`), plus `flows:diagrams`, the only
+  skill in it that loads on its own. Each conductor except `/tidy` and `/audit-prompts` runs other plugins' skills in order; the rules the conductors share live
   once in `plugins/flows/steps/*.toml`, composed into each conductor at build time. Keep Claude-only names out of flows'
   steps, skills and references (`harness-compiler lint`). Read `docs/components/flows.md` before changing it.
 - `plugins/flows/packs/`: the vendored skill packs the conductors run, read by path; nothing there loads on its own.
@@ -206,5 +206,5 @@ on the way back). Sync PRs and release commits carry sources only.
 - `docs/solutions/`: solved problems someone may hit again.
 - `docs/features/<slug>/`: a conductor run's working files. Once a run is finished and nothing links to its folder, move
   what lasts to one of the folders above and delete the folder; git keeps the history.
-- `docs/audits/`: `/review-code` reports.
+- `docs/audits/`: `/review-code` and `/audit-prompts` reports.
 - `docs/vendor-a-pack.md`: the checklist for adding a vendored pack.
