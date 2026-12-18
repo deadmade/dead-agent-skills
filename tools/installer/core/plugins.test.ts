@@ -34,24 +34,16 @@ test('opt-ins from the real manifests', () => {
   assert.deepEqual(
     optIns(marketplace, bundle).sort(),
     [
-      ...[
-        'csharp-skills',
-        'flows',
-        'http-runner',
-        'mcp-azure',
-        'mcp-github',
-        'postgres',
-        'rust-skills',
-        'shop',
-        'web-mcp',
-      ].map((n) => `${n}@${M}`),
+      ...['csharp-skills', 'flows', 'http-runner', 'mcp-azure', 'mcp-github', 'postgres', 'rust-skills', 'shop'].map(
+        (n) => `${n}@${M}`,
+      ),
       `skill-creator@${O}`,
     ].sort(),
   );
 });
 
-test('bundle ids are the bundle alone: it lists no dependencies', () => {
-  assert.deepEqual(bundleIds(bundle), [`dead-skills@${M}`]);
+test('bundle ids are the bundle and web-mcp, its one dependency', () => {
+  assert.deepEqual(bundleIds(bundle), [`dead-skills@${M}`, `web-mcp@${M}`]);
 });
 
 test('token plugins', () => {

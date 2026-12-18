@@ -25,7 +25,7 @@ test('neutral catalog preserves names, default and dependency closure without na
     ],
   );
   assert.equal(selectTarget(all, 'claude-code').plugins.length, 10);
-  assert.deepEqual(portableSelection(all, []), ['dead-skills']);
+  assert.deepEqual(portableSelection(all, []), ['dead-skills', 'web-mcp']);
   assert.deepEqual(portableSelection(all, ['flows']), ['dead-skills', 'flows', 'web-mcp']);
   assert.deepEqual(portableSelection(all, ['flows', 'flows']), ['dead-skills', 'flows', 'web-mcp']);
   assert.throws(() => portableSelection(all, ['unknown']), /Unknown portable/);

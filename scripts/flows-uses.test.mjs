@@ -187,7 +187,8 @@ test('writeDeps keeps a dependencies line of 120 columns on one line and splits 
     const fx = mkdtempSync(join(tmpdir(), 'wd-'));
     for (const f of ['plugins/catalog.json', `${FLOWS}/plugin.json`]) cpSync(join(ROOT, f), join(fx, f));
     writeDeps(fx, [...deps, 'x'.repeat(columns - now - 4)]);
-    return readFileSync(join(fx, 'plugins/catalog.json'), 'utf8').match(/^ *"dependencies": \[(?!\]).*$/m)[0];
+    const flows = readFileSync(join(fx, 'plugins/catalog.json'), 'utf8').split('"name": "flows"')[1];
+    return flows.match(/^ *"dependencies": \[(?!\]).*$/m)[0];
   };
   assert.equal(opening(120).length, 120);
   assert.equal(opening(121), '    "dependencies": [');
