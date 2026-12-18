@@ -71,7 +71,10 @@ Exit 2: say its line and stop, with no report.
 
 Write `docs/audits/<YYYY-MM-DD>-audit-prompts.md` from [audit-template.md](references/audit-template.md). Fill **What
 was read** from the extract's fields (`windowFrom`, `firstPromptAt`, `sessionCount`, the number of prompts, `folders`,
-`skipped`), never its prompts. Take **Habits**, **Rewrites**, **Repeated instructions** and **Not checked** from
+`skipped`), never its prompts: take the session and prompt counts from Phase 1's line and print the other fields
+without the prompts with
+`node -e "const x=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));delete x.prompts;console.log(JSON.stringify(x,null,2))" "<scratchpad>/prompt-extract.json"`.
+Take **Habits**, **Rewrites**, **Repeated instructions** and **Not checked** from
 `cited.md` unchanged: its quotes and counts come from the extract, so don't add any of your own.
 
 ## Phase 4: Apply
@@ -80,7 +83,8 @@ was read** from the extract's fields (`windowFrom`, `firstPromptAt`, `sessionCou
 
 Offer each repeated instruction in the report that isn't already in the project's instructions as a rule, with its
 home. Ask with {{ask-user}}, several choices allowed, at most four rules per question and several questions when there
-are more. Nothing picked, or no answer: write nothing.
+are more. No repeat to offer, nothing picked, or no answer: write no rule, and fill **Applied** and **Parking lot**
+with "none".
 
 Write each picked rule to its home, as /learn's homes table (`<flow-root>/skills/learn/SKILL.md`) says:
 
