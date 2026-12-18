@@ -86,9 +86,11 @@ judge cites prompts by `<id>.<field>` and `prompts.mjs cite` turns the citations
 so it can't misquote or miscount.
 
 A typed prompt is decided per record (`isTypedPrompt`): records the harness writes (meta, sidechain, compact summary,
-tool results, system reminders, local command output, task notifications, interruption markers) and the built-in
-commands in `BUILT_IN_COMMANDS` drop first; then `turnOrigin` (or `origin.kind`) `human` counts, and `sdk` counts
-unless `entrypoint` starts `sdk-`; a record with neither counts unless `entrypoint` starts `sdk-`. The rule was
+tool results, system reminders, local command output, errors and caveats, bash-mode input and output, task
+notifications, interruption markers) and the built-in commands in `BUILT_IN_COMMANDS` drop first; then `turnOrigin`
+(or `origin.kind`) `human` counts, and `sdk` counts unless `entrypoint` starts `sdk-`; a record with neither counts
+unless `entrypoint` starts `sdk-`. The bash-mode and local-command error and caveat shapes were added from their
+known record shapes, not measured on this machine (T3 Code has no bash mode). The rule was
 measured on 90 days of the author's transcripts; the extract of this repository's last 30 days, taken while
 building it, held 17 sessions and 40 typed prompts.
 

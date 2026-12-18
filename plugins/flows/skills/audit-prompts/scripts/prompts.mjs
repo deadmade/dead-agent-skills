@@ -30,6 +30,11 @@ const BUILT_IN_COMMANDS = new Set([
 const GENERATED_PREFIXES = [
   '<system-reminder>',
   '<local-command-stdout>',
+  '<local-command-stderr>',
+  '<local-command-caveat>',
+  '<bash-input>',
+  '<bash-stdout>',
+  '<bash-stderr>',
   '<task-notification>',
   '[Request interrupted by user',
 ];
@@ -37,14 +42,15 @@ const INTERRUPTED = '[Request interrupted by user';
 const KEY = 'password|passwd|passwort|kennwort|pwd|pat|secret|client_secret|credential|token|api[-_]?key';
 
 const MASKS = [
-  [/-----BEGIN [A-Z ]*KEY-----[\s\S]*?-----END [A-Z ]*KEY-----/g, '[masked]'],
+  [/-----BEGIN [A-Z ]*KEY-----[\s\S]*?(?:-----END [A-Z ]*KEY-----|$)/g, '[masked]'],
   [/\bghp_[A-Za-z0-9]{20,}/g, '[masked]'],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, '[masked]'],
   [/\bsk-[A-Za-z0-9_-]{20,}/g, '[masked]'],
   [/\bxox[abpr]-[A-Za-z0-9-]{10,}/g, '[masked]'],
   [/\bAKIA[0-9A-Z]{16}\b/g, '[masked]'],
-  [/\bBearer \S+/g, '[masked]'],
-  [/\bBasic [A-Za-z0-9+/=]{8,}/g, '[masked]'],
+  [/\bbearer \S+/gi, '[masked]'],
+  // shortcut: a credential that reads as one plain word stays readable, so prose like "Basic authentication" does too.
+  [/\b(?:[Bb]asic|BASIC) (?![A-Z]?[a-z]+(?![A-Za-z0-9+/=]))[A-Za-z0-9+/=]{8,}/g, '[masked]'],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[masked]'],
   [/(\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1[masked]@'],
   [
@@ -85,7 +91,7 @@ export function isTypedPrompt(record) {
   const command = commandOf(raw);
   if (command && BUILT_IN_COMMANDS.has(command.name.replace(/^\//, ''))) return false;
   const origin = record.turnOrigin ?? record.origin?.kind;
-  const fromSdkApp = (record.entrypoint ?? '').startsWith('sdk-');
+  const fromSdkApp = String(record.entrypoint ?? '').startsWith('sdk-');
   if (origin === 'human') return true;
   if (origin === 'sdk') return !fromSdkApp;
   if (origin !== undefined) return false;
@@ -123,7 +129,8 @@ export function sessionPrompts(records) {
     } else if (record.type === 'assistant' && Array.isArray(record.message?.content)) {
       for (const block of record.message.content) {
         if (block.type === 'tool_use') current.toolCalls++;
-        else if (block.type === 'text' && !current.reply && block.text.trim()) current.reply = cut(block.text, 300);
+        else if (block.type === 'text' && !current.reply && String(block.text ?? '').trim())
+          current.reply = cut(String(block.text), 300);
       }
     }
   }
@@ -199,12 +206,13 @@ async function readSession(file, from, project) {
   } finally {
     input.destroy();
   }
-  return cwd === undefined ? null : { session: basename(file, '.jsonl'), cwd, firstAt: firstAt ?? '', records };
+  if (cwd === undefined) return null;
+  return { session: basename(file, '.jsonl'), cwd, firstAt: String(firstAt ?? ''), prompts: sessionPrompts(records) };
 }
 
 async function extract([outFile, days = '30'], io) {
   const window = Number(days);
-  if (!outFile || !(window > 0)) {
+  if (!outFile || !(window > 0 && window <= 36_500)) {
     io.out('Usage: prompts.mjs extract <out.json> [days]');
     return 2;
   }
@@ -256,8 +264,8 @@ async function extract([outFile, days = '30'], io) {
   const seen = new Set();
   const prompts = [];
   let sessionCount = 0;
-  for (const { session, records } of sessions) {
-    const fresh = sessionPrompts(records).filter((prompt) => !seen.has(prompt.uuid) && seen.add(prompt.uuid));
+  for (const { session, prompts: found } of sessions) {
+    const fresh = found.filter((prompt) => !seen.has(prompt.uuid) && seen.add(prompt.uuid));
     if (!fresh.length) continue;
     sessionCount++;
     fresh.forEach((prompt, i) => prompts.push({ id: `s${sessionCount}p${i + 1}`, session, ...prompt }));
@@ -345,7 +353,12 @@ async function cite([extractFile, findingsFile, outFile], io) {
   });
   const rewrites = findings.rewrites.flatMap(({ cite: ref, rewrite }) => {
     const [found] = quotes([ref], 'rewrite');
-    return found ? [`### ${found.id}`, '', found.line, '', `Rewrite: ${say(rewrite)}`, ''] : [];
+    if (!found) return [];
+    // Each line of the rewrite is quoted, so it keeps its structure and no line can start a heading.
+    const lines = maskSecrets(String(rewrite ?? '').trim())
+      .split(/\r\n|\r|\n/)
+      .map((line) => `> ${line}`.trimEnd());
+    return [`### ${found.id}`, '', found.line, '', 'Rewrite:', '', ...lines, ''];
   });
   const repeats = findings.repeats.flatMap(({ instruction, cites, home, inInstructions }) => {
     const found = quotes(cites, `repeat "${say(instruction)}"`);
@@ -354,13 +367,16 @@ async function cite([extractFile, findingsFile, outFile], io) {
       notChecked.push(`- Repeat "${say(instruction)}": cited from ${count(sessions, 'session')}, fewer than two.`);
       return [];
     }
-    const already = inInstructions ? 'yes' : 'no';
+    const already =
+      inInstructions === true
+        ? `Already in the project's instructions, typed anyway in ${count(sessions, 'session')}: the rule isn't being followed.`
+        : "Not in the project's instructions yet.";
     return [
       `### ${say(instruction)} (${count(sessions, 'session')})`,
       '',
       ...found.map((q) => q.line),
       '',
-      `Home: ${say(home)}. Already in the project's instructions: ${already}.`,
+      `Home: ${say(home)}. ${already}`,
       '',
     ];
   });

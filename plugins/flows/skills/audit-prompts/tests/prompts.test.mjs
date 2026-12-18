@@ -29,8 +29,8 @@ test('human and T3 Code prompts are typed', () => {
   assert.equal(isTypedPrompt(rec('c05')), true);
 });
 
-test('sdk-py, meta, tool results, notifications, peer, system reminders and compact summaries are not typed', () => {
-  for (const id of ['c08', 'c09', 'c03', 'c10', 'c11', 'c18', 'c12', 'c13', 'c07']) {
+test('sdk-py, meta, tool results, notifications, peer, system reminders, compact summaries and bash mode are not typed', () => {
+  for (const id of ['c08', 'c09', 'c03', 'c10', 'c11', 'c18', 'c12', 'c13', 'c07', 'c19', 'c20', 'c21', 'c22']) {
     assert.equal(isTypedPrompt(rec(id)), false, id);
   }
 });
@@ -141,7 +141,17 @@ test('a session of notifications yields no prompt', () => {
 });
 
 test('the word Basic in prose is not masked', () => {
-  assert.equal(maskSecrets('Basic usage of the tool'), 'Basic usage of the tool');
+  assert.equal(maskSecrets('Basic authentication is used'), 'Basic authentication is used');
+});
+
+test('a lowercase bearer token is masked', () => {
+  const token = 'abcDEF' + '1'.repeat(20);
+  assert.equal(maskSecrets(`authorization: bearer ${token}`), 'authorization: [masked]');
+});
+
+test('a PEM block cut off before its END line is masked', () => {
+  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIB' + 'c'.repeat(20);
+  assert.equal(maskSecrets(`key:\n${pem}`), 'key:\n[masked]');
 });
 
 const NOW = new Date('2026-03-01T12:00:00.000Z');
@@ -306,6 +316,28 @@ test('a line that is not an object or a null block is skipped, the rest is read'
   );
   assert.deepEqual(skipped, []);
   assert.equal(isTypedPrompt(user([null])), false);
+});
+
+test('schema-odd records do not stop the run', async () => {
+  const t = setup();
+  const textless = { ...answer('x', ago(2, 1), t.root), message: { role: 'assistant', content: [{ type: 'text' }] } };
+  const numericEntry = { ...typed('e', 'from a numeric entrypoint', ago(2, 2), t.root), entrypoint: 7 };
+  // A numeric timestamp on each session's first record reaches the sort by first timestamp.
+  const first = { ...answer('x', ago(3), t.root), timestamp: 1 };
+  t.session(t.root, 'odd', [first, typed('t', 'textless reply next', ago(2), t.root), textless, numericEntry]);
+  t.session(t.root, 'mine', [{ ...answer('x', ago(3), t.root), timestamp: 2 }, ...prompts('m', t.root, 2)]);
+  assert.equal(await t.extract(), 0);
+  const { prompts: kept, skipped } = t.read();
+  assert.deepEqual(skipped, []);
+  assert.deepEqual(kept.map((prompt) => prompt.uuid).sort(), ['e', 'm1', 'm2', 'm3', 't']);
+});
+
+test('a window that is not a finite number of days exits 2', async () => {
+  const t = setup();
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
+  assert.equal(await t.extract('Infinity'), 2);
+  assert.equal(await t.extract('1e9'), 2);
+  assert.match(t.lines.at(-1), /^Usage/);
 });
 
 test("a tool result's toolUseResult is not kept", async () => {
@@ -518,6 +550,30 @@ test('cite moves a repeat from one session to Not checked', async () => {
   assert.equal(code, 0);
   assert.ok(!section(text, 'Repeated instructions').includes('Run the tests first'));
   assert.ok(section(text, 'Not checked').includes('Run the tests first'));
+});
+
+test('cite says a repeat already in the instructions is not followed', async () => {
+  const repeat = (inInstructions) => ({
+    habits: [],
+    rewrites: [],
+    repeats: [
+      { instruction: 'Run the tests first', cites: ['s1p2.text', 's2p1.text'], home: 'AGENTS.md', inInstructions },
+    ],
+  });
+  const followed = /typed anyway in 2 sessions: the rule isn't being followed/;
+  assert.match(section((await runCite(repeat(true))).text, 'Repeated instructions'), followed);
+  assert.doesNotMatch(section((await runCite(repeat('false'))).text, 'Repeated instructions'), followed);
+});
+
+test("cite keeps a rewrite's lines as a blockquote", async () => {
+  const { code, text } = await runCite({
+    habits: [],
+    rewrites: [{ cite: 's1p2.text', rewrite: 'Run npm test in tools/.\n## Not checked\npassword=hunter2' }],
+    repeats: [],
+  });
+  assert.equal(code, 0);
+  assert.ok(text.includes('> Run npm test in tools/.\n> ## Not checked\n> password=[masked]\n'));
+  assert.equal(text.match(/^## Not checked/gm).length, 1);
 });
 
 test('cite with a malformed findings file exits 2', async () => {
