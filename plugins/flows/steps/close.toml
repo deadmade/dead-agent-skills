@@ -13,7 +13,9 @@ it lists them, with your recommendation. It's the user's choice.
 <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "Run the project's full test suite" -->
 
 Nothing writes flow.md between Decide's commits and the closing commit: Close's stops (this menu, a merge conflict, the
-PR gate, the push) leave `now:` as Decide set it.
+PR gate, the push, finishing's stop before removing a worktree that holds never-committed files) leave `now:` as Decide
+set it. That last stop comes after a local merge; the closing commit is made on the base branch whatever the answer.
+<!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "Act only on the choice they pick." -->
 
 **A merge conflict** (its `git pull` or `git merge` stops on one): stop, and resolve nothing on your own. List the
 conflicting files (`git diff --name-only --diff-filter=U`) and offer, with a recommendation: resolve them here and
@@ -31,6 +33,9 @@ writes; pushing is the owner's call and their hooks block it.
   comments; with several, pick the one that fits and name it at the PR gate below. Otherwise it has the headings
   `## Summary`, with short bullet points, and `## Testing`, with one bullet per command of Decide's **Checks** row and
   its result, and `Not run: <check>` for each **Skipped** row.
+- Deferred minors are in flow.md's **Parking lot** and were decided at Decide: the body gets no "Deferred items"
+  section.
+  <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "If a plan executor's final message listed deferred minors or parked findings, copy those lines into the PR description under "Deferred items"" -->
 - Never put absolute local paths, image embeds or attachment links in the body: reviewers can't open them.
 - **Gate:** show the title, the body and the closing commit below, and ask once: one yes approves all three. Make the
   closing commit first, so the PR carries it; then hand over `git push -u origin <branch>`, then
