@@ -3,7 +3,7 @@
 `plugins/flows/`, except its packs (see [packs.md](packs.md)).
 
 `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order; the rules
+`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order (`/tidy` runs only Claude Code's bundled instruction audit); the rules
 they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
 (`docs/adr/0011-conductors-composed-from-flow-steps.md`), so a SKILL.md says what it runs and names its steps
@@ -71,11 +71,16 @@ Plan review's Naming angle (`references/plan-review.md`) and the three naming le
 
 ## /tidy
 
-`/tidy` (`skills/tidy/SKILL.md`) starts the read-only `flows:tidy` agent over the memory and flow folders, checks each
-proposal itself and applies it; it runs no other plugin's skill and names no step. The agent's proposal fields and action
-names are the contract between the two files, so change them together: a renamed `promote` would stop being asked about.
-`agents/tidy.md` is hand-written, its `tools:` line is the only thing keeping it read-only, and `scripts/tidy.test.mjs`
-holds that line. `/tidy` is the one conductor without phases: it names no step, so it has no phases table.
+`/tidy` (`skills/tidy/SKILL.md`) starts two read-only agents in one call, `flows:tidy` over the memory and flow
+folders and `flows:tidy-docs` over `docs/` and the root README, then runs Claude Code's bundled instruction audit
+(prompt-audit) over the project's instruction files; it checks each proposal itself and applies it, asking about every
+instruction-file and docs edit. The audit is named only in the `instruction-audit` host token
+(`src/templates/hosts/<target>.ts`; Codex's says not checked); the scope list, the audit's request and the checks for
+instruction-file and docs proposals live in `skills/tidy/references/checks.md`. It runs no other plugin's skill and
+names no step. Both agents' proposal fields and action names are the contract with SKILL.md, so change them together:
+a renamed `promote` would stop being asked about, and `scripts/tidy.test.mjs` checks SKILL.md handles every action.
+`agents/tidy.md` and `agents/tidy-docs.md` are hand-written, their `tools:` lines are the only thing keeping them
+read-only, and `scripts/tidy.test.mjs` holds those lines. `/tidy` is the one conductor without phases: it names no step, so it has no phases table.
 
 ## Trying a conductor
 
