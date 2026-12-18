@@ -6,5 +6,9 @@
   {
     "path": "plugins/opt-in/implementation/csharp-skills",
     "reason": "Vendored from dotnet/skills; synced weekly, rewritten per distribution by src/transforms/rules.ts"
+  },
+  {
+    "path": "plugins/flows/skills/audit-prompts",
+    "reason": "Reads Claude Code session transcripts by design (~/.claude/projects, CLAUDE_CONFIG_DIR); on other hosts the command says there is nothing to read and stops"
   }
 ]

@@ -33,6 +33,11 @@ Installing flows installs every plugin below except `claude-code`, which names t
 <!-- uses:start -->
 
 ```text
+audit-prompts
+├ anthropic-picks: claude-md-improver (claude-code)
+├ claude-code: WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+└ web-mcp: fetch
+
 design-feature
 ├ anthropic-picks: claude-md-improver (claude-code)
 ├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
