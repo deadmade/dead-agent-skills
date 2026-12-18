@@ -91,6 +91,11 @@ Nothing makes the browser report a value other than its own. Google's terms forb
 and this can be read that way; ADR 0009 in the repository (`docs/adr/0009-no-automation-flag.md`) records why it's
 done and where the line is.
 
+Chrome for Testing would show a warning bar about that switch and another about being a test browser, so the window also
+launches with `--disable-infobars`. That also hides Chrome's other notices without buttons, such as the one about
+intercepted HTTPS, and the bar with the Stop button while a tab is shared. Helium and Chromium ignore the switch and may
+still show the first bar.
+
 The window's profile lives under `WEB_MCP_SEARCH_DIR` (default `$XDG_DATA_HOME/web-mcp`, `~/.local/share/web-mcp`, or
 `%LOCALAPPDATA%\web-mcp`), in `profiles/<n>/`: each server takes the first one no other server holds, so cookies carry
 over from earlier sessions. Searches and pages Claude opens share that profile and its cookies. There is no temp
