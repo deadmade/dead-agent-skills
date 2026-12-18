@@ -1,7 +1,7 @@
 ---
 flow: fix
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR opened for web-mcp-browser-warning-bars.'
 ---
 
 # web-mcp browser warning bars: flow
