@@ -23,6 +23,8 @@ export interface Target {
   marketplaceFile: string;
   marketplacePrefix: string;
   manifestFile: string;
+  // The installed plugin's folder in this target's own variable.
+  pluginRoot: string;
   events: Partial<Record<HookEvent, NativeEvent>>;
   tools: Record<HookTool, string>;
   // Files generated for one plugin, after its resources were copied.

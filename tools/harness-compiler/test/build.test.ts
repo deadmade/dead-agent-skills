@@ -164,6 +164,27 @@ test('flows compose per harness, and Codex conductors get an implicit-invocation
   assert.equal(existsSync(join(out, '.claude-plugin/flows/skills/f/agents')), false);
   assert.throws(() => buildTree(flows('[step: nope]\n'), join(root, 'again')), /unknown step nope/);
 });
+test("a conductor's neutral hooks line builds into Claude Code's skill hook and is dropped on Codex", () => {
+  const hooks = `hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/f/scripts/w.mjs"}]'`;
+  const hooked = CONDUCTOR.replace(/---\n$/, `${hooks}\n---\n`) + '# f\n';
+  const root = flows(hooked);
+  put(root, 'plugins/flows/skills/f/scripts/w.mjs', '');
+  const out = join(root, 'out');
+  const built = buildTree(root, out);
+  const read = (path: string) => readFileSync(join(out, path), 'utf8');
+  assert.match(
+    read('.claude-plugin/flows/skills/f/SKILL.md'),
+    /^hooks: \{"PreToolUse":\[\{"matcher":"\*","hooks":\[\{"type":"command","command":"node","args":\["\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/f\/scripts\/w\.mjs"\]\}\]\}\]\}$/m,
+  );
+  assert.doesNotMatch(read('.agents/plugins/flows/skills/f/SKILL.md'), /hooks:/);
+  assert.deepEqual(
+    built.diagnostics.map((d) => [d.target, d.plugin, d.message]),
+    [['codex', 'flows', 'Optional hook tool.starting is unavailable on codex']],
+  );
+  assert.deepEqual(built.problems, []);
+  put(root, 'plugins/flows/skills/f/SKILL.md', hooked.replace('w.mjs', 'gone.mjs'));
+  assert.throws(() => buildTree(root, join(root, 'again')), /gone\.mjs/);
+});
 // The built-text problems a build reports (check-repo and the CLI fail on them).
 const checked = (conductor: string) => {
   const root = flows(conductor);

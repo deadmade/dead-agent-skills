@@ -123,7 +123,8 @@ _Avoid_: deprecated plugin, removed plugin
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
 build and research flows; /review-code, /understand, /evaluate, /learn and /explain keep their own (an audit file, a
-scratch file, an evaluation page, the chat for the last two). /tidy runs one agent instead of other skills, and its record is its report in the chat.
+scratch file, an evaluation page, the chat for the last two). /tidy runs one agent instead of other skills, and its record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+**Learner record**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
 **Evaluation page**:
@@ -199,6 +200,30 @@ _Avoid_: diagrams page (that is /flows:diagrams' page, still used by other condu
 A phase key a conductor puts on its `phases:` line (its `handoff:` frontmatter) but never runs, because another
 conductor owns it: /design-feature ends at `execute`, and /implement runs `execute` and `finish`.
 _Avoid_: parked phase, done
+
+**Learner record**:
+The one file /tutor writes, `TUTOR.md` in the folder the learner works in: per topic, how well they know it, what
+tripped them up, the highest **Hint ladder** rung they needed and where to pick up. A level rises only on something the
+learner showed.
+_Avoid_: progress file, notes, mission, learning record (mattpocock teach's per-lesson files)
+
+**Hint ladder**:
+The order /tutor escalates in while the learner stays stuck, one rung per stuck turn: a guiding question, a pointer
+to a doc or a line, the name of the missing concept, the approach in plain words. It never reaches code.
+_Avoid_: hint levels, scaffolding
+
+**Write block**:
+/tutor's hook on Claude Code that lets through only reading, searching (one read-only shell search included),
+docs and web searches, questions to the learner and the code-free **Learner record**, and refuses every other tool call (writes,
+other shell commands, subagents), from the moment /tutor starts until the session is cleared, resumed or ended.
+Codex has none.
+_Avoid_: gate (a gate is the user's approval), sandbox, read-only mode
+
+**Skill hook**:
+A hook declared in one skill's frontmatter, in neutral events and tools, that the harness runs only once that skill
+is invoked; the build renders it for Claude Code and drops it, with a diagnostic, where a harness can't scope a hook
+to a skill.
+_Avoid_: plugin hook (runs whenever the plugin is enabled), frontmatter hook
 
 **Plan header**:
 Everything in a plan.md above its first Task heading (glance's block, the Design section, Global Constraints, Review

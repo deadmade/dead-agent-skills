@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { checkBuilt, composeFlows } from '../flows/compose.ts';
 import { loadPlugins, selectTarget } from '../load.ts';
 import type { Diagnostic, Hook } from '../model.ts';
-import { selectHooks } from '../targets/hooks.ts';
+import { renderSkillHooks, selectHooks } from '../targets/hooks.ts';
 import { TARGETS } from '../targets/index.ts';
 import { TOKENS as CLAUDE_CODE_TOKENS } from '../templates/hosts/claude-code.ts';
 import { TOKENS as CODEX_TOKENS } from '../templates/hosts/codex.ts';
@@ -78,7 +78,12 @@ export function buildTree(root: string, output: string): Build {
         hooks,
       });
       const composed = plugin.name === 'flows' && plugin.dir ? composeFlows(plugin.dir, TOKENS[target.id]) : undefined;
-      for (const [file, text] of composed?.files ?? []) writeFileSync(join(dest, file), text);
+      for (const [file, text] of composed?.files ?? []) {
+        // The resources are copied into dest by now, so a skill hook's script can be checked there.
+        const skill = /^skills\/[^/]+\/SKILL\.md$/.test(file) ? renderSkillHooks(text, target, dest) : undefined;
+        diagnostics.push(...(skill?.diagnostics ?? []));
+        writeFileSync(join(dest, file), skill?.text ?? text);
+      }
       for (const file of readdirSync(dest, { recursive: true, encoding: 'utf8' }))
         if (file.endsWith('.md')) {
           const path = join(dest, file);

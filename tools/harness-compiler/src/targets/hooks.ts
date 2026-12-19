@@ -1,6 +1,9 @@
 // Neutral hooks to a native hooks.json, for any target.
+import { statSync } from 'node:fs';
+import { join } from 'node:path';
 import type { Hook } from '../model.ts';
 import { SchemaError } from '../schema/check.ts';
+import { parseHooks } from '../schema/manifest.ts';
 import type { Diagnostic, Target } from './target.ts';
 
 export function selectHooks(
@@ -59,4 +62,45 @@ export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): 
     (events[mapping.event] ??= []).push({ ...(matcher ? { matcher } : {}), hooks: [run()] });
   }
   return events;
+}
+
+// A built SKILL.md's `hooks: '<JSON array of neutral hooks>'` frontmatter line becomes the target's native hooks
+// line, or goes with a diagnostic when the target maps none of them. dest is the plugin's built folder.
+export function renderSkillHooks(
+  text: string,
+  target: Target,
+  dest: string,
+): { text: string; diagnostics: Diagnostic[] } {
+  const lines = text.split('\n');
+  const close = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
+  const found = lines.flatMap((line, i) => (i > 0 && i < close && /^hooks\s*:/.test(line) ? [i] : []));
+  if (!found.length) return { text, diagnostics: [] };
+  // a second one would ship unrendered, and the skill would run without its hook
+  if (found.length > 1) throw new SchemaError(`flows: one hooks line per skill, found ${found.length}`);
+  const at = found[0];
+  const quoted = /^hooks:\s*'(.*)'\s*$/.exec(lines[at]);
+  if (!quoted) throw new SchemaError(`flows: ${lines[at]}: expected a single-quoted JSON array of hooks`);
+  let list: unknown;
+  try {
+    list = JSON.parse(quoted[1].replaceAll("''", "'"));
+  } catch {
+    throw new SchemaError(`flows: ${lines[at]}: the hooks are not JSON`);
+  }
+  const { hooks } = parseHooks({ hooks: list }, 'flows');
+  // A missing script would let every tool run, and a source check passes one that never ships (emit/fs.ts).
+  for (const { script, background, timeoutSeconds } of hooks) {
+    // A handler's runtime isn't copied for skills, and a background or timed-out hook can't deny: all would fail open.
+    if (!script || background || timeoutSeconds)
+      throw new SchemaError(
+        `flows: ${lines[at]}: script hooks only, foreground (no handler, command, http, background or timeoutSeconds)`,
+      );
+    if (!statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
+      throw new SchemaError(`flows: skill hook script ${script} is not in the built plugin`);
+  }
+  const selected = selectHooks(hooks, target, 'flows');
+  const native = selected.hooks.length
+    ? [`hooks: ${JSON.stringify(nativeHooks(selected.hooks, target, target.pluginRoot))}`]
+    : [];
+  lines.splice(at, 1, ...native);
+  return { text: lines.join('\n'), diagnostics: selected.diagnostics };
 }

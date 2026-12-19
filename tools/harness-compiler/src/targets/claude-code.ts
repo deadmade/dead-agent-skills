@@ -62,6 +62,7 @@ export const claudeCode: Target = {
   marketplaceFile: '.claude-plugin/marketplace.json',
   marketplacePrefix: './.claude-plugin',
   manifestFile: '.claude-plugin/plugin.json',
+  pluginRoot: ROOT,
   events: {
     'session.started': { event: 'SessionStart' },
     'session.ended': { event: 'SessionEnd' },

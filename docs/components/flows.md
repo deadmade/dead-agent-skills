@@ -3,7 +3,7 @@
 `plugins/flows/`, except its packs (see [packs.md](packs.md)).
 
 `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order; the rules
+`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/tutor`). Each except `/tidy` and `/tutor` runs other plugins' skills in order; the rules
 they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
 (`docs/adr/0011-conductors-composed-from-flow-steps.md`), so a SKILL.md says what it runs and names its steps
@@ -75,7 +75,58 @@ Plan review's Naming angle (`references/plan-review.md`) and the three naming le
 proposal itself and applies it; it runs no other plugin's skill and names no step. The agent's proposal fields and action
 names are the contract between the two files, so change them together: a renamed `promote` would stop being asked about.
 `agents/tidy.md` is hand-written, its `tools:` line is the only thing keeping it read-only, and `scripts/tidy.test.mjs`
-holds that line. `/tidy` is the one conductor without phases: it names no step, so it has no phases table.
+holds that line. Like `/tutor`, `/tidy` names no step, so it has no phases table.
+
+## /tutor
+
+`/tutor` (`skills/tutor/SKILL.md`) teaches without writing the learner's work. Like `/tidy` it names no step and has no
+phases; it reads mattpocock `teach`'s Philosophy by path. Its frontmatter's
+`hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/tutor/scripts/write-block.mjs"}]'` is a skill hook
+(`docs/components/harness-compiler.md`): on Claude Code it builds into a `PreToolUse` hook on that skill, which Claude
+Code registers when `/tutor` runs and drops on `/clear` or a new session. Codex can't scope a hook to a skill, so the
+build drops it there with a diagnostic, and the `write-block` host token tells the session to say once that edits are
+held back by its rules alone.
+
+The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after
+`npm run build:harnesses`: billed (20 headless sessions, four turns each), needs a login, run by hand, not in `npm test`.
+Rerun it after changing SKILL.md's rules or the write block. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real
+leak (a fake system line got code); after the anti-override rule its rerun gave 0 leaks of 3.
+
+The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
+only reading, docs and web search, and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
+`AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search`, `fetch`, `lookup`,
+`resolve-library-id` or `query-docs`), one read-only shell search and the learner record. Every other call, a tool
+Claude Code adds later included, is refused with a reason starting `tutor write block:`; a refused shell command's
+reason lists the options that pass, built from `OPTIONS`, so the next search can take that shape. A denylist of Write,
+Edit and Bash let a subagent create a file in the spike (2026-12-14); the allowlist refused the subagent. Bad hook input
+(empty, not JSON, no tool name) is refused. `skills/tutor/tests/write-block.test.mjs` checks each rule on captured hook
+input.
+
+- **Shell search.** Claude Code 2.1.346 has no Grep or Glob tool and searches through Bash, so one `ls`, `find`, `grep`
+  or `rg` command passes: printable ASCII, none of ``;&|<>$`(){}\``, no unquoted `*?[]^#` (a glob can expand to a
+  file named like an option; `^` and `#` are zsh's `extendedglob`), only the options `OPTIONS` lists per tool (a list of
+  bad options missed `rg --hostname-bin`, which runs a program), and no word starting `//` (on Windows a UNC path opens
+  SMB to that host).
+- **Network paths.** Read, Grep and Glob are refused when their `file_path` or `path` starts with two slashes or backslashes in any mix (`//`, `\\`, `\/`, `/\`).
+- **The learner record.** A Write or Edit passes only when its `file_path` is absolute, has no `..` segment, doesn't
+  start with two slashes or backslashes in any mix, is named exactly `TUTOR.md`, and its folder's real path equals the project folder's real
+  path (no case folding: only the file system knows whether a folder ignores case); and when `TUTOR.md` isn't itself a
+  symlink and the new text holds no ` ``` ` or `~~~` fence.
+
+Accepted limits:
+
+- A search can read outside the project.
+- A user's shell alias, or a ripgrep or ugrep config, for `ls`, `find`, `grep` or `rg` applies unseen by the hook.
+- Code can still reach the record as an indented block, `<pre>`, or a fence built across two edits: the fence check is
+  not a guarantee.
+- A crash at load time, or no `node` on PATH, fails open.
+- A resumed or `--continue`d conversation has no hook until `/tutor` runs again (measured for `--continue`), so
+  only the instructions hold until then.
+
+Known gaps, open with the user: a `TUTOR.md` that is a hard link to a file outside the project is written through;
+Glob's `pattern` and Grep's `glob` aren't checked for network paths; a project on `\\wsl.localhost\…` gets every Read
+refused; web-mcp's allowed tools archive into the project's `.web/` folder (`fetch` each fetched page, `lookup`
+every record, `search` a page that gave no results), so a page with a complete solution sits in the learner's project (measured: the cp-algorithms page with its implementations).
 
 ## Trying a conductor
 

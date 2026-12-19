@@ -16,6 +16,15 @@ Neutral tokens in a plugin's `mcpServers` strings (`command`, `args`, `env`, `he
 - `${project.dir}`: the project folder, `${CLAUDE_PROJECT_DIR}` on Claude Code.
 - `${plugin.root}`: the installed plugin's folder, `${CLAUDE_PLUGIN_ROOT}` on Claude Code only; Codex settings drop args that hold it.
 
+A flows skill can carry its own hook: a one-line `hooks: '<JSON array>'` in its SKILL.md frontmatter, single-quoted so
+the formatter leaves it, holding neutral hooks like `hooks/hooks.json` (`renderSkillHooks` in `targets/hooks.ts`, run on
+each composed `skills/<name>/SKILL.md` by `build.ts`). Claude Code gets the native skill hook, which runs only once the
+skill is invoked; Codex has no skill-scoped hooks, so the line is dropped with a diagnostic. A skill hook takes script
+hooks only, foreground: a `handler`, `command` or `http` hook (a handler's runtime isn't copied for skills), a
+`background` one or one with `timeoutSeconds` (neither can deny), or a second `hooks` line fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
+`*.test.*` don't ship), because each would let every tool run.
+The host token `{{write-block}}` carries the per-host sentence about what a refused call means.
+
 Don't `import` a JSON file in `tools/harness-compiler/src` (compose reads `steps/step.schema.json` with `readFileSync`):
 the installer's catalog test compiles the compiler with `tsc --outDir`, which emits the JSON there and breaks the test.
 
