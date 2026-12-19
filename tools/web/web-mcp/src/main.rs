@@ -1,5 +1,6 @@
 mod api;
 mod archive;
+mod bot_check;
 mod config;
 mod engines;
 mod extract;
@@ -17,7 +18,8 @@ mod rows;
 mod search;
 mod tools;
 
-use std::sync::Arc;
+use std::collections::{HashMap, HashSet};
+use std::sync::{Arc, Mutex};
 
 use browser_core::browser::Browser;
 use browser_core::profile::Profiles;
@@ -39,9 +41,28 @@ pub struct Ctx {
     pub browser: Browser,
     /// Each engine's turn: its tab serves one search at a time.
     pub turns: engines::Turns,
+    /// Hosts whose recognised bot check cleared in the browser, for the life of the process: `fetch` loads their HTML
+    /// pages in the browser first.
+    pub passed_hosts: Mutex<HashSet<String>>,
+    /// One lock per host, held through a check's browser wait, so one tab waits on a host's check at a time.
+    pub check_locks: Mutex<HashMap<String, Arc<tokio::sync::Mutex<()>>>>,
 }
 
 impl Ctx {
+    /// Appends a bot check that `fetch` or a search's page fetch met on `host` to the block log: whether it cleared and
+    /// how long it took. The line names the host only, never a path, query or URL.
+    pub async fn log_check(&self, host: &str, cleared: bool, ms: u64) {
+        self.append_block_log(serde_json::json!({
+            "at": jiff::Timestamp::now().to_string(),
+            "outcome": "check",
+            "host": host,
+            "cleared": cleared,
+            "ms": ms,
+            "pid": std::process::id(),
+        }))
+        .await;
+    }
+
     /// Appends `line` to `blocks.jsonl` in the search folder, shared by every web-mcp on the machine. Nothing is
     /// written without a search folder, and a failed write is ignored.
     pub async fn append_block_log(&self, line: serde_json::Value) {
@@ -86,6 +107,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         inflight: fetch::Inflight::default(),
         lookup: lookup::Cache::default(),
         turns: engines::Turns::new(),
+        passed_hosts: Mutex::default(),
+        check_locks: Mutex::default(),
         cfg,
     };
     let ctx = Arc::new(ctx);

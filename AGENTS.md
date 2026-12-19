@@ -140,6 +140,9 @@ Read `docs/components/ci.md` for how a release is built and published.
 - The pre-commit hook runs the node tests with `GIT_DIR` and `GIT_INDEX_FILE` set: code that runs git on a repository
   it creates drops every `GIT_*` variable, or its commits land on the current branch and its `git init` sets
   `core.bare` in the main checkout.
+- browser-core's `profile::tests` that write a fake browser and start it at once (`helium_gets_a_wrapper`,
+  `browser_order_is_env_then_newest_cft_then_helium_then_chromium`) can fail once in a full parallel `cargo test`
+  (likely Linux "text file busy"): rerun `cargo test -p browser-core` before chasing it.
 - Don't share `CARGO_TARGET_DIR` between worktrees: a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that
   built it, and web-mcp's integration tests start whichever server binary was built last.
 - `nix develop` (or direnv) gives the toolchain and installs the pre-commit hooks (treefmt, merge conflicts, JSON,

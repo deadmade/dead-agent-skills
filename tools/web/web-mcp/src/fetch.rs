@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
 use base64::Engine as _;
+use browser_core::browser::{BrowserError, Rendered, Wait};
 use futures::future::{BoxFuture, FutureExt as _, Shared};
 use reqwest::header::{ACCEPT, ACCEPT_LANGUAGE, CONTENT_TYPE, HeaderMap, HeaderValue, RETRY_AFTER};
 use rmcp::model::{CallToolResult, ContentBlock};
@@ -15,6 +16,7 @@ use url::{Host, Url};
 
 use crate::Ctx;
 use crate::archive::{Archived, Item, is_private, is_private_ip};
+use crate::bot_check;
 use crate::extract::{Page, extract_html, extract_pdf, near_empty};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::images;
@@ -32,11 +34,13 @@ const MAX_REDIRECTS: usize = 10;
 const GUARD_MARGIN: usize = 2_000;
 /// The longest final URL a Source line shows; an absurd one would crowd out the page.
 const SHOWN_URL: usize = 300;
+/// How long a bot check may take to clear in the browser: two waits of half each, inside the fetch's deadline.
+const CHECK_WAIT: Duration = Duration::from_secs(15);
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Default)]
 pub struct GetOpts {
-    /// Re-render a near-empty (client-rendered) page in agent-browser.
-    pub browser_fallback: bool,
+    /// When the page may be loaded in agent-browser.
+    pub use_browser: UseBrowser,
     /// Also download and archive the page's content images.
     pub images: bool,
     /// May the page be on a private address (the user's own fetch of a dev site: yes; a search result: no)?
@@ -44,14 +48,18 @@ pub struct GetOpts {
     pub allow_private: bool,
 }
 
-impl Default for GetOpts {
-    fn default() -> Self {
-        Self {
-            browser_fallback: true,
-            images: false,
-            allow_private: false,
-        }
-    }
+/// When `get` may load a page in agent-browser.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum UseBrowser {
+    /// Never: a refusal or a bot check stays an error.
+    #[default]
+    Never,
+    /// For a public site's 403 or 503 HTML page or a bot check, waiting for the check to clear; with `allow_private`
+    /// also to re-render a near-empty page.
+    OnRefusal,
+    /// Only: one load in the browser, waiting for the bot check the caller's own plain request met (a search's page),
+    /// with no plain request and no plain fallback; a private address, also where the browser landed, is `Blocked`.
+    Only,
 }
 
 #[derive(Clone)]
@@ -77,6 +85,12 @@ pub enum FetchError {
     Network(String),
     /// A private-network target that this fetch may not reach, by host: a redirect's path is the server's text.
     Blocked(String),
+    /// The host answered with a bot check (`bot_check`), not its page.
+    BotCheck(String),
+    /// The host's bot check was still there after the browser's wait.
+    NotCleared(String),
+    /// The host's bot check cleared in the browser, but the page it then read failed (the note says how).
+    AfterCheck(String),
 }
 
 impl fmt::Display for FetchError {
@@ -86,10 +100,16 @@ impl fmt::Display for FetchError {
             Self::TooLarge => write!(f, "the response is larger than 20 MB"),
             Self::UnsupportedType(t) => write!(f, "unsupported content type: {t}"),
             Self::Timeout => write!(f, "the download timed out"),
-            Self::Network(m) => f.write_str(m),
+            Self::Network(m) | Self::AfterCheck(m) => f.write_str(m),
             Self::Blocked(host) => write!(
                 f,
                 "{host} is a private-network address, which this fetch may not reach"
+            ),
+            Self::BotCheck(host) => write!(f, "{host} answered with a bot check"),
+            Self::NotCleared(host) => write!(
+                f,
+                "{host}'s bot check didn't clear in the browser within {} s",
+                CHECK_WAIT.as_secs()
             ),
         }
     }
@@ -100,7 +120,11 @@ fn net(e: impl fmt::Display) -> FetchError {
 }
 
 fn blocked(url: &Url) -> FetchError {
-    FetchError::Blocked(url.host_str().unwrap_or_default().to_owned())
+    FetchError::Blocked(host(url))
+}
+
+fn host(url: &Url) -> String {
+    url.host_str().unwrap_or_default().to_owned()
 }
 
 /// The longest content type an error shows.
@@ -179,8 +203,8 @@ fn send_error(url: &Url, e: &reqwest::Error) -> FetchError {
 }
 
 type Flight = Shared<BoxFuture<'static, Result<Fetched, FetchError>>>;
-/// Keyed by URL and `allow_private`, so a restricted caller never joins a fetch it couldn't make.
-pub type Inflight = Mutex<HashMap<(Url, bool), Flight>>;
+/// Keyed by URL, `allow_private` and the browser mode, so a restricted caller never joins a fetch it couldn't make.
+pub type Inflight = Mutex<HashMap<(Url, bool, UseBrowser), Flight>>;
 
 /// One page, from this run's cache or downloaded once however many callers ask at the same time.
 /// The work runs in its own task: once started it finishes (and archives) even if every caller is gone.
@@ -195,7 +219,7 @@ pub async fn get(
 ) -> Result<Fetched, FetchError> {
     let hit = {
         let mut map = ctx.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        let key = (url.clone(), opts.allow_private);
+        let key = (url.clone(), opts.allow_private, opts.use_browser);
         if let Some(f) = map.get(&key) {
             Err(f.clone())
         } else if let Some(hit) = ctx.archive.cached(url).filter(|a| {
@@ -215,15 +239,57 @@ pub async fn get(
             let task = tokio::spawn(async move {
                 let guard = guard;
                 let (ctx, url) = (&guard.0, &guard.1.0);
+                let mut opts = opts;
                 let until = tokio::time::Instant::now() + deadline;
-                match run(ctx, url, deadline, opts).await {
-                    // Only `download` answers a status; only the user's own `fetch` retries, as in `wants_fallback`.
+                let ms = |since: tokio::time::Instant| {
+                    u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
+                };
+                if opts.use_browser == UseBrowser::Only {
+                    return blocked_in_browser(ctx, url, Reason::Only, until).await;
+                }
+                let path = url.path().to_ascii_lowercase();
+                let mut browser_error = None;
+                if opts.use_browser == UseBrowser::OnRefusal
+                    && !opts.images
+                    && ![".pdf", ".json", ".md"].iter().any(|e| path.ends_with(e))
+                    && passed(ctx, url)
+                {
+                    let started = tokio::time::Instant::now();
+                    match blocked_in_browser(ctx, url, Reason::Passed, until).await {
+                        Ok(f) => return Ok(f),
+                        Err(e) => {
+                            if matches!(e, FetchError::NotCleared(_)) {
+                                ctx.log_check(&host(url), false, ms(started)).await;
+                            }
+                            // The pass no longer holds: the plain request, and no second browser wait.
+                            ctx.passed_hosts
+                                .lock()
+                                .unwrap_or_else(PoisonError::into_inner)
+                                .remove(&host(url));
+                            opts.use_browser = UseBrowser::Never;
+                            browser_error = Some(e);
+                        }
+                    }
+                }
+                let on_refusal = opts.use_browser == UseBrowser::OnRefusal;
+                let left = until.saturating_duration_since(tokio::time::Instant::now());
+                match run(ctx, url, left, opts).await {
+                    // Only `download` answers a status.
                     Err(FetchError::Status {
                         code: s @ (403 | 503),
                         html: true,
-                    }) if opts.browser_fallback && opts.allow_private => {
-                        blocked_in_browser(ctx, url, s, until).await
+                    }) if on_refusal => {
+                        blocked_in_browser(ctx, url, Reason::Refused(s), until).await
                     }
+                    Err(FetchError::BotCheck(_)) if on_refusal => {
+                        let started = tokio::time::Instant::now();
+                        let r = blocked_in_browser(ctx, url, Reason::Check, until).await;
+                        let cleared = matches!(r, Ok(_) | Err(FetchError::AfterCheck(_)));
+                        ctx.log_check(&host(url), cleared, ms(started)).await;
+                        r
+                    }
+                    // A passed host's fallback met the check again: the browser's own failure says more.
+                    r @ Err(FetchError::BotCheck(_)) => browser_error.map_or(r, Err),
                     r => r,
                 }
             });
@@ -241,7 +307,7 @@ pub async fn get(
 }
 
 /// Removes the in-flight entry when the fetch task ends, also by panic, so no caller inherits a stale result.
-struct Unflight(Arc<Ctx>, (Url, bool));
+struct Unflight(Arc<Ctx>, (Url, bool, UseBrowser));
 
 impl Drop for Unflight {
     fn drop(&mut self) {
@@ -311,6 +377,7 @@ struct Download {
     body: Vec<u8>,
 }
 
+#[allow(clippy::too_many_lines)] // one pass: download, check, extract, re-render, archive
 async fn run(
     ctx: &Ctx,
     url: &Url,
@@ -355,21 +422,39 @@ async fn run(
             let mut rendered = None;
             let page = if let Kind::Html = kind {
                 let base = final_url.clone();
-                let mut page = {
+                // A private host's page is its real answer, never a check.
+                let page = {
                     let base = base.clone();
-                    blocking(Box::new(move || extract_html(&text, &base))).await?
+                    tokio::task::spawn_blocking(move || {
+                        (private || !bot_check::is_page(&text)).then(|| extract_html(&text, &base))
+                    })
+                    .await
+                    .map_err(net)?
+                };
+                let Some(mut page) = page else {
+                    return Err(FetchError::BotCheck(host(&final_url)));
                 };
                 // A private page that this fetch may not reach was refused in `download` already.
                 if wants_fallback(opts, &page) {
                     let why = "(This page looks empty without JavaScript, and the browser fallback";
                     let (within, allow) = (ctx.browser.fallback_deadline, opts.allow_private);
-                    match browser_page(ctx, &final_url, allow, why, within, false).await {
-                        Ok((html, ..)) => {
+                    match browser_page(ctx, &final_url, allow, why, within).await {
+                        Ok(Rendered { html, title, .. }) => {
                             let h = html.clone();
-                            page = blocking(Box::new(move || extract_html(&h, &base))).await?;
-                            rendered = Some(html);
+                            let got = tokio::task::spawn_blocking(move || {
+                                (private || !still_a_check(&h, &title))
+                                    .then(|| extract_html(&h, &base))
+                            })
+                            .await
+                            .map_err(net)?;
+                            if let Some(got) = got {
+                                page = got;
+                                rendered = Some(html);
+                            } else {
+                                note = Some(format!("{why}'s rendering was still a bot check.)"));
+                            }
                         }
-                        Err(why) => note = Some(why),
+                        Err(no) => note = Some(no.note),
                     }
                 }
                 page
@@ -421,29 +506,101 @@ async fn run(
 /// Only the user's own `fetch` calls re-render: a DNS rebind between our check and the browser's
 /// connect could otherwise point the browser at the local network on a search result's behalf.
 fn wants_fallback(opts: GetOpts, page: &Page) -> bool {
-    opts.browser_fallback && opts.allow_private && near_empty(page)
+    opts.use_browser == UseBrowser::OnRefusal && opts.allow_private && near_empty(page)
 }
 
-/// A public site's 403 or 503 HTML page to the plain request (often a bot check), loaded once in the browser tab
-/// after the host's request slot. A failed or near-empty rendering keeps the status, with the browser's reason, and
-/// so does a load the browser got 400 or more for too (a real refusal, not a check the browser passed); a status the
-/// browser can't tell counts as passed. A private or loopback host's status is its real answer and stays as it is.
-/// The browser gets what is left of the fetch's deadline (`until`); with nothing left the status stays too.
+/// Whether a browser read is still a bot check: its body is one, or its title is a check title and the page is short.
+/// Decided from the read, not from whether the wait held.
+fn still_a_check(html: &str, title: &str) -> bool {
+    bot_check::is_page(html) || (bot_check::is_title(title) && bot_check::is_short(html))
+}
+
+/// Whether `url`'s host passed a bot check in this process.
+fn passed(ctx: &Ctx, url: &Url) -> bool {
+    ctx.passed_hosts
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .contains(&host(url))
+}
+
+/// Why `blocked_in_browser` loads a page.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Reason {
+    /// The plain request got this 403 or 503 HTML page, often a bot check.
+    Refused(u16),
+    /// The plain answer was a recognised bot check.
+    Check,
+    /// The host passed a check before, so no plain request was made.
+    Passed,
+    /// The caller's plain request met a recognised bot check (`UseBrowser::Only`), so none is made here.
+    Only,
+}
+
+/// A page loaded once in the browser tab, after the host's request slot, with up to `CHECK_WAIT` for a check to clear:
+/// for a public site's 403 or 503 HTML page, a recognised bot check, or a host that passed one (`reason`). The host's
+/// check lock is held through the load, unless the host has passed (meanwhile, too), so one tab waits on its check at
+/// a time; a `Check` or `Only` whose read cleared, with a status other than 403 or 503 (those are a real refusal, not
+/// a check the browser passed), marks the host as passed before the lock goes and fails from then on as
+/// `AfterCheck`, so callers log the check as cleared. A read that is still a check, and a batch that ran out of the
+/// deadline while it waited, is `NotCleared`, whatever the wait answered. A failed or near-empty rendering keeps the
+/// plain answer, with the browser's reason, and so does a load the browser got 400 or more for too; a status the
+/// browser can't tell counts as passed. A private or loopback host's answer is its real one and stays as it is; for
+/// `Only`, which has no plain answer, a private address before the load or where it landed is `Blocked`. The browser
+/// gets what is left of the fetch's deadline (`until`); with nothing left the plain answer stays too.
+#[allow(clippy::too_many_lines)] // one pass: take the turn, load, judge the read, archive
 async fn blocked_in_browser(
     ctx: &Ctx,
     url: &Url,
-    status: u16,
+    reason: Reason,
     until: tokio::time::Instant,
 ) -> Result<Fetched, FetchError> {
-    let refused = FetchError::Status {
-        code: status,
-        html: true,
+    let (refused, why, note) = match reason {
+        Reason::Refused(code) => (
+            FetchError::Status { code, html: true },
+            format!("(The plain request got HTTP {code}, and the browser"),
+            format!("(The plain request got HTTP {code}; this is the browser's rendering.)"),
+        ),
+        Reason::Check | Reason::Only => (
+            if reason == Reason::Only {
+                FetchError::NotCleared(host(url))
+            } else {
+                FetchError::BotCheck(host(url))
+            },
+            "(The page was a bot check, and the browser".to_owned(),
+            "(The page was a bot check; this is the browser's rendering after it cleared.)"
+                .to_owned(),
+        ),
+        // `get` falls back to the plain request on any error here.
+        Reason::Passed => (
+            net("the browser didn't load it: no time was left, or its address wasn't public"),
+            "(The host's bot check cleared earlier, and the browser".to_owned(),
+            "(The host's bot check cleared earlier; this is the browser's rendering.)".to_owned(),
+        ),
     };
     if private_landing(url).await {
-        return Err(refused);
+        return Err(if reason == Reason::Only {
+            blocked(url)
+        } else {
+            refused
+        });
     }
-    let why = format!("(The plain request got HTTP {status}, and the browser");
-    let (html, landed, got) = {
+    let lock = Arc::clone(
+        ctx.check_locks
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .entry(host(url))
+            .or_default(),
+    );
+    let held = lock.lock().await;
+    // A host that passed, meanwhile too, has its cookie in the profile: its load has no check to wait on.
+    let turn = (!passed(ctx, url)).then_some(held);
+    let Rendered {
+        html,
+        landed,
+        status: got,
+        title,
+        ..
+    } = {
         let _slot = ctx.limits.acquire(url).await;
         let left = until
             .saturating_duration_since(tokio::time::Instant::now())
@@ -451,25 +608,50 @@ async fn blocked_in_browser(
         if left.is_zero() {
             return Err(refused);
         }
-        browser_page(ctx, url, false, &why, left, true)
-            .await
-            .map_err(FetchError::Network)?
+        match browser_page(ctx, url, false, &why, left).await {
+            Ok(read) => read,
+            Err(NoPage {
+                timed_out: true, ..
+            }) => return Err(FetchError::NotCleared(host(url))),
+            Err(NoPage {
+                private: Some(landed),
+                ..
+            }) if reason == Reason::Only => return Err(FetchError::Blocked(landed)),
+            Err(NoPage { note, .. }) => return Err(FetchError::Network(note)),
+        }
     };
-    if let Some(got) = got.filter(|c| *c >= 400) {
-        return Err(FetchError::Network(format!(
-            "HTTP {status}, and the browser got HTTP {got} too"
-        )));
-    }
     let page = {
         let (h, base) = (html.clone(), landed.clone());
-        tokio::task::spawn_blocking(move || extract_html(&h, &base))
-            .await
-            .map_err(net)?
+        tokio::task::spawn_blocking(move || {
+            (!still_a_check(&h, &title)).then(|| extract_html(&h, &base))
+        })
+        .await
+        .map_err(net)?
     };
+    let Some(page) = page else {
+        return Err(FetchError::NotCleared(host(url)));
+    };
+    // A 403 or 503 in the browser too is a refusal, not a check the browser passed.
+    let cleared = matches!(reason, Reason::Check | Reason::Only) && !matches!(got, Some(403 | 503));
+    if cleared {
+        ctx.passed_hosts
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(host(url));
+    }
+    drop(turn);
+    let failed = |note: String| {
+        if cleared {
+            FetchError::AfterCheck(note)
+        } else {
+            FetchError::Network(note)
+        }
+    };
+    if let Some(got) = got.filter(|c| *c >= 400) {
+        return Err(failed(format!("{why} got HTTP {got} too.)")));
+    }
     if near_empty(&page) {
-        return Err(FetchError::Network(format!(
-            "{why}'s rendering looks empty.)"
-        )));
+        return Err(failed(format!("{why}'s rendering looks empty.)")));
     }
     let item = Item::Page {
         url: url.clone(),
@@ -486,47 +668,61 @@ async fn blocked_in_browser(
         .archive
         .put(item)
         .await
-        .map_err(|e| net(format!("could not archive the page: {e}")))?;
+        .map_err(|e| failed(format!("could not archive the page: {e}")))?;
     Ok(Fetched {
         final_url: landed,
         private: false,
         archived,
         page,
-        note: Some(format!(
-            "(The plain request got HTTP {status}; this is the browser's rendering.)"
-        )),
+        note: Some(note),
     })
 }
 
-/// The page rendered by agent-browser, where it ended and, when `status` asks for it, the HTTP status of its load
-/// (`None`: not asked, or unknown). The browser follows redirects on its own, so where it ended is checked like a
-/// fetch hop: a landing on a private address is dropped unless `allow_private`. The `Err` is a note for the reader,
-/// opened by `why` (the reason the browser was asked); it names a private landing by host only, as the redirect's
-/// path is the server's text.
+/// Why `browser_page` has no page: a note for the reader, and whether the batch ran out of its deadline.
+#[derive(Debug)]
+struct NoPage {
+    note: String,
+    timed_out: bool,
+    /// The private host the browser landed on, when that is why.
+    private: Option<String>,
+}
+
+/// The page rendered by agent-browser, after it has waited up to `CHECK_WAIT` for a bot check to clear (`Rendered`:
+/// where it ended, the HTTP status of its load and what the wait did). The browser follows redirects on its own, so
+/// where it ended is checked like a fetch hop: a landing on a private address is dropped unless `allow_private`. The
+/// `Err`'s note is opened by `why` (the reason the browser was asked); it names a private landing by host only, as the
+/// redirect's path is the server's text.
 async fn browser_page(
     ctx: &Ctx,
     url: &Url,
     allow_private: bool,
     why: &str,
     deadline: Duration,
-    status: bool,
-) -> Result<(String, Url, Option<u16>), String> {
-    let rendered = if status {
-        ctx.browser.rendered_page(url, deadline).await
-    } else {
-        ctx.browser
-            .rendered_html(url, deadline)
-            .await
-            .map(|(html, landed)| (html, landed, None))
+) -> Result<Rendered, NoPage> {
+    let wait = Wait {
+        js: bot_check::CLEARED,
+        timeout: CHECK_WAIT,
     };
-    let (html, landed, status) = rendered.map_err(|e| format!("{why} failed: {e})"))?;
-    if !allow_private && private_landing(&landed).await {
-        let host = landed.host_str().unwrap_or_default();
-        return Err(format!(
-            "{why} ended on {host}, a private-network address this fetch may not reach, so its content was dropped.)"
-        ));
+    let page = ctx
+        .browser
+        .rendered_page(url, deadline, wait)
+        .await
+        .map_err(|e| NoPage {
+            note: format!("{why} failed: {e})"),
+            timed_out: matches!(e, BrowserError::Timeout(_)),
+            private: None,
+        })?;
+    if !allow_private && private_landing(&page.landed).await {
+        let host = page.landed.host_str().unwrap_or_default();
+        return Err(NoPage {
+            note: format!(
+                "{why} ended on {host}, a private-network address this fetch may not reach, so its content was dropped.)"
+            ),
+            timed_out: false,
+            private: Some(host.to_owned()),
+        });
     }
-    Ok((html, landed, status))
+    Ok(page)
 }
 
 /// Private by URL or by any resolved address; unresolvable counts as private.
@@ -549,6 +745,10 @@ async fn download(ctx: &Ctx, url: &Url, allow_private: bool) -> Result<Download,
     loop {
         let (resp, final_url, private, permit) = send(ctx, url, allow_private).await?;
         let status = resp.status().as_u16();
+        // A challenge asked again answers the same; a private host's answer is its real one.
+        if !private && matches!(status, 403 | 503) && bot_check::is_cf_challenge(resp.headers()) {
+            return Err(FetchError::BotCheck(host(&final_url)));
+        }
         if !retried && matches!(status, 429 | 503) {
             retried = true;
             let wait = retry_after(resp.headers()).min(Duration::from_secs(10));
@@ -1019,6 +1219,8 @@ pub(crate) mod tests {
             lookup: crate::lookup::Cache::default(),
             browser,
             turns: crate::engines::Turns::new(),
+            passed_hosts: Mutex::default(),
+            check_locks: Mutex::default(),
         })
     }
 
@@ -1075,16 +1277,21 @@ pub(crate) mod tests {
             images: Vec::new(),
         };
         let on = GetOpts {
+            use_browser: UseBrowser::OnRefusal,
             allow_private: true,
             ..GetOpts::default()
         };
         assert!(wants_fallback(on, &shell));
-        assert!(!wants_fallback(GetOpts::default(), &shell));
-        let off = GetOpts {
-            browser_fallback: false,
+        let restricted = GetOpts {
+            allow_private: false,
             ..on
         };
-        assert!(!wants_fallback(off, &shell));
+        assert!(!wants_fallback(restricted, &shell));
+        let never = GetOpts {
+            use_browser: UseBrowser::Never,
+            ..on
+        };
+        assert!(!wants_fallback(never, &shell));
     }
 
     #[tokio::test]
@@ -1093,15 +1300,16 @@ pub(crate) mod tests {
         let ctx = test_ctx_with(&fake.to_string_lossy());
         let url = Url::parse("http://example.com/redirect-private").unwrap();
         let within = ctx.browser.fallback_deadline;
-        let dropped = browser_page(&ctx, &url, false, "(Why", within, false)
+        let dropped = browser_page(&ctx, &url, false, "(Why", within)
             .await
-            .unwrap_err();
+            .unwrap_err()
+            .note;
         assert!(dropped.contains("ended on 127.0.0.1,"), "{dropped}");
         assert!(!dropped.contains("/admin"), "{dropped}");
-        let (own, ..) = browser_page(&ctx, &url, true, "(Why", within, false)
+        let own = browser_page(&ctx, &url, true, "(Why", within)
             .await
             .unwrap();
-        assert!(own.contains("Rendered page for"), "{own}");
+        assert!(own.html.contains("Rendered page for"), "{}", own.html);
     }
 
     #[tokio::test]

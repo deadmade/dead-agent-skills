@@ -15,6 +15,11 @@ pub(super) const READY: &str = r#"!!(
     document.querySelector('a[href^="mailto:error-lite"], .anomaly-modal__title'))
 )"#;
 
+/// The home page a search with no results open types its query into, as a person would.
+pub(super) const HOME: &str = "https://duckduckgo.com/?kl=us-en";
+/// The home page's query box, a `<textarea>` in its search form.
+pub(super) const HOME_BOX: &str = "#searchbox_homepage textarea[name=q]";
+
 pub(super) fn url(query: &str, since: Option<Since>) -> Url {
     let mut u = Url::parse_with_params(
         "https://duckduckgo.com/",

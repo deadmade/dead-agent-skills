@@ -73,10 +73,12 @@ fn session_batches(pages: &Path, session: &str) -> Vec<Batch> {
         .collect()
 }
 
-/// Whether any logged batch typed (holds a `click`).
+/// Whether any logged batch of an engine other than `DuckDuckGo` typed (holds a `click`): `DuckDuckGo`'s first
+/// search types from its home page.
 fn any_click(pages: &Path) -> bool {
     log(pages).iter().any(|c| {
         command_of(c).starts_with("batch --json")
+            && !session_of(c).ends_with("-search-duckduckgo")
             && serde_json::from_str::<Vec<Vec<String>>>(c["stdin"].as_str().unwrap())
                 .unwrap()
                 .iter()
@@ -283,10 +285,13 @@ fn search_runs_three_web_engines_by_default() {
         "Zebra herds migrate across the plains."
     );
     assert_eq!(record["skipped"], json!({}));
-    // One window: its owner opened once, and each engine ran as a tab of it.
+    // One window: its owner opened once, and each engine ran as a tab of it (`DuckDuckGo` typed, then read).
     let owner = format!("web-mcp-{}-window", mcp.pid());
     assert_eq!(ran(&pages, "open about:blank"), [(owner, false)]);
-    assert_eq!(batches(&pages), engine_sessions(&mcp, 1, 1));
+    let mut want = engine_sessions(&mcp, 1, 1);
+    want.push(engine_session(&mcp, 1, "duckduckgo"));
+    want.sort();
+    assert_eq!(batches(&pages), want);
 }
 
 #[cfg(debug_assertions)]
@@ -351,17 +356,22 @@ fn engine_tab_stays_between_searches() {
     for q in ["zebra", "zebra stripes", "zebra mane"] {
         all_answer(&mut mcp, json!({"query": q}));
     }
-    // Each tab: the first search's load, then each later search's typing and its read.
-    assert_eq!(batches(&pages), engine_sessions(&mcp, 1, 5));
+    // Each tab: the first search's load (`DuckDuckGo`: its typing from the home page and its read), then each later
+    // search's typing and its read.
+    let mut want = engine_sessions(&mcp, 1, 5);
+    want.push(engine_session(&mcp, 1, "duckduckgo"));
+    want.sort();
+    assert_eq!(batches(&pages), want);
     for cmd in ["tab new", "tab close", "close"] {
         assert_eq!(ran(&pages, cmd), [], "{cmd}");
     }
     for e in ENGINES {
         let session = engine_session(&mcp, 1, e);
         let b = session_batches(&pages, &session);
-        assert!(b[0].has("open") && !b[0].bail, "{e}");
+        let home = usize::from(e == "duckduckgo");
+        assert!(b[0].has("open") && b[0].bail == (home == 1), "{e}");
         // A typed search's results are remembered too, so the next one types again.
-        for at in [1, 3] {
+        for at in [1 + home, 3 + home] {
             assert!(
                 b[at].bail && b[at].holds(&["press", "Space"]) && !b[at].has("open"),
                 "{e} {at}"
@@ -391,6 +401,8 @@ fn same_query_loads_the_url() {
     for e in ENGINES {
         let b = session_batches(&pages, &engine_session(&mcp, 1, e));
         assert_eq!(b.iter().filter(|b| b.has("open")).count(), 2, "{e}");
+        let last = b.last().unwrap();
+        assert!(last.has("open") && !last.has("click"), "{e}");
     }
 }
 
@@ -404,7 +416,7 @@ fn since_search_loads_the_url() {
     // A filtered search leaves nothing to type on.
     all_answer(&mut mcp, json!({"query": "zebra mane"}));
     assert!(!any_click(&pages));
-    for e in ENGINES {
+    for e in ["google", "bing"] {
         let b = session_batches(&pages, &engine_session(&mcp, 1, e));
         assert_eq!(b.len(), 3, "{e}");
         assert!(b.iter().all(|b| b.has("open")), "{e}");
@@ -427,6 +439,90 @@ fn odd_query_loads_the_url() {
     all_answer(&mut mcp, json!({"query": "zebra"}));
     all_answer(&mut mcp, json!({"query": "zebra  stripes"}));
     assert!(!any_click(&pages));
+    // Nor is it typed into `DuckDuckGo`'s home page on a new tab.
+    let mut fresh = start(&pages, &[]);
+    all_answer(&mut fresh, json!({"query": "zebra  stripes"}));
+    let b = session_batches(&pages, &engine_session(&fresh, 1, "duckduckgo"));
+    assert!(b.len() == 1 && !b[0].has("click"));
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn new_duckduckgo_tab_types_from_the_home_page() {
+    let (_fx, pages) = setup();
+    let mut mcp = start(&pages, &[]);
+    all_answer(&mut mcp, json!({"query": "zebra stripes"}));
+    let ddg = engine_session(&mcp, 1, "duckduckgo");
+    let b = session_batches(&pages, &ddg);
+    assert_eq!(b.len(), 2);
+    assert_eq!(b[0].cmds[0], ["open", "https://duckduckgo.com/?kl=us-en"]);
+    assert!(b[0].bail && b[0].holds(&["press", "Space"]));
+    assert!(!b[1].has("open") && !b[1].has("click"));
+    let typed = std::fs::read_to_string(mcp.state.join(format!("{ddg}.typed"))).unwrap();
+    assert_eq!(typed, "zebra stripes");
+    let line = &lines_of(&mcp, "duckduckgo")[0];
+    assert_eq!(line["load"], "typed", "{line}");
+    assert_eq!(line["typed"], true, "{line}");
+    assert_eq!(line["tab"], "new", "{line}");
+    assert_eq!(line["outcome"], "ok", "{line}");
+    // Google's first search still loads its URL.
+    let google = session_batches(&pages, &engine_session(&mcp, 1, "google"));
+    assert!(google.len() == 1 && google[0].has("open") && !google[0].has("click"));
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn since_search_skips_the_home_page() {
+    let (_fx, pages) = setup();
+    let mut mcp = start(&pages, &[]);
+    let r = search(
+        &mut mcp,
+        json!({"query": "zebra", "since": "week", "engines": "duckduckgo"}),
+    );
+    assert!(!is_error(&r), "{r}");
+    let b = session_batches(&pages, &engine_session(&mcp, 1, "duckduckgo"));
+    assert_eq!(b.len(), 1);
+    let open = b[0].cmds.iter().find(|c| c[0] == "open").unwrap();
+    assert!(open[1].contains("df=w") && !b[0].has("click"), "{open:?}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn failed_home_typing_falls_back_to_the_url() {
+    let (_fx, pages) = setup();
+    mark(&pages, "duckduckgo.nobox");
+    let mut mcp = start(&pages, &[]);
+    all_answer(&mut mcp, json!({"query": "zebra"}));
+    let b = session_batches(&pages, &engine_session(&mcp, 1, "duckduckgo"));
+    assert_eq!(b.len(), 2);
+    // The box wait ran out its own 3 s and left the rest of the deadline to the result URL.
+    assert!(b[0].bail && b[0].wait_timeout() == Some("3000"));
+    let open = b[1].cmds.iter().find(|c| c[0] == "open").unwrap();
+    assert!(open[1].contains("q=zebra"), "{open:?}");
+    let line = &lines_of(&mcp, "duckduckgo")[0];
+    assert_eq!(line["load"], "fallback", "{line}");
+    assert_eq!(line["outcome"], "ok", "{line}");
+    assert!(line["ms"].as_u64().unwrap() < 10_000, "{line}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn slow_home_typing_keeps_time_for_the_url() {
+    let (_fx, pages) = setup();
+    // The fake types for 60 s: the home-page batch runs to its own end, which leaves the URL load time to finish.
+    mark(&pages, "duckduckgo.slowtype");
+    let mut mcp = start(&pages, &[]);
+    all_answer(&mut mcp, json!({"query": "zebra"}));
+    let b = session_batches(&pages, &engine_session(&mcp, 1, "duckduckgo"));
+    assert_eq!(b.len(), 2);
+    assert!(b[0].bail && b[0].has("click"));
+    let open = b[1].cmds.iter().find(|c| c[0] == "open").unwrap();
+    assert!(open[1].contains("q=zebra"), "{open:?}");
+    let line = &lines_of(&mcp, "duckduckgo")[0];
+    assert_eq!(line["load"], "fallback", "{line}");
+    assert_eq!(line["typed"], true, "{line}");
+    assert_eq!(line["outcome"], "ok", "{line}");
+    assert!(line["ms"].as_u64().unwrap() < 10_000, "{line}");
 }
 
 #[cfg(debug_assertions)]
@@ -586,6 +682,8 @@ fn dead_chrome_is_replaced() {
     );
     let mut both = engine_sessions(&mcp, 1, 1);
     both.extend(engine_sessions(&mcp, 2, 1));
+    // The first search's `DuckDuckGo` typed from its home page, then read.
+    both.push(engine_session(&mcp, 1, "duckduckgo"));
     both.sort();
     assert_eq!(batches(&pages), both);
     // The old generation's sessions close in the background, without `--cdp`.
@@ -1192,7 +1290,8 @@ fn render_scrubs_env_and_sets_cwd() {
     let mut mcp = start(&pages, &[("AGENT_BROWSER_AUTO_CONNECT", "1".into())]);
     assert!(!is_error(&search(&mut mcp, json!({"query": "zebra"}))));
     let calls = log(&pages);
-    assert_eq!(calls.len(), 5, "{calls:?}"); // the owner's open and get cdp-url, a batch per engine
+    // The owner's open and get cdp-url, a batch per engine, and `DuckDuckGo`'s tab raise and typing batch.
+    assert_eq!(calls.len(), 7, "{calls:?}");
     for c in &calls {
         let args = common::argv(c);
         let at = args
@@ -1283,7 +1382,8 @@ fn each_engine_logs_one_line() {
         assert!(at.parse::<jiff::Timestamp>().is_ok(), "{l}");
         assert_eq!(l["outcome"], "ok", "{l}");
         assert!(l["ms"].is_u64(), "{l}");
-        assert_eq!(l["typed"], false, "{l}");
+        // `DuckDuckGo`'s new tab types from its home page.
+        assert_eq!(l["typed"], l["engine"] == "duckduckgo", "{l}");
         // `at`, `engine`, `outcome`, `ms`, `typed`, `block`, `tab`, `load` and `pid`: no `until` without a rest.
         assert_eq!(l.as_object().unwrap().len(), 9, "{l}");
     }
@@ -1435,4 +1535,258 @@ fn concurrent_lines_stay_whole() {
     let raw = std::fs::read_to_string(a.search.join("blocks.jsonl")).unwrap();
     assert!(raw.ends_with('\n'), "{raw}");
     assert_eq!(blocks(&a).len(), 6, "{raw}");
+}
+
+/// Cloudflare's check page, as the plain request gets it.
+const CF_PAGE: &str = "<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><p>Enable JavaScript and cookies to continue</p><script>(function(){window._cf_chl_opt={cvId: '3',cType: 'managed'};})();</script></body></html>";
+
+/// What the browser reads of a checked page once its check cleared.
+const AFTER_CHECK: &str = "The zebra page after its check.";
+
+/// `path` answers 403 with `cf-mitigated: challenge` and Cloudflare's check page; once its check clears in the
+/// browser, the fake reads `AFTER_CHECK`'s page for it (`<last segment>.cleared.html`), and `extra` files besides.
+fn checked(fx: &Fixture, pages: &Path, path: &str, extra: &[(&str, &str)]) {
+    fx.route(
+        path,
+        vec![
+            Resp::new(403, "text/html; charset=UTF-8", CF_PAGE).header("cf-mitigated", "challenge"),
+        ],
+    );
+    let seg = path.rsplit('/').next().unwrap();
+    let cleared = format!(
+        "<html><body><main><article><h1>Zebra</h1><p>{AFTER_CHECK} {}</p></article></main></body></html>",
+        "Zebra herds graze the open savanna at dawn. ".repeat(8)
+    );
+    std::fs::write(pages.join(format!("{seg}.cleared.html")), cleared).unwrap();
+    for (ext, text) in extra {
+        std::fs::write(pages.join(format!("{seg}.{ext}")), text).unwrap();
+    }
+}
+
+/// Google's result page linking to each of `paths` on `fx`, in order; a search naming Google only gets them so.
+fn google_links(fx: &Fixture, pages: &Path, paths: &[&str]) {
+    let mut rows = String::new();
+    for (i, p) in paths.iter().enumerate() {
+        let _ = write!(
+            rows,
+            r#"<div class="MjjYud"><div class="g"><a href="{}"><h3>Zebra result {i}</h3></a><div class="VwiC3b">Zebra herds graze the savanna.</div></div></div>"#,
+            fx.url(p)
+        );
+    }
+    std::fs::write(
+        pages.join("google.html"),
+        format!(
+            r#"<html><head><title>zebra - Google Search</title></head><body><div id="search"><div id="rso">{rows}</div></div></body></html>"#
+        ),
+    )
+    .unwrap();
+}
+
+/// How many batches opened `url`.
+fn opens(pages: &Path, url: &str) -> usize {
+    log(pages)
+        .iter()
+        .filter(|c| {
+            let stdin = c["stdin"].as_str().unwrap_or_default();
+            stdin.contains("\"open\"") && stdin.contains(url)
+        })
+        .count()
+}
+
+/// The block log's check lines, in order.
+fn check_lines(mcp: &Mcp) -> Vec<Value> {
+    blocks(mcp)
+        .into_iter()
+        .filter(|l| l["outcome"] == "check")
+        .collect()
+}
+
+/// A Google-only search for "zebra" that answered.
+fn google_search(mcp: &mut Mcp) -> String {
+    let r = search(mcp, json!({"query": "zebra", "engines": "google"}));
+    assert!(!is_error(&r), "{r}");
+    text(&r).to_owned()
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn result_page_behind_a_check_is_read_in_the_browser() {
+    let (fx, pages) = setup();
+    checked(&fx, &pages, "/check/guarded", &[]);
+    google_links(&fx, &pages, &["/check/guarded"]);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let (body, after) = guarded(&t);
+    assert!(body.contains(AFTER_CHECK), "{t}");
+    assert!(!after.contains("bot check"), "{t}");
+    assert_eq!(opens(&pages, &fx.url("/check/guarded")), 1);
+    let lines = check_lines(&mcp);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["host"], PUBLIC, "{}", lines[0]);
+    assert_eq!(lines[0]["cleared"], true, "{}", lines[0]);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn third_checked_page_is_not_tried() {
+    let (fx, pages) = setup();
+    let paths = ["/check/one", "/check/two", "/check/three"];
+    for p in paths {
+        checked(&fx, &pages, p, &[]);
+    }
+    google_links(&fx, &pages, &paths);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let tried: Vec<usize> = paths.iter().map(|p| opens(&pages, &fx.url(p))).collect();
+    assert_eq!(tried, [1, 1, 0], "{t}");
+    let (_, after) = guarded(&t);
+    assert!(
+        after.contains(&format!(
+            "Not fetched, a bot check: {}",
+            fx.url("/check/three")
+        )),
+        "{t}"
+    );
+    let lines = check_lines(&mcp);
+    let cleared: Vec<&Value> = lines.iter().map(|l| &l["cleared"]).collect();
+    assert_eq!(
+        cleared,
+        [&json!(true), &json!(true), &json!(false)],
+        "{lines:?}"
+    );
+    assert_eq!(lines[2]["ms"], 0, "{}", lines[2]);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn checked_page_that_does_not_clear_is_named() {
+    let still = "<html><body><p>Enable JavaScript and cookies to continue</p></body></html>";
+    for path in ["/check/wait-fail", "/check/wait-slow"] {
+        let (fx, pages) = setup();
+        checked(
+            &fx,
+            &pages,
+            path,
+            &[("html", still), ("title", "Just a moment...")],
+        );
+        google_links(&fx, &pages, &[path]);
+        let mut mcp = start(&pages, &[]);
+        let started = Instant::now();
+        let t = google_search(&mut mcp);
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "{path}: {:?}",
+            started.elapsed()
+        );
+        let (body, after) = guarded(&t);
+        assert!(
+            after.contains(&format!("Not fetched, a bot check: {}", fx.url(path))),
+            "{t}"
+        );
+        assert!(!body.contains("Enable JavaScript"), "{t}");
+        assert_eq!(check_lines(&mcp)[0]["cleared"], false);
+        let waits: Vec<u64> = log(&pages)
+            .iter()
+            .filter(|c| c["stdin"].as_str().unwrap_or_default().contains(path))
+            .flat_map(|c| {
+                serde_json::from_str::<Vec<Vec<String>>>(c["stdin"].as_str().unwrap()).unwrap()
+            })
+            .filter(|c| c[0] == "wait")
+            .map(|c| {
+                c[c.iter().position(|a| a == "--timeout").unwrap() + 1]
+                    .parse()
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(waits.len(), 2, "{path}: {waits:?}");
+        assert!(waits.iter().all(|&ms| ms <= 3_000), "{path}: {waits:?}");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn checked_page_that_clears_onto_a_missing_page_is_a_failed_fetch() {
+    let (fx, pages) = setup();
+    checked(&fx, &pages, "/check/gone", &[("status", "404")]);
+    google_links(&fx, &pages, &["/check/gone"]);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let (body, after) = guarded(&t);
+    let url = fx.url("/check/gone");
+    assert!(after.contains(&format!("Not fetched: {url} (")), "{t}");
+    assert!(after.contains("the browser got HTTP 404 too"), "{t}");
+    assert!(!after.contains("(("), "{t}");
+    assert!(!after.contains("Not fetched, a bot check"), "{t}");
+    assert!(!body.contains(AFTER_CHECK), "{t}");
+    assert_eq!(check_lines(&mcp)[0]["cleared"], true);
+}
+
+/// Review Focus 3: a check that clears onto a private-network address is dropped for a search's page too.
+#[cfg(debug_assertions)]
+#[test]
+fn checked_page_landing_private_is_refused() {
+    let (fx, pages) = setup();
+    checked(
+        &fx,
+        &pages,
+        "/check/guarded",
+        &[("landed", "http://127.0.0.1/admin-panel")],
+    );
+    google_links(&fx, &pages, &["/check/guarded"]);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let (body, after) = guarded(&t);
+    assert!(
+        after.contains(&format!(
+            "Refused (private address): {}",
+            fx.url("/check/guarded")
+        )),
+        "{t}"
+    );
+    assert!(!t.contains("fetch tool"), "{t}");
+    assert!(!t.contains("admin-panel"), "{t}");
+    assert!(!body.contains(AFTER_CHECK), "{t}");
+    assert_eq!(check_lines(&mcp)[0]["cleared"], false);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn two_checked_pages_on_one_host() {
+    // Each wait sleeps `ms`: 1.5 s leaves the second page time once the first passed; 3 s doesn't.
+    for ms in ["1500", "3000"] {
+        let (fx, pages) = setup();
+        let paths = ["/check/one", "/check/two"];
+        for p in paths {
+            checked(&fx, &pages, p, &[("waitms", ms)]);
+        }
+        google_links(&fx, &pages, &paths);
+        let mut mcp = start(&pages, &[]);
+        let t = google_search(&mut mcp);
+        let events: Vec<(String, u64)> = log(&pages)
+            .iter()
+            .filter_map(|c| Some((c["event"].as_str()?.to_owned(), c["ms"].as_u64()?)))
+            .collect();
+        // One page's waits, then the other's: never two at once (a batch cut off at its deadline may not end its wait).
+        assert!(events.len() >= 4, "{events:?}");
+        assert!(events.windows(2).all(|w| w[0].1 <= w[1].1), "{events:?}");
+        assert!(
+            events
+                .windows(2)
+                .all(|w| !(w[0].0 == "wait-start" && w[1].0 == "wait-start")),
+            "{events:?}"
+        );
+        let (body, after) = guarded(&t);
+        let named = paths.iter().filter(|p| after.contains(&fx.url(p))).count();
+        let cleared = check_lines(&mcp)
+            .iter()
+            .filter(|l| l["cleared"] == true)
+            .count();
+        if ms == "1500" {
+            assert!(body.contains(AFTER_CHECK), "{t}");
+            assert_eq!((named, cleared), (0, 2), "{t}");
+        } else {
+            assert!(after.contains("Not fetched, a bot check: "), "{t}");
+            assert_eq!((named, cleared), (1, 1), "{t}");
+        }
+    }
 }
