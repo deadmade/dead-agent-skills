@@ -66,6 +66,12 @@ fn lists_five_tools() {
             .contains("archive path")
     );
     assert!(browser["description"].as_str().unwrap().contains("close"));
+    assert!(
+        browser["description"]
+            .as_str()
+            .unwrap()
+            .contains("is a bot check: wait, snapshot again, don't reload.")
+    );
     for t in [browser, fetch, lookup, rows, search] {
         let size =
             t["description"].to_string().len() + t["inputSchema"]["properties"].to_string().len();

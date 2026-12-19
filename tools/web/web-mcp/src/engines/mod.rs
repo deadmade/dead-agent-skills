@@ -62,6 +62,25 @@ pub struct Found {
 pub enum Block {
     Captcha,
     Consent,
+    /// Google's "Verifying your request" page, which shows a Continue button after 10 s.
+    Interstitial,
+    /// Brave's proof-of-work check, which waits for a click on Verify.
+    ProofOfWork,
+    /// Google's 403 page: the client may not get the URL at all.
+    Refused,
+}
+
+impl Block {
+    /// The kind's name in `blocks.jsonl`.
+    pub const fn as_str(self) -> &'static str {
+        match self {
+            Self::Captcha => "captcha",
+            Self::Consent => "consent",
+            Self::Interstitial => "interstitial",
+            Self::ProofOfWork => "proof-of-work",
+            Self::Refused => "refused",
+        }
+    }
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -140,6 +159,18 @@ impl Engine {
             Self::Scholar => Some("#gs_hdr_tsi"),
             // A single-page app with no captured result page.
             Self::SemanticScholar => None,
+        }
+    }
+
+    /// The home page a search with no results open in its tab types from, and the selector of its search box;
+    /// `None`: that search loads the URL. `DuckDuckGo` only: its CAPTCHAs came after idle on new tabs.
+    pub fn home(self) -> Option<(Url, &'static str)> {
+        match self {
+            Self::DuckDuckGo => Some((
+                Url::parse(duckduckgo::HOME).expect("static URL"),
+                duckduckgo::HOME_BOX,
+            )),
+            _ => None,
         }
     }
 
@@ -411,6 +442,26 @@ mod tests {
         );
     }
 
+    #[test]
+    fn ready_ends_on_every_new_marker() {
+        // Brave's check and Google's two pages need a click, so the wait must not sit them out. Google's 403 page
+        // spells its apostrophe as `’`, hence `.`.
+        for (e, marker) in [
+            (Engine::Brave, ".captcha-wrapper"),
+            (Engine::Google, "Verifying your request"),
+            (Engine::Google, r"403\. That.s an error"),
+            (Engine::Google, "About 0 results"),
+            (Engine::SemanticScholar, "no-papers-found"),
+        ] {
+            assert!(e.ready_js().contains(marker), "{e:?}: {marker}");
+        }
+        assert!(
+            !Engine::Google
+                .ready_js()
+                .contains("did not match any documents")
+        );
+    }
+
     /// A page captured in `tests/fixtures/engines/`.
     fn fixture(name: &str) -> String {
         let path = format!(
@@ -433,6 +484,19 @@ mod tests {
             assert_eq!(doc.select(e.search_box().unwrap()).length(), 1, "{file}");
         }
         assert_eq!(Engine::SemanticScholar.search_box(), None);
+    }
+
+    #[test]
+    fn home_box_matches_one_element() {
+        let (home, sel) = Engine::DuckDuckGo.home().unwrap();
+        assert_eq!(home.as_str(), "https://duckduckgo.com/?kl=us-en");
+        let doc = dom_query::Document::from(fixture("duckduckgo-home.html").as_str());
+        assert_eq!(doc.select(sel).length(), 1);
+        let homes: Vec<_> = Engine::ALL
+            .into_iter()
+            .filter(|e| e.home().is_some())
+            .collect();
+        assert_eq!(homes, [Engine::DuckDuckGo]);
     }
 
     #[test]

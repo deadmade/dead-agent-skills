@@ -6,12 +6,16 @@
 //! `<last path segment of the URL>.html` there when it exists (else the canned page). A file `<engine>.landed` there
 //! (another host: `<last path segment>.landed`) holds the URL its `get url` answers (`engine_landed`), else it
 //! answers the opened one, and a file `<last path segment>.status` the number its `eval` of the navigation's
-//! `responseStatus` answers (else 200). A batch with an `open` stores its URL in
-//! `<state>/<session>.url`: the session's tab keeps that page, so a batch without an `open` answers for the stored
-//! URL (its `engine_page`, its `get url`, the host lookups and `wait` failures keyed on the URL), and `tab new`
-//! removes it (a blank tab). `get cdp-url` answers `ws://127.0.0.1:<port>/devtools/browser/<chrome>`, `<chrome>` being
-//! the contents of `<state>/chrome` (a changed one: Chrome relaunched, default 1) and `<port>` those of
-//! `<state>/cdp-port` (default 9222, where nothing listens); with `$FAKE_AB_OWNER_DELAY_MS`, an owner's (`*-window`)
+//! `responseStatus` answers (else 200). After a `wait` that did not fail, `get html body` answers the file
+//! `<last path segment>.cleared.html` when there is one (a bot check that cleared), and `get title` answers the
+//! file `<last path segment>.title`, else the URL; both files are in `$FAKE_AB_PAGES`, else in `<state>`. With a file
+//! `<last path segment>.waitms` there, each `wait` that did not fail sleeps that many ms, logging a line with `event`
+//! `wait-start` before and `wait-end` after, each with `ms`, the wall clock in ms. A batch
+//! with an `open` stores its URL in `<state>/<session>.url`: the session's tab keeps that page, so a batch without
+//! an `open` answers for the stored URL (its `engine_page`, its `get url`, the host lookups and `wait` failures
+//! keyed on the URL), and `tab new` removes it (a blank tab). `get cdp-url` answers
+//! `ws://127.0.0.1:<port>/devtools/browser/<chrome>`, `<chrome>` being the contents of `<state>/chrome` (a changed
+//! one: Chrome relaunched, default 1) and `<port>` those of `<state>/cdp-port` (default 9222, where nothing listens); with `$FAKE_AB_OWNER_DELAY_MS`, an owner's (`*-window`)
 //! `open` sleeps that long first. `<state>` is `$FAKE_AB_STATE`, else `--config`'s folder. On a `--cdp` call,
 //! `<state>/dead-g<n>` makes a `-g<n>-` session answer agent-browser's dead-Chrome connect error, and
 //! `<state>/<session>.gone` makes a call other than `tab …` (in a batch: its first command) answer `tab_gone`,
@@ -19,11 +23,13 @@
 //! answers the owner's blank tab and, unless the session's tab is gone, the session's own tab as `active` with the
 //! tab id `t-<session>` and the target id `T-t-<session>` (`tab_list`).
 //!
-//! A typing batch (no `open`, a `click`) reads no page. Its `eval` answers `{"result": 1}`; its `click` fails when
-//! the session has no stored URL or `$FAKE_AB_PAGES/<engine>.nobox` exists (the engine of the stored URL's host, as
-//! in `engine_page`). It collects the text of its `press <one char>` (`Space`: a space) and `keyboard inserttext`
-//! commands, and at `press Enter` writes it to `<state>/<session>.typed` and sets the stored URL's `q` to it, other
-//! parameters kept; with `<engine>.nonav` the URL stays, `<state>/<session>.stuck` marks it, and the session's next
+//! A typing batch (a `click`) reads no page. With an `open` (a home page) it types on the opened URL, which it
+//! stores as a batch's `open` does; that `open` fails with `<engine>.offline`. Its `eval` answers `{"result": 1}`;
+//! its `click` fails when the session has no stored URL or `$FAKE_AB_PAGES/<engine>.nobox` exists (the engine of
+//! the stored URL's host, as in `engine_page`), and with `.nobox` its `wait` runs out its `--timeout` and fails.
+//! It collects the text of its `press <one char>` (`Space`: a space) and `keyboard inserttext` commands, and at
+//! `press Enter` writes it to `<state>/<session>.typed` and sets the stored URL's `q` to it (added when the URL has
+//! none), other parameters kept; with `<engine>.nonav` the URL stays, `<state>/<session>.stuck` marks it, and the session's next
 //! read (a batch with no `open` and no `click`, on a tab not gone) runs out its `wait`s' `--timeout`, fails them and
 //! removes the mark; `tab new` leaves it. With `<engine>.slowtype` the typing batch sleeps 60 s first; a file
 //! `<state>/typedelay` holding a number makes every typing batch sleep that many ms first.
@@ -51,20 +57,33 @@ fn main() {
             .filter(|_| !config.is_empty())
             .map(|d| d.join("calls.jsonl").to_string_lossy().into_owned())
     });
-    if let Some(log) = log {
-        let env: serde_json::Map<String, Value> = std::env::vars()
-            .filter(|(k, _)| k.starts_with("AGENT_BROWSER_"))
-            .map(|(k, v)| (k, json!(v)))
-            .collect();
-        let cwd = std::env::current_dir().unwrap();
-        let line = json!({"args": args, "stdin": stdin, "env": env, "cwd": cwd});
-        let mut f = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(log)
-            .unwrap();
-        f.write_all(format!("{line}\n").as_bytes()).unwrap(); // one write: parallel calls must not interleave
-    }
+    let append = |line: &Value| {
+        if let Some(log) = &log {
+            let mut f = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(log)
+                .unwrap();
+            f.write_all(format!("{line}\n").as_bytes()).unwrap(); // one write: parallel calls must not interleave
+        }
+    };
+    let env: serde_json::Map<String, Value> = std::env::vars()
+        .filter(|(k, _)| k.starts_with("AGENT_BROWSER_"))
+        .map(|(k, v)| (k, json!(v)))
+        .collect();
+    let cwd = std::env::current_dir().unwrap();
+    append(&json!({"args": args, "stdin": stdin, "env": env, "cwd": cwd}));
+    // A held wait's start or end, with the wall clock in ms; `args` keeps the line shaped like a call.
+    let event = |name: &str| {
+        let ms = u64::try_from(
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .as_millis(),
+        )
+        .unwrap();
+        append(&json!({"args": args, "event": name, "ms": ms}));
+    };
     let rest = command(&args);
     let session = flag("--session");
     let state = state_dir(config);
@@ -89,7 +108,7 @@ fn main() {
         }
         Some("batch") => {
             let bail = rest.iter().any(|a| a == "--bail");
-            batch(&stdin, &state, session, tab_gone, bail)
+            batch(&stdin, &state, session, tab_gone, bail, &event)
         }
         Some("open") if rest.get(1).is_some_and(|u| u.contains("fail")) => {
             println!(
@@ -135,11 +154,19 @@ fn stored_url(state: &Path, session: &str) -> PathBuf {
 
 /// A batch's answer to the commands in `stdin`, for the page it `open`s, else the one its session's tab holds
 /// (`stored_url`; none: blank). With `tab_gone`, its first command answers `tab_gone` and opens nothing; with
-/// `bail`, the entries stop after the first failed one.
-fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -> Value {
+/// `bail`, the entries stop after the first failed one. A held wait on a page with a `<seg>.waitms` file sleeps that
+/// many ms, calling `event` with `wait-start` before and `wait-end` after.
+fn batch(
+    stdin: &str,
+    state: &Path,
+    session: &str,
+    tab_gone: bool,
+    bail: bool,
+    event: &dyn Fn(&str),
+) -> Value {
     let cmds: Vec<Vec<String>> = serde_json::from_str(stdin).unwrap();
     let opens = cmds.iter().any(|c| c[0] == "open");
-    if !opens && cmds.iter().any(|c| c[0] == "click") {
+    if cmds.iter().any(|c| c[0] == "click") {
         return Value::Array(typing(&cmds, state, session, tab_gone, bail));
     }
     if stdin.contains("/slow") {
@@ -158,6 +185,16 @@ fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -
     // A typed search that never navigated: this read's wait runs out.
     let stuck = !opens && !tab_gone && std::fs::remove_file(stuck_mark(state, session)).is_ok();
     let url = url.as_str();
+    let seg = url::Url::parse(url)
+        .ok()
+        .and_then(|u| u.path_segments()?.next_back().map(str::to_owned));
+    let canned = |ext: &str| {
+        seg.as_ref()
+            .and_then(|s| canned_file(state, &format!("{s}.{ext}")))
+    };
+    let title = canned("title").unwrap_or_else(|| url.to_owned());
+    let cleared = canned("cleared.html");
+    let mut held = false;
     let page = engine_page(url);
     let html = match &page {
         Some(Ok(html)) => html.clone(),
@@ -178,6 +215,8 @@ fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -
             json!({"command": c, "success": false, "result": null, "error": e})
         } else if c[0] == "wait" && wait_fails(url, c, stuck) {
             json!({"command": c, "success": false, "result": null, "error": "timed out"})
+        } else if c[0] == "get" && c.get(1).is_some_and(|a| a == "title") {
+            json!({"command": c, "success": true, "result": {"title": title}})
         } else if c[0] == "eval" && c.get(1).is_some_and(|js| js.contains("responseStatus")) {
             json!({"command": c, "success": true, "result": {"result": page_status(url)}})
         } else if let Some(answer) = eval_literal(c) {
@@ -187,12 +226,23 @@ fn batch(stdin: &str, state: &Path, session: &str, tab_gone: bool, bail: bool) -
             }
         } else {
             let result = match c.get(1).map(String::as_str) {
-                Some("html") => json!({"html": html}),
+                Some("html") => json!({"html": cleared.as_ref().filter(|_| held).unwrap_or(&html)}),
                 Some("url") => json!(landed),
                 _ => json!({"url": url}),
             };
             json!({"command": c, "success": true, "result": result})
         };
+        if c[0] == "wait" {
+            held = entry["success"] == true;
+            if let Some(ms) = canned("waitms")
+                .and_then(|ms| ms.trim().parse().ok())
+                .filter(|_| held)
+            {
+                event("wait-start");
+                std::thread::sleep(Duration::from_millis(ms));
+                event("wait-end");
+            }
+        }
         if push_bailed(&mut entries, entry, bail) {
             break;
         }
@@ -247,7 +297,11 @@ fn typing(
     bail: bool,
 ) -> Vec<Value> {
     let stored = stored_url(state, session);
-    let url = std::fs::read_to_string(&stored).ok();
+    let opened = cmds.iter().find(|c| c[0] == "open").map(|c| c[1].clone());
+    if let Some(u) = opened.as_ref().filter(|_| !tab_gone) {
+        std::fs::write(&stored, u).unwrap();
+    }
+    let url = opened.or_else(|| std::fs::read_to_string(&stored).ok());
     let engine = url.as_deref().and_then(engine_of);
     let marked = |m: &str| {
         pages_dir()
@@ -271,6 +325,15 @@ fn typing(
             gone_entry(session, c)
         } else {
             match (c[0].as_str(), c.get(1).map(String::as_str)) {
+                ("open", _) if marked("offline") => json!({
+                    "command": c, "success": false, "result": null,
+                    "error": "net::ERR_INTERNET_DISCONNECTED",
+                }),
+                ("wait", _) if marked("nobox") => {
+                    let at = c.iter().position(|a| a == "--timeout").unwrap();
+                    std::thread::sleep(Duration::from_millis(c[at + 1].parse().unwrap()));
+                    json!({"command": c, "success": false, "result": null, "error": "timed out"})
+                }
                 ("eval", _) => json!({"command": c, "success": true, "result": {"result": 1}}),
                 ("click", _) if url.is_none() || marked("nobox") => json!({
                     "command": c, "success": false, "result": null,
@@ -309,10 +372,10 @@ fn typing(
     entries
 }
 
-/// `url` with its `q` set to `q`, its other parameters kept.
+/// `url` with its `q` set to `q` (added when it has none), its other parameters kept.
 fn with_q(url: &str, q: &str) -> String {
     let mut u = url::Url::parse(url).unwrap();
-    let pairs: Vec<(String, String)> = u
+    let mut pairs: Vec<(String, String)> = u
         .query_pairs()
         .map(|(k, v)| {
             let v = if k == "q" {
@@ -323,6 +386,9 @@ fn with_q(url: &str, q: &str) -> String {
             (k.into_owned(), v)
         })
         .collect();
+    if !pairs.iter().any(|(k, _)| k == "q") {
+        pairs.push(("q".to_owned(), q.to_owned()));
+    }
     u.query_pairs_mut().clear().extend_pairs(pairs);
     u.to_string()
 }
@@ -468,6 +534,15 @@ fn page_status(url: &str) -> u64 {
         .and_then(|(n, d)| std::fs::read_to_string(d.join(format!("{n}.status"))).ok())
         .and_then(|s| s.trim().parse().ok())
         .unwrap_or(200)
+}
+
+/// The text of the file `name` in `$FAKE_AB_PAGES`, else in `state`.
+fn canned_file(state: &Path, name: &str) -> Option<String> {
+    pages_dir()
+        .iter()
+        .map(PathBuf::as_path)
+        .chain([state])
+        .find_map(|dir| std::fs::read_to_string(dir.join(name)).ok())
 }
 
 /// `$FAKE_AB_PAGES`.

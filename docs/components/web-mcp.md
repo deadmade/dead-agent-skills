@@ -19,6 +19,8 @@ tab's `click`/`press`, agent-browser's install and a Windows Chrome quirk).
 The browser, window and profile code (the agent-browser driver, the one window, the profile slots and the cookie
 extension download) lives in the `tools/web/browser-core/` library crate, which web-mcp depends on
 (`docs/components/browser-core.md`). The search policy (engines, their turns, rests and deadlines) stays here.
+A search that names no engines runs Google, Bing and DuckDuckGo (`WEB` in `search.rs`); Brave runs only when a search
+names it, because its proof-of-work check needs a click and its `/go/v1` result links aren't decoded.
 
 `rows` opens its pages as a tab of that window too, holds a 1 s gap per host, and its group detection is tested on
 captured pages in `tests/fixtures/rows/` (`docs/adr/0013-rows-tool-and-shop-skill.md`). Its tree walk is bounded by a
@@ -65,16 +67,76 @@ then by the excess, and after that the page is left out and only the notes remai
 
 The plain request sends `Accept-Language: en-US,en;q=0.9`, matching the browser's `--lang=en-US`. A 429 or 503 is
 retried once after its `Retry-After` (at most 10 s). A public site's 403 or 503 that remains, when its Content-Type is
-HTML, is then loaded once in the browser, for the `fetch` tool only (not `search`'s page fetches): after the host's
-request slot and within what is left of the fetch's 30 s. A JSON, PDF or other non-HTML refusal keeps its error without
-a browser load. The reply names the URL the browser landed on, says it is the browser's rendering, and carries no images.
-A private or loopback host's status is its real answer and is not retried. A failed or near-empty rendering keeps the
+HTML, is then loaded once in the browser, for the `fetch` tool (a search's pages: only a recognised bot check, see
+below): after the host's request slot and within what is left of the fetch's 30 s. A JSON, PDF or other non-HTML refusal
+keeps its error without a browser load. The reply names the URL the browser landed on, says it is the browser's
+rendering, and carries no images. A private or loopback host's status is its real answer and is not retried. A failed or near-empty rendering keeps the
 status with the browser's reason. The same batch that reads the rendering reads the browser's own navigation status
 (`performance.getEntriesByType('navigation')[0]?.responseStatus`, `STATUS_JS` in browser-core; agent-browser 0.43.0
 answered 403 for a 403 page, 200 for a 200 and a `data:` page): 400 or more keeps the error, naming both statuses,
 because the browser was refused too and the rendering is the refusal page. A status the browser can't tell (0,
 `undefined`, a failed read) counts as passed. The rendering is archived but not cached, so the next fetch asks the site
 again.
+
+### Bot checks
+
+`bot_check.rs` recognises a bot check, for `fetch.rs` only (the `fetch` tool and a search's page fetches; the engines
+have their own markers): a 403 or 503 with `cf-mitigated: challenge` (any case; read before the 429/503 retry, so a
+challenge's `Retry-After` is not slept), a script that runs (no `type`, a JavaScript one or `module`) and assigns
+`_cf_chl_opt` outside a string literal (Cloudflare's page, whatever its length), or a short page (under
+`SHORT_PAGE_CHARS`, 2,000 characters of whitespace-collapsed body text, scripts and styles left out) whose `<title>` is
+one of `TITLES` ("Just a moment...", "Making sure you're not a bot!", "Checking your browser", "Verifying your browser")
+or whose text says "Verify you are human". A long page with a check title, or one whose text quotes
+`window._cf_chl_opt={` (in its text, a data script such as `__NEXT_DATA__` or JSON-LD, or a string such as a Next.js
+`self.__next_f.push` payload), is the page. Widget scripts (Turnstile, reCAPTCHA, `/cdn-cgi/challenge-platform/`) are no
+marker: they sit on ordinary pages. A private host's answer is never checked, nor is its near-empty re-render.
+
+A recognised check is `FetchError::BotCheck` before the page is extracted or archived, so a check page is never cached.
+`GetOpts.use_browser` says what follows: `UseBrowser::OnRefusal` (the `fetch` tool) loads the page in the browser as for
+a 403 or 503, the note then saying the page was a bot check; `Never` (a search's first fetch of its pages,
+`lookup wayback`) keeps the error; `Only` is a search's second try (see A search's checked pages). The browser waits up
+to `CHECK_WAIT` (15 s, two `wait --fn` of `bot_check::CLEARED` at 7.5 s each), then reads the title and the body.
+Whether the check cleared is decided from that read, not from `Rendered.wait_held`: a body that `is_page`, or a check
+title on a short page, is `FetchError::NotCleared` ("didn't clear in the browser within 15 s"), and so is a batch that
+ran out of the deadline while it waited; nothing of it is archived. A check that clears onto a private address is
+dropped like any private landing. The near-empty re-render keeps the plain page, with a note, when its rendering is
+still a check, and archives nothing of that rendering. The in-flight key holds the browser mode, so a `Never` caller
+never joins an `OnRefusal` fetch.
+
+A pass carries over. A host whose plain answer was a recognised check and whose browser read then cleared (even when the
+page it then read failed, unless that was a 403 or 503) goes into `Ctx::passed_hosts` for the life of the process (a 403
+or 503 the browser rescued without a check marker doesn't). Its later `OnRefusal` fetches with no `images` and no
+`.pdf`, `.json` or `.md` path go to the browser first, with no plain request, the note saying the host's check cleared
+earlier; the rendering is not cached. When that load fails, is refused (400 or more), reads near-empty or is still a
+check, the host is forgotten and the fetch makes the plain request at once as a `Never` fetch, so one fetch never waits
+on a check twice. When that plain request meets the check again, the fetch answers with the browser load's error (its
+HTTP 404, say), not that the host answered with a bot check. The pass is the check's cookie in the window's profile
+slot: another process's session in another slot doesn't have it, and a cookie that expires shows up as a browser-first
+load that is still a check. `Ctx::check_locks` holds one lock per host, taken before the browser load and held through
+the wait until the read is judged and a pass recorded, so one tab waits on a host's check at a time; the host's 4
+request slots can't do that. A caller that gets the lock after the host passed (two fetches of one checked host at once)
+releases it and loads without holding it. Each check `fetch` meets gets a block-log line (`Ctx::log_check`): a plain
+answer that was a check, cleared or not, and a passed host's browser-first load that is still one (not cleared); a
+browser-first load that met no check writes none, and so do a check the browser meets after a plain 403 or 503 with no
+check marker (`Reason::Refused`) and a check the plain retry meets after a passed host's browser-first load failed
+(`Never`).
+
+### A search's checked pages
+
+`search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
+whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (8 s) as each
+fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
+`READ_MARGIN`, halved). `Only` is one browser load as above, under the host's check lock, with no plain request and no
+plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked` and goes in the
+search's "Refused (private address)" note. The landing check runs after the load, so a result's redirect or script has
+already sent its requests, private addresses included: an accepted risk (ADR 0021). A read that cleared joins the
+passages and marks the host as passed, so the `fetch` tool's later loads of it go to the browser first. Those whose
+check didn't clear, that ran out of the 8 s, or beyond the two are named in a "Not fetched, a bot check:" note; one
+whose load failed otherwise (the browser failed, or the page read after its check cleared was 400 or more, near-empty or
+not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two checked pages on one host
+wait one after the other: the second loads once the first passed, or is named when the 8 s run out. `Only` writes no
+block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose check cleared, also
+when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
 
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, a
@@ -95,28 +157,49 @@ clears itself is left out of `READY`, so the wait sits it out within its budget:
 engine's block detection, so a page that still shows them when the wait ends is read as a CAPTCHA; only a page that
 won't clear on its own (a CAPTCHA form, a `/sorry` or `/challenge` path) ends the wait early.
 
+Three more pages end the wait early: Brave's proof-of-work check (`.captcha-wrapper`, which needs a click on Verify;
+`Block::ProofOfWork`), Google's "Verifying your request" page (a `title` inside the body, whose Continue button appears
+after 10 s; `Block::Interstitial`) and Google's 403 page (a first `p` starting "403. That's an error", which the page
+spells with `’`; `Block::Refused`, a refusal that won't clear). Empty pages are Google's `#result-stats` starting "About 0 results" and
+Semantic Scholar's `[data-test-id="no-papers-found"]`. Rows win over every marker, so a snippet that quotes one
+changes nothing.
+
 ## The block log
 
-Each engine run of a `search` (papers' Scholar and Semantic Scholar included), except a cancelled one, appends one
-JSON line to `blocks.jsonl` in the search folder: `at`, `engine`, `outcome`, `ms` (from the won turn until the outcome
-is known, archiving a block page included; 0 without a turn) and `typed` (whether a typed follow-up was tried). Every
-web-mcp process on the machine appends to the same file, each line with one append-mode write; a failed write is
-ignored. Nothing rotates or caps it (about 110 bytes a line). A search whose browser window can't start logs no line:
-the engines never run.
+Each engine run of a `search` (papers' Scholar and Semantic Scholar included), except a cancelled one, appends one JSON
+line to `blocks.jsonl` in the search folder: `at`, `engine`, `outcome`, `ms` (from the won turn until the outcome is
+known, archiving a block page included; 0 without a turn), `typed` (whether typing was tried: a follow-up, or
+DuckDuckGo's home page), `block` (the kind of block the page was: `captcha`, `consent`, `interstitial`, `proof-of-work`
+or `refused`; null when none), `tab` (`open` when this process already had the engine's tab when the run won its turn,
+else `new`), `load` (`typed`; `fallback` when typing was tried and the result URL loaded instead; `url`) and `pid` (the
+web-mcp process). A block that started a rest adds `until`, the end of that rest. `typed` stays beside `load` and is
+true for both typed loads, so lines from an older web-mcp, which have neither, read the same. Every web-mcp process on
+the machine appends to the same file (`Ctx::append_block_log`), each line with one append-mode write; a failed write is
+ignored. A line holds no query and no URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser
+window can't start logs no line: the engines never run. A bot check `fetch` or a search's page met (see Bot checks; a
+search page whose check answers after `PAGE_WAIT`, a check met after a plain 403 or 503 with no marker, and a check met
+by a passed host's `Never` retry, add none) adds a line with `at`, `outcome` `check`, `host` (the host only, never a
+path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock and archiving included) and
+`pid`, and no `engine`.
 
-| outcome        | meaning                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------- |
-| `ok`           | results                                                                                 |
-| `empty`        | a results page with none                                                                |
-| `captcha`      | a CAPTCHA page; the engine rests 30 minutes                                             |
-| `consent`      | a first consent page, skipped while the cookie extension clears it; no rest             |
-| `blocked`      | a consent page met again; the engine rests                                              |
-| `busy`         | no turn on the engine's tab within a minute                                             |
-| `timeout`      | the deadline ran out, or a Google link walk was cut by a failed request or the deadline |
-| `resting`      | the engine rests from an earlier block                                                  |
-| `unrecognised` | a page the parser knows as neither results nor a block                                  |
-| `unresolved`   | Google answered its result links but none resolved (its usual soft block)               |
-| `error`        | the browser's error, an unusable profile folder, or Google's page on a private address  |
+| outcome        | meaning                                                                                      |
+| -------------- | -------------------------------------------------------------------------------------------- |
+| `ok`           | results                                                                                      |
+| `empty`        | a results page with none                                                                     |
+| `captcha`      | a CAPTCHA page; the engine rests 30 minutes                                                  |
+| `consent`      | a first consent page, skipped while the cookie extension clears it; no rest                  |
+| `blocked`      | a consent page met again, or Brave's check, Google's Verifying or 403 page; the engine rests |
+| `busy`         | no turn on the engine's tab within a minute                                                  |
+| `timeout`      | the deadline ran out, or a Google link walk was cut by a failed request or the deadline      |
+| `resting`      | the engine rests from an earlier block                                                       |
+| `unrecognised` | a page the parser knows as neither results nor a block                                       |
+| `unresolved`   | Google answered its result links but none resolved (its usual soft block)                    |
+| `error`        | the browser's error, an unusable profile folder, or Google's page on a private address       |
+| `check`        | not an engine run: a bot check `fetch` or a search's page met on `host`                      |
+
+A block rests its engine for a length fixed by its kind (`search::rest_length`, no doubling): Google's Verifying page 1
+minute, Brave's check 10 minutes, a CAPTCHA or a consent page met again 30 minutes, Google's 403 page 2 hours.
+`Profiles::rest` keeps the later end, so another web-mcp's shorter block never cuts a running longer rest short.
 
 ## Typing
 
@@ -131,6 +214,20 @@ deferred: `type --delay` sends no key events in a hidden tab, DuckDuckGo's first
 there, and at a human pace only about 16 characters fit in the 8 s an engine has before its read margin
 (`ENGINE_DEADLINE` less `READ_MARGIN`), with a fallback load kept in reserve. `blocks.jsonl` is meant to show whether it
 is needed.
+
+A typed search types a follow-up into the result page its engine's tab holds (`search::types`). A DuckDuckGo search
+with no results open in this process (a new tab, or after a run that failed or used `since`), no `since` and a query
+that can be typed (`plain_query`) types from DuckDuckGo's home page instead (`Engine::home`,
+`https://duckduckgo.com/?kl=us-en`): its typing batch opens the page, waits for the search box with a 3 s timeout
+(`HOME_BOX_WAIT`), then reads `performance.timeOrigin` and types as a follow-up does. That batch (the tab raise
+included) ends `URL_RESERVE` (4 s) before the engine's deadline instead of `READ_MARGIN` before it, so when it fails
+or runs out the result URL still loads, logged as `fallback`; typing that doesn't land on this query's page loads it
+too, if time is left. DuckDuckGo only: its CAPTCHAs came
+after idle on new tabs, while Google and Bing showed no typed-vs-URL difference and their home pages would push 13–27 %
+of runs past 10 s. Measured before it shipped (2026-12-19, five first searches, each a new web-mcp with Google and Bing
+at the same time): four typed in 4.0 to 5.7 s, each landing on a new document; in the fifth the typing batch ran out
+its 8 s and DuckDuckGo was skipped as timed out, which is why the batch now stops at 6 s. The `tab` and `load` fields
+keep measuring it.
 
 ## Bot-check run
 

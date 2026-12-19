@@ -1,5 +1,5 @@
-//! The `search` tool's web side: Google, Bing, `DuckDuckGo` and Brave read in web-mcp's own browser, fused, the top
-//! pages fetched, then BM25 over this search's own snippets and pages.
+//! The `search` tool's web side: Google, Bing and `DuckDuckGo` (Brave when a search names it) read in web-mcp's own
+//! browser, fused, the top pages fetched, then BM25 over this search's own snippets and pages.
 
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};
@@ -17,7 +17,7 @@ use url::Url;
 use crate::Ctx;
 use crate::archive::Item;
 use crate::engines::{Block, Engine, Found, Parsed};
-use crate::fetch::{self, GetOpts, slash};
+use crate::fetch::{self, GetOpts, UseBrowser, slash};
 use crate::fuse::{final_order, fuse, normalise};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::limits::HostLimits;
@@ -25,8 +25,6 @@ use crate::rank::{Hit, MemIndex, PassageDoc};
 
 pub use crate::engines::Since;
 
-/// How long a blocked engine sits out.
-pub const REST: Duration = Duration::from_mins(30);
 /// Each engine's whole budget in a search, from the moment it wins its turn.
 pub const ENGINE_DEADLINE: Duration = ATTACHED_TIMEOUT.saturating_add(READ_MARGIN);
 
@@ -36,20 +34,26 @@ const TOP: usize = 5;
 const PAGE_WAIT: Duration = Duration::from_secs(3);
 /// The page's own download deadline: it carries on in the background after `PAGE_WAIT`.
 const PAGE_DEADLINE: Duration = Duration::from_secs(30);
+/// How many of a search's pages that met a recognised bot check are loaded in the browser (ADR 0021).
+const MAX_CHECKED_PAGES: usize = 2;
+/// The most `search` waits for those, together: two `wait`s of 3 s within the browser's read margin.
+const CHECK_PAGE_WAIT: Duration = Duration::from_secs(8);
 /// The most a typed search's wait takes beyond the read margin: web-mcp-google-block/findings.md's slowest typed wait
 /// was 2.9 s, and a fallback load needs the rest of the deadline.
 const TYPED_WAIT: Duration = Duration::from_secs(4);
+/// The most typing from a home page waits for its search box.
+const HOME_BOX_WAIT: Duration = Duration::from_secs(3);
+/// What the home-page typing batch leaves of the engine's deadline, so that when it fails or runs out (the tab raise,
+/// the home page's load, the box wait and the keys all count) the result URL still loads: a tab's first search had the
+/// whole deadline for that before it typed.
+const URL_RESERVE: Duration = Duration::from_secs(4);
 /// The most a search waits in line for an engine's turn: six searches ahead that each use a whole `ENGINE_DEADLINE`,
 /// or about four if each render also fails (closing the tab holds the turn up to 6 s longer).
 const QUEUE_WAIT: Duration = Duration::from_mins(1);
 /// Passages BM25 hands to the final order.
 const RANKED: usize = 50;
-const WEB: [Engine; 4] = [
-    Engine::Google,
-    Engine::Bing,
-    Engine::DuckDuckGo,
-    Engine::Brave,
-];
+/// The engines a search runs when it names none; Brave runs only when a search names it.
+const WEB: [Engine; 3] = [Engine::Google, Engine::Bing, Engine::DuckDuckGo];
 
 #[derive(Debug)]
 pub enum SearchError {
@@ -137,7 +141,7 @@ enum Outcome {
     Captcha,
     /// A first consent page, which waits a search out to clear.
     Consent,
-    /// A consent page met again: the engine rests.
+    /// A consent page met again, or Brave's or Google's check or 403 page: the engine rests.
     Blocked,
     Busy,
     Timeout,
@@ -166,11 +170,33 @@ impl Outcome {
     }
 }
 
+/// How an engine's page was loaded, as `blocks.jsonl` names it.
+#[derive(Clone, Copy)]
+enum Load {
+    /// Typed into the result page the tab held, or into the engine's home page.
+    Typed,
+    /// Typing was tried and the result URL loaded instead.
+    Fallback,
+    Url,
+}
+
+impl Load {
+    const fn as_str(self) -> &'static str {
+        match self {
+            Self::Typed => "typed",
+            Self::Fallback => "fallback",
+            Self::Url => "url",
+        }
+    }
+}
+
 /// One engine's result page for `query`, read in its tab of the window within `budget` of winning the engine's turn;
 /// the caller warmed the window first.
 ///
 /// A follow-up search (see `types`) types its query into the result page the tab already holds, as a person would;
-/// when typing fails or lands on another query, the same search loads the result URL instead, and nothing rests.
+/// a search with no results open in this process and no `since` types into the engine's home page instead, when it
+/// has one (`Engine::home`). When typing fails or lands on another query, the same search loads the result URL
+/// instead, and nothing rests.
 ///
 /// A consent page waits a search out first (R16): a wall never satisfies `ready_js`, so it takes the whole
 /// deadline, and the cookie extension's click in the tab, which stays open, lands for the next search. Only a
@@ -178,8 +204,11 @@ impl Outcome {
 ///
 /// Each run but a cancelled one appends one line to `blocks.jsonl` in the search folder, shared by every web-mcp on
 /// the machine: when, the engine, its `Outcome`, `ms` (from the won turn until the outcome is known, archiving the
-/// page of a block included; 0 without a turn) and whether it tried typing, so block rates can be counted. The line is written before this returns; a failed write is
-/// ignored.
+/// page of a block included; 0 without a turn), whether it tried typing (`typed`), the kind of block met (`block`,
+/// else null), whether this process had the engine's tab open when the run won its turn (`tab`: `new` or `open`; read
+/// at the start for a run with no turn), how the page loaded (`load`, a `Load`) and the process (`pid`), so block
+/// rates and their causes can be counted. A block that started a rest adds `until`, the end of that rest. No query or
+/// URL goes into a line. The line is written before this returns; a failed write is ignored.
 ///
 /// # Errors
 /// Why the engine is skipped: resting, busy (no turn within `QUEUE_WAIT`), cancelled while in line, a first consent
@@ -194,9 +223,23 @@ pub async fn run_engine(
     budget: Duration,
     request: &RequestContext<RoleServer>,
 ) -> Result<Vec<Found>, String> {
-    // When the turn was won, and whether a typed follow-up was tried: the log line's `ms` and `typed`.
+    let session = format!("search-{}", e.name());
+    let tab_now = || {
+        if ctx.browser.has_tab(&session) {
+            "open"
+        } else {
+            "new"
+        }
+    };
+    // Read again when the turn is won: a search ahead in line may have opened the tab while this one waited.
+    let mut tab = tab_now();
+    // When the turn was won, whether a typed follow-up was tried, how the page loaded, the block met and the end of
+    // the rest it started: the log line's `ms`, `typed`, `load`, `block` and `until`.
     let mut won: Option<Instant> = None;
     let mut tried = false;
+    let mut load = Load::Url;
+    let mut block: Option<Block> = None;
+    let mut until: Option<Timestamp> = None;
     // The error's outcome is `None` only when cancelled: that run logs nothing.
     let got: Result<Vec<Found>, (Option<Outcome>, String)> = async {
         let fail = |o: Outcome, why: String| (Some(o), why);
@@ -222,6 +265,7 @@ pub async fn run_engine(
         // Starts with the turn, so a search behind others keeps all of it.
         let start = Instant::now();
         won = Some(start);
+        tab = tab_now();
         let deadline = start + budget;
         // Put back only on results without `since`.
         let prev = last.take();
@@ -229,22 +273,34 @@ pub async fn run_engine(
         if let Some(why) = resting() {
             return Err(why);
         }
-        let session = format!("search-{}", e.name());
         let url = e.url(query, since);
-        let typed = match e.search_box() {
-            Some(sel) if types(e, prev.as_deref(), query, since) => {
+        // A follow-up types into the result page the tab holds; with no results open, an engine with a home page
+        // types there.
+        let from = if types(e, prev.as_deref(), query, since) {
+            e.search_box().map(|sel| (sel, None))
+        } else if prev.is_none() && since.is_none() && plain_query(query) {
+            e.home().map(|(home, sel)| (sel, Some(home)))
+        } else {
+            None
+        };
+        let typed = match from {
+            Some((sel, home)) => {
                 tried = true;
-                typed_page(ctx, e, &session, sel, query, deadline).await
+                typed_page(ctx, e, &session, sel, query, home.as_ref(), deadline).await
             }
-            _ => None,
+            None => None,
         };
         let (html, landed, parsed) = if let Some(page) = typed {
+            load = Load::Typed;
             page
         } else {
             // The tab's first search, or typing that can't be trusted: load the result URL.
             let left = deadline.saturating_duration_since(Instant::now());
             if left < READ_MARGIN {
                 return Err(fail(Outcome::Timeout, "timed out".into()));
+            }
+            if tried {
+                load = Load::Fallback;
             }
             let run = SearchRun {
                 ready_js: e.ready_js(),
@@ -290,17 +346,23 @@ pub async fn run_engine(
                 };
             }
             Parsed::Blocked(Block::Consent) if !profiles.consent_seen(e.name()) => {
+                block = Some(Block::Consent);
                 profiles.set_consent_seen(e.name(), true);
                 let _ = keep_page(ctx, url, landed, html).await;
                 return Err(fail(Outcome::Consent, "consent (clearing)".into()));
             }
             Parsed::Blocked(b) => {
-                profiles.rest(e.name(), Timestamp::now() + REST);
+                let end = Timestamp::now() + rest_length(b);
+                (block, until) = (Some(b), Some(end));
+                profiles.rest(e.name(), end);
                 // After the rest, a consent page gets a fresh clearing pass.
                 profiles.set_consent_seen(e.name(), false);
                 match b {
                     Block::Captcha => (Outcome::Captcha, "captcha"),
                     Block::Consent => (Outcome::Blocked, "consent"),
+                    Block::Interstitial | Block::ProofOfWork | Block::Refused => {
+                        (Outcome::Blocked, "blocked")
+                    }
                 }
             }
             Parsed::Unrecognised => (Outcome::Unrecognised, "unrecognised page"),
@@ -321,7 +383,7 @@ pub async fn run_engine(
         Ok(_) => Some(Outcome::Ok),
         Err((outcome, _)) => *outcome,
     };
-    if let (Some(outcome), Some(dir)) = (outcome, &ctx.cfg.search_dir) {
+    if let Some(outcome) = outcome {
         let ms = won.map_or(0, |t| {
             u64::try_from(t.elapsed().as_millis()).unwrap_or(u64::MAX)
         });
@@ -331,20 +393,15 @@ pub async fn run_engine(
             "outcome": outcome.as_str(),
             "ms": ms,
             "typed": tried,
-        })
-        .to_string();
-        line.push('\n');
-        let path = dir.join("blocks.jsonl");
-        // One `write_all` on an append-mode file: concurrent engines and processes never interleave inside a line.
-        let _ = tokio::task::spawn_blocking(move || {
-            use std::io::Write as _;
-            std::fs::OpenOptions::new()
-                .append(true)
-                .create(true)
-                .open(path)?
-                .write_all(line.as_bytes())
-        })
-        .await;
+            "block": block.map(Block::as_str),
+            "tab": tab,
+            "load": load.as_str(),
+            "pid": std::process::id(),
+        });
+        if let Some(until) = until {
+            line["until"] = json!(until.to_string());
+        }
+        ctx.append_block_log(line).await;
     }
     got.map_err(|(_, why)| why)
 }
@@ -443,25 +500,29 @@ fn same_site(url: &Url, page: &Url) -> bool {
             .is_some_and(|rest| rest.ends_with('.'))
 }
 
-/// The page that typing `query` into the engine's result page already open in `session` lands on, parsed; `None`
-/// when the result URL must be loaded instead: the typing or the read failed, or the page holds no block and is for
-/// another query (the read may have landed on a blank tab).
+/// The page that typing `query` into the engine's result page already open in `session`, or into its `home` page
+/// opened first, lands on, parsed; `None` when the result URL must be loaded instead: the typing or the read failed,
+/// or the page holds no block and is for another query (the read may have landed on a blank tab). The typing batch
+/// ends `READ_MARGIN` before `deadline`, a home page's `URL_RESERVE` before it.
 async fn typed_page(
     ctx: &Ctx,
     e: Engine,
     session: &str,
     search_box: &str,
     query: &str,
+    home: Option<&Url>,
     deadline: Instant,
 ) -> Option<(String, Url, Parsed)> {
     // `None` only on clock underflow, not "no time left": `batch_once` times out at once on a past `until`.
-    let until = deadline.checked_sub(READ_MARGIN)?;
-    let typed = ctx
-        .browser
-        .batch_once(session, &typing(search_box, query), until)
-        .await
-        .ok()?;
-    let origin = typed.first()?["result"].as_f64()?;
+    let until = deadline.checked_sub(if home.is_some() {
+        URL_RESERVE
+    } else {
+        READ_MARGIN
+    })?;
+    let cmds = typing(search_box, query, home);
+    let at = cmds.iter().position(|c| c[0] == "eval")?;
+    let typed = ctx.browser.batch_once(session, &cmds, until).await.ok()?;
+    let origin = typed.get(at)?["result"].as_f64()?;
     let left = deadline.saturating_duration_since(Instant::now());
     if left < READ_MARGIN {
         return None;
@@ -480,27 +541,50 @@ async fn typed_page(
     (ours || matches!(parsed, Parsed::Blocked(_))).then_some((html, landed, parsed))
 }
 
+/// How long a block of this kind sits its engine out: each kind's length is fixed, with no doubling.
+fn rest_length(b: Block) -> Duration {
+    match b {
+        Block::Interstitial => Duration::from_mins(1),
+        Block::ProofOfWork => Duration::from_mins(10),
+        Block::Captcha | Block::Consent => Duration::from_mins(30),
+        Block::Refused => Duration::from_hours(2),
+    }
+}
+
 /// Whether this search types its query into the result page the engine's tab holds: the engine's last search here
-/// without `since` parsed as results for another query (`prev`), there is no `since`, the engine has a search box, and the query has
-/// no control characters and no leading, trailing or doubled whitespace.
+/// without `since` parsed as results for another query (`prev`), there is no `since`, the engine has a search box, and the query
+/// is a `plain_query`.
 fn types(e: Engine, prev: Option<&str>, query: &str, since: Option<Since>) -> bool {
     prev.is_some_and(|p| p != query)
         && since.is_none()
         && e.search_box().is_some()
-        && !query.chars().any(char::is_control)
+        && plain_query(query)
+}
+
+/// Whether a query can be typed: no control characters and no leading, trailing or doubled whitespace.
+fn plain_query(query: &str) -> bool {
+    !query.chars().any(char::is_control)
         && query.split_whitespace().collect::<Vec<_>>().join(" ") == query
 }
 
-/// The typing batch: read the page's `performance.timeOrigin`, click the search box `sel`, select its text, then one
-/// `press` per ASCII letter, digit or space, each run of other characters inserted as text (`press` would read `+`
-/// or a leading `-` as a modifier or a flag), and Enter.
-fn typing(sel: &str, query: &str) -> Vec<Vec<String>> {
+/// The typing batch: open `home` and wait up to `HOME_BOX_WAIT` for its box when given, read the page's
+/// `performance.timeOrigin`, click the search box `sel`, select its text, then one `press` per ASCII letter, digit
+/// or space, each run of other characters inserted as text (`press` would read `+` or a leading `-` as a modifier or
+/// a flag), and Enter.
+fn typing(sel: &str, query: &str, home: Option<&Url>) -> Vec<Vec<String>> {
     let cmd = |c: &[&str]| c.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-    let mut out = vec![
+    let mut out = home.map_or_else(Vec::new, |home| {
+        let wait = HOME_BOX_WAIT.as_millis().to_string();
+        vec![
+            cmd(&["open", home.as_str()]),
+            cmd(&["wait", sel, "--timeout", &wait]),
+        ]
+    });
+    out.extend([
         cmd(&["eval", "performance.timeOrigin"]),
         cmd(&["click", sel]),
         cmd(&["press", "Control+a"]),
-    ];
+    ]);
     let mut other = String::new();
     let insert = |out: &mut Vec<Vec<String>>, other: &mut String| {
         if !other.is_empty() {
@@ -690,7 +774,7 @@ pub async fn web(
 
     let fused = fuse(&lists, 60.0);
     let opts = GetOpts {
-        browser_fallback: false,
+        use_browser: UseBrowser::Never,
         ..GetOpts::default()
     };
     let fetches = join_all(fused.iter().take(TOP).map(|r| async {
@@ -715,11 +799,13 @@ pub async fn web(
             })
         })
         .collect();
-    let (mut slow, mut failed, mut blocked) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut slow, mut failed, mut blocked, mut checked) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (url, got) in fetches {
         match got {
             Err(_) => slow.push(url.to_string()),
             Ok(Err(fetch::FetchError::Blocked(_))) => blocked.push(url.to_string()),
+            Ok(Err(fetch::FetchError::BotCheck(host))) => checked.push((url, host)),
             Ok(Err(e)) => failed.push(format!("{url} ({e})")),
             Ok(Ok(page)) => {
                 let path = slash(&page.archived.path);
@@ -727,6 +813,64 @@ pub async fn web(
                 docs.extend(passages_of(&page, url, &path));
             }
         }
+    }
+    // The first pages that met a recognised bot check get one browser load each, together.
+    let only = GetOpts {
+        use_browser: UseBrowser::Only,
+        ..GetOpts::default()
+    };
+    let mut tried = join_all(
+        checked
+            .iter()
+            .take(MAX_CHECKED_PAGES)
+            .map(|(url, _)| async {
+                let started = Instant::now();
+                let got = tokio::time::timeout(
+                    CHECK_PAGE_WAIT,
+                    fetch::get(ctx, url, CHECK_PAGE_WAIT, only),
+                )
+                .await;
+                let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+                (got, ms)
+            }),
+    )
+    .await
+    .into_iter();
+    let mut not_cleared = Vec::new();
+    for (url, host) in checked {
+        let (cleared, ms) = match tried.next() {
+            Some((Ok(Ok(page)), ms)) => {
+                docs.extend(passages_of(&page, url, &slash(&page.archived.path)));
+                (true, ms)
+            }
+            Some((Ok(Err(fetch::FetchError::Blocked(_))), ms)) => {
+                blocked.push(url.to_string());
+                (false, ms)
+            }
+            Some((
+                Err(_) | Ok(Err(fetch::FetchError::NotCleared(_) | fetch::FetchError::Timeout)),
+                ms,
+            )) => {
+                not_cleared.push(url.to_string());
+                (false, ms)
+            }
+            Some((Ok(Err(e)), ms)) => {
+                // The browser's notes come in parentheses already.
+                let why = e.to_string();
+                failed.push(if why.starts_with('(') {
+                    format!("{url} {why}")
+                } else {
+                    format!("{url} ({why})")
+                });
+                (matches!(e, fetch::FetchError::AfterCheck(_)), ms)
+            }
+            // Beyond `MAX_CHECKED_PAGES`: not tried.
+            None => {
+                not_cleared.push(url.to_string());
+                (false, 0)
+            }
+        };
+        ctx.log_check(&host, cleared, ms).await;
     }
 
     let url_rank: HashMap<String, usize> = fused
@@ -760,6 +904,12 @@ pub async fn web(
         notes.push(format!(
             "Not fetched: {}\nTry those with the fetch tool, or the browser tool if the site blocks non-browser clients.",
             failed.join(", ")
+        ));
+    }
+    if !not_cleared.is_empty() {
+        notes.push(format!(
+            "Not fetched, a bot check: {}",
+            not_cleared.join(", ")
         ));
     }
     // Apart from `failed`: its hint must not steer a search result onto fetch, which reaches private addresses.
@@ -815,6 +965,20 @@ mod tests {
             .filter_map(|p| p.strip_prefix("/goto?url="))
             .map(str::to_owned)
             .collect()
+    }
+
+    #[test]
+    fn rests_by_kind() {
+        let lengths = [
+            (Block::Interstitial, Duration::from_mins(1)),
+            (Block::ProofOfWork, Duration::from_mins(10)),
+            (Block::Captcha, Duration::from_mins(30)),
+            (Block::Consent, Duration::from_mins(30)),
+            (Block::Refused, Duration::from_hours(2)),
+        ];
+        for (block, length) in lengths {
+            assert_eq!(rest_length(block), length, "{block:?}");
+        }
     }
 
     fn row(url: &str, title: &str) -> Found {
@@ -1133,7 +1297,7 @@ mod tests {
     fn typing_presses_letters_digits_and_spaces_and_inserts_the_rest() {
         let v = |c: &[&str]| c.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         assert_eq!(
-            typing("#b", "Ab 1+ü-x"),
+            typing("#b", "Ab 1+ü-x", None),
             vec![
                 v(&["eval", "performance.timeOrigin"]),
                 v(&["click", "#b"]),
@@ -1149,7 +1313,7 @@ mod tests {
         );
         // A trailing run is inserted before Enter.
         assert_eq!(
-            typing("#b", "x é+"),
+            typing("#b", "x é+", None),
             vec![
                 v(&["eval", "performance.timeOrigin"]),
                 v(&["click", "#b"]),
@@ -1157,6 +1321,26 @@ mod tests {
                 v(&["press", "x"]),
                 v(&["press", "Space"]),
                 v(&["keyboard", "inserttext", "é+"]),
+                v(&["press", "Enter"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn home_typing_opens_then_waits_for_the_box() {
+        let v = |c: &[&str]| c.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let home = Url::parse("https://duckduckgo.com/?kl=us-en").unwrap();
+        assert_eq!(
+            typing("#box", "a b", Some(&home)),
+            vec![
+                v(&["open", "https://duckduckgo.com/?kl=us-en"]),
+                v(&["wait", "#box", "--timeout", "3000"]),
+                v(&["eval", "performance.timeOrigin"]),
+                v(&["click", "#box"]),
+                v(&["press", "Control+a"]),
+                v(&["press", "a"]),
+                v(&["press", "Space"]),
+                v(&["press", "b"]),
                 v(&["press", "Enter"]),
             ]
         );

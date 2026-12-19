@@ -1,10 +1,11 @@
 //! Brave: `.snippet[data-type="web"]` rows. It loosens a query nobody matches instead of answering with an empty
-//! page, so there is no no-results marker: rows, a captcha, or `Unrecognised`.
+//! page, so there is no no-results marker: rows, its proof-of-work check (`.captcha-wrapper`, which needs a click on
+//! Verify, so the wait ends on it), or `Unrecognised`.
 
 use dom_query::Document;
 use url::Url;
 
-use super::{Found, Parsed, Since, captcha_if, first_text, row, verdict};
+use super::{Block, Found, Parsed, Since, first_text, row, verdict};
 
 pub(super) const READY: &str = r#"!!(
   document.readyState !== 'loading' &&
@@ -13,7 +14,7 @@ pub(super) const READY: &str = r#"!!(
     /No results found|Not many great matches/.test(
       (document.querySelector('#results, main') || {}).innerText || '',
     ) ||
-    document.querySelector('#captcha, form[action*="captcha"]'))
+    document.querySelector('.captcha-wrapper'))
 )"#;
 
 pub(super) fn url(query: &str, since: Option<Since>) -> Url {
@@ -51,7 +52,10 @@ pub(super) fn parse(doc: &Document, page: &Url) -> Parsed {
         .filter(|f: &Found| f.url.host() != page.host())
         .collect();
     // No title check: Brave puts the query in the title (R14).
-    let block = captcha_if(doc, "#captcha, form[action*=\"captcha\"]");
+    let block = doc
+        .select(".captcha-wrapper")
+        .exists()
+        .then_some(Block::ProofOfWork);
     verdict(found, block, false)
 }
 
@@ -61,6 +65,7 @@ mod tests {
     use super::super::{Block, Engine, Parsed};
 
     const PAGE: &str = include_str!("../../tests/fixtures/engines/brave.html");
+    const POW: &str = include_str!("../../tests/fixtures/engines/brave-proof-of-work.html");
 
     fn page() -> url::Url {
         url("https://search.brave.com/search?q=x")
@@ -86,11 +91,10 @@ mod tests {
     }
 
     #[test]
-    fn brave_captcha_is_a_block() {
-        let html = "<html><body><div id=\"captcha\"></div></body></html>";
+    fn brave_proof_of_work_is_a_block() {
         assert_eq!(
-            Engine::Brave.parse(html, &page()),
-            Parsed::Blocked(Block::Captcha)
+            Engine::Brave.parse(POW, &page()),
+            Parsed::Blocked(Block::ProofOfWork)
         );
     }
 }

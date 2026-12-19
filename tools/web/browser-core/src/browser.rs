@@ -107,6 +107,35 @@ pub struct SearchRun<'a> {
     pub ready_js: &'a str,
 }
 
+/// A wait that `rendered_page` puts after its `open`.
+#[derive(Clone, Copy, Debug)]
+pub struct Wait<'a> {
+    /// The `wait --fn` expression that is true once the page is as the caller wants it. It must not end in `;`
+    /// (see `SearchRun::ready_js`).
+    pub js: &'a str,
+    /// How long the whole wait may take, within the deadline less `READ_MARGIN`. It runs as two waits of half each:
+    /// agent-browser's `wait --fn` stops at its first failed evaluation (read in its source, v0.43.0 and v0.45.0), as a
+    /// reload of the page makes, so the second wait carries on in the document the reload brought.
+    pub timeout: Duration,
+}
+
+/// What `rendered_page` read.
+#[derive(Debug)]
+pub struct Rendered {
+    /// The rendered `<body>`.
+    pub html: String,
+    /// The URL the browser ended on, redirects included.
+    pub landed: Url,
+    /// The HTTP status of the tab's own navigation: `None` where the browser doesn't know it, or the read failed.
+    pub status: Option<u16>,
+    /// The page's `<title>`, which the `<body>` read doesn't have.
+    pub title: String,
+    /// Whether the last of the two waits succeeded, that is, did not time out, and did not answer `"result": false`:
+    /// agent-browser 0.45.0 answered a wait with success and `"result": false` (a Cloudflare page, cause unknown). The
+    /// page is read either way.
+    pub wait_held: bool,
+}
+
 /// How a call reaches the browser. Every call passes `--config`, drops the user's `AGENT_BROWSER_*` variables and
 /// runs in the search dir.
 #[derive(Clone, Copy)]
@@ -169,9 +198,10 @@ fn is_input(command: &str) -> bool {
 /// one at a time while the waits last: a typed follow-up search takes about the sum of its engines' typing, not the
 /// longest. A waiter that has waited `FRONT_WAIT` raises its own tab and types anyway, which takes the front from the
 /// session typing then, so either may lose its keys (the search falls back to loading the URL, or the engine times
-/// out); with four engines that starts at about 1.7 s a batch, because the fourth waits through three (the fake showed
-/// two batches overlapping at 2 s a batch). How long one step takes was not measured: the
-/// four-engine follow-ups of one live run finished in 6.1 to 8.3 s in all, which says nothing of the longest batch.
+/// out); with the three default engines that starts at about 2.5 s a batch, because the third waits through two (the
+/// fake showed two batches overlapping at 2 s a batch). How long one step takes was not measured: the follow-ups of one
+/// live run, when four engines ran by default, finished in 6.1 to 8.3 s in all, which says nothing of the longest
+/// batch.
 /// In the test fake, engines timed out at 3 s a step. The 5 s is a guess: it lets a step finish, and a hung holder
 /// costs each waiter up to 5 s of the 8 s the engines have for typing (`slow_typing_times_out_without_a_second_load`).
 const FRONT_WAIT: Duration = Duration::from_secs(5);
@@ -409,6 +439,21 @@ impl Browser {
         }
     }
 
+    /// Whether this process has `key`'s tab (a key from `session`) open in the window as last seen.
+    ///
+    /// # Panics
+    /// When another thread panicked holding the window or session lock.
+    #[must_use]
+    pub fn has_tab(&self, key: &str) -> bool {
+        let live = self.live.lock().expect("window").clone();
+        live.is_some_and(|l| {
+            self.ran
+                .lock()
+                .expect("sessions")
+                .contains_key(&name(key, l.r#gen))
+        })
+    }
+
     /// Closes `key`'s tab (a key from `session`) and forgets it; a session this process never ran is left alone.
     ///
     /// # Errors
@@ -550,8 +595,8 @@ impl Browser {
         key: &str,
         commands: &[Vec<&str>],
     ) -> Result<Vec<Value>, BrowserError> {
-        let answer = self.attached(key, Op::Batch(commands, true, None)).await;
-        answer.map(entries)
+        let answer = self.attached(key, Op::Batch(commands, true, &[])).await;
+        answer.map(|v| results(&entries(v)))
     }
 
     /// Runs `commands` as one `batch --json --bail` in `key`'s tab of the window as last seen, before `until`, and
@@ -581,7 +626,7 @@ impl Browser {
         let input = commands
             .iter()
             .any(|c| c.first().is_some_and(|c| is_input(c)));
-        let batch = self.batch_with(&session, &cmds, false, via, None, true);
+        let batch = self.batch_with(&session, &cmds, false, via, &[], true);
         tokio::time::timeout_at(until.into(), async {
             if input {
                 self.with_front(&session, via, batch).await
@@ -591,6 +636,7 @@ impl Browser {
         })
         .await
         .unwrap_or(Err(BrowserError::Timeout(left)))
+        .map(|entries| results(&entries))
     }
 
     /// Runs `input` once `session`'s tab is the window's front one, and before any other session raises its own. A
@@ -668,15 +714,16 @@ impl Browser {
         }
     }
 
-    /// `may_fail`: the index of a command whose failure doesn't fail the batch; `bail`: agent-browser stops at the
-    /// first failed command.
+    /// `may_fail`: the indices of the commands whose failure doesn't fail the batch; `bail`: agent-browser stops at
+    /// the first failed command. Returns each command's entry, `{"command", "success", "result"}` (`result_of` reads
+    /// the result), so a caller that let a command fail can tell whether it did.
     async fn batch_with(
         &self,
         session: &str,
         commands: &[Vec<&str>],
         limits: bool,
         via: Via<'_>,
-        may_fail: Option<usize>,
+        may_fail: &[usize],
         bail: bool,
     ) -> Result<Vec<Value>, BrowserError> {
         let input = json!(commands).to_string();
@@ -687,17 +734,18 @@ impl Browser {
         let answer = self
             .run_with(session, &args, Some(&input), limits, via)
             .await?;
-        // One entry per command: {"command", "success", "result"}.
-        let entries = answer.as_array().ok_or_else(|| {
-            BrowserError::Failed("agent-browser's batch answer is not a list".into())
-        })?;
+        let Value::Array(entries) = answer else {
+            return Err(BrowserError::Failed(
+                "agent-browser's batch answer is not a list".into(),
+            ));
+        };
         if let Some(gone) = entries.iter().find(|e| e["code"] == "tab_gone") {
             return Err(BrowserError::TabGone(failure(gone)));
         }
         if let Some((_, bad)) = entries
             .iter()
             .enumerate()
-            .find(|(i, e)| e["success"] == false && may_fail != Some(*i))
+            .find(|(i, e)| e["success"] == false && !may_fail.contains(i))
         {
             return Err(BrowserError::Failed(failure(bad)));
         }
@@ -706,10 +754,7 @@ impl Browser {
                 "agent-browser's batch answered fewer results than commands".into(),
             ));
         }
-        Ok(entries
-            .iter()
-            .map(|e| e.get("result").unwrap_or(&e["data"]).clone())
-            .collect())
+        Ok(entries)
     }
 
     /// The rendered `<body>` of `url` and the URL the browser ended on (redirects included), from one batch in
@@ -732,41 +777,47 @@ impl Browser {
         search: Option<SearchRun<'_>>,
         deadline: Duration,
     ) -> Result<(String, Url), BrowserError> {
-        let (html, landed, _) = self.render_read(url, key, search, deadline, false).await?;
-        Ok((html, landed))
+        let read = self.render_read(url, key, search, deadline, None).await?;
+        Ok((read.html, read.landed))
     }
 
-    /// `render`, and with `status` the HTTP status of the tab's navigation, read in the same batch after the URL
-    /// (`None` without `status`, and where the browser doesn't know it). A failed status read fails nothing.
+    /// `render`, and with a `wait` its two `wait --fn` commands after the `open`, each with `--timeout` half of
+    /// `wait.timeout` or of the deadline less `READ_MARGIN`, the lesser (at least 100 ms), then the page's title and the
+    /// HTTP status of the tab's navigation, read in the same batch after the URL. A wait that times out, and a failed
+    /// status read, fail nothing.
     async fn render_read(
         &self,
         url: Option<&Url>,
         key: &str,
         search: Option<SearchRun<'_>>,
         deadline: Duration,
-        status: bool,
-    ) -> Result<(String, Url, Option<u16>), BrowserError> {
+        wait: Option<Wait<'_>>,
+    ) -> Result<Rendered, BrowserError> {
         // Never 0: what agent-browser makes of a zero timeout is unknown.
-        let wait = deadline
-            .saturating_sub(READ_MARGIN)
-            .max(Duration::from_millis(100))
-            .as_millis()
-            .to_string();
+        let millis = |d: Duration| d.max(Duration::from_millis(100)).as_millis().to_string();
+        let room = deadline.saturating_sub(READ_MARGIN);
+        let search_ms = millis(room);
+        let half_ms = wait.map_or_else(String::new, |w| millis(w.timeout.min(room) / 2));
         let mut cmds: Vec<Vec<&str>> = url.map(|u| vec!["open", u.as_str()]).into_iter().collect();
-        let wait_at = cmds.len();
+        let mut may_fail = Vec::new();
         if let Some(s) = &search {
-            cmds.push(vec!["wait", "--fn", s.ready_js, "--timeout", &wait]);
+            may_fail.push(cmds.len());
+            cmds.push(vec!["wait", "--fn", s.ready_js, "--timeout", &search_ms]);
+        }
+        if let Some(w) = &wait {
+            for _ in 0..2 {
+                may_fail.push(cmds.len());
+                cmds.push(vec!["wait", "--fn", w.js, "--timeout", &half_ms]);
+            }
+            cmds.push(vec!["get", "title"]);
         }
         cmds.extend([vec!["get", "html", "body"], vec!["get", "url"]]);
-        if status {
+        if wait.is_some() {
+            may_fail.push(cmds.len());
             cmds.push(vec!["eval", STATUS_JS]);
         }
         // The HTML is data for the extractor: no output cap, no boundary markers.
-        let may_fail = search
-            .as_ref()
-            .map(|_| wait_at)
-            .or_else(|| status.then(|| cmds.len() - 1));
-        let batch = self.attached(key, Op::Batch(&cmds, false, may_fail));
+        let batch = self.attached(key, Op::Batch(&cmds, false, &may_fail));
         let answer = tokio::time::timeout(deadline, batch)
             .await
             .unwrap_or(Err(BrowserError::Timeout(deadline)))
@@ -789,20 +840,34 @@ impl Browser {
         let answer = answer?;
         let field =
             |v: &Value, key: &str| v.as_str().or_else(|| v[key].as_str()).map(str::to_owned);
-        // One entry per command: at least 3, the status read last.
-        let n = answer.len() - usize::from(status);
-        let html = field(&answer[n - 2], "html");
-        let landed = field(&answer[n - 1], "url").and_then(|u| Url::parse(&u).ok());
-        let code = status
+        // One entry per command, the status read last: with a wait, the last wait, the title, the HTML and the URL
+        // are the four before it.
+        let n = answer.len() - usize::from(wait.is_some());
+        let result = |i: usize| result_of(&answer[i]);
+        let html = field(&result(n - 2), "html");
+        let landed = field(&result(n - 1), "url").and_then(|u| Url::parse(&u).ok());
+        let status = wait
+            .is_some()
             .then(|| {
-                let v = &answer[n];
+                let v = result(n);
                 v.as_u64().or_else(|| v["result"].as_u64())
             })
             .flatten()
             .and_then(|c| u16::try_from(c).ok())
             .filter(|c| *c != 0);
+        let title = wait.map_or_else(String::new, |_| {
+            field(&result(n - 3), "title").unwrap_or_default()
+        });
+        let wait_held =
+            wait.is_some() && answer[n - 4]["success"] == true && result(n - 4)["result"] != false;
         html.zip(landed)
-            .map(|(h, l)| (h, l, code))
+            .map(|(html, landed)| Rendered {
+                html,
+                landed,
+                status,
+                title,
+                wait_held,
+            })
             .ok_or_else(|| BrowserError::Failed("agent-browser returned no HTML or URL".into()))
     }
 
@@ -833,18 +898,21 @@ impl Browser {
         self.render(Some(url), &fetch_key(), None, deadline).await
     }
 
-    /// `rendered_html`, and the HTTP status the browser's own load of `url` got: `None` where the browser doesn't
-    /// know it (or the read failed).
+    /// `rendered_html`, after waiting for `wait`'s expression to be true (see `Wait`), with the page's title and the
+    /// HTTP status the browser's own load of `url` got. A wait that doesn't hold is no error: `Rendered::wait_held`
+    /// says so, and the page is read as it is.
     ///
     /// # Errors
-    /// As `rendered_html`.
+    /// As `rendered_html`; a batch that runs out of the deadline is `Timeout`, which a caller waiting for a check
+    /// counts as not cleared.
     pub async fn rendered_page(
         &self,
         url: &Url,
         deadline: Duration,
-    ) -> Result<(String, Url, Option<u16>), BrowserError> {
+        wait: Wait<'_>,
+    ) -> Result<Rendered, BrowserError> {
         self.warm().await?;
-        self.render_read(Some(url), &fetch_key(), None, deadline, true)
+        self.render_read(Some(url), &fetch_key(), None, deadline, Some(wait))
             .await
     }
 }
@@ -860,16 +928,25 @@ fn fetch_key() -> String {
 enum Op<'a> {
     /// A call's args, its output limited.
     Run(&'a [String]),
-    /// A batch's commands, whether its output is limited, and the index of a command that may fail.
-    Batch(&'a [Vec<&'a str>], bool, Option<usize>),
+    /// A batch's commands, whether its output is limited, and the indices of the commands that may fail.
+    Batch(&'a [Vec<&'a str>], bool, &'a [usize]),
 }
 
-/// A batch's results, from `attached`'s answer to an `Op::Batch`.
+/// A batch's entries, from `attached`'s answer to an `Op::Batch`.
 fn entries(v: Value) -> Vec<Value> {
     match v {
         Value::Array(a) => a,
         v => vec![v],
     }
+}
+
+/// The result of a batch entry.
+fn result_of(entry: &Value) -> Value {
+    entry.get("result").unwrap_or(&entry["data"]).clone()
+}
+
+fn results(entries: &[Value]) -> Vec<Value> {
+    entries.iter().map(result_of).collect()
 }
 
 fn failure(v: &Value) -> String {
@@ -1470,5 +1547,123 @@ mod tests {
             json!(["wait", "--fn", READY_JS, "--timeout", "700"])
         );
         assert_eq!(c.len(), 1, "a read page keeps its tab: {c:?}");
+    }
+
+    /// The wait the tests below hand `rendered_page`.
+    const WAIT_JS: &str = "!!(document.readyState !== 'loading')";
+
+    fn wait(timeout: Duration) -> Wait<'static> {
+        Wait {
+            js: WAIT_JS,
+            timeout,
+        }
+    }
+
+    /// The commands of the batch call `i` of the fake's log sent.
+    fn batch_of(call: &Value) -> Value {
+        serde_json::from_str(call["stdin"].as_str().unwrap()).unwrap()
+    }
+
+    /// The `tab close` calls of the fake's log.
+    fn tab_closes(dir: &Path) -> usize {
+        calls(dir)
+            .iter()
+            .filter(|c| args(c).ends_with(&["tab", "close"]))
+            .count()
+    }
+
+    #[tokio::test]
+    async fn waiting_render_reads_the_title_and_whether_the_wait_held() {
+        let (dir, b) = fake("waiting");
+        std::fs::write(dir.join("shielded.title"), "Just a moment...").unwrap();
+        std::fs::write(dir.join("shielded.cleared.html"), "<p>Cleared page</p>").unwrap();
+        let url = Url::parse("http://example.com/shielded").unwrap();
+        let t = Duration::from_secs(15);
+        let held = b
+            .rendered_page(&url, Duration::from_secs(30), wait(t))
+            .await
+            .unwrap();
+        assert!(held.wait_held);
+        assert_eq!(held.title, "Just a moment...");
+        assert_eq!(held.html, "<p>Cleared page</p>");
+        assert_eq!(held.landed, url);
+        assert_eq!(held.status, Some(200));
+        let first = batch_of(&calls(&dir)[0]);
+        assert_eq!(
+            first,
+            json!([
+                ["open", url.as_str()],
+                ["wait", "--fn", WAIT_JS, "--timeout", "7500"],
+                ["wait", "--fn", WAIT_JS, "--timeout", "7500"],
+                ["get", "title"],
+                ["get", "html", "body"],
+                ["get", "url"],
+                ["eval", STATUS_JS]
+            ])
+        );
+        let failing = Url::parse("http://example.com/wait-fail").unwrap();
+        let unheld = b
+            .rendered_page(&failing, Duration::from_secs(30), wait(t))
+            .await
+            .unwrap();
+        assert!(!unheld.wait_held);
+        assert_eq!(unheld.title, failing.as_str());
+        assert!(unheld.html.contains("Rendered page for"), "{}", unheld.html);
+        assert_eq!(tab_closes(&dir), 2, "a fetch's tab never outlives it");
+    }
+
+    #[tokio::test]
+    async fn waits_share_the_budget() {
+        let (dir, b) = fake("budget");
+        let url = Url::parse("http://example.com/page").unwrap();
+        for (deadline, each) in [
+            (Duration::from_secs(30), "7500"),
+            (Duration::from_secs(8), "3000"),
+            (Duration::from_secs(1), "100"),
+        ] {
+            b.rendered_page(&url, deadline, wait(Duration::from_secs(15)))
+                .await
+                .unwrap();
+            let batch = batch_of(calls(&dir).iter().rfind(|c| c["stdin"] != "").unwrap());
+            for i in [1, 2] {
+                assert_eq!(batch[i][4], each, "{deadline:?}: {batch}");
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn render_keeps_todays_batch() {
+        let (dir, b) = fake("today");
+        let url = Url::parse("http://example.com/page").unwrap();
+        b.rendered_html(&url, Duration::from_secs(5)).await.unwrap();
+        b.render(Some(&url), "web-mcp-fetch-x", None, Duration::from_secs(5))
+            .await
+            .unwrap();
+        let sent: Vec<Value> = calls(&dir)
+            .iter()
+            .filter(|c| c["stdin"] != "")
+            .map(batch_of)
+            .collect();
+        let today = json!([
+            ["open", url.as_str()],
+            ["get", "html", "body"],
+            ["get", "url"]
+        ]);
+        assert_eq!(sent, [today.clone(), today]);
+    }
+
+    #[tokio::test]
+    async fn timed_out_wait_is_not_held() {
+        let (_dir, b) = fake("slow-wait");
+        let url = Url::parse("http://example.com/wait-slow").unwrap();
+        let deadline = Duration::from_secs(5);
+        let t = std::time::Instant::now();
+        let read = b.rendered_page(&url, deadline, wait(deadline)).await;
+        assert!(t.elapsed() < deadline, "{:?}", t.elapsed());
+        match read {
+            Ok(r) => assert!(!r.wait_held),
+            // The batch itself ran out: `fetch` counts that as not cleared too.
+            Err(e) => assert!(matches!(e, BrowserError::Timeout(_)), "{e}"),
+        }
     }
 }

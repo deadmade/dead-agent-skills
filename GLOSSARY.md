@@ -283,8 +283,19 @@ _Avoid_: stealth, webdriver mode
 
 **Typed search**:
 A search that types its query into the search box of the engine's result page already open in its tab and presses
-Enter, instead of loading a result URL.
+Enter, instead of loading a result URL. DuckDuckGo also types on a new tab, from its home page.
 _Avoid_: reuse, follow-up URL
+
+**Bot check**:
+A page a site or engine shows instead of its content to test whether the visitor is a person, such as Cloudflare's
+"Just a moment…", Anubis, Brave's proof-of-work check or Google's "Verifying your request". `fetch` and a search's
+pages wait for one to clear on their own; an engine that shows one rests. web-mcp never clicks, solves or reloads it.
+_Avoid_: captcha (one kind of bot check), challenge (alone), wall
+
+**Rest**:
+The time an engine is skipped after a block (a bot check, or a consent page met again), on every web-mcp on the
+machine. Its length depends on the kind of block; a shorter rest never cuts a longer one short.
+_Avoid_: ban, suspension, cooldown
 
 ## Harness compiler
 
