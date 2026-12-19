@@ -1703,6 +1703,24 @@ fn checked_page_that_does_not_clear_is_named() {
     }
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn checked_page_that_clears_onto_a_missing_page_is_a_failed_fetch() {
+    let (fx, pages) = setup();
+    checked(&fx, &pages, "/check/gone", &[("status", "404")]);
+    google_links(&fx, &pages, &["/check/gone"]);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let (body, after) = guarded(&t);
+    let url = fx.url("/check/gone");
+    assert!(after.contains(&format!("Not fetched: {url} (")), "{t}");
+    assert!(after.contains("the browser got HTTP 404 too"), "{t}");
+    assert!(!after.contains("(("), "{t}");
+    assert!(!after.contains("Not fetched, a bot check"), "{t}");
+    assert!(!body.contains(AFTER_CHECK), "{t}");
+    assert_eq!(check_lines(&mcp)[0]["cleared"], true);
+}
+
 /// Review Focus 3: a check that clears onto a private-network address is dropped for a search's page too.
 #[cfg(debug_assertions)]
 #[test]

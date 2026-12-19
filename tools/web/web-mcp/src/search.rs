@@ -847,9 +847,22 @@ pub async fn web(
                 blocked.push(url.to_string());
                 (false, ms)
             }
-            Some((_, ms)) => {
+            Some((
+                Err(_) | Ok(Err(fetch::FetchError::NotCleared(_) | fetch::FetchError::Timeout)),
+                ms,
+            )) => {
                 not_cleared.push(url.to_string());
                 (false, ms)
+            }
+            Some((Ok(Err(e)), ms)) => {
+                // The browser's notes come in parentheses already.
+                let why = e.to_string();
+                failed.push(if why.starts_with('(') {
+                    format!("{url} {why}")
+                } else {
+                    format!("{url} ({why})")
+                });
+                (matches!(e, fetch::FetchError::AfterCheck(_)), ms)
             }
             // Beyond `MAX_CHECKED_PAGES`: not tried.
             None => {

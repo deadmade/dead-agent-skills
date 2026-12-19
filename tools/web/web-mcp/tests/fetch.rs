@@ -1067,6 +1067,22 @@ fn passed_host_falls_back_when_the_browser_fails() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn passed_host_whose_browser_read_fails_names_that_not_the_plain_check() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/missing", 403);
+    let (mut mcp, log) = passed_check(&fx, &[("missing.status", "404")]);
+    let url = fx.url("/missing");
+    let r = fetch(&mut mcp, &url);
+    assert!(is_error(&r), "{r}");
+    assert!(opened(&log, &url), "{r}");
+    assert_eq!(fx.hits("/missing"), 1);
+    let t = text(&r);
+    assert!(t.contains("the browser got HTTP 404 too"), "{t}");
+    assert!(!t.contains("answered with a bot check"), "{t}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn two_fetches_of_one_checked_host_wait_one_at_a_time() {
     let fx = Fixture::start(PUBLIC);
     for path in ["/one", "/two"] {
@@ -1171,6 +1187,49 @@ fn check_is_logged_by_host_only() {
         (&json!("check"), &json!(PUBLIC), &json!(false)),
         "{lines:?}"
     );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_that_clears_onto_a_missing_page_passes_the_host() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/gone", 403);
+    fx.route("/other", vec![Resp::html(long_html(3_000, &[]))]);
+    let cleared = cleared_page();
+    let (mut mcp, log) = with_browser(&[
+        ("gone.cleared.html", cleared.as_str()),
+        ("gone.status", "404"),
+    ]);
+    let r = fetch(&mut mcp, &fx.url("/gone"));
+    assert!(is_error(&r), "{r}");
+    assert!(text(&r).contains("the browser got HTTP 404 too"), "{r}");
+    let lines = block_log(&mcp);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["cleared"], true, "{lines:?}");
+    // The check cleared, so the host's next page goes to the browser first.
+    let other = fx.url("/other");
+    let r = fetch(&mut mcp, &other);
+    assert!(!is_error(&r), "{r}");
+    assert!(opened(&log, &other), "{r}");
+    assert_eq!(fx.hits("/other"), 0);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_that_clears_onto_a_refusal_does_not_pass_the_host() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/denied", 403);
+    let cleared = cleared_page();
+    let (mut mcp, _log) = with_browser(&[
+        ("denied.cleared.html", cleared.as_str()),
+        ("denied.status", "403"),
+    ]);
+    let r = fetch(&mut mcp, &fx.url("/denied"));
+    assert!(is_error(&r), "{r}");
+    assert!(text(&r).contains("the browser got HTTP 403 too"), "{r}");
+    let lines = block_log(&mcp);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["cleared"], false, "{lines:?}");
 }
 
 #[test]

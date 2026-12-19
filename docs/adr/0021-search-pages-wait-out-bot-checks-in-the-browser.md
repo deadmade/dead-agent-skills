@@ -25,5 +25,10 @@ setting, apart from `allow_private`; search's fetches still refuse private addre
   between the check and the browser's connect, and a page from the local network could reach a search reply. No prompt
   injection is needed for that, unlike the risk ADR 0017 accepts for `fetch`. The landing check still refuses a browser
   that ends on a private address, which narrows it to pages that answer without a redirect.
+- **Accepted risk: requests the page sends.** The landing check runs after the load: a hostile result can redirect the
+  browser to a private address, or its script can call one, and those requests are sent from the user's machine before
+  web-mcp refuses the page. web-mcp keeps the page it landed on out of the reply, though a script could still carry an
+  answer that allows it into the public page. A person's browser visiting that page would send them too. Accepted by the
+  user at the branch's review (2026-12-19).
 - A search that meets a bot check gets about 6–8 s slower.
 - A bot check that doesn't clear is named as one in the search's "Not fetched" note, never returned as the page.

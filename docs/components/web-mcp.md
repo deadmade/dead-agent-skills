@@ -103,32 +103,40 @@ dropped like any private landing. The near-empty re-render keeps the plain page,
 still a check, and archives nothing of that rendering. The in-flight key holds the browser mode, so a `Never` caller
 never joins an `OnRefusal` fetch.
 
-A pass carries over. A host whose plain answer was a recognised check and whose browser read then cleared goes into
-`Ctx::passed_hosts` for the life of the process (a 403 or 503 the browser rescued without a check marker doesn't).
-Its later `OnRefusal` fetches with no `images` and no `.pdf`, `.json` or `.md` path go to the browser first, with no
-plain request, the note saying the host's check cleared earlier; the rendering is not cached. When that load fails, is
-refused (400 or more), reads near-empty or is still a check, the host is forgotten and the fetch makes the plain request
-at once as a `Never` fetch, so one fetch never waits on a check twice. The pass is the check's cookie in the window's
-profile slot: another process's session in another slot doesn't have it, and a cookie that expires shows up as a
-browser-first load that is still a check. `Ctx::check_locks` holds one lock per host, taken before the browser load and
-held through the wait until the read is judged and a pass recorded, so one tab waits on a host's check at a time; the
-host's 4 request slots can't do that. A caller that gets the lock after the host passed (two fetches of one checked
-host at once) releases it and loads without holding it. Each check `fetch` meets gets a block-log line
-(`Ctx::log_check`): a plain answer that was a check, cleared or not, and a passed host's browser-first load that is still
-one (not cleared); a browser-first load that met no check writes none.
+A pass carries over. A host whose plain answer was a recognised check and whose browser read then cleared (even when the
+page it then read failed, unless that was a 403 or 503) goes into `Ctx::passed_hosts` for the life of the process (a 403
+or 503 the browser rescued without a check marker doesn't). Its later `OnRefusal` fetches with no `images` and no
+`.pdf`, `.json` or `.md` path go to the browser first, with no plain request, the note saying the host's check cleared
+earlier; the rendering is not cached. When that load fails, is refused (400 or more), reads near-empty or is still a
+check, the host is forgotten and the fetch makes the plain request at once as a `Never` fetch, so one fetch never waits
+on a check twice. When that plain request meets the check again, the fetch answers with the browser load's error (its
+HTTP 404, say), not that the host answered with a bot check. The pass is the check's cookie in the window's profile
+slot: another process's session in another slot doesn't have it, and a cookie that expires shows up as a browser-first
+load that is still a check. `Ctx::check_locks` holds one lock per host, taken before the browser load and held through
+the wait until the read is judged and a pass recorded, so one tab waits on a host's check at a time; the host's 4
+request slots can't do that. A caller that gets the lock after the host passed (two fetches of one checked host at once)
+releases it and loads without holding it. Each check `fetch` meets gets a block-log line (`Ctx::log_check`): a plain
+answer that was a check, cleared or not, and a passed host's browser-first load that is still one (not cleared); a
+browser-first load that met no check writes none, and so do a check the browser meets after a plain 403 or 503 with no
+check marker (`Reason::Refused`) and a check the plain retry meets after a passed host's browser-first load failed
+(`Never`).
 
 ### A search's checked pages
 
 `search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
-whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (8 s) as
-each fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
+whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (8 s) as each
+fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
 `READ_MARGIN`, halved). `Only` is one browser load as above, under the host's check lock, with no plain request and no
-plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked` and goes in
-the search's "Refused (private address)" note. A read that cleared joins the passages and marks the host as passed, so
-the `fetch` tool's later loads of it go to the browser first. The rest (not cleared, refused, timed out, or beyond the
-two) are named in a "Not fetched, a bot check:" note. Two checked pages on one host wait one after the other: the
-second loads once the first passed, or is named when the 8 s run out. `Only` writes no block-log line of its own:
-`search` writes one per checked page, `cleared` true only for a page that came back, `ms` 0 for one it didn't try.
+plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked` and goes in the
+search's "Refused (private address)" note. The landing check runs after the load, so a result's redirect or script has
+already sent its requests, private addresses included: an accepted risk (ADR 0021). A read that cleared joins the
+passages and marks the host as passed, so the `fetch` tool's later loads of it go to the browser first. Those whose
+check didn't clear, that ran out of the 8 s, or beyond the two are named in a "Not fetched, a bot check:" note; one
+whose load failed otherwise (the browser failed, or the page read after its check cleared was 400 or more, near-empty or
+not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two checked pages on one host
+wait one after the other: the second loads once the first passed, or is named when the 8 s run out. `Only` writes no
+block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose check cleared, also
+when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
 
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, a
@@ -158,20 +166,21 @@ changes nothing.
 
 ## The block log
 
-Each engine run of a `search` (papers' Scholar and Semantic Scholar included), except a cancelled one, appends one
-JSON line to `blocks.jsonl` in the search folder: `at`, `engine`, `outcome`, `ms` (from the won turn until the outcome
-is known, archiving a block page included; 0 without a turn), `typed` (whether typing was tried: a follow-up, or
-DuckDuckGo's home page), `block`
-(the kind of block the page was: `captcha`, `consent`, `interstitial`, `proof-of-work` or `refused`; null when none),
-`tab` (`open` when this process already had the engine's tab when the run won its turn, else `new`), `load` (`typed`;
-`fallback` when typing was tried and the result URL loaded instead; `url`) and `pid` (the web-mcp process). A block that
-started a rest adds `until`, the end of that rest. `typed` stays beside `load` and is true for both typed loads, so lines from an
-older web-mcp, which have neither, read the same. Every web-mcp process on the machine appends to the same file
-(`Ctx::append_block_log`), each line with one append-mode write; a failed write is ignored. A line holds no query and no
-URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser window can't start logs no line: the
-engines never run. A bot check `fetch` or a search's page met (see Bot checks) adds a line with `at`, `outcome` `check`,
-`host` (the host only, never a path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock
-and archiving included) and `pid`, and no `engine`.
+Each engine run of a `search` (papers' Scholar and Semantic Scholar included), except a cancelled one, appends one JSON
+line to `blocks.jsonl` in the search folder: `at`, `engine`, `outcome`, `ms` (from the won turn until the outcome is
+known, archiving a block page included; 0 without a turn), `typed` (whether typing was tried: a follow-up, or
+DuckDuckGo's home page), `block` (the kind of block the page was: `captcha`, `consent`, `interstitial`, `proof-of-work`
+or `refused`; null when none), `tab` (`open` when this process already had the engine's tab when the run won its turn,
+else `new`), `load` (`typed`; `fallback` when typing was tried and the result URL loaded instead; `url`) and `pid` (the
+web-mcp process). A block that started a rest adds `until`, the end of that rest. `typed` stays beside `load` and is
+true for both typed loads, so lines from an older web-mcp, which have neither, read the same. Every web-mcp process on
+the machine appends to the same file (`Ctx::append_block_log`), each line with one append-mode write; a failed write is
+ignored. A line holds no query and no URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser
+window can't start logs no line: the engines never run. A bot check `fetch` or a search's page met (see Bot checks; a
+search page whose check answers after `PAGE_WAIT`, a check met after a plain 403 or 503 with no marker, and a check met
+by a passed host's `Never` retry, add none) adds a line with `at`, `outcome` `check`, `host` (the host only, never a
+path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock and archiving included) and
+`pid`, and no `engine`.
 
 | outcome        | meaning                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------- |
