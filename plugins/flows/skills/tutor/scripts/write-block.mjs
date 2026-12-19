@@ -20,6 +20,10 @@ const OPTIONS = {
   grep: [/^-[rnilwcEFH]+$/, /^--(include|exclude-dir)=.+$/],
   rg: [/^-[nilwcFSH]+$/, /^-[gt]$/, /^--(glob|type)=.+$/, /^--(files|hidden)$/],
 };
+// The refusal names them, so the model's next search can take a shape that passes.
+const ALLOWED = Object.entries(OPTIONS)
+  .map(([tool, oks]) => `${tool}: ${oks.map((ok) => ok.source.slice(1, -1)).join(' ')}`)
+  .join('; ');
 
 // Whether the command is one ls, find, grep or rg search that writes nothing and runs no program.
 function readOnlySearch(command) {
@@ -73,7 +77,7 @@ export function denyReason(input, projectDir) {
   if (READING.has(tool_name) || LOOKUP.test(tool_name)) return undefined;
   if (tool_name === 'Bash') {
     if (readOnlySearch(toolInput.command)) return undefined;
-    return `${blocked} Only one ls, find, grep or rg search runs, with plain options, no pipes, redirects or unquoted globs.`;
+    return `${blocked} Only one ls, find, grep or rg search runs, with plain options, no pipes, redirects or unquoted globs. Options that pass: ${ALLOWED}.`;
   }
   if ((tool_name !== 'Write' && tool_name !== 'Edit') || !projectDir) return blocked;
   const record = resolve(projectDir, 'TUTOR.md');

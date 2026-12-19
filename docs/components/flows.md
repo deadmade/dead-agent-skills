@@ -89,11 +89,13 @@ held back by its rules alone.
 
 The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
 only reading, lookup and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
-`AskUserQuestion`, and an MCP tool whose name ends in `search`, `fetch`, `lookup`, `resolve-library-id` or
-`query-docs`), one read-only shell search and the learner record. Every other call, a tool Claude Code adds later
-included, is refused with a reason starting `tutor write block:`. A denylist of Write, Edit and Bash let a subagent
-create a file in the spike (2026-12-14); the allowlist refused the subagent. Bad hook input (empty, not JSON, no tool
-name) is refused. `skills/tutor/tests/write-block.test.mjs` checks each rule on captured hook input.
+`AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search`, `fetch`, `lookup`,
+`resolve-library-id` or `query-docs`), one read-only shell search and the learner record. Every other call, a tool
+Claude Code adds later included, is refused with a reason starting `tutor write block:`; a refused shell command's
+reason lists the options that pass, built from `OPTIONS`, so the next search can take that shape. A denylist of Write,
+Edit and Bash let a subagent create a file in the spike (2026-12-14); the allowlist refused the subagent. Bad hook input
+(empty, not JSON, no tool name) is refused. `skills/tutor/tests/write-block.test.mjs` checks each rule on captured hook
+input.
 
 - **Shell search.** Claude Code 2.1.346 has no Grep or Glob tool and searches through Bash, so one `ls`, `find`, `grep`
   or `rg` command passes: printable ASCII, none of ``;&|<>$`(){}\``, no unquoted `*?[]^#` (a glob can expand to a
@@ -118,7 +120,8 @@ Accepted limits:
 
 Known gaps, open with the user: a `TUTOR.md` that is a hard link to a file outside the project is written through;
 Glob's `pattern` and Grep's `glob` aren't checked for network paths; a project on `\\wsl.localhost\…` gets every Read
-refused.
+refused; web-mcp's `fetch`, an allowed lookup, archives each fetched page in the project's `.web/` folder, so a page
+with a complete solution sits in the learner's project (measured: the cp-algorithms page with its implementations).
 
 ## Trying a conductor
 

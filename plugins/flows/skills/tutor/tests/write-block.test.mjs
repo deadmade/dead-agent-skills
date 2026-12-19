@@ -156,6 +156,8 @@ test('refuses every other shell command', () => {
       /^tutor write block: Bash is blocked\. .*Only one ls, find, grep or rg/,
       command,
     );
+  // names the options that pass, so the next search can take a shape the block lets through
+  assert.match(denyReason(bash('ls -A'), P), /find: -\(name\|iname\|path\|type\|maxdepth\)/);
 });
 
 test('refuses writes, subagents, skills, other MCP tools and unknown tools', () => {

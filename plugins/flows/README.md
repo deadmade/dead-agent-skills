@@ -2,7 +2,7 @@
 
 Conductor skills: each one runs the skills the rest of this marketplace ships, in order, and stops at approval gates.
 Build and research flows keep a flow.md to resume from; /review-code keeps an audit file. /evaluate has no gate and ends
-on one page, for a tool or for a document checked against the code. /tidy runs one read-only agent and has no gate: it applies what it can confirm, drops what fails its checks and asks only about what looks strange. /explain has no gate either: it answers in the chat.
+on one page, for a tool or for a document checked against the code. /tidy runs one read-only agent and has no gate: it applies what it can confirm, drops what fails its checks and asks only about what looks strange. /explain has no gate either: it answers in the chat; nor has /tutor, which teaches in the chat.
 Claude proposes and recommends; you decide.
 
 | Command                                          | Job                                                             | Runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Ends in                                           |
