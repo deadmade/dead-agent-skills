@@ -73,8 +73,11 @@ export function renderSkillHooks(
 ): { text: string; diagnostics: Diagnostic[] } {
   const lines = text.split('\n');
   const close = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
-  const at = lines.findIndex((line, i) => i > 0 && i < close && line.startsWith('hooks:'));
-  if (at < 0) return { text, diagnostics: [] };
+  const found = lines.flatMap((line, i) => (i > 0 && i < close && /^hooks\s*:/.test(line) ? [i] : []));
+  if (!found.length) return { text, diagnostics: [] };
+  // a second one would ship unrendered, and the skill would run without its hook
+  if (found.length > 1) throw new SchemaError(`flows: one hooks line per skill, found ${found.length}`);
+  const at = found[0];
   const quoted = /^hooks:\s*'(.*)'\s*$/.exec(lines[at]);
   if (!quoted) throw new SchemaError(`flows: ${lines[at]}: expected a single-quoted JSON array of hooks`);
   let list: unknown;
@@ -85,11 +88,11 @@ export function renderSkillHooks(
   }
   const { hooks } = parseHooks({ hooks: list }, 'flows');
   // A missing script would let every tool run, and a source check passes one that never ships (emit/fs.ts).
-  for (const { script, background } of hooks) {
-    // A handler's runtime isn't copied for skills, and a background hook can't deny: both would fail open.
-    if (!script || background)
+  for (const { script, background, timeoutSeconds } of hooks) {
+    // A handler's runtime isn't copied for skills, and a background or timed-out hook can't deny: all would fail open.
+    if (!script || background || timeoutSeconds)
       throw new SchemaError(
-        `flows: ${lines[at]}: script hooks only, foreground (no handler, command, http or background)`,
+        `flows: ${lines[at]}: script hooks only, foreground (no handler, command, http, background or timeoutSeconds)`,
       );
     if (!statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
       throw new SchemaError(`flows: skill hook script ${script} is not in the built plugin`);

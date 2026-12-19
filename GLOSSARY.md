@@ -123,7 +123,8 @@ _Avoid_: deprecated plugin, removed plugin
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
 build and research flows; /review-code, /understand, /evaluate, /learn and /explain keep their own (an audit file, a
-scratch file, an evaluation page, the chat for the last two). /tidy runs one agent instead of other skills, and its record is its report in the chat. /tutor runs no other skill either, and keeps the **Learner record**.
+scratch file, an evaluation page, the chat for the last two). /tidy runs one agent instead of other skills, and its record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+**Learner record**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
 **Evaluation page**:
@@ -213,7 +214,7 @@ _Avoid_: hint levels, scaffolding
 
 **Write block**:
 /tutor's hook on Claude Code that lets through only reading, searching (one read-only shell search included),
-lookups, questions to the learner and the code-free **Learner record**, and refuses every other tool call (writes,
+docs and web searches, questions to the learner and the code-free **Learner record**, and refuses every other tool call (writes,
 other shell commands, subagents), from the moment /tutor starts until the session is cleared, resumed or ended.
 Codex has none.
 _Avoid_: gate (a gate is the user's approval), sandbox, read-only mode

@@ -100,6 +100,14 @@ test('renderSkillHooks leaves other text alone and refuses a bad hook', () => {
     renderSkillHooks(`---\nhooks: '[{"event":"nope","script":"skills/t/scripts/w.mjs"}]'\n---\n`, claude, dir),
   );
   assert.throws(() => renderSkillHooks(`---\nhooks: 'not json'\n---\n`, claude, dir));
+  // a second or spaced hooks key would ship unrendered, and the skill would run without its hook
+  for (const extra of [`hooks: '[]'`, `hooks : '[]'`])
+    assert.throws(
+      () => renderSkillHooks(HOOKED.replace('---\n# t', `${extra}\n---\n# t`), claude, dir),
+      /one hooks line/,
+      extra,
+    );
+  assert.throws(() => renderSkillHooks(`---\nhooks : '[]'\n---\n`, claude, dir), /one hooks line|single-quoted/);
 });
 test('renderSkillHooks refuses a hook that would fail open', () => {
   // a handler's runtime isn't copied for skills, and a background hook can't deny
@@ -107,6 +115,8 @@ test('renderSkillHooks refuses a hook that would fail open', () => {
     '{"event":"tool.starting","handler":"h"}',
     '{"event":"tool.starting","command":["true"]}',
     '{"event":"tool.starting","script":"skills/t/scripts/w.mjs","background":true}',
+    // a hook that times out doesn't deny
+    '{"event":"tool.starting","script":"skills/t/scripts/w.mjs","timeoutSeconds":1}',
   ])
     assert.throws(
       () => renderSkillHooks(`---\nhooks: '[${hook}]'\n---\n`, claude, dir),

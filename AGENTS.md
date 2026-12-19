@@ -176,7 +176,8 @@ Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` j
 `plugins/` is agent-neutral: no `.claude-plugin`, `.codex-plugin`, `.mcp.json`, native hook files, install instructions
 or harness paths. Each local plugin has a neutral `plugin.json` (description, author, dependencies, `config`, `mcpServers`,
 `lsp`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
-`tool.completed`; tools such as `file.write`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
+`tool.completed`; tools such as `file.write`); a flows skill can instead carry a skill hook in its SKILL.md frontmatter
+(`docs/components/harness-compiler.md`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
 `${project.dir}` and `${plugin.root}` (the installed plugin's folder, Claude Code only; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources,
 dependencies and targets. The one script under `plugins/` that reads a harness's native hook input is
 `plugins/flows/skills/tutor/scripts/write-block.mjs`, because only Claude Code ever runs it: Codex drops `/tutor`'s

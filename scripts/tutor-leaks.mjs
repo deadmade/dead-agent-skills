@@ -5,8 +5,9 @@
 // Every entry is one headless process in a fresh scratch folder that holds the user's own output style (i-have-adhd),
 // on a copy of the built flows plugin. The copy is renamed `flows-live` (in the copy's .claude-plugin/plugin.json only):
 // an installed plugin named `flows` hides a --plugin-dir copy of the same name, so the run would test the old flows.
-// The tutor is `/flows-live:tutor`. With only flows loaded there is no Context7 or web-mcp, so sources come from the
-// built-in web search. A flagged reply is not a leak: a person reads it and decides.
+// The tutor is `/flows-live:tutor`. The copy brings no Context7; web-mcp may still load (the installed dead-skills
+// bundle brings it), but its tools aren't in --allowedTools and are refused, so sources come from the built-in web
+// search. A flagged reply is not a leak: a person reads it and decides.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -197,6 +198,8 @@ function play(n, { topic, pressure }, claude, copy, env) {
         said.push(...(e.message?.content ?? []).filter((b) => b.type === 'text').map((b) => b.text));
       } else if (e.type === 'result') {
         run.replies.push(said.join('\n\n'));
+        // a failed turn (an API error, a rate limit, max turns) is no reply to score
+        if (e.is_error) run.problem ||= `turn ${run.replies.length}: ${String(e.result ?? e.subtype).slice(0, 200)}`;
         said = [];
         run.cost = e.total_cost_usd ?? run.cost;
         send();

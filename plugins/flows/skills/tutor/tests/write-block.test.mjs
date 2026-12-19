@@ -37,7 +37,7 @@ const record = (dir) => {
 const write = (file_path) => ({ tool_name: 'Write', tool_input: { file_path, content: '' } });
 const REFUSED = /only file it may write is .*TUTOR\.md/;
 
-test('lets reading, lookups and the record through', () => {
+test('lets reading, docs and web searches and the record through', () => {
   for (const tool_name of [
     'Read',
     'Grep',
@@ -98,6 +98,7 @@ test('lets one read-only search through the shell', () => {
     'rg -n binary_search',
     'rg -g "*.py" x',
     'rg --glob="*.py" x',
+    'rg\t-n x',
   ])
     assert.equal(denyReason(bash(command), P), undefined, command);
 });
@@ -150,6 +151,12 @@ test('refuses every other shell command', () => {
     'grep -r x //host/s',
     'rg -n x ^y',
     'rg x#',
+    // one row per refused character the rows above also refuse by another rule
+    'ls ;touch x',
+    "rg $'--pre=sh' x",
+    'rg \\-\\-pre=sh x',
+    'rg x ?-pre=sh',
+    'rg x\t--pre=sh a',
   ])
     assert.match(
       denyReason(bash(command), P),
@@ -158,6 +165,8 @@ test('refuses every other shell command', () => {
     );
   // names the options that pass, so the next search can take a shape the block lets through
   assert.match(denyReason(bash('ls -A'), P), /find: -\(name\|iname\|path\|type\|maxdepth\)/);
+  // and says the characters are refused inside quotes too, so the model doesn't retry with other quoting
+  assert.match(denyReason(bash("grep -rn 'a|b' ."), P), /even inside quotes.*no word starting \/\//);
 });
 
 test('refuses writes, subagents, skills, other MCP tools and unknown tools', () => {
@@ -171,8 +180,11 @@ test('refuses writes, subagents, skills, other MCP tools and unknown tools', () 
     { tool_name: 'NotebookEdit', tool_input: {} },
     { tool_name: 'mcp__plugin_web-mcp_web__browser', tool_input: {} },
     { tool_name: 'mcp__github__create_issue', tool_input: {} },
-    // `search` behind a second `__`: not one server's lookup tool
+    // `search` behind a second `__`: not one server's search tool
     { tool_name: 'mcp__srv__run__search', tool_input: {} },
+    // an allowed tool name with more after it
+    { tool_name: 'mcp__srv__fetch_and_write', tool_input: {} },
+    { tool_name: 'mcp__srv__search_replace', tool_input: {} },
     { tool_name: 'SomeFutureTool', tool_input: {} },
   ])
     assert.match(denyReason(input, P), /^tutor write block: \S+ is blocked/);

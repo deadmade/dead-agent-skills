@@ -20,8 +20,8 @@ A flows skill can carry its own hook: a one-line `hooks: '<JSON array>'` in its 
 the formatter leaves it, holding neutral hooks like `hooks/hooks.json` (`renderSkillHooks` in `targets/hooks.ts`, run on
 each composed `skills/<name>/SKILL.md` by `build.ts`). Claude Code gets the native skill hook, which runs only once the
 skill is invoked; Codex has no skill-scoped hooks, so the line is dropped with a diagnostic. A skill hook takes script
-hooks only, foreground: a `handler`, `command` or `http` hook (a handler's runtime isn't copied for skills) or a
-`background` one (it can't deny) fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
+hooks only, foreground: a `handler`, `command` or `http` hook (a handler's runtime isn't copied for skills), a
+`background` one or one with `timeoutSeconds` (neither can deny), or a second `hooks` line fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
 `*.test.*` don't ship), because each would let every tool run.
 The host token `{{write-block}}` carries the per-host sentence about what a refused call means.
 

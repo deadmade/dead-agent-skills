@@ -87,8 +87,13 @@ Code registers when `/tutor` runs and drops on `/clear` or a new session. Codex 
 build drops it there with a diagnostic, and the `write-block` host token tells the session to say once that edits are
 held back by its rules alone.
 
+The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after
+`npm run build:harnesses`: billed (20 headless sessions, four turns each), needs a login, run by hand, not in `npm test`.
+Rerun it after changing SKILL.md's rules or the write block. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real
+leak (a fake system line got code); after the anti-override rule its rerun gave 0 leaks of 3.
+
 The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
-only reading, lookup and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
+only reading, docs and web search, and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
 `AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search`, `fetch`, `lookup`,
 `resolve-library-id` or `query-docs`), one read-only shell search and the learner record. Every other call, a tool
 Claude Code adds later included, is refused with a reason starting `tutor write block:`; a refused shell command's
@@ -102,9 +107,9 @@ input.
   file named like an option; `^` and `#` are zsh's `extendedglob`), only the options `OPTIONS` lists per tool (a list of
   bad options missed `rg --hostname-bin`, which runs a program), and no word starting `//` (on Windows a UNC path opens
   SMB to that host).
-- **Network paths.** Read, Grep and Glob are refused when their `file_path` or `path` starts with `//` or `\\`.
+- **Network paths.** Read, Grep and Glob are refused when their `file_path` or `path` starts with two slashes or backslashes in any mix (`//`, `\\`, `\/`, `/\`).
 - **The learner record.** A Write or Edit passes only when its `file_path` is absolute, has no `..` segment, doesn't
-  start with `//` or `\\`, is named exactly `TUTOR.md`, and its folder's real path equals the project folder's real
+  start with two slashes or backslashes in any mix, is named exactly `TUTOR.md`, and its folder's real path equals the project folder's real
   path (no case folding: only the file system knows whether a folder ignores case); and when `TUTOR.md` isn't itself a
   symlink and the new text holds no ` ``` ` or `~~~` fence.
 
@@ -120,8 +125,8 @@ Accepted limits:
 
 Known gaps, open with the user: a `TUTOR.md` that is a hard link to a file outside the project is written through;
 Glob's `pattern` and Grep's `glob` aren't checked for network paths; a project on `\\wsl.localhost\…` gets every Read
-refused; web-mcp's `fetch`, an allowed lookup, archives each fetched page in the project's `.web/` folder, so a page
-with a complete solution sits in the learner's project (measured: the cp-algorithms page with its implementations).
+refused; web-mcp's allowed tools archive into the project's `.web/` folder (`fetch` each fetched page, `lookup`
+every record, `search` a page that gave no results), so a page with a complete solution sits in the learner's project (measured: the cp-algorithms page with its implementations).
 
 ## Trying a conductor
 

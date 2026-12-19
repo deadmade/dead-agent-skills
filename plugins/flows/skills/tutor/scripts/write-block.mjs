@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // Claude Code runs this before every tool call while /tutor is on (a skill-scoped PreToolUse hook). It runs only on
 // Claude Code, never on Codex. It denies by default: a denylist of writing tools let a subagent create a file (measured),
-// so only reading, lookup and question tools, one read-only search and the learner record pass (docs/components/flows.md).
+// so only reading, docs and web search, and question tools, one read-only search and the learner record pass (docs/components/flows.md).
 // Bad input (empty, not JSON, null) denies. A crash at load time, or `node` missing from PATH, still fails open.
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const READING = new Set(['Read', 'Grep', 'Glob', 'WebFetch', 'WebSearch', 'ToolSearch', 'AskUserQuestion']);
-// Lookup tools by name, as web-mcp and context7 name theirs: one server (no `__` in its name), then the tool. Any
+const ALLOWED_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebFetch', 'WebSearch', 'ToolSearch', 'AskUserQuestion']);
+// Docs and web search tools by name, as web-mcp and context7 name theirs: one server (no `__` in its name), then the tool. Any
 // server's tool called `search` passes too.
-const LOOKUP = /^mcp__(?:(?!__).)+__(search|fetch|lookup|resolve-library-id|query-docs)$/;
+const ALLOWED_MCP_TOOL = /^mcp__(?:(?!__).)+__(search|fetch|lookup|resolve-library-id|query-docs)$/;
 const UNREADABLE = 'tutor write block: unreadable hook input';
 
 // The options each search tool may carry. Everything else starting with `-` is refused: a list of known-bad options
@@ -22,7 +22,7 @@ const OPTIONS = {
   rg: [/^-[nilwcFSH]+$/, /^-[gt]$/, /^--(glob|type)=.+$/, /^--(files|hidden)$/],
 };
 // The refusal names them, so the model's next search can take a shape that passes.
-const ALLOWED = Object.entries(OPTIONS)
+const OPTIONS_HINT = Object.entries(OPTIONS)
   .map(([tool, oks]) => `${tool}: ${oks.map((ok) => ok.source.slice(1, -1)).join(' ')}`)
   .join('; ');
 
@@ -74,11 +74,11 @@ export function denyReason(input, projectDir) {
     ['Read', 'Grep', 'Glob'].includes(tool_name) &&
     [toolInput.file_path, toolInput.path].some((p) => /^[\\/]{2}/.test(p))
   )
-    return `${blocked} It reads no network path (one starting // or \\\\).`;
-  if (READING.has(tool_name) || LOOKUP.test(tool_name)) return undefined;
+    return `${blocked} It reads no network path (one starting with two slashes or backslashes).`;
+  if (ALLOWED_TOOLS.has(tool_name) || ALLOWED_MCP_TOOL.test(tool_name)) return undefined;
   if (tool_name === 'Bash') {
     if (readOnlySearch(toolInput.command)) return undefined;
-    return `${blocked} Only one ls, find, grep or rg search runs, with plain options, no pipes, redirects or unquoted globs. Options that pass: ${ALLOWED}.`;
+    return `${blocked} Only one ls, find, grep or rg search runs, with plain options: no unquoted * ? [ ] ^ #, none of ; & | < > $ \` ( ) { } \\ even inside quotes, and no word starting //. Options that pass: ${OPTIONS_HINT}.`;
   }
   if ((tool_name !== 'Write' && tool_name !== 'Edit') || !projectDir) return blocked;
   const record = resolve(projectDir, 'TUTOR.md');
