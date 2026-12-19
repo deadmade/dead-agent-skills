@@ -1078,29 +1078,48 @@ fn two_fetches_of_one_checked_host_wait_one_at_a_time() {
         ("two.cleared.html", cleared.as_str()),
         ("one.waitms", "1500"),
         ("two.waitms", "1500"),
+        ("three.waitms", "1500"),
+        ("four.waitms", "1500"),
     ]);
-    let rs = mcp.calls(vec![
-        ("fetch", json!({ "url": fx.url("/one") })),
-        ("fetch", json!({ "url": fx.url("/two") })),
-    ]);
-    for r in &rs {
-        assert!(!is_error(r), "{r}");
-    }
-    let events: Vec<(String, u64)> = common::logged(&log)
-        .iter()
-        .filter_map(|c| Some((c["event"].as_str()?.to_owned(), c["ms"].as_u64()?)))
-        .collect();
+    let events = |log: &std::path::Path| -> Vec<(String, u64)> {
+        common::logged(log)
+            .iter()
+            .filter_map(|c| Some((c["event"].as_str()?.to_owned(), c["ms"].as_u64()?)))
+            .collect()
+    };
+    let both = |mcp: &mut Mcp, a: &str, b: &str| {
+        let rs = mcp.calls(vec![
+            ("fetch", json!({ "url": fx.url(a) })),
+            ("fetch", json!({ "url": fx.url(b) })),
+        ]);
+        for r in &rs {
+            assert!(!is_error(r), "{r}");
+        }
+    };
+    both(&mut mcp, "/one", "/two");
+    let checked = events(&log);
     // Two waits a batch, the batches one after the other.
-    assert_eq!(events.len(), 8, "{events:?}");
-    for pair in events.chunks(2) {
+    assert_eq!(checked.len(), 8, "{checked:?}");
+    for pair in checked.chunks(2) {
         assert_eq!(
             (pair[0].0.as_str(), pair[1].0.as_str()),
             ("wait-start", "wait-end"),
-            "{events:?}"
+            "{checked:?}"
         );
     }
-    assert!(events.windows(2).all(|w| w[0].1 <= w[1].1), "{events:?}");
+    assert!(checked.windows(2).all(|w| w[0].1 <= w[1].1), "{checked:?}");
+    // Both were sent together, so both made their plain request before either check cleared; neither made a second.
     assert_eq!((fx.hits("/one"), fx.hits("/two")), (1, 1));
+    // Once the host passed, its browser-first loads don't queue on the check lock: their waits overlap.
+    both(&mut mcp, "/three", "/four");
+    let passed = events(&log).split_off(8);
+    assert_eq!(passed.len(), 8, "{passed:?}");
+    assert_eq!(
+        (passed[0].0.as_str(), passed[1].0.as_str()),
+        ("wait-start", "wait-start"),
+        "{passed:?}"
+    );
+    assert_eq!((fx.hits("/three"), fx.hits("/four")), (0, 0));
 }
 
 #[cfg(debug_assertions)]
