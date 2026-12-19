@@ -1,0 +1,11 @@
+{
+  "name": "bpmn-skill",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "bpmn-auto-layout": "2.0.0-alpha.2",
+    "bpmn-js": "18.33.1",
+    "bpmn-moddle": "10.4.0",
+    "libavoid-js": "0.5.0"
+  }
+}

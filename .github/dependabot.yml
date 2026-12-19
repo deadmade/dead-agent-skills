@@ -27,6 +27,18 @@ updates:
     groups:
       diagrams:
         patterns: ['*']
+  # The bpmn skill's drawing libraries, installed into a cache folder at run time, never into the plugin. The layout
+  # library is an alpha chosen by hand.
+  - package-ecosystem: npm
+    directory: /plugins/default/skills/bpmn
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      bpmn:
+        patterns: ['*']
+    ignore:
+      - dependency-name: bpmn-auto-layout
   # One workspace and lockfile. Azure's reqwest and azure_core must move together.
   - package-ecosystem: cargo
     directory: /

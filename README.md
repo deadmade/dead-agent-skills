@@ -47,7 +47,7 @@ registration and safe migration from existing managed global rules. It accepts `
 comma. Codex installer state lives under `$CODEX_HOME/dead-agent-skills` (default `~/.codex/dead-agent-skills`).
 The old executable name remains an alias.
 
-For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7 and my global rules, and brings
+For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams, and brings
 [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's
 repeating items as numbered rows, passive lookups and a browser with an archive of everything it pulled (built for
 Windows and Linux x64 only: on other platforms its server can't start). Everything else is opt-in: language

@@ -127,7 +127,7 @@ export async function applyCodex(io: CodexIO = {}) {
       previous?.version !== VERSION
         ? keys.filter((k) => current[k]).map((id) => ({ id, from: previous?.version, to: VERSION }))
         : [],
-    core: 'Codex: shared rules, Context7 and web-mcp, always installed',
+    core: 'Codex: shared rules, Context7, web-mcp and BPMN diagrams, always installed',
     hidden: hidden.filter((k) => !current[k]).map((key) => ({ key, why: 'no release binary on this platform' })),
   };
   let state = initial({ ...current });
