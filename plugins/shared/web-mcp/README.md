@@ -10,17 +10,21 @@ they pull is archived in `.web/` in the project before Claude sees it.
   `week`, `month`, `year`) narrow it; Brave runs only when `engines` names it. With `papers: true` it queries OpenAlex,
   arXiv and Crossref plus Google Scholar and Semantic Scholar (`engines` picks among those two; the paper APIs always
   run), merged by DOI or arXiv id, one record per paper with its abstract. One engine failing never fails the search;
-  if none answers, the call says why. See "How search reads engines" below.
+  if none answers, the call says why. Up to two of the fetched pages that answered with a recognised bot check are
+  loaded in the browser, about 8 s at most; the others are named in a "Not fetched, a bot check" note. See "How search
+  reads engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up to six
   content images come back downscaled. A page that is empty without JavaScript is re-fetched through the browser, and so
   is a public site's HTTP 403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled "Just a
   moment..."): once, waiting up to 15 s for a check to clear, never clicking or reloading it. A check page is never
-  returned or cached; one that doesn't clear is an error that says so. The browser's copy comes without images and is
-  not reused by a later fetch. A 403 or 503 that isn't HTML (JSON, a PDF) stays an error, and so does one the browser's
-  own load gets 400 or more for too. The reply's text is capped at 50,000 characters, counted in UTF-16 code units; a
-  longer page ends with the archive path of the whole page. An error names a server's content type by its plain
-  characters only, and a refused redirect by its scheme or host, not its full URL. A URL
-  fetched earlier in the run comes from the archive, except localhost, private-network addresses and JSON.
+  returned or cached; one that doesn't clear is an error that says so. Once a host's check has cleared, that server
+  process loads the host's later HTML pages in the browser first (not with `images: true`, nor a `.pdf`, `.json` or
+  `.md` path); a load that fails or is still a check goes back to the plain request. The browser's copy comes without
+  images and is not reused by a later fetch. A 403 or 503 that isn't HTML (JSON, a PDF) stays an error, and so does one
+  the browser's own load gets 400 or more for too. The reply's text is capped at 50,000 characters, counted in UTF-16
+  code units; a longer page ends with the archive path of the whole page. An error names a server's content type by its
+  plain characters only, and a refused redirect by its scheme or host, not its full URL. A URL fetched earlier in the
+  run comes from the archive, except localhost, private-network addresses and JSON.
 - `browser { action, session, url?, ref?, text?, key?, js? }`: drives agent-browser. `session` is required, and each
   session is a tab of web-mcp's browser window (named per server process, and closed again when the server exits). Actions: `open`, `snapshot`, `click`, `fill`, `type`, `press`, `scroll`, `screenshot`,
   `console`, `network`, `eval`, `close`. `type` inserts one character every 30 to 60 ms, faster for a long text so it
@@ -122,8 +126,9 @@ Every engine run (except one cancelled) adds a line to `blocks.jsonl` in the sea
 of it (`ok`, `empty`, `captcha`, `consent`, `blocked`, `busy`, `timeout`, `resting`, `unrecognised`, `unresolved` or
 `error`), how long it took, whether it typed, the kind of block met if any, whether the engine's tab was already open, how
 the page loaded (typed, a fallback to the URL after typing failed, or the URL) and which web-mcp process ran it; a block that
-rested the engine adds when the rest ends. No query or URL goes in a line. A search whose browser window can't start logs
-no line. Every web-mcp on the machine writes to it, and nothing trims it; delete it when you like.
+rested the engine adds when the rest ends. A bot check that `fetch` or a search's page met adds a `check` line with the
+host only, whether it cleared and how long it took. No query or URL goes in a line. A search whose browser window can't
+start logs no line. Every web-mcp on the machine writes to it, and nothing trims it; delete it when you like.
 
 ## The archive
 
@@ -171,7 +176,10 @@ Environment variables web-mcp reads: `WEB_MCP_PROJECT_DIR` (where `.web/` lives;
   redirects onto a private one. `search` and its page fetches are public-only.
 - `rows` reads a private address you ask for directly, but refuses a public address that lands on a private one.
   `browser` can open private and LAN addresses. JavaScript on a page rendered by `fetch`'s browser fallback could reach
-  the LAN; the fallback runs only for direct `fetch` calls, never for `search`.
+  the LAN. The fallback runs for direct `fetch` calls and, since ADR 0020, for at most two of a search's result pages
+  that met a recognised bot check: a result whose DNS name switches to a home-network address between web-mcp's check
+  and the browser's connect could then reach the LAN on a search's behalf. A browser that lands on a private address
+  has its page dropped either way.
 - Rate limits (per API host, for example arXiv one request per 3 s) are per server process. Two sessions in one project
   each run their own server, so they double them.
 - Pages that hide text in inactive tabs (some docs sites) can lose that text in extraction.

@@ -80,27 +80,28 @@ again.
 
 ### Bot checks
 
-`bot_check.rs` recognises a bot check, for `fetch` only (the engines have their own markers): a 403 or 503 with
-`cf-mitigated: challenge` (any case; read before the 429/503 retry, so a challenge's `Retry-After` is not slept), a
-script that runs (no `type`, a JavaScript one or `module`) and assigns `_cf_chl_opt` outside a string literal
-(Cloudflare's page, whatever its length), or a short page (under
-`SHORT_PAGE_CHARS`, 2,000 characters of whitespace-collapsed body text, scripts and styles left out) whose `<title>`
-is one of `TITLES` ("Just a moment...", "Making sure you're not a bot!", "Checking your browser", "Verifying your
-browser") or whose text says "Verify you are human". A long page with a check title, or one whose text quotes
+`bot_check.rs` recognises a bot check, for `fetch.rs` only (the `fetch` tool and a search's page fetches; the engines
+have their own markers): a 403 or 503 with `cf-mitigated: challenge` (any case; read before the 429/503 retry, so a
+challenge's `Retry-After` is not slept), a script that runs (no `type`, a JavaScript one or `module`) and assigns
+`_cf_chl_opt` outside a string literal (Cloudflare's page, whatever its length), or a short page (under
+`SHORT_PAGE_CHARS`, 2,000 characters of whitespace-collapsed body text, scripts and styles left out) whose `<title>` is
+one of `TITLES` ("Just a moment...", "Making sure you're not a bot!", "Checking your browser", "Verifying your browser")
+or whose text says "Verify you are human". A long page with a check title, or one whose text quotes
 `window._cf_chl_opt={` (in its text, a data script such as `__NEXT_DATA__` or JSON-LD, or a string such as a Next.js
 `self.__next_f.push` payload), is the page. Widget scripts (Turnstile, reCAPTCHA, `/cdn-cgi/challenge-platform/`) are no
 marker: they sit on ordinary pages. A private host's answer is never checked, nor is its near-empty re-render.
 
 A recognised check is `FetchError::BotCheck` before the page is extracted or archived, so a check page is never cached.
 `GetOpts.use_browser` says what follows: `UseBrowser::OnRefusal` (the `fetch` tool) loads the page in the browser as for
-a 403 or 503, the note then saying the page was a bot check; `Never` (`search`'s page fetches, `lookup wayback`)
-keeps the error. The browser waits up to `CHECK_WAIT` (15 s, two `wait --fn` of `bot_check::CLEARED` at 7.5 s each),
-then reads the title and the body. Whether the check cleared is decided from that read, not from `Rendered.wait_held`:
-a body that `is_page`, or a check title on a short page, is `FetchError::NotCleared` ("didn't clear in the browser
-within 15 s"), and so is a batch that ran out of the deadline while it waited; nothing of it is archived. A check that
-clears onto a private address is dropped like any private landing. The near-empty re-render keeps the plain page, with
-a note, when its rendering is still a check, and archives nothing of that rendering. The in-flight key holds the
-browser mode, so a `Never` caller never joins an `OnRefusal` fetch.
+a 403 or 503, the note then saying the page was a bot check; `Never` (a search's first fetch of its pages,
+`lookup wayback`) keeps the error; `Only` is a search's second try (see A search's checked pages). The browser waits up
+to `CHECK_WAIT` (15 s, two `wait --fn` of `bot_check::CLEARED` at 7.5 s each), then reads the title and the body.
+Whether the check cleared is decided from that read, not from `Rendered.wait_held`: a body that `is_page`, or a check
+title on a short page, is `FetchError::NotCleared` ("didn't clear in the browser within 15 s"), and so is a batch that
+ran out of the deadline while it waited; nothing of it is archived. A check that clears onto a private address is
+dropped like any private landing. The near-empty re-render keeps the plain page, with a note, when its rendering is
+still a check, and archives nothing of that rendering. The in-flight key holds the browser mode, so a `Never` caller
+never joins an `OnRefusal` fetch.
 
 A pass carries over. A host whose plain answer was a recognised check and whose browser read then cleared goes into
 `Ctx::passed_hosts` for the life of the process (a 403 or 503 the browser rescued without a check marker doesn't).
@@ -115,6 +116,19 @@ host's 4 request slots can't do that. A caller that gets the lock after the host
 host at once) releases it and loads without holding it. Each check `fetch` meets gets a block-log line
 (`Ctx::log_check`): a plain answer that was a check, cleared or not, and a passed host's browser-first load that is still
 one (not cleared); a browser-first load that met no check writes none.
+
+### A search's checked pages
+
+`search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
+whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0020), with `CHECK_PAGE_WAIT` (8 s) as
+each fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
+`READ_MARGIN`, halved). `Only` is one browser load as above, under the host's check lock, with no plain request and no
+plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked` and goes in
+the search's "Refused (private address)" note. A read that cleared joins the passages and marks the host as passed, so
+the `fetch` tool's later loads of it go to the browser first. The rest (not cleared, refused, timed out, or beyond the
+two) are named in a "Not fetched, a bot check:" note. Two checked pages on one host wait one after the other: the
+second loads once the first passed, or is named when the 8 s run out. `Only` writes no block-log line of its own:
+`search` writes one per checked page, `cleared` true only for a page that came back, `ms` 0 for one it didn't try.
 
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, a
@@ -154,9 +168,9 @@ rest adds `until`, the end of that rest. `typed` stays beside `load` and is true
 older web-mcp, which have neither, read the same. Every web-mcp process on the machine appends to the same file
 (`Ctx::append_block_log`), each line with one append-mode write; a failed write is ignored. A line holds no query and no
 URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser window can't start logs no line: the
-engines never run. A bot check `fetch` met (see Bot checks) adds a line with `at`, `outcome` `check`, `host` (the host
-only, never a path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock and archiving
-included) and `pid`, and no `engine`.
+engines never run. A bot check `fetch` or a search's page met (see Bot checks) adds a line with `at`, `outcome` `check`,
+`host` (the host only, never a path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock
+and archiving included) and `pid`, and no `engine`.
 
 | outcome        | meaning                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------- |
@@ -171,7 +185,7 @@ included) and `pid`, and no `engine`.
 | `unrecognised` | a page the parser knows as neither results nor a block                                       |
 | `unresolved`   | Google answered its result links but none resolved (its usual soft block)                    |
 | `error`        | the browser's error, an unusable profile folder, or Google's page on a private address       |
-| `check`        | not an engine run: a bot check `fetch` met on `host`                                         |
+| `check`        | not an engine run: a bot check `fetch` or a search's page met on `host`                      |
 
 A block rests its engine for a length fixed by its kind (`search::rest_length`, no doubling): Google's Verifying page 1
 minute, Brave's check 10 minutes, a CAPTCHA or a consent page met again 30 minutes, Google's 403 page 2 hours.

@@ -34,6 +34,10 @@ const TOP: usize = 5;
 const PAGE_WAIT: Duration = Duration::from_secs(3);
 /// The page's own download deadline: it carries on in the background after `PAGE_WAIT`.
 const PAGE_DEADLINE: Duration = Duration::from_secs(30);
+/// How many of a search's pages that met a recognised bot check are loaded in the browser (ADR 0020).
+const MAX_CHECKED_PAGES: usize = 2;
+/// The most `search` waits for those, together: two `wait`s of 3 s within the browser's read margin.
+const CHECK_PAGE_WAIT: Duration = Duration::from_secs(8);
 /// The most a typed search's wait takes beyond the read margin: web-mcp-google-block/findings.md's slowest typed wait
 /// was 2.9 s, and a fallback load needs the rest of the deadline.
 const TYPED_WAIT: Duration = Duration::from_secs(4);
@@ -756,11 +760,13 @@ pub async fn web(
             })
         })
         .collect();
-    let (mut slow, mut failed, mut blocked) = (Vec::new(), Vec::new(), Vec::new());
+    let (mut slow, mut failed, mut blocked, mut checked) =
+        (Vec::new(), Vec::new(), Vec::new(), Vec::new());
     for (url, got) in fetches {
         match got {
             Err(_) => slow.push(url.to_string()),
             Ok(Err(fetch::FetchError::Blocked(_))) => blocked.push(url.to_string()),
+            Ok(Err(fetch::FetchError::BotCheck(host))) => checked.push((url, host)),
             Ok(Err(e)) => failed.push(format!("{url} ({e})")),
             Ok(Ok(page)) => {
                 let path = slash(&page.archived.path);
@@ -768,6 +774,51 @@ pub async fn web(
                 docs.extend(passages_of(&page, url, &path));
             }
         }
+    }
+    // The first pages that met a recognised bot check get one browser load each, together.
+    let only = GetOpts {
+        use_browser: UseBrowser::Only,
+        ..GetOpts::default()
+    };
+    let mut tried = join_all(
+        checked
+            .iter()
+            .take(MAX_CHECKED_PAGES)
+            .map(|(url, _)| async {
+                let started = Instant::now();
+                let got = tokio::time::timeout(
+                    CHECK_PAGE_WAIT,
+                    fetch::get(ctx, url, CHECK_PAGE_WAIT, only),
+                )
+                .await;
+                let ms = u64::try_from(started.elapsed().as_millis()).unwrap_or(u64::MAX);
+                (got, ms)
+            }),
+    )
+    .await
+    .into_iter();
+    let mut not_cleared = Vec::new();
+    for (url, host) in checked {
+        let (cleared, ms) = match tried.next() {
+            Some((Ok(Ok(page)), ms)) => {
+                docs.extend(passages_of(&page, url, &slash(&page.archived.path)));
+                (true, ms)
+            }
+            Some((Ok(Err(fetch::FetchError::Blocked(_))), ms)) => {
+                blocked.push(url.to_string());
+                (false, ms)
+            }
+            Some((_, ms)) => {
+                not_cleared.push(url.to_string());
+                (false, ms)
+            }
+            // Beyond `MAX_CHECKED_PAGES`: not tried.
+            None => {
+                not_cleared.push(url.to_string());
+                (false, 0)
+            }
+        };
+        ctx.log_check(&host, cleared, ms).await;
     }
 
     let url_rank: HashMap<String, usize> = fused
@@ -801,6 +852,12 @@ pub async fn web(
         notes.push(format!(
             "Not fetched: {}\nTry those with the fetch tool, or the browser tool if the site blocks non-browser clients.",
             failed.join(", ")
+        ));
+    }
+    if !not_cleared.is_empty() {
+        notes.push(format!(
+            "Not fetched, a bot check: {}",
+            not_cleared.join(", ")
         ));
     }
     // Apart from `failed`: its hint must not steer a search result onto fetch, which reaches private addresses.

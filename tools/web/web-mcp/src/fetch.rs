@@ -57,6 +57,9 @@ pub enum UseBrowser {
     /// For a public site's 403 or 503 HTML page or a bot check, waiting for the check to clear; with `allow_private`
     /// also to re-render a near-empty page.
     OnRefusal,
+    /// Only: one load in the browser, waiting for the bot check the caller's own plain request met (a search's page),
+    /// with no plain request and no plain fallback; a private address, also where the browser landed, is `Blocked`.
+    Only,
 }
 
 #[derive(Clone)]
@@ -239,6 +242,9 @@ pub async fn get(
                 let ms = |since: tokio::time::Instant| {
                     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
                 };
+                if opts.use_browser == UseBrowser::Only {
+                    return blocked_in_browser(ctx, url, Sent::Only, until).await;
+                }
                 let path = url.path().to_ascii_lowercase();
                 if opts.use_browser == UseBrowser::OnRefusal
                     && !opts.images
@@ -517,17 +523,20 @@ enum Sent {
     Check,
     /// The host passed a check before, so no plain request was made.
     Passed,
+    /// The caller's plain request met a recognised bot check (`UseBrowser::Only`), so none is made here.
+    Only,
 }
 
 /// A page loaded once in the browser tab, after the host's request slot, with up to `CHECK_WAIT` for a check to clear:
 /// for a public site's 403 or 503 HTML page, a recognised bot check, or a host that passed one (`sent`). The host's
 /// check lock is held through the load, unless the host has passed (meanwhile, too), so one tab waits on its check at
-/// a time; a `Check` whose read cleared marks the host as passed before the lock goes. A read that is still a check,
-/// and a batch that ran out of the deadline while it waited, is `NotCleared`, whatever the wait answered. A failed or
-/// near-empty rendering keeps the plain answer, with the browser's reason, and so does a load the browser got 400 or
-/// more for too (a real refusal, not a check the browser passed); a status the browser can't tell counts as passed. A
-/// private or loopback host's answer is its real one and stays as it is. The browser gets what is left of the fetch's
-/// deadline (`until`); with nothing left the plain answer stays too.
+/// a time; a `Check` or `Only` whose read cleared marks the host as passed before the lock goes. A read that is still
+/// a check, and a batch that ran out of the deadline while it waited, is `NotCleared`, whatever the wait answered. A
+/// failed or near-empty rendering keeps the plain answer, with the browser's reason, and so does a load the browser
+/// got 400 or more for too (a real refusal, not a check the browser passed); a status the browser can't tell counts
+/// as passed. A private or loopback host's answer is its real one and stays as it is; for `Only`, which has no plain
+/// answer, a private address before the load or where it landed is `Blocked`. The browser gets what is left of the
+/// fetch's deadline (`until`); with nothing left the plain answer stays too.
 #[allow(clippy::too_many_lines)] // one pass: take the turn, load, judge the read, archive
 async fn blocked_in_browser(
     ctx: &Ctx,
@@ -541,8 +550,12 @@ async fn blocked_in_browser(
             format!("(The plain request got HTTP {code}, and the browser"),
             format!("(The plain request got HTTP {code}; this is the browser's rendering.)"),
         ),
-        Sent::Check => (
-            FetchError::BotCheck(host(url)),
+        Sent::Check | Sent::Only => (
+            if sent == Sent::Only {
+                FetchError::NotCleared(host(url))
+            } else {
+                FetchError::BotCheck(host(url))
+            },
             "(The page was a bot check, and the browser".to_owned(),
             "(The page was a bot check; this is the browser's rendering after it cleared.)"
                 .to_owned(),
@@ -555,7 +568,11 @@ async fn blocked_in_browser(
         ),
     };
     if private_landing(url).await {
-        return Err(refused);
+        return Err(if sent == Sent::Only {
+            blocked(url)
+        } else {
+            refused
+        });
     }
     let lock = Arc::clone(
         ctx.check_locks
@@ -586,6 +603,10 @@ async fn blocked_in_browser(
             Err(NoPage {
                 timed_out: true, ..
             }) => return Err(FetchError::NotCleared(host(url))),
+            Err(NoPage {
+                private: Some(landed),
+                ..
+            }) if sent == Sent::Only => return Err(FetchError::Blocked(landed)),
             Err(NoPage { note, .. }) => return Err(FetchError::Network(note)),
         }
     };
@@ -608,7 +629,7 @@ async fn blocked_in_browser(
             "{why}'s rendering looks empty.)"
         )));
     }
-    if sent == Sent::Check {
+    if matches!(sent, Sent::Check | Sent::Only) {
         ctx.passed_hosts
             .lock()
             .unwrap_or_else(PoisonError::into_inner)
@@ -645,6 +666,8 @@ async fn blocked_in_browser(
 struct NoPage {
     note: String,
     timed_out: bool,
+    /// The private host the browser landed on, when that is why.
+    private: Option<String>,
 }
 
 /// The page rendered by agent-browser, after it has waited up to `CHECK_WAIT` for a bot check to clear (`Rendered`:
@@ -670,6 +693,7 @@ async fn browser_page(
         .map_err(|e| NoPage {
             note: format!("{why} failed: {e})"),
             timed_out: matches!(e, BrowserError::Timeout(_)),
+            private: None,
         })?;
     if !allow_private && private_landing(&page.landed).await {
         let host = page.landed.host_str().unwrap_or_default();
@@ -678,6 +702,7 @@ async fn browser_page(
                 "{why} ended on {host}, a private-network address this fetch may not reach, so its content was dropped.)"
             ),
             timed_out: false,
+            private: Some(host.to_owned()),
         });
     }
     Ok(page)

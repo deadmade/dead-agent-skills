@@ -1436,3 +1436,239 @@ fn concurrent_lines_stay_whole() {
     assert!(raw.ends_with('\n'), "{raw}");
     assert_eq!(blocks(&a).len(), 6, "{raw}");
 }
+
+/// Cloudflare's check page, as the plain request gets it.
+const CF_PAGE: &str = "<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><p>Enable JavaScript and cookies to continue</p><script>(function(){window._cf_chl_opt={cvId: '3',cType: 'managed'};})();</script></body></html>";
+
+/// What the browser reads of a checked page once its check cleared.
+const AFTER_CHECK: &str = "The zebra page after its check.";
+
+/// `path` answers 403 with `cf-mitigated: challenge` and Cloudflare's check page; once its check clears in the
+/// browser, the fake reads `AFTER_CHECK`'s page for it (`<last segment>.cleared.html`), and `extra` files besides.
+fn checked(fx: &Fixture, pages: &Path, path: &str, extra: &[(&str, &str)]) {
+    fx.route(
+        path,
+        vec![
+            Resp::new(403, "text/html; charset=UTF-8", CF_PAGE).header("cf-mitigated", "challenge"),
+        ],
+    );
+    let seg = path.rsplit('/').next().unwrap();
+    let cleared = format!(
+        "<html><body><main><article><h1>Zebra</h1><p>{AFTER_CHECK} {}</p></article></main></body></html>",
+        "Zebra herds graze the open savanna at dawn. ".repeat(8)
+    );
+    std::fs::write(pages.join(format!("{seg}.cleared.html")), cleared).unwrap();
+    for (ext, text) in extra {
+        std::fs::write(pages.join(format!("{seg}.{ext}")), text).unwrap();
+    }
+}
+
+/// Google's result page linking to each of `paths` on `fx`, in order; a search naming Google only gets them so.
+fn google_links(fx: &Fixture, pages: &Path, paths: &[&str]) {
+    let mut rows = String::new();
+    for (i, p) in paths.iter().enumerate() {
+        let _ = write!(
+            rows,
+            r#"<div class="MjjYud"><div class="g"><a href="{}"><h3>Zebra result {i}</h3></a><div class="VwiC3b">Zebra herds graze the savanna.</div></div></div>"#,
+            fx.url(p)
+        );
+    }
+    std::fs::write(
+        pages.join("google.html"),
+        format!(
+            r#"<html><head><title>zebra - Google Search</title></head><body><div id="search"><div id="rso">{rows}</div></div></body></html>"#
+        ),
+    )
+    .unwrap();
+}
+
+/// How many batches opened `url`.
+fn opens(pages: &Path, url: &str) -> usize {
+    log(pages)
+        .iter()
+        .filter(|c| {
+            let stdin = c["stdin"].as_str().unwrap_or_default();
+            stdin.contains("\"open\"") && stdin.contains(url)
+        })
+        .count()
+}
+
+/// The block log's check lines, in order.
+fn check_lines(mcp: &Mcp) -> Vec<Value> {
+    blocks(mcp)
+        .into_iter()
+        .filter(|l| l["outcome"] == "check")
+        .collect()
+}
+
+/// A Google-only search for "zebra" that answered.
+fn google_search(mcp: &mut Mcp) -> String {
+    let r = search(mcp, json!({"query": "zebra", "engines": "google"}));
+    assert!(!is_error(&r), "{r}");
+    text(&r).to_owned()
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn result_page_behind_a_check_is_read_in_the_browser() {
+    let (fx, pages) = setup();
+    checked(&fx, &pages, "/check/guarded", &[]);
+    google_links(&fx, &pages, &["/check/guarded"]);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let (body, after) = guarded(&t);
+    assert!(body.contains(AFTER_CHECK), "{t}");
+    assert!(!after.contains("bot check"), "{t}");
+    assert_eq!(opens(&pages, &fx.url("/check/guarded")), 1);
+    let lines = check_lines(&mcp);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["host"], PUBLIC, "{}", lines[0]);
+    assert_eq!(lines[0]["cleared"], true, "{}", lines[0]);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn third_checked_page_is_not_tried() {
+    let (fx, pages) = setup();
+    let paths = ["/check/one", "/check/two", "/check/three"];
+    for p in paths {
+        checked(&fx, &pages, p, &[]);
+    }
+    google_links(&fx, &pages, &paths);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let tried: Vec<usize> = paths.iter().map(|p| opens(&pages, &fx.url(p))).collect();
+    assert_eq!(tried, [1, 1, 0], "{t}");
+    let (_, after) = guarded(&t);
+    assert!(
+        after.contains(&format!(
+            "Not fetched, a bot check: {}",
+            fx.url("/check/three")
+        )),
+        "{t}"
+    );
+    let lines = check_lines(&mcp);
+    let cleared: Vec<&Value> = lines.iter().map(|l| &l["cleared"]).collect();
+    assert_eq!(
+        cleared,
+        [&json!(true), &json!(true), &json!(false)],
+        "{lines:?}"
+    );
+    assert_eq!(lines[2]["ms"], 0, "{}", lines[2]);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn checked_page_that_does_not_clear_is_named() {
+    let still = "<html><body><p>Enable JavaScript and cookies to continue</p></body></html>";
+    for path in ["/check/wait-fail", "/check/wait-slow"] {
+        let (fx, pages) = setup();
+        checked(
+            &fx,
+            &pages,
+            path,
+            &[("html", still), ("title", "Just a moment...")],
+        );
+        google_links(&fx, &pages, &[path]);
+        let mut mcp = start(&pages, &[]);
+        let started = Instant::now();
+        let t = google_search(&mut mcp);
+        assert!(
+            started.elapsed() < Duration::from_secs(15),
+            "{path}: {:?}",
+            started.elapsed()
+        );
+        let (body, after) = guarded(&t);
+        assert!(
+            after.contains(&format!("Not fetched, a bot check: {}", fx.url(path))),
+            "{t}"
+        );
+        assert!(!body.contains("Enable JavaScript"), "{t}");
+        assert_eq!(check_lines(&mcp)[0]["cleared"], false);
+        let waits: Vec<u64> = log(&pages)
+            .iter()
+            .filter(|c| c["stdin"].as_str().unwrap_or_default().contains(path))
+            .flat_map(|c| {
+                serde_json::from_str::<Vec<Vec<String>>>(c["stdin"].as_str().unwrap()).unwrap()
+            })
+            .filter(|c| c[0] == "wait")
+            .map(|c| {
+                c[c.iter().position(|a| a == "--timeout").unwrap() + 1]
+                    .parse()
+                    .unwrap()
+            })
+            .collect();
+        assert_eq!(waits.len(), 2, "{path}: {waits:?}");
+        assert!(waits.iter().all(|&ms| ms <= 3_000), "{path}: {waits:?}");
+    }
+}
+
+/// Review Focus 3: a check that clears onto a private-network address is dropped for a search's page too.
+#[cfg(debug_assertions)]
+#[test]
+fn checked_page_landing_private_is_refused() {
+    let (fx, pages) = setup();
+    checked(
+        &fx,
+        &pages,
+        "/check/guarded",
+        &[("landed", "http://127.0.0.1/admin-panel")],
+    );
+    google_links(&fx, &pages, &["/check/guarded"]);
+    let mut mcp = start(&pages, &[]);
+    let t = google_search(&mut mcp);
+    let (body, after) = guarded(&t);
+    assert!(
+        after.contains(&format!(
+            "Refused (private address): {}",
+            fx.url("/check/guarded")
+        )),
+        "{t}"
+    );
+    assert!(!t.contains("fetch tool"), "{t}");
+    assert!(!t.contains("admin-panel"), "{t}");
+    assert!(!body.contains(AFTER_CHECK), "{t}");
+    assert_eq!(check_lines(&mcp)[0]["cleared"], false);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn two_checked_pages_on_one_host() {
+    // Each wait sleeps `ms`: 1.5 s leaves the second page time once the first passed; 3 s doesn't.
+    for ms in ["1500", "3000"] {
+        let (fx, pages) = setup();
+        let paths = ["/check/one", "/check/two"];
+        for p in paths {
+            checked(&fx, &pages, p, &[("waitms", ms)]);
+        }
+        google_links(&fx, &pages, &paths);
+        let mut mcp = start(&pages, &[]);
+        let t = google_search(&mut mcp);
+        let events: Vec<(String, u64)> = log(&pages)
+            .iter()
+            .filter_map(|c| Some((c["event"].as_str()?.to_owned(), c["ms"].as_u64()?)))
+            .collect();
+        // One page's waits, then the other's: never two at once (a batch cut off at its deadline may not end its wait).
+        assert!(events.len() >= 4, "{events:?}");
+        assert!(events.windows(2).all(|w| w[0].1 <= w[1].1), "{events:?}");
+        assert!(
+            events
+                .windows(2)
+                .all(|w| !(w[0].0 == "wait-start" && w[1].0 == "wait-start")),
+            "{events:?}"
+        );
+        let (body, after) = guarded(&t);
+        let named = paths.iter().filter(|p| after.contains(&fx.url(p))).count();
+        let cleared = check_lines(&mcp)
+            .iter()
+            .filter(|l| l["cleared"] == true)
+            .count();
+        if ms == "1500" {
+            assert!(body.contains(AFTER_CHECK), "{t}");
+            assert_eq!((named, cleared), (0, 2), "{t}");
+        } else {
+            assert!(after.contains("Not fetched, a bot check: "), "{t}");
+            assert_eq!((named, cleared), (1, 1), "{t}");
+        }
+    }
+}
