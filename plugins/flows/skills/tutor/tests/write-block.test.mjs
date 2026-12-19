@@ -171,6 +171,8 @@ test('refuses writes, subagents, skills, other MCP tools and unknown tools', () 
     { tool_name: 'NotebookEdit', tool_input: {} },
     { tool_name: 'mcp__plugin_web-mcp_web__browser', tool_input: {} },
     { tool_name: 'mcp__github__create_issue', tool_input: {} },
+    // `search` behind a second `__`: not one server's lookup tool
+    { tool_name: 'mcp__srv__run__search', tool_input: {} },
     { tool_name: 'SomeFutureTool', tool_input: {} },
   ])
     assert.match(denyReason(input, P), /^tutor write block: \S+ is blocked/);
@@ -285,4 +287,17 @@ test('as a process: denies in the documented shape and fails closed', () => {
       JSON.parse(run(bad).stdout).hookSpecificOutput.permissionDecisionReason,
       /^tutor write block: unreadable/,
     );
+});
+
+test('the skill registers this script on every tool call and is manual only', () => {
+  // without the hooks line the block vanishes silently: the skill still builds and teaches
+  const lines = readFileSync(join(here, '..', 'SKILL.md'), 'utf8')
+    .split(/^---\r?$/m)[1]
+    .split(/\r?\n/);
+  assert.ok(
+    lines.includes(
+      `hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/tutor/scripts/write-block.mjs"}]'`,
+    ),
+  );
+  assert.ok(lines.includes('disable-model-invocation: true'));
 });

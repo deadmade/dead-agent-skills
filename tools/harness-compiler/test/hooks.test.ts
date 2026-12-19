@@ -101,3 +101,16 @@ test('renderSkillHooks leaves other text alone and refuses a bad hook', () => {
   );
   assert.throws(() => renderSkillHooks(`---\nhooks: 'not json'\n---\n`, claude, dir));
 });
+test('renderSkillHooks refuses a hook that would fail open', () => {
+  // a handler's runtime isn't copied for skills, and a background hook can't deny
+  for (const hook of [
+    '{"event":"tool.starting","handler":"h"}',
+    '{"event":"tool.starting","command":["true"]}',
+    '{"event":"tool.starting","script":"skills/t/scripts/w.mjs","background":true}',
+  ])
+    assert.throws(
+      () => renderSkillHooks(`---\nhooks: '[${hook}]'\n---\n`, claude, dir),
+      /script hooks only, foreground/,
+      hook,
+    );
+});

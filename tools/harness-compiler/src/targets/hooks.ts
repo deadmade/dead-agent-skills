@@ -85,9 +85,15 @@ export function renderSkillHooks(
   }
   const { hooks } = parseHooks({ hooks: list }, 'flows');
   // A missing script would let every tool run, and a source check passes one that never ships (emit/fs.ts).
-  for (const { script } of hooks)
-    if (script && !statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
+  for (const { script, background } of hooks) {
+    // A handler's runtime isn't copied for skills, and a background hook can't deny: both would fail open.
+    if (!script || background)
+      throw new SchemaError(
+        `flows: ${lines[at]}: script hooks only, foreground (no handler, command, http or background)`,
+      );
+    if (!statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
       throw new SchemaError(`flows: skill hook script ${script} is not in the built plugin`);
+  }
   const selected = selectHooks(hooks, target, 'flows');
   const native = selected.hooks.length
     ? [`hooks: ${JSON.stringify(nativeHooks(selected.hooks, target, target.pluginRoot))}`]

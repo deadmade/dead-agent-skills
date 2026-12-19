@@ -2,7 +2,7 @@
 
 Conductor skills: each one runs the skills the rest of this marketplace ships, in order, and stops at approval gates.
 Build and research flows keep a flow.md to resume from; /review-code keeps an audit file. /evaluate has no gate and ends
-on one page, for a tool or for a document checked against the code. /tidy runs one read-only agent and has no gate: it applies what it can confirm, drops what fails its checks and asks only about what looks strange. /explain has no gate either: it answers in the chat; nor has /tutor, which teaches in the chat.
+on one page, for a tool or for a document checked against the code. /tidy runs one read-only agent and has no gate: it applies what it can confirm, drops what fails its checks and asks only about what looks strange. /explain and /tutor have no gate either: they answer and teach in the chat.
 Claude proposes and recommends; you decide.
 
 | Command                                          | Job                                                             | Runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             | Ends in                                           |
@@ -180,7 +180,7 @@ Pick it in the installer (see the [main README](../../README.md)), which also in
 
 ## Supported agents
 
-The same conductors and flow-state documents work in every supported coding agent, except `/tidy`, which needs Claude Code's memory folder and a tool-limited subagent and stops elsewhere. Each distribution carries all pack
+The same conductors and flow-state documents work in every supported coding agent, except `/tidy`, which needs Claude Code's memory folder and a tool-limited subagent and stops elsewhere. `/tutor`'s write block runs only on Claude Code; Codex gets its rules alone. Each distribution carries all pack
 resources; only conductor skills are discovered automatically. A conductor runs only when called by name: the build
 writes each host's form of that policy from the conductor's `disable-model-invocation: true`. The host-specific tool
 mapping is written into each built conductor (`tools/harness-compiler/src/templates/hosts/`), and cross-package lookups are described in

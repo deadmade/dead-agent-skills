@@ -75,7 +75,7 @@ Plan review's Naming angle (`references/plan-review.md`) and the three naming le
 proposal itself and applies it; it runs no other plugin's skill and names no step. The agent's proposal fields and action
 names are the contract between the two files, so change them together: a renamed `promote` would stop being asked about.
 `agents/tidy.md` is hand-written, its `tools:` line is the only thing keeping it read-only, and `scripts/tidy.test.mjs`
-holds that line. `/tidy` is the one conductor without phases: it names no step, so it has no phases table.
+holds that line. Like `/tutor`, `/tidy` names no step, so it has no phases table.
 
 ## /tutor
 

@@ -8,8 +8,9 @@ import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const READING = new Set(['Read', 'Grep', 'Glob', 'WebFetch', 'WebSearch', 'ToolSearch', 'AskUserQuestion']);
-// Lookup tools by name, as web-mcp and context7 name theirs; any server's tool called `search` passes too.
-const LOOKUP = /^mcp__.+__(search|fetch|lookup|resolve-library-id|query-docs)$/;
+// Lookup tools by name, as web-mcp and context7 name theirs: one server (no `__` in its name), then the tool. Any
+// server's tool called `search` passes too.
+const LOOKUP = /^mcp__(?:(?!__).)+__(search|fetch|lookup|resolve-library-id|query-docs)$/;
 const UNREADABLE = 'tutor write block: unreadable hook input';
 
 // The options each search tool may carry. Everything else starting with `-` is refused: a list of known-bad options
