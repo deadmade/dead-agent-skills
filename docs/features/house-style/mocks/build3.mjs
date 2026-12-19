@@ -1,0 +1,91 @@
+// Throwaway, round 3: four bold looks on one sample document. Writes looks-3.html; argv[2] is the look it opens on.
+import { readFileSync, writeFileSync } from 'node:fs';
+const face = (name, file, w) => `@font-face{font-family:${name};src:url(data:font/woff2;base64,${readFileSync(new URL(`fonts/${file}-normal.woff2`, import.meta.url)).toString('base64')}) format('woff2');font-weight:${w}}`;
+let seed = 7; const rnd = (a, b) => { seed = (seed * 16807) % 2147483647; return Math.round(a + (seed / 2147483647) * (b - a)); };
+const many = (n, f) => Array.from({ length: n }, (_, i) => f(i)).join('');
+const pine = (x, y, h, c) => `<path fill="${c}" d="M${x} ${y - h}l${h * 0.2} ${h * 0.36}h-${h * 0.08}l${h * 0.17} ${h * 0.3}h-${h * 0.09}l${h * 0.15} ${h * 0.34}h-${h * 0.7}l${h * 0.15} -${h * 0.34}h-${h * 0.09}l${h * 0.17} -${h * 0.3}h-${h * 0.08}z"/>`;
+const svg = (inner) => `<svg class="art" viewBox="0 0 1200 440" preserveAspectRatio="xMaxYMax slice" aria-hidden="true">${inner}</svg>`;
+
+const camp = svg(`<defs><linearGradient id="cs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#101b3a"/><stop offset=".6" stop-color="#2d3f6e"/><stop offset="1" stop-color="#c8705a"/></linearGradient><radialGradient id="cg"><stop offset="0" stop-color="#ffb347" stop-opacity=".75"/><stop offset="1" stop-color="#ffb347" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="440" fill="url(#cs)"/>${many(70, () => `<circle class="tw" style="animation-delay:-${rnd(0, 40) / 10}s" cx="${rnd(0, 1200)}" cy="${rnd(5, 230)}" r="${rnd(6, 19) / 10}" fill="#fff3d6"/>`)}
+<circle cx="1070" cy="118" r="36" fill="#ffe9b8"/><circle cx="1055" cy="109" r="32" fill="#1d2b52"/>
+<path d="M0 345L200 300l150 25 170-40 140 25 170-150 150 130 120-60 100 40v170H0z" fill="#3a3f68"/><path d="M830 160l-36 32 22 4 16 12 18-14 20 2z" fill="#e9d9d6"/>
+<path d="M0 350q300-70 620-20t580-30v140H0z" fill="#1f3a44"/>${many(26, (i) => pine(i * 48 + rnd(-12, 12), 380 + rnd(-6, 6), i < 13 ? rnd(26, 50) : rnd(70, 125), '#16303a'))}
+<circle class="glow" cx="905" cy="360" r="190" fill="url(#cg)"/><path d="M0 385q330-30 640-8t560-10v80H0z" fill="#12232b"/>
+<ellipse class="glow" cx="905" cy="396" rx="170" ry="40" fill="url(#cg)"/>
+<path d="M975 392l85-112 85 112z" fill="#e8803a"/><path d="M1060 280l85 112h-60z" fill="#b9552a"/><path d="M1060 296l-30 96h52z" fill="#ffd27a"/>
+<path d="M868 392l74-14M868 378l74 14" stroke="#6b4226" stroke-width="10" stroke-linecap="round"/><path class="fl" d="M905 304q34 36 27 58-5 20-27 20t-27-20q-4-18 14-30 2 12 8 12 10-12 5-40z" fill="#ff8c32"/><path class="fl f2" d="M906 338q17 18 13 30-4 12-14 12t-14-12q0-10 8-16 8 0 7-14z" fill="#ffe08a"/>
+${many(9, (i) => `<circle class="em" style="animation-delay:-${i * 0.5}s" cx="${880 + rnd(0, 52)}" cy="${rnd(230, 330)}" r="2.4" fill="#ffc15e"/>`)}`);
+
+const dusk = svg(`<defs><linearGradient id="ds" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b2a6b"/><stop offset=".55" stop-color="#c25c93"/><stop offset="1" stop-color="#ffb37a"/></linearGradient><linearGradient id="dk"><stop offset="0" stop-color="#2a1748" stop-opacity=".82"/><stop offset=".6" stop-color="#2a1748" stop-opacity=".6"/><stop offset="1" stop-color="#2a1748" stop-opacity="0"/></linearGradient><radialGradient id="dl"><stop offset="0" stop-color="#ffdf9e" stop-opacity=".7"/><stop offset="1" stop-color="#ffdf9e" stop-opacity="0"/></radialGradient></defs>
+<rect width="1200" height="440" fill="url(#ds)"/><circle cx="760" cy="215" r="74" fill="#ffd79a"/><rect width="760" height="440" fill="url(#dk)"/>
+<g fill="#f3a3b5" opacity=".55"><rect x="560" y="205" width="250" height="13" rx="7"/><rect x="620" y="238" width="290" height="11" rx="6"/></g>
+${many(19, (i) => { const x = i * 64, far = x < 620, h = far ? rnd(24, 52) : rnd(80, 190); return `<rect x="${x}" y="${390 - h}" width="60" height="${h}" fill="${i % 2 ? '#4a2f6e' : '#3d2661'}"/>` + many(far ? 0 : Math.floor(h / 26), (r) => many(3, (c) => rnd(0, 10) > 4 ? `<rect class="${rnd(0, 9) > 7 ? 'tw' : ''}" x="${x + 9 + c * 16}" y="${400 - h + r * 24}" width="9" height="12" fill="#ffd27f"/>` : '')); })}
+<circle class="glow" cx="1092" cy="262" r="160" fill="url(#dl)"/><rect y="376" width="1200" height="64" fill="#241836"/><rect y="370" width="1200" height="12" rx="3" fill="#5b3a63"/>
+<path d="M1052 285l20-60h44l20 60z" fill="#ffcf70"/><path d="M1094 285v76M1066 366h56" stroke="#1a1128" stroke-width="9" stroke-linecap="round"/>
+<g fill="#1a1128"><path d="M868 371q-10-62 22-84l-5-30 18 13h20l18-13-4 32q34 26 26 82z"/><path class="tail" d="M956 362q54 8 48-34-2-18-16-16" fill="none" stroke="#1a1128" stroke-width="12" stroke-linecap="round"/></g><g fill="#ffd27f"><circle cx="904" cy="286" r="3.6"/><circle cx="922" cy="286" r="3.6"/></g>
+<path d="M780 332h42v30q0 9-9 9h-24q-9 0-9-9z" fill="#f2687f"/><path d="M822 340q18-2 17 10t-17 10" fill="none" stroke="#f2687f" stroke-width="6"/><path class="st" d="M792 322q-8-10 0-20t0-20M808 322q-8-10 0-20t0-20" fill="none" stroke="#fff" stroke-opacity=".65" stroke-width="3.5" stroke-linecap="round"/>`);
+
+const rec = svg(`<rect width="1200" height="440" fill="#0e4a4d"/>${[['#f6c453', 300], ['#ee8a33', 256], ['#d9492b', 212], ['#8c2740', 168]].map(([c, r]) => `<path d="M${1010 - r} 440V${330}a${r} ${r} 0 0 1 ${2 * r} 0V440" fill="${c}"/>`).join('')}<path d="M886 440V330a124 124 0 0 1 248 0V440" fill="#0e4a4d"/>
+<g class="spin" style="transform-origin:1010px 330px"><circle cx="1010" cy="330" r="106" fill="#171312"/>${[94, 82, 70, 58].map((r) => `<circle cx="1010" cy="330" r="${r}" fill="none" stroke="#453b38" stroke-width="1.6"/>`).join('')}<circle cx="1010" cy="330" r="42" fill="#f6c453"/><path d="M1010 298a32 32 0 0 1 32 32h-32z" fill="#d9492b"/><circle cx="1010" cy="330" r="6" fill="#fbeccb"/></g>`);
+
+const comic = svg(`<defs><pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="9" cy="9" r="3.4" fill="#ffb703"/></pattern></defs><rect width="1200" height="440" fill="#ffd60a"/><rect width="1200" height="440" fill="url(#dots)" opacity=".6"/>
+<g stroke="#161616" stroke-width="6" stroke-linejoin="round" stroke-linecap="round"><path d="M965 60l30 62 66-28-18 68 72 14-60 44 46 56-72-6 6 72-58-42-40 60-22-70-68 26 24-66-74-12 60-42-46-56 72 4-8-72 58 40z" fill="#ff4d8d"/>
+<g class="bob"><rect x="884" y="168" width="150" height="122" rx="30" fill="#fff"/><path d="M959 168v-32" /><circle cx="959" cy="128" r="10" fill="#3ddc97"/><circle cx="928" cy="218" r="9" fill="#161616"/><circle cx="990" cy="218" r="9" fill="#161616"/><path d="M936 250q23 22 46 0" fill="none"/><path d="M884 226h-24M1034 226h24" /></g>
+<path d="M880 400v-58q0-30 30-30h98q30 0 30 30v58z" fill="#3a86ff"/><path d="M934 344h50v30h-50z" fill="#fff"/></g>`);
+
+const DOC = (art) => `<header>${art}<div class="in"><p class="meta">Design note, 16 December 2026</p><h1>One style for every document</h1><p class="lead">Everything your agents write should look like it came from the same place.</p></div></header>
+<div class="in body"><section class="glance"><h2>In short</h2><ul><li><b>Today</b><span>Two page builders, two different looks.</span></li><li><b>Change</b><span>One style file, and a script that puts it on any page.</span></li><li><b>You decide</b><span>Which world your documents live in.</span></li></ul></section>
+<section class="now"><h2>What you see today</h2><p>The plan page is cool grey. The diagrams page is warm paper. Pages an agent writes by itself have <b>no style rules at all</b>.</p><div class="scroll"><table><tr><th>Document</th><th>Look today</th></tr><tr><td>Plan approval</td><td>Cool grey, amber</td></tr><tr><td>Diagrams</td><td>Warm paper, blue</td></tr><tr><td>Written by an agent</td><td>Different each time</td></tr></table></div></section>
+<section class="how"><h2>How it will work</h2><div class="dia"><div><b>Content</b><span>the agent writes it</span></div><i></i><div class="key"><b>Style script</b><span>adds the look</span></div><i></i><div><b>Finished page</b><span>one file, works offline</span></div></div><ol><li>The agent writes plain content.</li><li>The script adds your style.</li><li>You open it in any browser.</li></ol></section>
+<section class="cmd"><h2>The command</h2><p>An agent runs one line. The name <code>style.mjs</code> is only an example.</p><pre>node style.mjs notes.html finished.html</pre></section>
+<section class="next"><h2>What to do next</h2><p><b>Pick the world you like.</b> Colours, letters and drawings can all still change.</p></section></div>`;
+
+const CSS = `${face('Atkinson', 'atkinson-hyperlegible-next', '200 800')}${face('Bricolage', 'bricolage-grotesque', '200 800')}${face('Fredoka', 'fredoka', '300 700')}${face('Shrikhand', 'shrikhand', 400)}${face('Figtree', 'figtree', '300 900')}
+*{box-sizing:border-box}body{margin:0}.bar{display:flex;flex-wrap:wrap;gap:8px;padding:8px 0 14px}.bar button{font:600 14px/1.4 system-ui,sans-serif;color:inherit;background:none;border:1px solid color-mix(in srgb,currentColor 35%,transparent);border-radius:8px;padding:8px 14px;cursor:pointer}.bar button[aria-pressed=true]{border-color:currentColor;box-shadow:inset 0 0 0 1px currentColor}
+.doc{display:none;container-type:inline-size;border-radius:12px;overflow:hidden;background:var(--bg);color:var(--body);font:17.5px/1.62 var(--f)}.doc.on{display:block}
+.doc :is(h1,h2,p,ul,ol,table,pre){margin:0}.in{max-width:1180px;margin:0 auto;padding:0 clamp(20px,5cqi,60px);position:relative}
+header{position:relative;min-height:400px;display:flex;align-items:flex-start;overflow:hidden}header .in{width:100%;padding-top:44px;padding-bottom:44px}.art{position:absolute;inset:0;width:100%;height:100%}
+h1,h2{text-wrap:balance;color:var(--ink);font-family:var(--h)}h1{max-width:13ch;font-size:clamp(38px,6.6cqi,74px);line-height:1.02;margin-top:8px!important}.lead{font-size:1.14em;max-width:30ch;margin-top:16px!important;line-height:1.45}
+h2{font-size:1.65em;line-height:1.15;margin-bottom:.5em!important}b,th{color:var(--ink)}p{max-width:62ch}.body{padding-bottom:56px}
+ul{list-style:none;padding:0}.glance ul{display:grid;gap:18px}.glance b{display:block;font-size:1.12em;font-family:var(--h)}ol{padding-left:1.3em;margin-top:1.1em!important}li+li{margin-top:.35em}.glance li{margin:0}li::marker{color:var(--accent);font-weight:800}
+table{width:100%;border-collapse:collapse;margin-top:1em!important}th,td{text-align:left;padding:.55em 1em .55em 0;border-bottom:1px solid var(--line);vertical-align:top}.scroll{overflow-x:auto}
+code,pre{font-family:ui-monospace,"Cascadia Mono",Consolas,Menlo,monospace;font-size:.88em}pre{margin-top:1em!important;padding:1em 1.2em;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--code);color:var(--codeink)}
+.dia{display:flex;flex-direction:column;align-items:center;gap:6px}.dia div{width:100%;max-width:320px;padding:16px 12px;text-align:center;background:var(--panel);border:2px solid var(--line);border-radius:var(--r)}.dia b,.dia span{display:block}.dia span{font-size:.88em;line-height:1.35}.dia .key{border-color:var(--accent)}.dia i{flex:none;width:3px;height:22px;background:var(--accent);position:relative}.dia i::after{content:'';position:absolute;left:-5px;bottom:-4px;border:6.5px solid transparent;border-top:9px solid var(--accent);border-bottom:0}
+@container(min-width:620px){.glance ul{grid-template-columns:repeat(3,1fr);gap:28px}}
+@container(min-width:820px){.dia{flex-direction:row}.dia div{flex:1;max-width:none}.dia i{width:34px;height:3px}.dia i::after{left:auto;right:-4px;bottom:-5px;border:6.5px solid transparent;border-left:9px solid var(--accent);border-right:0}}
+@container(max-width:899px){header{min-height:580px;background:var(--sky)}.art{top:250px;height:330px;-webkit-mask-image:linear-gradient(transparent,#000 110px);mask-image:linear-gradient(transparent,#000 110px)}}
+.camp{--sky:#14203f}.dusk{--sky:#3a2560}.rec{--sky:#0e4a4d}.com{--sky:#ffd60a}
+@keyframes tw{50%{opacity:.25}}@keyframes em{to{transform:translateY(-130px) translateX(14px);opacity:0}}@keyframes fl{50%{transform:scaleY(1.1) scaleX(.95)}}@keyframes gl{50%{opacity:.78}}@keyframes sp{to{transform:rotate(360deg)}}@keyframes bob{50%{transform:translateY(-7px) rotate(-2deg)}}@keyframes st{50%{opacity:.3;transform:translateY(-5px)}}
+.tw{animation:tw 4s infinite}.em{animation:em 4.5s linear infinite}.fl{transform-box:fill-box;transform-origin:50% 100%;animation:fl 1.1s ease-in-out infinite}.f2{animation-duration:.8s}.glow{animation:gl 2.6s ease-in-out infinite}.spin{animation:sp 9s linear infinite}.bob{transform-box:fill-box;transform-origin:50% 100%;animation:bob 3s ease-in-out infinite}.st{animation:st 3.4s ease-in-out infinite}
+@media(prefers-reduced-motion:reduce){*{animation:none!important}}
+
+.camp{--bg:#12232b;--ink:#fff0d2;--body:#d6dcd4;--accent:#ffb04d;--line:#35505a;--panel:#1b333d;--code:#0c191f;--codeink:#ffd79a;--r:14px;--f:Atkinson,sans-serif;--h:Bricolage,sans-serif}
+.camp h1{font-weight:750;letter-spacing:-.025em}.camp .meta{color:#ffd9a0}.camp .lead{color:#f4e9d6}.camp h2{color:var(--accent);font-weight:700}
+.camp .glance{padding:26px 0 34px;border-bottom:2px dashed #4c6a70}.camp section+section{margin-top:44px}.camp pre{border-radius:14px}
+@container(min-width:900px){.camp .body{display:grid;grid-template-columns:1fr 1.25fr;column-gap:64px}.camp :is(.glance){grid-column:1/-1}}
+
+.dusk{--bg:#241836;--ink:#fff1e6;--body:#ddd0e3;--accent:#ff9d8a;--line:#553f6f;--panel:#33234b;--code:#1a1128;--codeink:#ffd79a;--r:20px;--f:Figtree,sans-serif;--h:Bricolage,sans-serif}
+.dusk h1{font-weight:800;letter-spacing:-.03em}.dusk :is(.meta,.lead){color:#fff1e6}.dusk h2{font-weight:750}
+.dusk .glance{margin-top:8px;padding:28px 30px;border-radius:26px;background:linear-gradient(100deg,#ffb37a,#ff8fa0)}.dusk .glance :is(h2,b,span){color:#2a1538}
+.dusk section+section{margin-top:30px}.dusk :is(.now,.how,.cmd,.next){background:var(--panel);border-radius:26px;padding:28px 30px}.dusk .dia div{background:#241836}.dusk .next{background:none;padding-left:0}.dusk pre{border-radius:16px}
+@container(min-width:900px){.dusk .body{display:grid;grid-template-columns:repeat(5,1fr);gap:24px}.dusk section+section{margin:0}.dusk :is(.glance,.how){grid-column:1/-1}.dusk .now{grid-column:1/4;grid-row:2}.dusk .cmd{grid-column:4/-1;grid-row:2}.dusk .next{grid-column:1/-1}}
+
+.rec{--bg:#fbeccb;--ink:#2a1714;--body:#43291f;--accent:#b83a1e;--line:#d6b98a;--panel:#fff6df;--code:#0e4a4d;--codeink:#fbe3a6;--r:999px;--f:Figtree,sans-serif;--h:Shrikhand,serif}
+.rec h1{color:#fbeccb;font-weight:400;font-size:clamp(36px,5.7cqi,66px)}.rec h2{font-weight:400;color:var(--accent)}.rec :is(.meta,.lead){color:#fbe3b0}.rec .glance b{font-weight:400;font-size:1.3em}
+.rec .glance{background:#f6c453;box-shadow:0 0 0 1200px #f6c453;clip-path:inset(0 -1200px);padding:30px 0 34px}.rec .glance h2{color:#8c2740}
+.rec section+section{margin-top:44px}.rec .next{background:#d9492b;background:#b3341b;box-shadow:0 0 0 1200px #b3341b;clip-path:inset(0 -1200px);padding:34px 0 40px}.rec .next *{color:#fff1d2}.rec .body{padding-bottom:0}.rec pre{border-radius:14px}.rec .dia div{border-width:3px}
+@container(min-width:900px){.rec .body{display:grid;grid-auto-flow:dense;grid-template-columns:1fr 1fr;column-gap:64px}.rec :is(.glance,.how,.next){grid-column:1/-1}}
+
+.com{--bg:#fff;--ink:#161616;--body:#2b2b2b;--accent:#e0266c;--line:#161616;--panel:#fff;--code:#161616;--codeink:#ffe45c;--r:16px;--f:Atkinson,sans-serif;--h:Fredoka,sans-serif;--bd:4px solid #161616}
+.com{background:#8fe3ff}.com h1{font-weight:700;letter-spacing:-.015em}.com :is(.meta,.lead){color:#161616;font-weight:600}.com header{border-bottom:var(--bd)}.com h2{font-weight:650}
+.com .body{display:grid;gap:22px;padding-top:26px}.com section{background:#fff;border:var(--bd);border-radius:18px;padding:24px 26px;box-shadow:7px 7px 0 #161616;min-width:0}.com .glance{background:#ff8fbb}.com .glance *{color:#161616}.com .how{background:#b9f5d8}.com .next{background:#ffd60a}.com .next b{color:#161616}
+.com th,.com td{border-bottom-width:2px}.com li::marker{color:#161616}.com .dia div,.com .dia .key{border:var(--bd)}.com .dia .key{background:#ffd60a}.com .dia i{background:#161616}.com .dia i::after{border-top-color:#161616}.com pre{border-radius:12px}
+@container(min-width:820px){.com .dia i::after{border-top-color:transparent;border-left-color:#161616}}
+@container(min-width:900px){.com .body{grid-auto-flow:dense;grid-template-columns:repeat(12,1fr)}.com :is(.glance,.how){grid-column:1/-1}.com .now{grid-column:1/8}.com .cmd{grid-column:8/-1}.com .next{grid-column:1/-1}}
+`;
+const lum = (h) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)).reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+for (const [n, t, b] of [['camp body', '#d6dcd4', '#12232b'], ['camp head', '#ffb04d', '#12232b'], ['dusk body', '#ddd0e3', '#33234b'], ['dusk glance', '#2a1538', '#ff8fa0'], ['dusk title on darkened sky', '#fff1e6', '#7a3d70'], ['rec body', '#43291f', '#fbeccb'], ['rec head', '#b83a1e', '#fbeccb'], ['rec next', '#fff1d2', '#b3341b'], ['rec glance', '#8c2740', '#f6c453'], ['rec glance text', '#43291f', '#f6c453'], ['comic glance', '#161616', '#ff8fbb']]) { const [x, y] = [lum(t), lum(b)].sort((p, q) => q - p); console.log(n, ((x + 0.05) / (y + 0.05)).toFixed(2)); }
+const L = { camp: ['1 Campfire', camp], dusk: ['2 Window at dusk', dusk], rec: ['3 Record sleeve', rec], com: ['4 Comic', comic] }, open = process.argv[2] ?? 'camp';
+writeFileSync(new URL('looks-3.html', import.meta.url), `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Four bold looks</title><style>${CSS}</style></head><body><div class="bar">${Object.entries(L).map(([k, [n]]) => `<button data-l="${k}" aria-pressed="${k === open}">${n}</button>`).join('')}</div>${Object.entries(L).map(([k, [, a]]) => `<main class="doc ${k}${k === open ? ' on' : ''}">${DOC(a)}</main>`).join('')}
+<script>const bs=document.querySelectorAll('[data-l]');bs.forEach(b=>b.onclick=()=>{bs.forEach(x=>x.setAttribute('aria-pressed',x===b));document.querySelectorAll('.doc').forEach(d=>d.classList.toggle('on',d.classList.contains(b.dataset.l)))})</script></body></html>`);
