@@ -41,8 +41,12 @@ const CHECK_PAGE_WAIT: Duration = Duration::from_secs(8);
 /// The most a typed search's wait takes beyond the read margin: web-mcp-google-block/findings.md's slowest typed wait
 /// was 2.9 s, and a fallback load needs the rest of the deadline.
 const TYPED_WAIT: Duration = Duration::from_secs(4);
-/// The most typing from a home page waits for its search box: a box that is late falls back to the URL in time.
+/// The most typing from a home page waits for its search box.
 const HOME_BOX_WAIT: Duration = Duration::from_secs(3);
+/// What the home-page typing batch leaves of the engine's deadline, so that when it fails or runs out (the tab raise,
+/// the home page's load, the box wait and the keys all count) the result URL still loads: a tab's first search had the
+/// whole deadline for that before it typed.
+const URL_RESERVE: Duration = Duration::from_secs(4);
 /// The most a search waits in line for an engine's turn: six searches ahead that each use a whole `ENGINE_DEADLINE`,
 /// or about four if each render also fails (closing the tab holds the turn up to 6 s longer).
 const QUEUE_WAIT: Duration = Duration::from_mins(1);
@@ -493,7 +497,8 @@ fn same_site(url: &Url, page: &Url) -> bool {
 
 /// The page that typing `query` into the engine's result page already open in `session`, or into its `home` page
 /// opened first, lands on, parsed; `None` when the result URL must be loaded instead: the typing or the read failed,
-/// or the page holds no block and is for another query (the read may have landed on a blank tab).
+/// or the page holds no block and is for another query (the read may have landed on a blank tab). The typing batch
+/// ends `READ_MARGIN` before `deadline`, a home page's `URL_RESERVE` before it.
 async fn typed_page(
     ctx: &Ctx,
     e: Engine,
@@ -504,7 +509,11 @@ async fn typed_page(
     deadline: Instant,
 ) -> Option<(String, Url, Parsed)> {
     // `None` only on clock underflow, not "no time left": `batch_once` times out at once on a past `until`.
-    let until = deadline.checked_sub(READ_MARGIN)?;
+    let until = deadline.checked_sub(if home.is_some() {
+        URL_RESERVE
+    } else {
+        READ_MARGIN
+    })?;
     let cmds = typing(search_box, query, home);
     let at = cmds.iter().position(|c| c[0] == "eval")?;
     let typed = ctx.browser.batch_once(session, &cmds, until).await.ok()?;

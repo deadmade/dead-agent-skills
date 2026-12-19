@@ -210,12 +210,15 @@ A typed search types a follow-up into the result page its engine's tab holds (`s
 with no results open in this process (a new tab, or after a run that failed or used `since`), no `since` and a query
 that can be typed (`plain_query`) types from DuckDuckGo's home page instead (`Engine::home`,
 `https://duckduckgo.com/?kl=us-en`): its typing batch opens the page, waits for the search box with a 3 s timeout
-(`HOME_BOX_WAIT`), then reads `performance.timeOrigin` and types as a follow-up does. A box that doesn't show, or typing
-that doesn't land on this query's page, loads the result URL, logged as `fallback`. DuckDuckGo only: its CAPTCHAs came
+(`HOME_BOX_WAIT`), then reads `performance.timeOrigin` and types as a follow-up does. That batch (the tab raise
+included) ends `URL_RESERVE` (4 s) before the engine's deadline instead of `READ_MARGIN` before it, so when it fails
+or runs out the result URL still loads, logged as `fallback`; typing that doesn't land on this query's page loads it
+too, if time is left. DuckDuckGo only: its CAPTCHAs came
 after idle on new tabs, while Google and Bing showed no typed-vs-URL difference and their home pages would push 13–27 %
 of runs past 10 s. Measured before it shipped (2026-12-19, five first searches, each a new web-mcp with Google and Bing
 at the same time): four typed in 4.0 to 5.7 s, each landing on a new document; in the fifth the typing batch ran out
-its 8 s and DuckDuckGo was skipped as timed out. The `tab` and `load` fields keep measuring it.
+its 8 s and DuckDuckGo was skipped as timed out, which is why the batch now stops at 6 s. The `tab` and `load` fields
+keep measuring it.
 
 ## Bot-check run
 

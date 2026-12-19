@@ -507,6 +507,26 @@ fn failed_home_typing_falls_back_to_the_url() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn slow_home_typing_keeps_time_for_the_url() {
+    let (_fx, pages) = setup();
+    // The fake types for 60 s: the home-page batch runs to its own end, which leaves the URL load time to finish.
+    mark(&pages, "duckduckgo.slowtype");
+    let mut mcp = start(&pages, &[]);
+    all_answer(&mut mcp, json!({"query": "zebra"}));
+    let b = session_batches(&pages, &engine_session(&mcp, 1, "duckduckgo"));
+    assert_eq!(b.len(), 2);
+    assert!(b[0].bail && b[0].has("click"));
+    let open = b[1].cmds.iter().find(|c| c[0] == "open").unwrap();
+    assert!(open[1].contains("q=zebra"), "{open:?}");
+    let line = &lines_of(&mcp, "duckduckgo")[0];
+    assert_eq!(line["load"], "fallback", "{line}");
+    assert_eq!(line["typed"], true, "{line}");
+    assert_eq!(line["outcome"], "ok", "{line}");
+    assert!(line["ms"].as_u64().unwrap() < 10_000, "{line}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn missing_box_falls_back_to_the_url() {
     let (_fx, pages) = setup();
     mark(&pages, "bing.nobox");

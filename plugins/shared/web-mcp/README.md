@@ -63,17 +63,19 @@ you are researching. Shodan InternetDB is free for non-commercial use only.
 ## How search reads engines
 
 Each web-mcp server (one per Claude Code session) opens one visible browser window, on the first `search`, `browser`,
-`rows` call or fetch fallback, and closes it when it exits. Everything runs as a tab of that window: one tab per engine, kept
-and reused by later searches, one per `browser` session, and one per `rows` call or fetch fallback, closed after it. When an engine's
-last search in this session got results for another query, its next search types the query into the result page
-already open in that tab, as a person would (Google, Bing, DuckDuckGo, Brave and Scholar; not Semantic Scholar).
-DuckDuckGo types with no results open too (a tab's first search, or one after a search that got no results or used
-`since`), from its home page, which it opens first; when the home page's search box doesn't show within 3 s, it loads
-the result URL instead. Every other search loads the result URL: a tab's first, one after a search that got no results or used `since`, any `since`,
-a repeated query, one with odd spacing, or a typing that doesn't land on this query's page; a typing that runs out of
-time skips the engine as timed out. Engines still run in parallel, except that typing takes turns (below). If you close
-the window, the next call opens a new one; if the browser crashes, it is restarted. On Windows the browser also goes
-when web-mcp is killed.
+`rows` call or fetch fallback, and closes it when it exits. Everything runs as a tab of that window: one tab per engine,
+kept and reused by later searches, one per `browser` session, and one per `rows` call or fetch fallback, closed after
+it. When an engine's last search in this session got results for another query, its next search types the query into the
+result page already open in that tab, as a person would (Google, Bing, DuckDuckGo, Brave and Scholar; not Semantic
+Scholar). DuckDuckGo types with no results open too (a tab's first search, or one after a search that got no results or
+used `since`), from its home page, which it opens first and gives at most 6 s: when the page, its search box (3 s at
+most) or the typing doesn't finish in that time, the result URL loads in the 4 s left; a typing that doesn't land on
+this query's page loads it too, if time is left. Every other search loads the result URL: for Google, Bing, Brave,
+Scholar and Semantic Scholar a tab's first and one after a search that got no results or used `since`; for every engine
+any `since`, a repeated query, one with odd spacing, or a follow-up typing that doesn't land on this query's page. A
+follow-up typing that runs out of time skips the engine as timed out. Engines still run in parallel, except that typing
+takes turns (below). If you close the window, the next call opens a new one; if the browser crashes, it is restarted. On
+Windows the browser also goes when web-mcp is killed.
 
 A browser window delivers `click` and `press` only to its front tab, and reports them done when the tab is behind
 another. So before `click`, `press` and a typed follow-up search, web-mcp brings that session's tab to the front with a
