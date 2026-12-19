@@ -201,6 +201,16 @@ export function currentDeps(root) {
   return [...new Set([...internal, ...external])].sort();
 }
 
+// JSON as prettier writes it (treefmt, width 120), so a rerun leaves the files as formatted: an array of plain values
+// goes on one line when that line fits.
+const PLAIN = String.raw`(?:"(?:[^"\\]|\\.)*"|true|false|null|-?\d[\d.eE+-]*)`;
+const PLAIN_ARRAY = new RegExp(String.raw`^(.*)\[\n((?: *${PLAIN},?\n)+) *\](,?)$`, 'gm');
+const toJson = (value) =>
+  JSON.stringify(value, null, 2).replace(PLAIN_ARRAY, (all, head, items, comma) => {
+    const line = `${head}[${items.trim().replace(/,\n */g, ', ')}]${comma}`;
+    return line.length <= 120 ? line : all;
+  }) + '\n';
+
 // Rewrites flows' dependencies from the conductors: official plugins into plugin.json, the rest into the catalog.
 export function writeDeps(root, expected) {
   const external = expected
@@ -210,12 +220,12 @@ export function writeDeps(root, expected) {
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
   // Claude-only extras (no marketplace) stay as the author wrote them.
   manifest.dependencies = [...external, ...(manifest.dependencies ?? []).filter((d) => !d.marketplace)];
-  writeFileSync(manifestPath, JSON.stringify(manifest, null, 2) + '\n');
+  writeFileSync(manifestPath, toJson(manifest));
   const catalogPath = join(root, 'plugins/catalog.json');
   const catalog = JSON.parse(readFileSync(catalogPath, 'utf8'));
   const flows = catalog.find((p) => p.name === 'flows');
   flows.dependencies = expected.filter((d) => !d.includes('@'));
-  writeFileSync(catalogPath, JSON.stringify(catalog, null, 2) + '\n');
+  writeFileSync(catalogPath, toJson(catalog));
 }
 
 // all: Claude Code's composeFlows(…).uses, the harness whose plugin.json and catalog carry the dependencies.

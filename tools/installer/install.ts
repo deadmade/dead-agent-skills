@@ -141,7 +141,6 @@ const tokenPlugins = opts.filter((id) => {
   const path = manifestPath(manifest, id);
   return needsToken((path && tryJson(join(PKG, path))) || {});
 });
-const BUNDLE_ID = `${BUNDLE}@${MARKETPLACE}`;
 const FLOWS = `flows@${MARKETPLACE}`;
 // Each opt-in's dependencies that are opt-ins too; bundle plugins are installed anyway.
 const depsOf = (id: string): string[] => {
@@ -172,7 +171,7 @@ const chosen: Record<string, boolean> = {
   // keeps them.
   [FLOWS]: current[FLOWS] || has(`feature-flow@${MARKETPLACE}`) || has(`self-review@${MARKETPLACE}`),
   // On by default where offered, until web-mcp is installed; then it keeps the user's choice. It does nothing unless
-  // web-mcp is selected and its browser window can open.
+  // web-mcp's browser window can open.
   'web-builtins-off': has(WEB_MCP)
     ? current['web-builtins-off']
     : unavailable('web-builtins-off', process.platform, process.arch, VERSION) === undefined,
@@ -223,7 +222,7 @@ const data: Data = {
   deps,
   describe: option,
   updates: outdated(rows, shipped),
-  core: `${BUNDLE}, always installed`,
+  core: `${bundleIds(bundle).map(nameOf).join(' and ')}, always installed`,
   hidden,
   retired,
   // What strip-defaults / clean remove on top of the choices, so the review shows it.
@@ -256,17 +255,22 @@ const strip = clean || on('strip-defaults');
 
 const removed = await removeForeign({ strip, installedIds, managed, marketplaces });
 
-const wantedIds = withDependencies([BUNDLE_ID, ...opts.filter(on)], (id) => deps[id], opts);
+const wantedIds = withDependencies([...bundleIds(bundle), ...opts.filter(on)], (id) => deps[id], opts);
 const { selected, selfValues, selfHandoff } = await collectConfig(wantedIds, installedIds, manifest);
 const plan = planPlugins(
   selected,
-  installedIds.filter((id) => [BUNDLE_ID, ...opts].includes(id)),
+  installedIds.filter((id) => managed.includes(id)),
   tokenPlugins,
 );
-// Opt-ins that were once bundle dependencies are still marked auto and would be pruned; installing clears that.
+// Plugins installed as another plugin's dependency are marked auto and would be pruned once nothing installed lists
+// them (an opt-in that was once a bundle dependency, or web-mcp under an older dead-skills); installing clears that.
 const installedFile = tryJson(join(CONFIG, 'plugins', 'installed_plugins.json'));
 const installedJson: Record<string, { auto?: boolean }[]> = installedFile?.plugins ?? {};
-plan.install.push(...selected.filter((id) => opts.includes(id) && installedJson[id]?.some((e) => e.auto)));
+plan.install.push(
+  ...selected.filter(
+    (id) => id !== idOf(BUNDLE) && !plan.install.includes(id) && installedJson[id]?.some((e) => e.auto),
+  ),
+);
 // The packs flows carries, one folder each beside its .claude-plugin/: none may stay installed as a plugin.
 const packs = readdirSync(join(PKG, manifestPath(manifest, FLOWS)!, '..', '..', 'packs'));
 // headroom-trim's server and data folder go first: on Windows a running server holds files there.
@@ -292,11 +296,11 @@ const webMcpDir = installs['web-mcp'];
 const shippedAgentBrowser = webMcpDir && shippedToolPath(webMcpDir, 'agent-browser', process.platform);
 
 // The built-in web tools are denied only once web-mcp's browser window can open.
-const browser = selected.includes(WEB_MCP)
-  ? await installAgentBrowser(shippedAgentBrowser && existsSync(shippedAgentBrowser) ? shippedAgentBrowser : undefined)
-  : { works: false };
+const browser = await installAgentBrowser(
+  shippedAgentBrowser && existsSync(shippedAgentBrowser) ? shippedAgentBrowser : undefined,
+);
 const webBuiltinsOff = webBuiltinsDecision({
-  toggle: selected.includes(WEB_MCP) && on('web-builtins-off'),
+  toggle: on('web-builtins-off'),
   was: current['web-builtins-off'],
   installed: has(WEB_MCP),
   healthy: browser.works,

@@ -17,6 +17,7 @@ import {
   packs,
   renderTree,
   withTree,
+  writeDeps,
 } from './flows-uses.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
@@ -166,6 +167,31 @@ test('the real conductors pass, and flows depends on exactly what they use on Cl
   assert.deepEqual(currentDeps(ROOT), expectedDeps(uses, packs(ROOT)));
   assert.deepEqual(checkOverrides(ROOT), []);
   assert.deepEqual(checkPackPaths(ROOT), []);
+});
+
+// #235: the catalog and flows' plugin.json are prettier-formatted (arrays that fit on one line), and a rerun with
+// unchanged dependencies must leave them as they are.
+test('writeDeps with the current dependencies leaves catalog.json and plugin.json byte for byte', () => {
+  const fx = mkdtempSync(join(tmpdir(), 'wd-'));
+  const files = ['plugins/catalog.json', `${FLOWS}/plugin.json`];
+  for (const f of files) cpSync(join(ROOT, f), join(fx, f), { recursive: true });
+  writeDeps(fx, currentDeps(ROOT));
+  for (const f of files) assert.equal(readFileSync(join(fx, f), 'utf8'), readFileSync(join(ROOT, f), 'utf8'), f);
+});
+
+test('writeDeps keeps a dependencies line of 120 columns on one line and splits one of 121, as prettier does', () => {
+  const deps = currentDeps(ROOT);
+  // flows' line as the catalog has it, a comma after; each added name adds `, "<name>"`.
+  const now = `    "dependencies": [${deps.map((d) => `"${d}"`).join(', ')}],`.length;
+  const opening = (columns) => {
+    const fx = mkdtempSync(join(tmpdir(), 'wd-'));
+    for (const f of ['plugins/catalog.json', `${FLOWS}/plugin.json`]) cpSync(join(ROOT, f), join(fx, f));
+    writeDeps(fx, [...deps, 'x'.repeat(columns - now - 4)]);
+    const flows = readFileSync(join(fx, 'plugins/catalog.json'), 'utf8').split('"name": "flows"')[1];
+    return flows.match(/^ *"dependencies": \[(?!\]).*$/m)[0];
+  };
+  assert.equal(opening(120).length, 120);
+  assert.equal(opening(121), '    "dependencies": [');
 });
 
 // A repo whose conductor (or `file`) quotes `quote` from a pack file that reads `pack`.

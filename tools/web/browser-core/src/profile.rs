@@ -192,9 +192,10 @@ impl Profiles {
             "extensions": [utf8(&r.extension)?],
             "executablePath": utf8(&r.chrome)?,
             "headed": true,
-            // Newline-separated, no commas: agent-browser splits `args` on both. The last switch keeps
+            // Newline-separated, no commas: agent-browser splits `args` on both. AutomationControlled keeps
             // `--remote-debugging-port=0` (agent-browser's) from setting `navigator.webdriver` (docs/adr/0009-no-automation-flag.md).
-            "args": "--lang=en-US\n--disable-background-timer-throttling\n--disable-renderer-backgrounding\n--disable-blink-features=AutomationControlled",
+            // Chrome warns about that switch in a bar; `--disable-infobars` hides it and Chrome for Testing's own.
+            "args": "--lang=en-US\n--disable-background-timer-throttling\n--disable-renderer-backgrounding\n--disable-blink-features=AutomationControlled\n--disable-infobars",
         });
         write_json(&slot.join("agent-browser.json"), &json)
     }
@@ -777,7 +778,7 @@ mod tests {
                 "extensions": [s(&r.extension)],
                 "executablePath": s(&r.chrome),
                 "headed": true,
-                "args": "--lang=en-US\n--disable-background-timer-throttling\n--disable-renderer-backgrounding\n--disable-blink-features=AutomationControlled",
+                "args": "--lang=en-US\n--disable-background-timer-throttling\n--disable-renderer-backgrounding\n--disable-blink-features=AutomationControlled\n--disable-infobars",
             })
         );
     }

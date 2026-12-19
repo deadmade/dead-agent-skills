@@ -51,3 +51,7 @@ suppressions:
     skills: [diagrams]
     paths: [tests/render.test.mjs]
     reason: The tests hold hostile markup (script tags, handlers, javascript addresses) as input to prove the page strips it.
+  - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
+    skills: [bpmn]
+    paths: [scripts/draw.mjs, scripts/picture.mjs, tests/draw.test.mjs, tests/arrows.test.mjs]
+    reason: execFile of `npm ci --ignore-scripts` (the pinned drawing libraries) in the cache folder, of a browser that is already installed, and the tests' spawn of node on the skill's own draw.mjs, with argument arrays and no shell.

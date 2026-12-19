@@ -1,0 +1,341 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { convert } from '../scripts/convert.mjs';
+
+// Uses every kind. `slow` is listed under Store, but its step `check` is in Office.
+const BASE = {
+  pools: [
+    {
+      name: 'Buyer',
+      steps: {
+        need: 'start: Goods needed',
+        ask: 'send: Ask',
+        w: 'wait',
+        yes: 'message: Answer received',
+        late: 'timer: 5 days',
+        got: 'receive: Receive goods',
+        done: 'end: Done',
+      },
+      arrows: ['need > ask > w > yes > done', 'w > late > done', 'w > got > done'],
+    },
+    {
+      name: 'Seller',
+      lanes: {
+        Office: {
+          in: 'message start: Question received',
+          monday: 'timer start: Every Monday',
+          check: 'user: Check question',
+          ok: 'xor: In stock?',
+          tell: 'message end: Answered',
+        },
+        Store: {
+          split: 'and',
+          pick: 'manual: Pick goods',
+          book: 'service: Book goods',
+          join: 'and',
+          pack: 'task: Pack goods',
+          stop: 'message on pack: Cancelled',
+          news: 'continuing message on pack: Address changed',
+          slow: 'timer on check: 2 days',
+          nag: 'continuing timer on pick: 1 hour',
+          out: 'end: Out',
+        },
+      },
+      arrows: [
+        'in > check > ok',
+        'monday > check',
+        'ok > split: Yes',
+        'ok > tell: No',
+        'split > pick > join',
+        'split > book > join > pack > out',
+        'stop > out',
+        'news > out',
+        'slow > out',
+        'nag > out',
+      ],
+      notes: { pick: 'Express first', pack: 'Use paper' },
+    },
+  ],
+  messages: ['ask > in: Question', 'tell > yes: Answer', 'pack > got: Goods', 'ask > stop', 'ask > news'],
+};
+
+// Converts a copy of BASE after `change` edited it.
+function converted(change = () => {}) {
+  const file = structuredClone(BASE);
+  change(file);
+  return convert(JSON.stringify(file));
+}
+const buyer = (file) => file.pools[0];
+const seller = (file) => file.pools[1];
+
+// The element with this id, from its opening tag to its closing tag.
+function element(xml, id) {
+  const open = new RegExp(`<(bpmn:\\w+) id="${id}"[^>]*?(/?)>`).exec(xml);
+  assert.ok(open, `${id} is not in the XML`);
+  return open[2] ? open[0] : xml.slice(open.index, xml.indexOf(`</${open[1]}>`, open.index));
+}
+const name = (xml, id) =>
+  / name="([^"]*)"/.exec(element(xml, id))?.[1].replace(/&#(\d+);/g, (_, code) => String.fromCharCode(code));
+const flows = (xml) =>
+  [...xml.matchAll(/<bpmn:sequenceFlow id="([^"]+)"[^>]*? sourceRef="s_([^"]+)" targetRef="s_([^"]+)"/g)].map(
+    ([, id, from, to]) => ({ id, from, to }),
+  );
+
+test('every kind becomes its BPMN element', () => {
+  const { xml, mistakes, warnings } = converted();
+  assert.deepEqual(mistakes, []);
+  assert.deepEqual(warnings, []);
+  const kinds = {
+    need: ['startEvent'],
+    in: ['startEvent', 'messageEventDefinition'],
+    monday: ['startEvent', 'timerEventDefinition'],
+    done: ['endEvent'],
+    out: ['endEvent'],
+    tell: ['endEvent', 'messageEventDefinition'],
+    pack: ['task'],
+    check: ['userTask'],
+    pick: ['manualTask'],
+    ask: ['sendTask'],
+    got: ['receiveTask'],
+    book: ['serviceTask'],
+    ok: ['exclusiveGateway'],
+    split: ['parallelGateway'],
+    join: ['parallelGateway'],
+    w: ['eventBasedGateway'],
+    yes: ['intermediateCatchEvent', 'messageEventDefinition'],
+    late: ['intermediateCatchEvent', 'timerEventDefinition'],
+    stop: ['boundaryEvent', 'messageEventDefinition'],
+    news: ['boundaryEvent', 'messageEventDefinition'],
+    slow: ['boundaryEvent', 'timerEventDefinition'],
+    nag: ['boundaryEvent', 'timerEventDefinition'],
+  };
+  for (const [id, [tag, definition]] of Object.entries(kinds)) {
+    const text = element(xml, `s_${id}`);
+    assert.ok(text.startsWith(`<bpmn:${tag} `), `${id}: ${text}`);
+    assert.deepEqual(
+      [...text.matchAll(/<bpmn:(\w+EventDefinition)/g)].map((m) => m[1]),
+      definition ? [definition] : [],
+      id,
+    );
+    assert.equal(/ cancelActivity="false"/.test(text), id === 'news' || id === 'nag', id);
+  }
+  assert.equal(xml.match(/ id="s_/g).length, Object.keys(kinds).length);
+  assert.match(element(xml, 's_stop'), / attachedToRef="s_pack"/);
+  const all = flows(xml);
+  assert.equal(all.length, 23);
+  for (const id of Object.keys(kinds)) {
+    const listed = (tag) =>
+      [...element(xml, `s_${id}`).matchAll(new RegExp(`<bpmn:${tag}>([^<]+)<`, 'g'))].map((m) => m[1]);
+    assert.deepEqual(
+      listed('incoming'),
+      all.filter((f) => f.to === id).map((f) => f.id),
+    );
+    assert.deepEqual(
+      listed('outgoing'),
+      all.filter((f) => f.from === id).map((f) => f.id),
+    );
+  }
+  const message = /<bpmn:messageFlow id="\w+" name="Question" sourceRef="s_ask" targetRef="s_in"/;
+  assert.match(xml, message);
+  assert.equal(xml.match(/<bpmn:messageFlow /g).length, 5);
+});
+
+test('labels survive', () => {
+  const { xml } = converted((file) => {
+    seller(file).lanes.Office.check = 'user: Größe "A" < B & C';
+    seller(file).arrows[2] = 'ok > split: Ratio 1:2 > ok';
+    seller(file).name = 'A & B';
+  });
+  assert.equal(name(xml, 's_check'), 'Größe "A" < B & C');
+  assert.equal(name(xml, flows(xml).find((f) => f.from === 'ok' && f.to === 'split').id), 'Ratio 1:2 > ok');
+  assert.equal(name(xml, 'o_1'), 'A & B');
+});
+
+test('the label goes on the last arrow of a chain', () => {
+  const { xml } = converted((file) => (buyer(file).arrows[2] = 'w > got > done: Goods: here'));
+  const by = (from) => flows(xml).find((f) => f.from === from && (from !== 'w' || f.to === 'got')).id;
+  assert.equal(name(xml, by('w')), undefined);
+  assert.equal(name(xml, by('got')), 'Goods: here');
+});
+
+test('ids named constructor and toString work like any other', () => {
+  const { xml, colours, mistakes } = convert(
+    JSON.stringify({
+      pools: [
+        {
+          name: 'P',
+          steps: { a: 'start', constructor: 'task: One', toString: 'task: Two', b: 'end' },
+          arrows: ['a > constructor > toString > b'],
+          notes: { constructor: 'A note' },
+          colours: { toString: 'red' },
+        },
+      ],
+    }),
+  );
+  assert.deepEqual(mistakes, []);
+  assert.equal(name(xml, 's_constructor'), 'One');
+  assert.equal(name(xml, 's_toString'), 'Two');
+  assert.doesNotMatch(xml, / id="(a|b|constructor|toString)"/);
+  assert.deepEqual(colours.get('s_constructor'), colours.get('s_a'));
+  assert.equal(colours.get('s_toString').fill, '#FFCDD2');
+});
+
+test('notes', () => {
+  const { xml } = converted();
+  for (const [id, text] of Object.entries(seller(BASE).notes)) {
+    const note = new RegExp(
+      `<bpmn:textAnnotation id="([^"]+)">\\s*<bpmn:text>${text}</bpmn:text>\\s*</bpmn:textAnnotation>`,
+    ).exec(xml);
+    assert.ok(note, text);
+    const association = new RegExp(`<bpmn:association id="[^"]+" [^>]*sourceRef="s_${id}" targetRef="${note[1]}"`);
+    assert.match(xml, association);
+  }
+});
+
+test("an event on a step of another lane lands in that step's lane", () => {
+  const { xml } = converted();
+  const [office, store] = [...xml.matchAll(/<bpmn:lane [^>]*>([\s\S]*?)<\/bpmn:lane>/g)].map((m) => m[1]);
+  assert.match(office, />s_slow</);
+  assert.doesNotMatch(store, />s_slow</);
+  assert.match(store, />s_nag</);
+});
+
+test('all mistakes come in one answer', () => {
+  const { xml, mistakes } = converted((file) => {
+    seller(file).lanes.Office.check = 'usr: Check question';
+    buyer(file).arrows.push('ask > nowhere');
+    buyer(file).colours = { ask: 'pink' };
+  });
+  assert.equal(mistakes.length, 3, mistakes.join('\n'));
+  assert.equal(xml, '');
+});
+
+const MISTAKES = [
+  ['unknown step in an arrow', (f) => buyer(f).arrows.push('ask > nowhere'), 'nowhere', /no such step/],
+  ['unknown step in a message', (f) => f.messages.push('nowhere > in'), 'nowhere', /no such step/],
+  ['unknown kind', (f) => (buyer(f).steps.ask = 'post: Ask'), 'ask', /unknown kind "post"/],
+  ['kind named like a property', (f) => (buyer(f).steps.ask = 'constructor: Ask'), 'ask', /unknown kind/],
+  ['id used twice across lanes', (f) => (seller(f).lanes.Store.ok = 'task: Again'), 'ok', /used twice/],
+  ['id used twice across pools', (f) => (seller(f).lanes.Store.ask = 'task: Again'), 'ask', /used twice/],
+  ['bad id', (f) => (buyer(f).steps['1st'] = 'task: One'), '1st', /letter/],
+  ['event on an event', (f) => (buyer(f).steps.ev = 'timer on yes: 1 day'), 'ev', /"yes" is not a task/],
+  ['event on a missing step', (f) => (buyer(f).steps.ev = 'timer on nobody: 1 day'), 'nobody', /no such step/],
+  [
+    'event on a step of another pool',
+    (f) => (buyer(f).steps.ev = 'timer on pick: 1 day'),
+    'ev',
+    /another organisation/,
+  ],
+  ['arrow leaving its pool', (f) => buyer(f).arrows.push('ask > check'), 'check', /leaves the organisation/],
+  ['arrow with one step', (f) => buyer(f).arrows.push('ask'), 'ask', /needs two steps/],
+  ['arrow with an empty end', (f) => buyer(f).arrows.push('ask > '), 'ask', /needs two steps/],
+  ['message with three steps', (f) => f.messages.push('ask > in > check'), 'ask', /exactly two steps/],
+  ['arrow into a start', (f) => buyer(f).arrows.push('ask > need'), 'need', /no arrow may lead into/],
+  ['arrow into an event on a step', (f) => seller(f).arrows.push('pick > stop'), 'stop', /no arrow may lead into/],
+  ['arrow out of an end', (f) => buyer(f).arrows.push('done > ask'), 'done', /no arrow may lead out/],
+  ['message inside one pool', (f) => f.messages.push('ask > got'), 'got', /inside one organisation/],
+  ['message into a timer', (f) => f.messages.push('pack > late'), 'late', /cannot receive a message/],
+  ['message into a gateway', (f) => f.messages.push('pack > w'), 'w', /cannot receive a message/],
+  ['message into a plain start', (f) => f.messages.push('pack > need'), 'need', /cannot receive a message/],
+  ['message out of a plain end', (f) => f.messages.push('done > check'), 'done', /cannot send a message/],
+  ['nothing leads to it', (f) => buyer(f).arrows.splice(2, 1, 'got > done'), 'got', /nothing leads to it/],
+  ['leads nowhere', (f) => buyer(f).arrows.splice(2, 1, 'w > got'), 'got', /leads nowhere/],
+  ['wait followed by a task', (f) => (buyer(f).steps.got = 'task: X'), 'got', /"w" can only wait/],
+  ['unknown colour', (f) => (buyer(f).colours = { ask: 'pink' }), 'ask', /unknown colour "pink"/],
+  ['colour on an unknown step', (f) => (buyer(f).colours = { nobody: 'red' }), 'nobody', /no such step/],
+  ['note on an unknown step', (f) => (buyer(f).notes = { nobody: 'Hm' }), 'nobody', /no such step/],
+];
+for (const [what, change, id, reason] of MISTAKES)
+  test(`each mistake names the step: ${what}`, () => {
+    const { xml, mistakes } = converted(change);
+    assert.equal(xml, '');
+    assert.ok(
+      mistakes.some((m) => m.includes(id) && reason.test(m)),
+      mistakes.join('\n') || 'no mistakes',
+    );
+  });
+
+test('each mistake names the step: id used twice inside one lane', () => {
+  const text = JSON.stringify(BASE).replace('"ok":', '"check":"task: \\"}{Again","ok":');
+  const { xml, mistakes } = convert(text);
+  assert.equal(xml, '');
+  assert.equal(mistakes.length, 1, mistakes.join('\n'));
+  assert.match(mistakes[0], /check.*used twice/);
+});
+
+test('a file of the wrong shape is a mistake, not a crash', () => {
+  const pool = (extra) => JSON.stringify({ pools: [{ name: 'P', ...extra }] });
+  const steps = { a: 'start', b: 'end' };
+  for (const text of [
+    '{"pools": [',
+    'null',
+    '[]',
+    '{}',
+    '{"pools": []}',
+    '{"pools": [null]}',
+    '{"pools": [{"name": 5, "steps": {"a": "start", "b": "end"}, "arrows": ["a > b"]}]}',
+    pool({}),
+    pool({ steps: {} }),
+    pool({ steps: { a: 5 } }),
+    pool({ steps, lanes: { L: { c: 'task: C' } }, arrows: ['a > b'] }),
+    pool({ lanes: { L: 'a' } }),
+    pool({ steps, arrows: 'a > b' }),
+    pool({ steps, arrows: [5] }),
+    pool({ steps, arrows: ['a > b'], notes: { a: 5 } }),
+    pool({ steps, arrows: ['a > b'], colours: ['red'] }),
+    pool({ steps, arrows: ['a > b'], colors: { a: 'red' } }),
+    JSON.stringify({ pools: [{ name: 'P', steps, arrows: ['a > b'] }], messages: 'a > b' }),
+  ]) {
+    const { xml, mistakes } = convert(text);
+    assert.equal(xml, '', text);
+    assert.ok(mistakes.length > 0, text);
+  }
+});
+
+test('a message event nobody sends to is a warning', () => {
+  const silent = (file) => file.messages.splice(1, 1);
+  const { xml, mistakes, warnings } = converted(silent);
+  assert.deepEqual(mistakes, []);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /yes/);
+  assert.notEqual(xml, '');
+  const alone = converted((file) => {
+    file.pools.splice(0, 1);
+    file.messages = [];
+  });
+  assert.deepEqual(alone.mistakes, []);
+  assert.deepEqual(alone.warnings, []);
+});
+
+test('departments get colours in order', () => {
+  const lanes = Object.fromEntries(
+    ['b', 'c', 'd', 'e'].map((id) => [id.toUpperCase(), { [id]: `task: ${id}`, [`${id}2`]: `task: ${id}` }]),
+  );
+  lanes.B.late = 'timer on e: 1 day';
+  const file = {
+    pools: [
+      { name: 'One', steps: { a: 'start', x: 'task: X', z: 'end' }, arrows: ['a > x > z'] },
+      {
+        name: 'Two',
+        lanes: { ...lanes, B: { s: 'start', ...lanes.B }, E: { ...lanes.E, t: 'end' } },
+        arrows: ['s > b > b2 > c > c2 > d > d2 > e > e2 > t', 'late > t'],
+      },
+    ],
+  };
+  const { colours, mistakes } = convert(JSON.stringify(file));
+  assert.deepEqual(mistakes, []);
+  const fills = (map, ...ids) => ids.map((id) => map.get(`s_${id}`).fill);
+  assert.deepEqual(fills(colours, 'a', 'b', 'c', 'd', 'e', 'late'), [
+    '#BBDEFB',
+    '#FFE0B2',
+    '#C8E6C9',
+    '#E1BEE7',
+    '#BBDEFB',
+    '#BBDEFB',
+  ]);
+  assert.deepEqual(colours.get('s_b'), { fill: '#FFE0B2', stroke: '#6B3C00' });
+  file.pools[0].colours = { x: 'red' };
+  const red = convert(JSON.stringify(file)).colours;
+  assert.deepEqual(red.get('s_x'), { fill: '#FFCDD2', stroke: '#831311' });
+  for (const [id, colour] of colours) if (id !== 's_x') assert.deepEqual(red.get(id), colour);
+});

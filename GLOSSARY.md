@@ -24,6 +24,11 @@ _Avoid_: plugin definition (the shared authored description)
 A plugin feature available through a particular harness's integration facilities without a shared equivalent.
 _Avoid_: fallback (a substitute for another feature)
 
+**Process file**:
+The short description of a business process that an agent writes and a BPMN diagram is drawn from. It is the source; the
+diagram is replaced on every redraw.
+_Avoid_: BPMN file (the drawn result), diagram source
+
 **Picks plugin**:
 A vendored plugin that carries a hand-chosen subset of one upstream's skills (`tob-picks`, `mattpocock-picks`).
 _Avoid_: bundle, collection
@@ -42,7 +47,7 @@ An upstream skill vendored into a language plugin's unscanned library, reached o
 _Avoid_: sub-skill
 
 **Bundle**:
-The default plugin `dead-skills`: the global rules and Context7, on every machine.
+The default plugin `dead-skills`: the global rules, Context7 and the `bpmn` skill, plus web-mcp as its dependency, on every machine.
 _Avoid_: default set
 
 **Default plugin**:
@@ -218,6 +223,17 @@ A hook declared in one skill's frontmatter, in neutral events and tools, that th
 is invoked; the build renders it for Claude Code and drops it, with a diagnostic, where a harness can't scope a hook
 to a skill.
 _Avoid_: plugin hook (runs whenever the plugin is enabled), frontmatter hook
+
+**Plan header**:
+Everything in a plan.md above its first Task heading (glance's block, the Design section, Global Constraints, Review
+Focus, Test seams). superpowers' `task-brief` puts it at the top of the task-brief file the implementer and the task
+reviewer both read; a heading such as `Phase 2` above the tasks ends it early.
+_Avoid_: preamble, plan intro
+
+**Deferred minor**:
+A `minor (deferred)` line in superpowers' ledger: a Minor finding, or an out-of-scope observation, that a review
+recorded instead of fixing in its fix loop; the final review may still fix it.
+_Avoid_: parked finding (a finding the fix loop's breaker parked with a ruling), nit
 
 ## web-mcp
 

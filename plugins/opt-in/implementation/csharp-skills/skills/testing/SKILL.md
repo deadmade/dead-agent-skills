@@ -21,11 +21,12 @@ SKILL.md with the Read tool, and follow it. When a skill names another skill, re
 
 | Skill | Use for | Path |
 | --- | --- | --- |
-| dotnet-test-runner | ALWAYS USE for non-obvious .NET test commands, flags, repository test overlays/entry points, platform detection, MTP hot reload, or .NET coverage/CRAP: MSTest/xUnit/NUnit/TUnit filters,… | `${CLAUDE_PLUGIN_ROOT}/library/dotnet-test-runner/SKILL.md` |
+| dotnet-test-runner | Use for non-obvious .NET test commands, flags, repository test overlays/entry points, platform detection, or MTP hot reload: MSTest/xUnit/NUnit/TUnit filters, --filter-query, --treenode-filter, TRX,… | `${CLAUDE_PLUGIN_ROOT}/library/dotnet-test-runner/SKILL.md` |
 | dotnet-testability | ALWAYS USE for C#/.NET (.cs/.csproj/.sln) testability audits or production seams: locating or replacing DateTime.Now/UtcNow, DateTimeOffset, Task.Delay, File.*, Environment.*, Guid, Random,… | `${CLAUDE_PLUGIN_ROOT}/library/dotnet-testability/SKILL.md` |
 | migrate-mstest-v1v2-to-v3 | Use this skill before answering or editing whenever an MSTest v1/v2 project is being upgraded or repaired for v3. | `${CLAUDE_PLUGIN_ROOT}/library/migrate-mstest-v1v2-to-v3/SKILL.md` |
 | migrate-mstest-v3-to-v4 | Use this skill before answering, planning, or editing any MSTest 3.x-to-4.x upgrade or post-upgrade failure. | `${CLAUDE_PLUGIN_ROOT}/library/migrate-mstest-v3-to-v4/SKILL.md` |
 | migrate-nunit-to-mstest | Convert .NET tests from NUnit 3/4 to MSTest v4 while preserving VSTest or MTP. | `${CLAUDE_PLUGIN_ROOT}/library/migrate-nunit-to-mstest/SKILL.md` |
+| migrate-runsettings-to-testconfig | Converts a .NET test project's .runsettings file to testconfig.json for Microsoft.Testing.Platform (MTP). | `${CLAUDE_PLUGIN_ROOT}/library/migrate-runsettings-to-testconfig/SKILL.md` |
 | migrate-vstest-to-mtp | Use this skill before answering, planning, or editing whenever .NET tests or CI are switching from VSTest to Microsoft.Testing.Platform (MTP), or an MTP migration behaves differently. | `${CLAUDE_PLUGIN_ROOT}/library/migrate-vstest-to-mtp/SKILL.md` |
 | migrate-xunit-to-mstest | Convert .NET tests from xUnit.net v2/v3 to MSTest v4 while preserving VSTest or MTP. | `${CLAUDE_PLUGIN_ROOT}/library/migrate-xunit-to-mstest/SKILL.md` |
 | migrate-xunit-to-xunit-v3 | Migrate .NET test projects from xUnit.net v2 to xunit.v3 and fix v3 breaks. | `${CLAUDE_PLUGIN_ROOT}/library/migrate-xunit-to-xunit-v3/SKILL.md` |

@@ -106,6 +106,33 @@ test('preview excludes dirty files, includes binary/add/delete changes and remov
   assert.equal(f.git('worktree', 'list', '--porcelain').match(/^worktree /gm).length, 1);
 });
 
+// #234: the checkout holds only tracked files, and the harness build sync runs there imports the repo's packages.
+test("preview gives the checkout the repo's node_modules and leaves the repo's own intact", (t) => {
+  const f = fixture(t);
+  f.write('plugins/opt-in/implementation/rust-skills/a', 'a\n');
+  f.commit();
+  f.write('node_modules/smol-toml/package.json', '{}\n');
+  // Whether the link was still in the checkout when the worktree was removed.
+  let linkedAtRemove;
+  const runner = (command, args, cwd) => {
+    if (args[0] === 'worktree' && args[1] === 'remove') linkedAtRemove = existsSync(join(args[3], 'node_modules'));
+    return execute(command, args, cwd);
+  };
+  preview(
+    f.repo,
+    'rust-skills',
+    undefined,
+    runner,
+    () => {},
+    (root) => {
+      assert.ok(existsSync(join(root, 'node_modules/smol-toml/package.json')));
+      return { title: 'Preview', result: { newSkills: [] } };
+    },
+  );
+  assert.equal(linkedAtRemove, false);
+  assert.equal(readFileSync(join(f.repo, 'node_modules/smol-toml/package.json'), 'utf8'), '{}\n');
+});
+
 test('apply cleanliness checks include staged and untracked destination files, preserve unrelated changes', (t) => {
   const f = fixture(t);
   f.write('dest/a', 'a');

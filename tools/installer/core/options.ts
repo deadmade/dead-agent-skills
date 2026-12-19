@@ -58,8 +58,8 @@ export const CATEGORIES: Page[] = [
   {
     id: 'tools',
     title: 'Tools',
-    blurb: 'Plugins that bring their own binary or window.',
-    keys: ['web-mcp', 'web-builtins-off'],
+    blurb: 'Settings for web-mcp, which comes with the default bundle.',
+    keys: ['web-builtins-off'],
   },
   {
     id: 'system',
@@ -91,7 +91,7 @@ export const HINTS: Record<string, string> = {
   'skill-creator': "Anthropic's skill for writing and testing skills",
   dcg: 'destructive command guard, runs its own installer',
   'strip-defaults': `remove other marketplaces + plugins (keeps the ${OFFICIAL} ones used here), claude.ai connectors, synced skills/plugins, builtins`,
-  'web-builtins-off': 'Turn off the built-in WebSearch and WebFetch (web-mcp replaces them; only with web-mcp)',
+  'web-builtins-off': 'Turn off the built-in WebSearch and WebFetch (web-mcp replaces them)',
   clean: `clean slate: back up, then reset settings.json and delete ${CLEAN_TARGETS.join(', ')}`,
 };
 
