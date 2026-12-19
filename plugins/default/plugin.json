@@ -1,5 +1,5 @@
 {
-  "description": "Default bundle: global instructions, Context7 and a skill that draws BPMN diagrams.",
+  "description": "Default bundle: global instructions, Context7, web-mcp and a skill that draws BPMN diagrams.",
   "author": {
     "name": "deadmade",
     "url": "https://github.com/deadmade"

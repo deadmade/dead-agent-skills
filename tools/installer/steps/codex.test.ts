@@ -75,7 +75,7 @@ test('Codex installs, repeats, updates and removes only selected managed compone
   try {
     writeFileSync(join(f.home, 'AGENTS.md'), '# Existing rules\n');
     await applyCodex(f.io);
-    assert.deepEqual(f.state().selected, ['dead-skills', 'postgres']);
+    assert.deepEqual(f.state().selected, ['dead-skills', 'postgres', 'web-mcp']);
     assert.ok(readFileSync(join(f.home, 'AGENTS.md'), 'utf8').startsWith('# Existing rules\n'));
     f.calls.length = 0;
     await applyCodex(f.io);
@@ -84,6 +84,22 @@ test('Codex installs, repeats, updates and removes only selected managed compone
     await applyCodex(f.io);
     assert.ok(f.calls.some((c) => c[1] === 'remove' && c[2] === 'postgres@dead-agent-skills'));
     assert.equal(f.state().version, VERSION);
+  } finally {
+    f.close();
+  }
+});
+test('a Codex rerun with flows and the bundle installed has nothing to change', async () => {
+  const f = fixture();
+  try {
+    f.select(['flows']);
+    await applyCodex(f.io);
+    let review = '';
+    f.io.screen = async (state: any, controls) => {
+      review = controls.render({ ...state, screen: 'review' }, { columns: 160, rows: 80 }).join('\n');
+      return { ...state, result: 'apply' };
+    };
+    await applyCodex(f.io);
+    assert.match(review, /Nothing to change\./);
   } finally {
     f.close();
   }
@@ -107,7 +123,8 @@ test('Codex configures MCP using native CLI and emits environment-based authenti
     );
     f.select([]);
     await applyCodex(f.io);
-    assert.ok(f.calls.some((c) => c[0] === 'mcp' && c[1] === 'remove' && c[2] === 'dead-agent-skills-web-mcp'));
+    assert.ok(f.calls.some((c) => c[0] === 'mcp' && c[1] === 'remove' && c[2] === 'dead-agent-skills-mcp-azure'));
+    assert.ok(!f.calls.some((c) => c[0] === 'mcp' && c[1] === 'remove' && c[2] === 'dead-agent-skills-web-mcp'));
   } finally {
     f.close();
   }
@@ -320,10 +337,10 @@ test('Codex recovers an existing default Context7 connection and can rerun', asy
         ? readFileSync(new URL('../core/fixtures/codex-mcp-list.json', import.meta.url), 'utf8')
         : command(...args);
     await applyCodex(f.io);
-    assert.deepEqual(f.state().mcp, ['dead-skills']);
-    assert.ok(!f.calls.some((c) => c[0] === 'mcp' && c[1] === 'add'));
+    assert.deepEqual(f.state().mcp, ['dead-skills', 'web-mcp']);
+    assert.ok(!f.calls.some((c) => c[0] === 'mcp' && c[1] === 'add' && c[2] === 'dead-agent-skills-dead-skills'));
     await applyCodex(f.io);
-    assert.deepEqual(f.state().mcp, ['dead-skills']);
+    assert.deepEqual(f.state().mcp, ['dead-skills', 'web-mcp']);
     assert.equal(f.state().version, VERSION);
   } finally {
     f.close();
@@ -380,10 +397,10 @@ test('Codex offers shared catalog choices and installs the flows dependency clos
         'postgres',
         'rust-skills',
         'shop',
-        'web-mcp',
       ]);
-      // The default component is automatic rather than an opt-out choice.
+      // The default components are automatic rather than opt-out choices.
       assert.equal(Object.hasOwn(choices, 'dead-skills'), false);
+      assert.equal(Object.hasOwn(choices, 'web-mcp'), false);
       return choose(state, controls);
     };
     await applyCodex(f.io);
@@ -559,8 +576,13 @@ test('existing instructions and foreign configuration survive reruns', async () 
 });
 
 // The keys the installer offers: what every category page of the real screens lists.
-async function offered(f: ReturnType<typeof fixture>, platform: string, arch: string, webMcpOnPath: boolean) {
-  const keys: string[] = [];
+async function offered(
+  f: ReturnType<typeof fixture>,
+  platform: string,
+  arch: string,
+  webMcpOnPath: boolean,
+  keys: string[] = [],
+) {
   f.io.which = (name) => (name === 'web-mcp' && !webMcpOnPath ? undefined : `/tools/${name}`);
   f.io.screen = async (state, controls) => {
     for (let page = 0; ; page++) {
@@ -586,13 +608,13 @@ async function offered(f: ReturnType<typeof fixture>, platform: string, arch: st
   return keys;
 }
 
-test('Codex hides every web-mcp-dependent plugin when web-mcp has no build for the platform', async () => {
+test('Codex MCP setup fails when web-mcp, part of the bundle, has no build for the platform', async () => {
   const f = fixture();
   try {
-    const keys = await offered(f, 'darwin', 'arm64', false);
+    const keys: string[] = [];
+    await assert.rejects(offered(f, 'darwin', 'arm64', false, keys), /No web-mcp release for this platform/);
     assert.ok(keys.includes('rust-skills'));
-    for (const hidden of ['web-mcp', 'flows', 'shop']) assert.ok(!keys.includes(hidden), `${hidden} was offered`);
-    assert.ok(!f.calls.some((c) => c[0] === 'plugin' && c[1] === 'add' && /^(shop|web-mcp|flows)@/.test(c[2])));
+    assert.ok(!keys.includes('web-mcp'), 'web-mcp, part of the bundle, was offered');
   } finally {
     f.close();
   }
@@ -602,7 +624,8 @@ test('Codex offers shop when web-mcp has a build for the platform', async () => 
   const f = fixture();
   try {
     const keys = await offered(f, 'linux', 'x64', false);
-    for (const shown of ['web-mcp', 'flows', 'shop']) assert.ok(keys.includes(shown), `${shown} was not offered`);
+    for (const shown of ['flows', 'shop']) assert.ok(keys.includes(shown), `${shown} was not offered`);
+    assert.ok(!keys.includes('web-mcp'), 'web-mcp, part of the bundle, was offered');
   } finally {
     f.close();
   }

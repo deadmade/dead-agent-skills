@@ -15,12 +15,13 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   nothing else depends on; `opt-in/mcp/` holds the MCP configs, `opt-in/implementation/` the language and database
   plugins). `shared`, `opt-in` and its two subfolders are `GROUPS` folders (`scripts/plugin-dirs.mjs`, which nests them):
   every other folder under them is a plugin and keeps its plugin's name. A plugin sits with whatever pulls it in; web-mcp
-  is also offered on its own but lives in `shared/`. Moving a folder doesn't touch installs (they key on the
+  is pulled in by the dead-skills bundle as well as flows and shop, and lives in `shared/`. Moving a folder doesn't touch installs (they key on the
   plugin `name`); renaming a plugin does.
 - `plugins/default/`: the dead-skills bundle. It carries the global rules
   (`rules.md`, a SessionStart hook), Context7 (`mcpServers` in `plugin.json`) and the `bpmn` skill, whose scripts run
   npm packages from a user cache folder: only `draw.mjs` places boxes, only `arrows.mjs` draws arrows, only `convert.mjs`
-  checks the process file and writes BPMN from it (ADR 0020). night-city, mcp-basic and notify were plugins of
+  checks the process file and writes BPMN from it (ADR 0020). It depends on web-mcp (`plugins/catalog.json`), so every
+  install gets it. night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them.
 - `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
   `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only
@@ -136,6 +137,8 @@ Read `docs/components/ci.md` for how a release is built and published.
   commit in a scratch worktree before chasing them.
 - On Windows with `core.autocrlf=true`, `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF (npm links it as
   the `harness-compiler` bin), so it shows as modified with no content change: `git checkout --` it, don't commit it.
+  In such a checkout `scripts/flows-uses.test.mjs`' "writeDeps … byte for byte" test also fails (writeDeps writes LF,
+  the checkout has CRLF): that is the checkout, not your change.
 - The pre-commit hook runs the node tests with `GIT_DIR` and `GIT_INDEX_FILE` set: code that runs git on a repository
   it creates drops every `GIT_*` variable, or its commits land on the current branch and its `git init` sets
   `core.bare` in the main checkout.
