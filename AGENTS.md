@@ -64,7 +64,8 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
 - `tools/upstream-sync/`: private TypeScript workspace for upstream vendoring, run with `npm run sync -- list`, `preview <source>`
   or `apply <source>`. Read `docs/components/packs.md` before changing it.
 - `scripts/`: repository validation, releases and flow dependency generation; upstream syncing lives
-  in `tools/upstream-sync/`.
+  in `tools/upstream-sync/`. It also holds the tutor leak test (`tutor-leaks.mjs`), run by hand: it is billed, needs a
+  login and is not part of `npm test` (only its unit tests are).
 
 ## Vendored content: don't edit
 
