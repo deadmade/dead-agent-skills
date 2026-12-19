@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PRs handed over for web-mcp-bot-detection.'
 ---
 
 # web-mcp looks less like a bot: flow
