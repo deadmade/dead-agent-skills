@@ -49,8 +49,8 @@ pub struct Ctx {
 }
 
 impl Ctx {
-    /// Appends a bot check that `fetch` met on `host` to the block log: whether it cleared and how long it took. The
-    /// line names the host only, never a path, query or URL.
+    /// Appends a bot check that `fetch` or a search's page fetch met on `host` to the block log: whether it cleared and
+    /// how long it took. The line names the host only, never a path, query or URL.
     pub async fn log_check(&self, host: &str, cleared: bool, ms: u64) {
         self.append_block_log(serde_json::json!({
             "at": jiff::Timestamp::now().to_string(),

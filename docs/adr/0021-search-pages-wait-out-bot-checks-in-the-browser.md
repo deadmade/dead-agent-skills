@@ -3,7 +3,7 @@
 Only the user's own `fetch` could load a page in the browser: `fetch.rs` said a DNS rebind between web-mcp's address
 check and the browser's connect "could otherwise point the browser at the local network on a search result's behalf",
 and `allow_private` doubled as "may use the browser". Search's page fetches never used it, and lost 213 result pages to
-bot checks in 1,532 searches (59 on Stack Overflow; `docs/features/web-mcp-bot-detection/sessions.md`). Cloudflare
+bot checks in 1,532 searches (59 on Stack Overflow). Cloudflare
 refused the plain request whatever its user agent (9 of 9 measured), and the browser got the real page in 3 of 4 live
 retries.
 

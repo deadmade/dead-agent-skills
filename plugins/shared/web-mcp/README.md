@@ -69,8 +69,8 @@ it. When an engine's last search in this session got results for another query, 
 result page already open in that tab, as a person would (Google, Bing, DuckDuckGo, Brave and Scholar; not Semantic
 Scholar). DuckDuckGo types with no results open too (a tab's first search, or one after a search that got no results or
 used `since`), from its home page, which it opens first and gives at most 6 s: when the page, its search box (3 s at
-most) or the typing doesn't finish in that time, the result URL loads in the 4 s left; a typing that doesn't land on
-this query's page loads it too, if time is left. Every other search loads the result URL: for Google, Bing, Brave,
+most) or the typing doesn't finish in that time, the result URL loads in the time left, at least 4 s; a typing that
+doesn't land on this query's page loads it too, if time is left. Every other search loads the result URL: for Google, Bing, Brave,
 Scholar and Semantic Scholar a tab's first and one after a search that got no results or used `since`; for every engine
 any `since`, a repeated query, one with odd spacing, or a follow-up typing that doesn't land on this query's page. A
 follow-up typing that runs out of time skips the engine as timed out. Engines still run in parallel, except that typing
@@ -180,7 +180,7 @@ Environment variables web-mcp reads: `WEB_MCP_PROJECT_DIR` (where `.web/` lives;
   redirects onto a private one. `search` and its page fetches are public-only.
 - `rows` reads a private address you ask for directly, but refuses a public address that lands on a private one.
   `browser` can open private and LAN addresses. JavaScript on a page rendered by `fetch`'s browser fallback could reach
-  the LAN. The fallback runs for direct `fetch` calls and, since ADR 0020, for at most two of a search's result pages
+  the LAN. The fallback runs for direct `fetch` calls and, since ADR 0021, for at most two of a search's result pages
   that met a recognised bot check: a result whose DNS name switches to a home-network address between web-mcp's check
   and the browser's connect could then reach the LAN on a search's behalf. A browser that lands on a private address
   has its page dropped either way.

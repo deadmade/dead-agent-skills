@@ -25,10 +25,10 @@ compiler enforces that. They still carry web-mcp's session-name conventions: see
 What web-mcp uses, and nothing else:
 
 - `browser::{Browser, BrowserError, SearchRun, Wait, Rendered, ATTACHED_TIMEOUT, READ_MARGIN, check_session}`. `Browser`
-  has `new`, `session`, `warm`, `run`, `batch`, `batch_once`, `render`, `rendered_html`, `rendered_page`, `close`,
-  `close_all` and the public field `fallback_deadline`. `SearchRun` has the public field `ready_js`; `Wait` has `js` and
-  `timeout`; `Rendered` has `html`, `landed`, `status`, `title` and `wait_held`; `BrowserError` has the variants `Missing`, `Failed`,
-  `Timeout` and `TabGone`.
+  has `new`, `session`, `warm`, `has_tab`, `run`, `batch`, `batch_once`, `render`, `rendered_html`, `rendered_page`,
+  `close`, `close_all` and the public field `fallback_deadline`. `SearchRun` has the public field `ready_js`; `Wait` has
+  `js` and `timeout`; `Rendered` has `html`, `landed`, `status`, `title` and `wait_held`; `BrowserError` has the variants
+  `Missing`, `Failed`, `Timeout` and `TabGone`.
 - `window::{Window, tie_to_process}`. `Window::new` takes the `Profiles` (or the error that made them). `tie_to_process`
   does nothing off Windows.
 - `profile::Profiles`: `new`, `rest`, `resting`, `consent_seen` and `set_consent_seen`. With the feature `test-support`,

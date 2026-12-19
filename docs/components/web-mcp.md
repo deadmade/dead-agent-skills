@@ -67,10 +67,10 @@ then by the excess, and after that the page is left out and only the notes remai
 
 The plain request sends `Accept-Language: en-US,en;q=0.9`, matching the browser's `--lang=en-US`. A 429 or 503 is
 retried once after its `Retry-After` (at most 10 s). A public site's 403 or 503 that remains, when its Content-Type is
-HTML, is then loaded once in the browser, for the `fetch` tool only (not `search`'s page fetches): after the host's
-request slot and within what is left of the fetch's 30 s. A JSON, PDF or other non-HTML refusal keeps its error without
-a browser load. The reply names the URL the browser landed on, says it is the browser's rendering, and carries no images.
-A private or loopback host's status is its real answer and is not retried. A failed or near-empty rendering keeps the
+HTML, is then loaded once in the browser, for the `fetch` tool (a search's pages: only a recognised bot check, see
+below): after the host's request slot and within what is left of the fetch's 30 s. A JSON, PDF or other non-HTML refusal
+keeps its error without a browser load. The reply names the URL the browser landed on, says it is the browser's
+rendering, and carries no images. A private or loopback host's status is its real answer and is not retried. A failed or near-empty rendering keeps the
 status with the browser's reason. The same batch that reads the rendering reads the browser's own navigation status
 (`performance.getEntriesByType('navigation')[0]?.responseStatus`, `STATUS_JS` in browser-core; agent-browser 0.43.0
 answered 403 for a 403 page, 200 for a 200 and a `data:` page): 400 or more keeps the error, naming both statuses,
@@ -120,7 +120,7 @@ one (not cleared); a browser-first load that met no check writes none.
 ### A search's checked pages
 
 `search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
-whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0020), with `CHECK_PAGE_WAIT` (8 s) as
+whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (8 s) as
 each fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
 `READ_MARGIN`, halved). `Only` is one browser load as above, under the host's check lock, with no plain request and no
 plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked` and goes in
@@ -163,9 +163,9 @@ JSON line to `blocks.jsonl` in the search folder: `at`, `engine`, `outcome`, `ms
 is known, archiving a block page included; 0 without a turn), `typed` (whether typing was tried: a follow-up, or
 DuckDuckGo's home page), `block`
 (the kind of block the page was: `captcha`, `consent`, `interstitial`, `proof-of-work` or `refused`; null when none),
-`tab` (`open` when this process already had the engine's tab before the run, else `new`), `load` (`typed`; `fallback`
-when typing was tried and the result URL loaded instead; `url`) and `pid` (the web-mcp process). A block that started a
-rest adds `until`, the end of that rest. `typed` stays beside `load` and is true for both typed loads, so lines from an
+`tab` (`open` when this process already had the engine's tab when the run won its turn, else `new`), `load` (`typed`;
+`fallback` when typing was tried and the result URL loaded instead; `url`) and `pid` (the web-mcp process). A block that
+started a rest adds `until`, the end of that rest. `typed` stays beside `load` and is true for both typed loads, so lines from an
 older web-mcp, which have neither, read the same. Every web-mcp process on the machine appends to the same file
 (`Ctx::append_block_log`), each line with one append-mode write; a failed write is ignored. A line holds no query and no
 URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser window can't start logs no line: the

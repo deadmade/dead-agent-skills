@@ -34,7 +34,7 @@ const TOP: usize = 5;
 const PAGE_WAIT: Duration = Duration::from_secs(3);
 /// The page's own download deadline: it carries on in the background after `PAGE_WAIT`.
 const PAGE_DEADLINE: Duration = Duration::from_secs(30);
-/// How many of a search's pages that met a recognised bot check are loaded in the browser (ADR 0020).
+/// How many of a search's pages that met a recognised bot check are loaded in the browser (ADR 0021).
 const MAX_CHECKED_PAGES: usize = 2;
 /// The most `search` waits for those, together: two `wait`s of 3 s within the browser's read margin.
 const CHECK_PAGE_WAIT: Duration = Duration::from_secs(8);
@@ -205,10 +205,10 @@ impl Load {
 /// Each run but a cancelled one appends one line to `blocks.jsonl` in the search folder, shared by every web-mcp on
 /// the machine: when, the engine, its `Outcome`, `ms` (from the won turn until the outcome is known, archiving the
 /// page of a block included; 0 without a turn), whether it tried typing (`typed`), the kind of block met (`block`,
-/// else null), whether this process had the engine's tab open before the run (`tab`: `new` or `open`), how the page
-/// loaded (`load`, a `Load`) and the process (`pid`), so block rates and their causes can be counted. A block that
-/// started a rest adds `until`, the end of that rest. No query or URL goes into a line. The line is written before this
-/// returns; a failed write is ignored.
+/// else null), whether this process had the engine's tab open when the run won its turn (`tab`: `new` or `open`; read
+/// at the start for a run with no turn), how the page loaded (`load`, a `Load`) and the process (`pid`), so block
+/// rates and their causes can be counted. A block that started a rest adds `until`, the end of that rest. No query or
+/// URL goes into a line. The line is written before this returns; a failed write is ignored.
 ///
 /// # Errors
 /// Why the engine is skipped: resting, busy (no turn within `QUEUE_WAIT`), cancelled while in line, a first consent
@@ -224,11 +224,15 @@ pub async fn run_engine(
     request: &RequestContext<RoleServer>,
 ) -> Result<Vec<Found>, String> {
     let session = format!("search-{}", e.name());
-    let tab = if ctx.browser.has_tab(&session) {
-        "open"
-    } else {
-        "new"
+    let tab_now = || {
+        if ctx.browser.has_tab(&session) {
+            "open"
+        } else {
+            "new"
+        }
     };
+    // Read again when the turn is won: a search ahead in line may have opened the tab while this one waited.
+    let mut tab = tab_now();
     // When the turn was won, whether a typed follow-up was tried, how the page loaded, the block met and the end of
     // the rest it started: the log line's `ms`, `typed`, `load`, `block` and `until`.
     let mut won: Option<Instant> = None;
@@ -261,6 +265,7 @@ pub async fn run_engine(
         // Starts with the turn, so a search behind others keeps all of it.
         let start = Instant::now();
         won = Some(start);
+        tab = tab_now();
         let deadline = start + budget;
         // Put back only on results without `since`.
         let prev = last.take();

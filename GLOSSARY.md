@@ -258,8 +258,8 @@ _Avoid_: reuse, follow-up URL
 
 **Bot check**:
 A page a site or engine shows instead of its content to test whether the visitor is a person, such as Cloudflare's
-"Just a moment…", Anubis, Brave's proof-of-work check or Google's "Verifying your request". web-mcp waits for one to
-clear on its own and never clicks, solves or reloads it.
+"Just a moment…", Anubis, Brave's proof-of-work check or Google's "Verifying your request". `fetch` and a search's
+pages wait for one to clear on their own; an engine that shows one rests. web-mcp never clicks, solves or reloads it.
 _Avoid_: captcha (one kind of bot check), challenge (alone), wall
 
 **Rest**:
