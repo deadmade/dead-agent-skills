@@ -160,7 +160,8 @@ changes nothing.
 
 Each engine run of a `search` (papers' Scholar and Semantic Scholar included), except a cancelled one, appends one
 JSON line to `blocks.jsonl` in the search folder: `at`, `engine`, `outcome`, `ms` (from the won turn until the outcome
-is known, archiving a block page included; 0 without a turn), `typed` (whether a typed follow-up was tried), `block`
+is known, archiving a block page included; 0 without a turn), `typed` (whether typing was tried: a follow-up, or
+DuckDuckGo's home page), `block`
 (the kind of block the page was: `captcha`, `consent`, `interstitial`, `proof-of-work` or `refused`; null when none),
 `tab` (`open` when this process already had the engine's tab before the run, else `new`), `load` (`typed`; `fallback`
 when typing was tried and the result URL loaded instead; `url`) and `pid` (the web-mcp process). A block that started a
@@ -204,6 +205,17 @@ deferred: `type --delay` sends no key events in a hidden tab, DuckDuckGo's first
 there, and at a human pace only about 16 characters fit in the 8 s an engine has before its read margin
 (`ENGINE_DEADLINE` less `READ_MARGIN`), with a fallback load kept in reserve. `blocks.jsonl` is meant to show whether it
 is needed.
+
+A typed search types a follow-up into the result page its engine's tab holds (`search::types`). A DuckDuckGo search
+with no results open in this process (a new tab, or after a run that failed or used `since`), no `since` and a query
+that can be typed (`plain_query`) types from DuckDuckGo's home page instead (`Engine::home`,
+`https://duckduckgo.com/?kl=us-en`): its typing batch opens the page, waits for the search box with a 3 s timeout
+(`HOME_BOX_WAIT`), then reads `performance.timeOrigin` and types as a follow-up does. A box that doesn't show, or typing
+that doesn't land on this query's page, loads the result URL, logged as `fallback`. DuckDuckGo only: its CAPTCHAs came
+after idle on new tabs, while Google and Bing showed no typed-vs-URL difference and their home pages would push 13–27 %
+of runs past 10 s. Measured before it shipped (2026-12-19, five first searches, each a new web-mcp with Google and Bing
+at the same time): four typed in 4.0 to 5.7 s, each landing on a new document; in the fifth the typing batch ran out
+its 8 s and DuckDuckGo was skipped as timed out. The `tab` and `load` fields keep measuring it.
 
 ## Bot-check run
 

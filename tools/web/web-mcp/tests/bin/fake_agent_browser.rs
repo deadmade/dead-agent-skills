@@ -23,11 +23,13 @@
 //! answers the owner's blank tab and, unless the session's tab is gone, the session's own tab as `active` with the
 //! tab id `t-<session>` and the target id `T-t-<session>` (`tab_list`).
 //!
-//! A typing batch (no `open`, a `click`) reads no page. Its `eval` answers `{"result": 1}`; its `click` fails when
-//! the session has no stored URL or `$FAKE_AB_PAGES/<engine>.nobox` exists (the engine of the stored URL's host, as
-//! in `engine_page`). It collects the text of its `press <one char>` (`Space`: a space) and `keyboard inserttext`
-//! commands, and at `press Enter` writes it to `<state>/<session>.typed` and sets the stored URL's `q` to it, other
-//! parameters kept; with `<engine>.nonav` the URL stays, `<state>/<session>.stuck` marks it, and the session's next
+//! A typing batch (a `click`) reads no page. With an `open` (a home page) it types on the opened URL, which it
+//! stores as a batch's `open` does; that `open` fails with `<engine>.offline`. Its `eval` answers `{"result": 1}`;
+//! its `click` fails when the session has no stored URL or `$FAKE_AB_PAGES/<engine>.nobox` exists (the engine of
+//! the stored URL's host, as in `engine_page`), and with `.nobox` its `wait` runs out its `--timeout` and fails.
+//! It collects the text of its `press <one char>` (`Space`: a space) and `keyboard inserttext` commands, and at
+//! `press Enter` writes it to `<state>/<session>.typed` and sets the stored URL's `q` to it (added when the URL has
+//! none), other parameters kept; with `<engine>.nonav` the URL stays, `<state>/<session>.stuck` marks it, and the session's next
 //! read (a batch with no `open` and no `click`, on a tab not gone) runs out its `wait`s' `--timeout`, fails them and
 //! removes the mark; `tab new` leaves it. With `<engine>.slowtype` the typing batch sleeps 60 s first; a file
 //! `<state>/typedelay` holding a number makes every typing batch sleep that many ms first.
@@ -164,7 +166,7 @@ fn batch(
 ) -> Value {
     let cmds: Vec<Vec<String>> = serde_json::from_str(stdin).unwrap();
     let opens = cmds.iter().any(|c| c[0] == "open");
-    if !opens && cmds.iter().any(|c| c[0] == "click") {
+    if cmds.iter().any(|c| c[0] == "click") {
         return Value::Array(typing(&cmds, state, session, tab_gone, bail));
     }
     if stdin.contains("/slow") {
@@ -295,7 +297,11 @@ fn typing(
     bail: bool,
 ) -> Vec<Value> {
     let stored = stored_url(state, session);
-    let url = std::fs::read_to_string(&stored).ok();
+    let opened = cmds.iter().find(|c| c[0] == "open").map(|c| c[1].clone());
+    if let Some(u) = opened.as_ref().filter(|_| !tab_gone) {
+        std::fs::write(&stored, u).unwrap();
+    }
+    let url = opened.or_else(|| std::fs::read_to_string(&stored).ok());
     let engine = url.as_deref().and_then(engine_of);
     let marked = |m: &str| {
         pages_dir()
@@ -319,6 +325,15 @@ fn typing(
             gone_entry(session, c)
         } else {
             match (c[0].as_str(), c.get(1).map(String::as_str)) {
+                ("open", _) if marked("offline") => json!({
+                    "command": c, "success": false, "result": null,
+                    "error": "net::ERR_INTERNET_DISCONNECTED",
+                }),
+                ("wait", _) if marked("nobox") => {
+                    let at = c.iter().position(|a| a == "--timeout").unwrap();
+                    std::thread::sleep(Duration::from_millis(c[at + 1].parse().unwrap()));
+                    json!({"command": c, "success": false, "result": null, "error": "timed out"})
+                }
                 ("eval", _) => json!({"command": c, "success": true, "result": {"result": 1}}),
                 ("click", _) if url.is_none() || marked("nobox") => json!({
                     "command": c, "success": false, "result": null,
@@ -357,10 +372,10 @@ fn typing(
     entries
 }
 
-/// `url` with its `q` set to `q`, its other parameters kept.
+/// `url` with its `q` set to `q` (added when it has none), its other parameters kept.
 fn with_q(url: &str, q: &str) -> String {
     let mut u = url::Url::parse(url).unwrap();
-    let pairs: Vec<(String, String)> = u
+    let mut pairs: Vec<(String, String)> = u
         .query_pairs()
         .map(|(k, v)| {
             let v = if k == "q" {
@@ -371,6 +386,9 @@ fn with_q(url: &str, q: &str) -> String {
             (k.into_owned(), v)
         })
         .collect();
+    if !pairs.iter().any(|(k, _)| k == "q") {
+        pairs.push(("q".to_owned(), q.to_owned()));
+    }
     u.query_pairs_mut().clear().extend_pairs(pairs);
     u.to_string()
 }

@@ -41,6 +41,8 @@ const CHECK_PAGE_WAIT: Duration = Duration::from_secs(8);
 /// The most a typed search's wait takes beyond the read margin: web-mcp-google-block/findings.md's slowest typed wait
 /// was 2.9 s, and a fallback load needs the rest of the deadline.
 const TYPED_WAIT: Duration = Duration::from_secs(4);
+/// The most typing from a home page waits for its search box: a box that is late falls back to the URL in time.
+const HOME_BOX_WAIT: Duration = Duration::from_secs(3);
 /// The most a search waits in line for an engine's turn: six searches ahead that each use a whole `ENGINE_DEADLINE`,
 /// or about four if each render also fails (closing the tab holds the turn up to 6 s longer).
 const QUEUE_WAIT: Duration = Duration::from_mins(1);
@@ -167,7 +169,7 @@ impl Outcome {
 /// How an engine's page was loaded, as `blocks.jsonl` names it.
 #[derive(Clone, Copy)]
 enum Load {
-    /// Typed into the result page the tab held.
+    /// Typed into the result page the tab held, or into the engine's home page.
     Typed,
     /// Typing was tried and the result URL loaded instead.
     Fallback,
@@ -188,7 +190,9 @@ impl Load {
 /// the caller warmed the window first.
 ///
 /// A follow-up search (see `types`) types its query into the result page the tab already holds, as a person would;
-/// when typing fails or lands on another query, the same search loads the result URL instead, and nothing rests.
+/// a search with no results open in this process and no `since` types into the engine's home page instead, when it
+/// has one (`Engine::home`). When typing fails or lands on another query, the same search loads the result URL
+/// instead, and nothing rests.
 ///
 /// A consent page waits a search out first (R16): a wall never satisfies `ready_js`, so it takes the whole
 /// deadline, and the cookie extension's click in the tab, which stays open, lands for the next search. Only a
@@ -261,12 +265,21 @@ pub async fn run_engine(
             return Err(why);
         }
         let url = e.url(query, since);
-        let typed = match e.search_box() {
-            Some(sel) if types(e, prev.as_deref(), query, since) => {
+        // A follow-up types into the result page the tab holds; with no results open, an engine with a home page
+        // types there.
+        let from = if types(e, prev.as_deref(), query, since) {
+            e.search_box().map(|sel| (sel, None))
+        } else if prev.is_none() && since.is_none() && plain_query(query) {
+            e.home().map(|(home, sel)| (sel, Some(home)))
+        } else {
+            None
+        };
+        let typed = match from {
+            Some((sel, home)) => {
                 tried = true;
-                typed_page(ctx, e, &session, sel, query, deadline).await
+                typed_page(ctx, e, &session, sel, query, home.as_ref(), deadline).await
             }
-            _ => None,
+            None => None,
         };
         let (html, landed, parsed) = if let Some(page) = typed {
             load = Load::Typed;
@@ -478,25 +491,24 @@ fn same_site(url: &Url, page: &Url) -> bool {
             .is_some_and(|rest| rest.ends_with('.'))
 }
 
-/// The page that typing `query` into the engine's result page already open in `session` lands on, parsed; `None`
-/// when the result URL must be loaded instead: the typing or the read failed, or the page holds no block and is for
-/// another query (the read may have landed on a blank tab).
+/// The page that typing `query` into the engine's result page already open in `session`, or into its `home` page
+/// opened first, lands on, parsed; `None` when the result URL must be loaded instead: the typing or the read failed,
+/// or the page holds no block and is for another query (the read may have landed on a blank tab).
 async fn typed_page(
     ctx: &Ctx,
     e: Engine,
     session: &str,
     search_box: &str,
     query: &str,
+    home: Option<&Url>,
     deadline: Instant,
 ) -> Option<(String, Url, Parsed)> {
     // `None` only on clock underflow, not "no time left": `batch_once` times out at once on a past `until`.
     let until = deadline.checked_sub(READ_MARGIN)?;
-    let typed = ctx
-        .browser
-        .batch_once(session, &typing(search_box, query), until)
-        .await
-        .ok()?;
-    let origin = typed.first()?["result"].as_f64()?;
+    let cmds = typing(search_box, query, home);
+    let at = cmds.iter().position(|c| c[0] == "eval")?;
+    let typed = ctx.browser.batch_once(session, &cmds, until).await.ok()?;
+    let origin = typed.get(at)?["result"].as_f64()?;
     let left = deadline.saturating_duration_since(Instant::now());
     if left < READ_MARGIN {
         return None;
@@ -526,26 +538,39 @@ fn rest_length(b: Block) -> Duration {
 }
 
 /// Whether this search types its query into the result page the engine's tab holds: the engine's last search here
-/// without `since` parsed as results for another query (`prev`), there is no `since`, the engine has a search box, and the query has
-/// no control characters and no leading, trailing or doubled whitespace.
+/// without `since` parsed as results for another query (`prev`), there is no `since`, the engine has a search box, and the query
+/// is a `plain_query`.
 fn types(e: Engine, prev: Option<&str>, query: &str, since: Option<Since>) -> bool {
     prev.is_some_and(|p| p != query)
         && since.is_none()
         && e.search_box().is_some()
-        && !query.chars().any(char::is_control)
+        && plain_query(query)
+}
+
+/// Whether a query can be typed: no control characters and no leading, trailing or doubled whitespace.
+fn plain_query(query: &str) -> bool {
+    !query.chars().any(char::is_control)
         && query.split_whitespace().collect::<Vec<_>>().join(" ") == query
 }
 
-/// The typing batch: read the page's `performance.timeOrigin`, click the search box `sel`, select its text, then one
-/// `press` per ASCII letter, digit or space, each run of other characters inserted as text (`press` would read `+`
-/// or a leading `-` as a modifier or a flag), and Enter.
-fn typing(sel: &str, query: &str) -> Vec<Vec<String>> {
+/// The typing batch: open `home` and wait up to `HOME_BOX_WAIT` for its box when given, read the page's
+/// `performance.timeOrigin`, click the search box `sel`, select its text, then one `press` per ASCII letter, digit
+/// or space, each run of other characters inserted as text (`press` would read `+` or a leading `-` as a modifier or
+/// a flag), and Enter.
+fn typing(sel: &str, query: &str, home: Option<&Url>) -> Vec<Vec<String>> {
     let cmd = |c: &[&str]| c.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
-    let mut out = vec![
+    let mut out = home.map_or_else(Vec::new, |home| {
+        let wait = HOME_BOX_WAIT.as_millis().to_string();
+        vec![
+            cmd(&["open", home.as_str()]),
+            cmd(&["wait", sel, "--timeout", &wait]),
+        ]
+    });
+    out.extend([
         cmd(&["eval", "performance.timeOrigin"]),
         cmd(&["click", sel]),
         cmd(&["press", "Control+a"]),
-    ];
+    ]);
     let mut other = String::new();
     let insert = |out: &mut Vec<Vec<String>>, other: &mut String| {
         if !other.is_empty() {
@@ -1245,7 +1270,7 @@ mod tests {
     fn typing_presses_letters_digits_and_spaces_and_inserts_the_rest() {
         let v = |c: &[&str]| c.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
         assert_eq!(
-            typing("#b", "Ab 1+ü-x"),
+            typing("#b", "Ab 1+ü-x", None),
             vec![
                 v(&["eval", "performance.timeOrigin"]),
                 v(&["click", "#b"]),
@@ -1261,7 +1286,7 @@ mod tests {
         );
         // A trailing run is inserted before Enter.
         assert_eq!(
-            typing("#b", "x é+"),
+            typing("#b", "x é+", None),
             vec![
                 v(&["eval", "performance.timeOrigin"]),
                 v(&["click", "#b"]),
@@ -1269,6 +1294,26 @@ mod tests {
                 v(&["press", "x"]),
                 v(&["press", "Space"]),
                 v(&["keyboard", "inserttext", "é+"]),
+                v(&["press", "Enter"]),
+            ]
+        );
+    }
+
+    #[test]
+    fn home_typing_opens_then_waits_for_the_box() {
+        let v = |c: &[&str]| c.iter().map(|s| (*s).to_owned()).collect::<Vec<_>>();
+        let home = Url::parse("https://duckduckgo.com/?kl=us-en").unwrap();
+        assert_eq!(
+            typing("#box", "a b", Some(&home)),
+            vec![
+                v(&["open", "https://duckduckgo.com/?kl=us-en"]),
+                v(&["wait", "#box", "--timeout", "3000"]),
+                v(&["eval", "performance.timeOrigin"]),
+                v(&["click", "#box"]),
+                v(&["press", "Control+a"]),
+                v(&["press", "a"]),
+                v(&["press", "Space"]),
+                v(&["press", "b"]),
                 v(&["press", "Enter"]),
             ]
         );
