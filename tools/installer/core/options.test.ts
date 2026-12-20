@@ -2,24 +2,12 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { optIns, manifestPath, BUNDLE, type Marketplace, type PluginJson } from './plugins.ts';
-import { dcgCommand, CATEGORIES, TOGGLES, categorize, unavailable } from './options.ts';
+import { CATEGORIES, TOGGLES, categorize } from './options.ts';
 
 const json = (p: string) => JSON.parse(readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8'));
 const marketplace: Marketplace = json('.claude-plugin/marketplace.json');
 const bundle: PluginJson = json(manifestPath(marketplace, BUNDLE)!);
 const M = 'dead-claude-skills';
-
-test('dcg runs its own installer per OS', () => {
-  const [win, winArgs] = dcgCommand('win32', 'install');
-  assert.equal(win, 'powershell');
-  assert.match(winArgs.at(-1)!, /install\.ps1'\)\)\) -EasyMode -Verify$/);
-  assert.match(dcgCommand('win32', 'uninstall')[1].at(-1)!, /uninstall\.ps1/);
-  const [sh, shArgs] = dcgCommand('linux', 'install');
-  assert.equal(sh, 'bash');
-  assert.match(shArgs[1], /^set -o pipefail; curl /);
-  assert.match(shArgs[1], /install\.sh' \| bash -s -- --verify$/);
-  assert.match(dcgCommand('linux', 'uninstall')[1][1], /uninstall\.sh' \| bash -s -- --yes$/);
-});
 
 test('every opt-in and toggle is on exactly one page', () => {
   const keys = [...optIns(marketplace, bundle), ...TOGGLES];
@@ -31,11 +19,11 @@ test('every opt-in and toggle is on exactly one page', () => {
 });
 
 test('an uncategorized plugin lands in Other, empty pages are dropped', () => {
-  const pages = categorize([`new-thing@${M}`, 'dcg']);
+  const pages = categorize([`new-thing@${M}`, 'web-builtins-off']);
   assert.deepEqual(
     pages.map((p) => [p.id, p.keys]),
     [
-      ['system', ['dcg']],
+      ['tools', ['web-builtins-off']],
       ['other', [`new-thing@${M}`]],
     ],
   );
@@ -53,26 +41,4 @@ test('the Databases page follows Languages and lists postgres', () => {
   assert.equal(CATEGORIES[i].title, 'Databases');
   assert.ok(CATEGORIES[i].keys.includes('postgres'));
   assert.equal(CATEGORIES[i - 1].id, 'languages');
-});
-
-test('categorize keeps bulk:false on danger', () => {
-  assert.equal(categorize(['strip-defaults', 'clean']).find((c) => c.id === 'danger')!.bulk, false);
-});
-
-test('options hidden per platform', () => {
-  assert.equal(unavailable(`web-mcp@${M}`, 'win32', 'x64', '1.0.0'), undefined);
-  assert.ok(unavailable(`web-mcp@${M}`, 'win32', 'arm64', '1.0.0'));
-  assert.ok(unavailable(`web-mcp@${M}`, 'darwin', 'arm64', '1.0.0'));
-  assert.ok(unavailable(`web-mcp@${M}`, 'linux', 'arm64', '1.0.0'));
-  for (const k of [`postgres@${M}`, 'dcg']) {
-    assert.equal(unavailable(k, 'linux', 'x64', '1.0.0'), undefined);
-    assert.equal(unavailable(k, 'darwin', 'arm64', '1.0.0'), undefined);
-  }
-  assert.equal(unavailable(`web-mcp@${M}`, 'linux', 'x64', '1.0.0'), undefined);
-});
-
-test('unavailable names the missing build', () => {
-  assert.match(unavailable('web-mcp', 'linux', 'ia32', '1.0.0')!, /no web-mcp build for linux-ia32/);
-  assert.equal(unavailable('web-mcp', 'linux', 'x64', '1.0.0'), undefined);
-  assert.match(unavailable('web-mcp', 'darwin', 'arm64', '1.0.0')!, /no web-mcp build for darwin-arm64/);
 });

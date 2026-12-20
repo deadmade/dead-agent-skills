@@ -3,7 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
   optIns,
-  needsToken,
   planPlugins,
   bundleIds,
   foreignPlugins,
@@ -13,7 +12,6 @@ import {
   shippedVersions,
   manifestPath,
   idOf,
-  withDependencies,
   pluginInstallPath,
   BUNDLE,
   type Marketplace,
@@ -30,7 +28,7 @@ test('opt-ins from the real manifests', () => {
   assert.deepEqual(
     optIns(marketplace, bundle).sort(),
     [
-      ...['csharp-skills', 'flows', 'http-runner', 'mcp-azure', 'mcp-github', 'postgres', 'rust-skills', 'shop'].map(
+      ...['csharp-skills', 'flows', 'http-runner', 'mcp-azure', 'postgres', 'rust-skills', 'shop'].map(
         (n) => `${n}@${M}`,
       ),
       `skill-creator@${O}`,
@@ -42,20 +40,12 @@ test('bundle ids are the bundle and web-mcp, its one dependency', () => {
   assert.deepEqual(bundleIds(bundle), [`dead-skills@${M}`, `web-mcp@${M}`]);
 });
 
-test('token plugins', () => {
-  assert.equal(needsToken(json('.claude-plugin/mcp-github/.claude-plugin/plugin.json')), true);
-  assert.equal(needsToken(json('.claude-plugin/mcp-azure/.claude-plugin/plugin.json')), true);
-  assert.equal(needsToken(json('.claude-plugin/web-mcp/.claude-plugin/plugin.json')), false);
-});
-
-test('select installs, deselect uninstalls, token plugins hand off', () => {
+test('select installs, deselect uninstalls', () => {
   const plan = planPlugins(
-    [`graphify@${M}`, `mcp-github@${M}`, `pstack-picks@${M}`, `skill-creator@${O}`],
+    [`graphify@${M}`, `pstack-picks@${M}`, `skill-creator@${O}`],
     [`pstack-picks@${M}`, `mattpocock-picks@${M}`, `mcp-azure@${M}`],
-    [`mcp-github@${M}`, `mcp-azure@${M}`],
   );
   assert.deepEqual(plan.install, [`graphify@${M}`, `skill-creator@${O}`]);
-  assert.deepEqual(plan.handoff, [`mcp-github@${M}`]);
   assert.deepEqual(plan.uninstall.sort(), [`mattpocock-picks@${M}`, `mcp-azure@${M}`]);
 });
 
@@ -86,19 +76,6 @@ test('a flow-cockpit install is retired once the real catalog no longer lists it
 test('install.ts finds plugin folders through the marketplace, never by a literal plugins/ path', () => {
   const src = readFileSync(new URL('../install.ts', import.meta.url), 'utf8');
   assert.doesNotMatch(src, /join\(PKG, 'plugins'/);
-});
-
-test('withDependencies adds opt-in dependencies transitively, once, and nothing for unselected plugins', () => {
-  const deps: Record<string, string[]> = { a: ['b', 'bundled'], b: ['c', 'a'], x: ['y'] };
-  const opts = ['a', 'b', 'c', 'x', 'y'];
-  assert.deepEqual(
-    withDependencies(['a'], (id) => deps[id], opts),
-    ['a', 'b', 'c'],
-  );
-  assert.deepEqual(
-    withDependencies([], (id) => deps[id], opts),
-    [],
-  );
 });
 
 test("flows' dependencies are marketplace or official plugins", () => {
@@ -163,7 +140,7 @@ test('pluginInstallPath reads Claude Code installed_plugins.json', () => {
     pluginInstallPath(installed, 'flows@dead-claude-skills'),
     'C:\\Users\\someone\\.claude\\plugins\\cache\\dead-claude-skills\\flows\\0.6.0',
   );
-  assert.equal(pluginInstallPath(installed, 'headroom-trim@dead-claude-skills'), undefined);
+  assert.equal(pluginInstallPath(installed, 'shop@dead-claude-skills'), undefined);
   assert.equal(pluginInstallPath({}, 'flows@dead-claude-skills'), undefined);
   assert.equal(pluginInstallPath({ plugins: { 'a@b': [] } }, 'a@b'), undefined);
   const scoped = {

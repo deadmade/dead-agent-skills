@@ -29,10 +29,9 @@ Actions), which removes only the line linking the plugin's `CONNECTORS.md` (not 
 it by path to shape a run's spec; its override markers drop the interview, the connector step, the follow-up offers
 and the sections the spec doesn't keep. The synced upstream commit is in `plugins/flows/packs/write-spec/UPSTREAM`.
 
-## MCP servers (dead-skills, mcp-github)
+## MCP servers (dead-skills)
 
 - **Context7**: hosted service by Upstash (https://context7.com), used over HTTP; nothing vendored.
-- **GitHub MCP server**: hosted by GitHub (https://github.com/github/github-mcp-server), used over HTTP; nothing vendored.
 
 ## mattpocock-picks
 
@@ -149,12 +148,6 @@ synced upstream commit is in `UPSTREAM`.
   Code package's `libexec/`, beside the full text in `LICENSE-agent-browser`.
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
-
-## Night City (installer colours)
-
-The `NIGHT_CITY` colours in `tools/installer/ui/view.ts` are derived from the Cyberpunk Neon theme
-(`plugins/theme-gallery/themes/cyberpunk.json`) of [livlign/ccthemes](https://github.com/livlign/ccthemes) (MIT
-License, Copyright its authors), with changed and added colors. Nothing is vendored or synced.
 
 ## agent-review
 

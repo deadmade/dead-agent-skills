@@ -1,21 +1,5 @@
-// The binaries the installer can only ask the user to install, and the checksum helpers scripts/place-binaries.mjs uses.
+// Why node or web-mcp's browser window can't run here, and the checksum helpers scripts/place-binaries.mjs uses.
 import { createHash } from 'node:crypto';
-import { BUNDLE } from './plugins.ts';
-
-// [binary, needed for (plugin name), NixOS command, Windows command]
-const BINARIES = [
-  ['jq', BUNDLE, 'nix: jq', 'winget install -e --id jqlang.jq'],
-  ['python3', BUNDLE, 'nix: python3', 'winget install -e --id Python.Python.3.13'],
-];
-
-// wanted: plugin names. onPath(binary) -> bool.
-export function missingBinaries(platform: string, wanted: string[], onPath: (binary: string) => boolean) {
-  const win = platform === 'win32';
-  return BINARIES.filter(([bin, for_]) => wanted.includes(for_) && !onPath(bin)).map(([binary, , nix, windows]) => {
-    const cmd = win ? windows : nix;
-    return { binary, command: cmd.startsWith('nix: ') ? `add to home.packages: ${cmd.slice(5)}` : cmd };
-  });
-}
 
 // The checksum a `sha256sum` line starts with, lowercased; undefined when the text is not one.
 export const sha256Of = (text: string) => /^[0-9a-f]{64}(?=\s|$)/i.exec(text.trim())?.[0].toLowerCase();

@@ -1,27 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  missingBinaries,
-  newestChromeForTesting,
-  nodeProblem,
-  windowProblem,
-  sha256Of,
-  sha256Matches,
-} from './binaries.ts';
-
-test('missing binaries per OS', () => {
-  const none = () => false;
-  assert.ok(missingBinaries('win32', ['dead-skills'], none).some((r) => r.binary === 'jq' && /winget/.test(r.command)));
-  assert.ok(
-    missingBinaries('linux', ['dead-skills'], none).some((r) => r.binary === 'jq' && /home.packages/.test(r.command)),
-  );
-  assert.deepEqual(missingBinaries('linux', ['flows'], none), []);
-  assert.ok(!missingBinaries('linux', ['web-mcp'], none).some((r) => r.binary === 'agent-browser'));
-  assert.deepEqual(
-    missingBinaries('linux', ['dead-skills'], () => true),
-    [],
-  );
-});
+import { newestChromeForTesting, nodeProblem, windowProblem, sha256Of, sha256Matches } from './binaries.ts';
 
 test('checksum lines', () => {
   const hex = 'AB'.repeat(32);

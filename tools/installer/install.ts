@@ -5,9 +5,9 @@ import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SELF_CONFIGURED } from './core/config.ts';
 import { collectConfig } from './steps/config.ts';
-import { missingBinaries, nodeProblem } from './core/binaries.ts';
+import { nodeProblem } from './core/binaries.ts';
 import { shippedToolPath } from './core/tools.ts';
-import { HINTS, TOGGLES, categorize, unavailable } from './core/options.ts';
+import { HINTS, TOGGLES, categorize } from './core/options.ts';
 import {
   type Marketplace,
   type PluginJson,
@@ -17,25 +17,21 @@ import {
   bundleIds,
   foreignMarketplaces,
   foreignPlugins,
-  idOf,
   manifestPath,
   nameOf,
-  needsToken,
   optIns,
   outdated,
   planPlugins,
   pluginInstallPath,
   retiredPlugins,
   shippedVersions,
-  withDependencies,
 } from './core/plugins.ts';
 import { LATEST_INSTALLER, MARKETPLACE, installerUrl, newerInstaller, npxArgs } from './core/release.ts';
-import { hasDcgHook, isStripped, isWebBuiltinsOff, restoreHint, webBuiltinsDecision } from './core/settings.ts';
+import { isStripped, isWebBuiltinsOff, restoreHint, webBuiltinsDecision } from './core/settings.ts';
 import { CONFIG, FLAGS, PKG, SETTINGS, VERSION, done, failures, green, readJson, red, tryJson } from './context.ts';
 import { installAgentBrowser } from './steps/agent-browser.ts';
 import { MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/binaries.ts';
 import { confirmClean } from './steps/clean.ts';
-import { applyDcg } from './steps/dcg.ts';
 import { addMarketplaces, applyPlugins, listed, removeForeign } from './steps/plugins.ts';
 import { ensureOutputStyle } from './steps/output-style.ts';
 import { applySettings } from './steps/settings.ts';
@@ -47,6 +43,10 @@ import { type Data, changeList, initial, move, paint, render } from './ui/view.t
 
 if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error(`Run this in a terminal: npx ${npxArgs(LATEST_INSTALLER).slice(1).join(' ')}`);
+  process.exit(1);
+}
+if (process.arch !== 'x64' || !['linux', 'win32'].includes(process.platform)) {
+  console.error('dead-agent-skills runs on Linux x64 and Windows x64 only.');
   process.exit(1);
 }
 
@@ -71,17 +71,6 @@ if (!onPath('claude')) {
   process.exit(1);
 }
 
-const HANDOFF: Record<string, string[]> = {
-  'mcp-github': [
-    'Needs a fine-grained PAT: https://github.com/settings/personal-access-tokens/new',
-    'with the repository permissions Claude should have.',
-  ],
-  'mcp-azure': [
-    'Needs the collection URL (e.g. https://tfs.company/tfs/DefaultCollection), a PAT with Code (Read & Write),',
-    'Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki (Read), Test Management (Read).',
-  ],
-};
-
 log('info', `${paint(['bold', 'magenta'], 'dead-agent-skills')} v${VERSION}`);
 
 const marketplaces: { name: string }[] = listed(
@@ -98,17 +87,6 @@ const manifest: Marketplace = readJson(join(PKG, '.claude-plugin', 'marketplace.
 const bundle: PluginJson = readJson(join(PKG, manifestPath(manifest, BUNDLE)!));
 const opts = optIns(manifest, bundle);
 const selfConfigured = (id: string) => SELF_CONFIGURED.includes(nameOf(id));
-const tokenPlugins = opts.filter((id) => {
-  if (selfConfigured(id)) return false;
-  const path = manifestPath(manifest, id);
-  return needsToken((path && tryJson(join(PKG, path))) || {});
-});
-// Each opt-in's dependencies that are opt-ins too; bundle plugins are installed anyway.
-const depsOf = (id: string): string[] => {
-  const path = manifestPath(manifest, id);
-  return ((path && tryJson<PluginJson>(join(PKG, path))?.dependencies) || []).map(idOf).filter((d) => opts.includes(d));
-};
-const deps = Object.fromEntries(opts.map((id) => [id, depsOf(id)] as const).filter(([, d]) => d.length));
 const managed = [...bundleIds(bundle), ...opts];
 
 const installedIds = rows.map((pl) => pl.id);
@@ -118,7 +96,6 @@ const settingsNow = tryJson(SETTINGS) ?? {};
 // What each option is right now, and what the pages start from.
 const current: Record<string, boolean> = {
   ...Object.fromEntries(opts.map((id) => [id, has(id)])),
-  dcg: hasDcgHook(settingsNow),
   'strip-defaults': isStripped(settingsNow),
   clean: false,
   'web-builtins-off': isWebBuiltinsOff(settingsNow),
@@ -127,30 +104,19 @@ const chosen: Record<string, boolean> = {
   ...current,
   'strip-defaults': FLAGS.includes('--strip-defaults') || current['strip-defaults'],
   clean: FLAGS.includes('--clean'),
-  // On by default where offered, until web-mcp is installed; then it keeps the user's choice. It does nothing unless
+  // On by default until web-mcp is installed; then it keeps the user's choice. It does nothing unless
   // web-mcp's browser window can open.
-  'web-builtins-off': has(WEB_MCP)
-    ? current['web-builtins-off']
-    : unavailable('web-builtins-off', process.platform, process.arch, VERSION) === undefined,
+  'web-builtins-off': has(WEB_MCP) ? current['web-builtins-off'] : true,
 };
 
-// Options that can't work here stay off the pages, unless they're on already: hiding never removes anything.
-const hidden = [...opts, ...TOGGLES]
-  .map((key) => ({ key, why: unavailable(key, process.platform, process.arch, VERSION) }))
-  .filter((h) => h.why && !current[h.key]);
-const pages = categorize([...opts, ...TOGGLES].filter((k) => !hidden.some((h) => h.key === k)));
+const pages = categorize([...opts, ...TOGGLES]);
 
 const describe = Object.fromEntries(manifest.plugins.map((pl) => [pl.name, pl.description.split(/(?<=\.)\s/)[0]]));
 function option(key: string) {
   const name = nameOf(key);
   const notes = [
-    tokenPlugins.includes(key) && 'token entered in Claude Code',
     selfConfigured(key) && 'asks for the token',
     key.endsWith(`@${OFFICIAL}`) && `from ${OFFICIAL}`,
-    deps[key] && `brings ${deps[key].length} plugins`,
-    ...Object.keys(deps)
-      .filter((p) => deps[p].includes(key))
-      .map((p) => `comes with ${nameOf(p)}`),
   ].filter(Boolean);
   const detail = [HINTS[name] ?? describe[name] ?? '', ...notes].filter(Boolean).join(' · ');
   return { label: name, detail };
@@ -165,7 +131,6 @@ const retired = retiredPlugins(installedIds, managed);
 const rowOf = (key: string) => rows.find((r) => r.id === key);
 const data: Data = {
   version: VERSION,
-  platform: `${process.platform}-${process.arch}`,
   pages,
   current,
   versions: Object.fromEntries(
@@ -175,12 +140,9 @@ const data: Data = {
     }),
   ),
   disabled: Object.fromEntries(opts.flatMap((k) => (rowOf(k)?.enabled === false ? [[k, true]] : []))),
-  tokens: tokenPlugins,
-  deps,
   describe: option,
   updates: outdated(rows, shipped),
   core: `${bundleIds(bundle).map(nameOf).join(' and ')}, always installed`,
-  hidden,
   retired,
   // What strip-defaults / clean remove on top of the choices, so the review shows it.
   sweep: [
@@ -212,12 +174,11 @@ const strip = clean || on('strip-defaults');
 
 const removedForeign = strip && (await removeForeign({ installedIds, managed, marketplaces }));
 
-const wantedIds = withDependencies([...bundleIds(bundle), ...opts.filter(on)], (id) => deps[id], opts);
+const wantedIds = [...bundleIds(bundle), ...opts.filter(on)];
 const { selected, selfValues, selfHandoff } = await collectConfig(wantedIds, installedIds, manifest);
 const plan = planPlugins(
   selected,
   installedIds.filter((id) => managed.includes(id)),
-  tokenPlugins,
 );
 await applyPlugins({
   install: plan.install,
@@ -244,22 +205,13 @@ const webBuiltinsOff = webBuiltinsDecision({
 });
 
 const outputStyleInPlace = ensureOutputStyle(CONFIG);
-const toggles = {
-  dcg: on('dcg'),
-  webBuiltinsOff,
-  outputStyleInPlace,
-};
-await applySettings(toggles, { strip, reset: clean });
+await applySettings({ webBuiltinsOff, outputStyleInPlace }, { strip, reset: clean });
 const autoUpdate = tryJson(join(CONFIG, 'plugins', 'known_marketplaces.json'))?.[MARKETPLACE]?.autoUpdate;
-await applyDcg(current.dcg, on('dcg'));
 const nodeFailure = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
 if (nodeFailure) failures.push(nodeFailure);
 if (clean) done.push(...clearTargets(CONFIG));
 // The delete took output-styles with it; settings already name the style (a failed first write was reported).
 if (clean && outputStyleInPlace) ensureOutputStyle(CONFIG);
-
-const wanted = selected.map(nameOf);
-const missing = missingBinaries(process.platform, wanted, onPath);
 
 note('Summary', [
   ...(done.length ? done.map((d) => green(`✓ ${d}`)) : [green('✓ nothing to change')]),
@@ -267,19 +219,8 @@ note('Summary', [
   `marketplace autoUpdate (known_marketplaces.json): ${autoUpdate ?? 'not set'}`,
   ...(clean ? [`restore the backup: ${restoreHint(process.platform, backupDir!, CONFIG)}`] : []),
 ]);
-for (const id of [...plan.handoff, ...selfHandoff]) {
-  note(`${nameOf(id)}: run this in Claude Code, it asks for the token`, [
-    `/plugin install ${id}`,
-    ...(HANDOFF[nameOf(id)] ?? []),
-  ]);
-}
-if (missing.length) {
-  const width = Math.max(...missing.map((m) => m.binary.length)) + 2;
-  note(
-    'Missing on PATH (nothing was installed, copy what you need)',
-    missing.map((m) => `${m.binary.padEnd(width)}${m.command}`),
-  );
-}
+for (const id of selfHandoff)
+  note(`${nameOf(id)}: run this in Claude Code, it asks for the token`, [`/plugin install ${id}`]);
 if (failures.length)
   log(
     'error',

@@ -7,14 +7,13 @@ steps, summary); `context.ts` holds the shared paths, version and summary lines;
 (`settings`, `plugins`, `binaries`, `options`, `config`, `release`,
 `tools`: pins and where each tool is); `system/` everything that touches the OS (file writes and clean-slate
 backup/delete, processes, system certificates); `steps/` one file per thing the installer applies; `ui/` the screens; `assets/`
-`tools.json`, the manifest of every tool a plugin carries (dcg comes from its own
-upstream install script, `dcgCommand` in `core/options.ts`; `core/tools.ts` resolves the manifest; a tool's `plugin`
+`tools.json`, the manifest of every tool a plugin carries (`core/tools.ts` resolves the manifest; a tool's `plugin`
 names the Claude Code package `scripts/place-binaries.mjs` writes it into at release; bump a pin with
 `npm run sync -- apply agent-browser`), and `i-have-adhd/`, the vendored default output style (refreshed with
 `npm run sync -- apply i-have-adhd`).
 
 The plugins carry web-mcp, ado-mcp, http-runner and agent-browser in `libexec/` (ADR 0018), and the installer downloads
-none of them. It exits when `claude` is not on PATH. It runs `agent-browser install` with web-mcp's shipped copy. It
+none of them. It exits on anything but Linux x64 and Windows x64, and when `claude` is not on PATH. It runs `agent-browser install` with web-mcp's shipped copy. It
 checks that node is on the PATH Claude Code gets
 (`hostNode`: the login shell's on Linux; on Windows only its own, a weak check since npx's node is always on it), because the plugins'
 hooks are Node scripts. A login shell that fails or takes over 10 s gets a "not checked" or "took too long" line
@@ -27,8 +26,9 @@ time are the two exceptions, needed to make each the single owner of the reposit
 
 Rewrites of `settings.json` keep a regular file's mode (`writeAtomic` in `system/files.ts`).
 
-The installer's own colours are Night City's palette: `paint` (`ui/view.ts`) maps named colours to the `NIGHT_CITY`
-table where the terminal has 24-bit colour and leaves the rest to `styleText`.
+Every run updates our installed plugins whose version differs from the one this release ships (`outdated` in
+`core/plugins.ts`); there is nothing to pick. A clean slate keeps dcg's hook in `settings.json`, because nothing else here
+would put it back.
 
 The default output style is i-have-adhd. `steps/output-style.ts` writes the vendored `assets/i-have-adhd/i-have-adhd.md`
 to `~/.claude/output-styles/i-have-adhd.md` on every run when it differs, overwriting a hand edit (the installer owns

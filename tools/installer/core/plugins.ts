@@ -15,7 +15,6 @@ export type PluginEntry = Pick<MarketplacePlugin, 'name' | 'source'>;
 export interface PluginJson {
   version?: string;
   dependencies?: string[];
-  userConfig?: Record<string, { title?: string; description?: string; sensitive?: boolean; required?: boolean }>;
 }
 // A row of `claude plugin list --json`.
 export interface PluginRow {
@@ -52,26 +51,11 @@ export const optIns = (marketplace: { plugins: PluginEntry[] }, bundle: { depend
   ...OFFICIAL_OPT_INS.map((n) => `${n}@${OFFICIAL}`),
 ];
 
-export const needsToken = (pluginJson: PluginJson) =>
-  Object.values(pluginJson.userConfig ?? {}).some((c) => c.sensitive === true);
-
 // All plugin ids. installedIds: installed bundle and opt-ins only.
-export function planPlugins(selected: string[], installedIds: string[], tokenPlugins: string[]) {
-  const missing = selected.filter((id) => !installedIds.includes(id));
-  return {
-    install: missing.filter((id) => !tokenPlugins.includes(id)),
-    handoff: missing.filter((id) => tokenPlugins.includes(id)),
-    uninstall: installedIds.filter((id) => !selected.includes(id)),
-  };
-}
-
-// selected plus the opt-ins among their dependencies, transitively. depsOf(id): a plugin's dependency ids, if any.
-export function withDependencies(selected: string[], depsOf: (id: string) => string[] | undefined, opts: string[]) {
-  const out = [...selected];
-  for (let i = 0; i < out.length; i++)
-    for (const d of depsOf(out[i]) ?? []) if (opts.includes(d) && !out.includes(d)) out.push(d);
-  return out;
-}
+export const planPlugins = (selected: string[], installedIds: string[]) => ({
+  install: selected.filter((id) => !installedIds.includes(id)),
+  uninstall: installedIds.filter((id) => !selected.includes(id)),
+});
 
 // Everything not from our marketplace, except the official plugins we use.
 export const foreignPlugins = (installedIds: string[], managedIds: string[]) =>

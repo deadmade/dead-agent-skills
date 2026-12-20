@@ -166,8 +166,8 @@ export function stripDefaults(settings: Settings): Settings {
 
 // Clean slate: only our settings survive, plus the official marketplace's entry and enabledPlugins entries from ours
 // and it (claude plugin install writes them; strip already uninstalled the official plugins we don't use)
-// and dcg's hook while dcg stays on (its installer only reruns on a toggle change, so dropping it would disable dcg).
-export function resetSettings(settings: Settings, { dcg, ...toggles }: Toggles & { dcg?: boolean }) {
+// and dcg's hook (nothing here would put it back, so dropping it would disable dcg).
+export function resetSettings(settings: Settings, toggles: Toggles) {
   const out = stripDefaults(mergeSettings({}, toggles));
   for (const [id, v] of Object.entries(settings.enabledPlugins ?? {})) {
     if ([MARKETPLACE, OFFICIAL].includes(marketOf(id))) out.enabledPlugins![id] = v;
@@ -177,7 +177,7 @@ export function resetSettings(settings: Settings, { dcg, ...toggles }: Toggles &
   }
   const official = settings.extraKnownMarketplaces?.[OFFICIAL];
   if (official) out.extraKnownMarketplaces![OFFICIAL] = official;
-  if (dcg && hasDcgHook(settings)) {
+  if (hasDcgHook(settings)) {
     out.hooks = { PreToolUse: settings.hooks!.PreToolUse!.filter((e) => hasDcgHook({ hooks: { PreToolUse: [e] } })) };
   }
   return out;

@@ -1,35 +1,17 @@
-// The installer's pages and toggles, and what each option runs or why it can't run here.
+// The installer's pages and toggles.
 import { OFFICIAL, nameOf } from './plugins.ts';
-import { MARKETPLACE } from './release.ts';
 import { CLEAN_TARGETS } from './settings.ts';
-import { TOOLS, resolveTool } from './tools.ts';
 
 export interface Page {
   id: string;
   title: string;
   blurb: string;
   keys: string[];
-  bulk?: boolean;
-}
-
-const DCG = 'https://raw.githubusercontent.com/Dicklesworthstone/destructive_command_guard/main';
-
-// dcg's own tools/installer/uninstaller: they install the binary and write or remove its Claude Code hook.
-export function dcgCommand(platform: string, action: 'install' | 'uninstall'): [string, string[]] {
-  if (platform === 'win32') {
-    const script = action === 'install' ? 'install.ps1' : 'uninstall.ps1';
-    const flags = action === 'install' ? ' -EasyMode -Verify' : '';
-    return ['powershell', ['-NoProfile', '-Command', `& ([scriptblock]::Create((irm '${DCG}/${script}')))${flags}`]];
-  }
-  // No --easy-mode: it edits shell rc files, which home-manager owns on NixOS.
-  const [script, flags] = action === 'install' ? ['install.sh', '--verify'] : ['uninstall.sh', '--yes'];
-  // pipefail: a failed download would otherwise feed bash nothing, which exits 0.
-  return ['bash', ['-c', `set -o pipefail; curl -fsSL '${DCG}/${script}' | bash -s -- ${flags}`]];
 }
 
 // The installer's pages, in order. keys: plugin names and installer toggles; an opt-in not listed here lands in Other,
 // so a new marketplace plugin is never left out.
-export const TOGGLES = ['dcg', 'strip-defaults', 'clean', 'web-builtins-off'];
+export const TOGGLES = ['strip-defaults', 'clean', 'web-builtins-off'];
 export const CATEGORIES: Page[] = [
   {
     id: 'workflow',
@@ -53,7 +35,7 @@ export const CATEGORIES: Page[] = [
     id: 'mcp',
     title: 'Integrations',
     blurb: 'MCP servers for the services you work with.',
-    keys: ['mcp-github', 'mcp-azure', 'http-runner'],
+    keys: ['mcp-azure', 'http-runner'],
   },
   {
     id: 'tools',
@@ -62,18 +44,10 @@ export const CATEGORIES: Page[] = [
     keys: ['web-builtins-off'],
   },
   {
-    id: 'system',
-    title: 'System',
-    blurb: 'Command guard.',
-    keys: ['dcg'],
-  },
-  // bulk: false, so no single key ticks every option here.
-  {
     id: 'danger',
     title: 'Danger zone',
     blurb: 'Take over the whole Claude Code config. Leave empty unless you mean it.',
     keys: ['strip-defaults', 'clean'],
-    bulk: false,
   },
 ];
 
@@ -89,17 +63,7 @@ export function categorize(keys: string[]) {
 // Short descriptions for what marketplace.json doesn't describe: the official opt-ins and the toggles.
 export const HINTS: Record<string, string> = {
   'skill-creator': "Anthropic's skill for writing and testing skills",
-  dcg: 'destructive command guard, runs its own installer',
   'strip-defaults': `remove other marketplaces + plugins (keeps the ${OFFICIAL} ones used here), claude.ai connectors, synced skills/plugins, builtins`,
   'web-builtins-off': 'Turn off the built-in WebSearch and WebFetch (web-mcp replaces them)',
   clean: `clean slate: back up, then reset settings.json and delete ${CLEAN_TARGETS.join(', ')}`,
 };
-
-// Why an option can't work on this machine, or undefined when it can. version: the release whose binaries to look for.
-export function unavailable(key: string, platform: string, arch: string, version: string): string | undefined {
-  const name = nameOf(key);
-  if (name === 'web-builtins-off') return unavailable(`web-mcp@${MARKETPLACE}`, platform, arch, version);
-  const bin = Object.entries(TOOLS.tools).find(([, t]) => t.source === 'release' && t.plugin === name)?.[0];
-  if (bin && !resolveTool(bin, platform, arch, version)) return `no ${bin} build for ${platform}-${arch}`;
-  return undefined;
-}

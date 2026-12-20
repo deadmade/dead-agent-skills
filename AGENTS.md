@@ -41,7 +41,6 @@ type, such as `fix: …` (check `typed-title`).
 - `plugins/opt-in/mcp/http-runner/` (Rust, `tools/http-runner/`): a stdio MCP server with two fixed tools that runs VS Code
   REST Client `.http` files and returns real replies with their secrets masked. Read `docs/components/http-runner.md`
   before changing it.
-- `plugins/opt-in/mcp/mcp-github/`: an MCP server config only.
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
   web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
 - Atlassian (a `plugins/catalog.json` entry with no folder) is Codex-only (`targets: ["codex"]`): its upstream repo ships most

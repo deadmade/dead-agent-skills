@@ -13,10 +13,7 @@ import { writeAtomic } from '../system/files.ts';
 import { note } from '../ui/ui.ts';
 
 // strip: add the default-disabling keys. reset: clean slate, replace instead of merge.
-export async function applySettings(
-  toggles: Toggles & { dcg: boolean; outputStyleInPlace: boolean },
-  { strip, reset }: { strip: boolean; reset: boolean },
-) {
+export async function applySettings(toggles: Toggles, { strip, reset }: { strip: boolean; reset: boolean }) {
   const build = (s: Settings) =>
     reset ? resetSettings(s, toggles) : strip ? stripDefaults(mergeSettings(s, toggles)) : mergeSettings(s, toggles);
   const snippet = (title: string) => note(title, JSON.stringify(build({}), null, 2).split('\n'));

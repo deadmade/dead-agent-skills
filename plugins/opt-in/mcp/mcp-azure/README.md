@@ -84,8 +84,7 @@ On Claude Code the `ado-mcp` binary ships with the plugin, which starts it direc
 
 The installer, with mcp-azure ticked, asks for the collection URL (e.g. `https://tfs.company/tfs/DefaultCollection`)
 and the PAT (hidden) unless both are saved already, installs the plugin and saves them. Enter keeps a value already
-saved. Without a PAT, it prints what to set instead: configure the plugin in
-Claude Code.
+saved. Without a PAT, it prints the command to run in Claude Code instead, which asks for it.
 
 By hand:
 

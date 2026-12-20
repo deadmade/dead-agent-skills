@@ -16,7 +16,6 @@ import {
   isWebBuiltinsOff,
   type Settings,
 } from './settings.ts';
-import { missingBinaries } from './binaries.ts';
 import { TOGGLES, HINTS } from './options.ts';
 
 const M = 'dead-claude-skills';
@@ -91,7 +90,7 @@ test('dcg hook detection reads every hook dcg writes, and a clean slate keeps it
   for (const [os, settings] of Object.entries(dcgHooks)) {
     if (typeof settings === 'string') continue;
     assert.ok(hasDcgHook(settings), os);
-    assert.deepEqual(resetSettings(settings, { dcg: true }).hooks, settings.hooks, os);
+    assert.deepEqual(resetSettings(settings, {}).hooks, settings.hooks, os);
   }
 });
 
@@ -113,7 +112,7 @@ test('strip disables defaults, keeps foreign keys, drops other marketplaces', ()
   assert.equal(before.enabledPlugins!['agents-md@builtin'], undefined);
 });
 
-test('reset keeps only our settings plus the dcg hook while dcg stays on', () => {
+test("reset keeps only our settings plus dcg's hook", () => {
   const dcgEntry = { matcher: 'Bash|PowerShell', hooks: [{ type: 'command', command: '/home/me/.local/bin/dcg' }] };
   const other = { matcher: 'Edit', hooks: [{ type: 'command', command: 'fmt.sh' }] };
   const before: Settings = {
@@ -130,7 +129,7 @@ test('reset keeps only our settings plus the dcg hook while dcg stays on', () =>
       other: {},
     },
   };
-  const out = resetSettings(before, { dcg: true });
+  const out = resetSettings(before, {});
   assert.equal(out.model, undefined);
   assert.deepEqual(Object.keys(out.pluginConfigs!), [`mcp-azure@${M}`]);
   assert.deepEqual(out.pluginConfigs![`mcp-azure@${M}`], before.pluginConfigs![`mcp-azure@${M}`]);
@@ -142,8 +141,7 @@ test('reset keeps only our settings plus the dcg hook while dcg stays on', () =>
   assert.deepEqual(Object.keys(out.extraKnownMarketplaces!), [M, O]);
   assert.equal(out.enabledPlugins!['x@other'], undefined);
   assert.ok(isStripped(out));
-  assert.equal(resetSettings(before, { dcg: false }).hooks, undefined);
-  assert.deepEqual(resetSettings(out, { dcg: true }), out);
+  assert.deepEqual(resetSettings(out, {}), out);
 });
 
 test('settings changes: invalid JSON is never written, unchanged is null, line endings are kept', () => {
