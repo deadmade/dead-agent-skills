@@ -2,7 +2,7 @@
   {
     "name": "dead-skills",
     "source": "plugins/default",
-    "resources": ["rules.md", "hooks/rules.mjs", "skills"],
+    "resources": ["rules.md", "skills"],
     "dependencies": ["web-mcp"],
     "targets": ["claude-code", "codex"]
   },

@@ -33,11 +33,11 @@ test('manifest accepts the neutral shape and rejects harness leftovers', () => {
     assert.throws(() => parseManifest(bad, 'x'));
 });
 test('hooks need exactly one way to run and use neutral events', () => {
-  const ok = { event: 'session.started', handler: 'rules' };
+  const ok = { event: 'session.started', script: 'a.mjs' };
   assert.equal(parseHooks({ hooks: [ok] }, 'x').hooks[0].required, false);
   for (const bad of [
-    { ...ok, script: 'a.mjs' },
-    { event: 'SessionStart', handler: 'rules' },
+    { ...ok, command: ['a'] },
+    { ...ok, event: 'SessionStart' },
     { event: 'session.started' },
     { ...ok, tools: ['shell'] },
     { event: 'tool.starting', script: 'a.mjs', tools: ['Bash'] },

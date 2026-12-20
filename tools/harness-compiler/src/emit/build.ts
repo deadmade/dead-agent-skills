@@ -11,8 +11,6 @@ import { TOKENS as CODEX_TOKENS } from '../templates/hosts/codex.ts';
 import { transformMarkdown } from '../transforms/text.ts';
 import { copy, json } from './fs.ts';
 
-const RUNTIME = join(import.meta.dirname, '../runtime');
-const RUNTIME_FILES = ['common.mjs', 'claude-code.mjs', 'codex.mjs', 'run.mjs'];
 const TOKENS = { 'claude-code': CLAUDE_CODE_TOKENS, codex: CODEX_TOKENS };
 
 export interface Build {
@@ -63,10 +61,6 @@ export function buildTree(root: string, output: string): Build {
         for (const dir of new Set(hooks.filter((h: Hook) => h.script).map((h) => dirname(h.script!))))
           copy(join(plugin.dir, dir), join(dest, dir), plugin.dir);
       if (plugin.manifest?.hooks) rmSync(join(dest, plugin.manifest.hooks), { force: true });
-      if (hooks.some((h: Hook) => h.handler)) {
-        for (const file of RUNTIME_FILES) copy(join(RUNTIME, file), join(dest, 'hooks/runtime', file));
-        json(join(dest, 'hooks/runtime/package.json'), { version });
-      }
       target.emit({
         root,
         repository,

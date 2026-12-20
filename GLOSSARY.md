@@ -303,10 +303,6 @@ _Avoid_: ban, suspension, cooldown
 A target-specific explanation of an optional feature omitted during package generation. Required unsupported
 features fail the build; matching event names alone do not establish support.
 
-**Rules receipt**:
-A runtime record tying startup rule handling to exact packaged rules/adapter bytes, version and effective instruction
-source. It supports migration checks; installation alone is not hook trust or consent to remove instructions.
-
 **Owned generated output**:
 Both native distributions (`.agents/plugins/` and `.claude-plugin/`) and both root marketplaces. Author sources, rebuild and review the outputs; they are gitignored, and only the release branch commits them.
 

@@ -143,15 +143,9 @@ export function parseHooks(value: unknown, name: string): { description?: string
   const hooks = list.map((raw, i): Hook => {
     const w = `${where}[${i}]`;
     const h = object(raw, w);
-    only(
-      h,
-      ['event', 'handler', 'script', 'command', 'http', 'args', 'tools', 'required', 'background', 'timeoutSeconds'],
-      w,
-    );
-    const ways = ['handler', 'script', 'command', 'http'].filter((k) => h[k] !== undefined);
-    if (ways.length !== 1) throw new SchemaError(`${w}: give exactly one of handler, script, command, http`);
-    if (h.handler !== undefined && !/^[a-z][a-z-]*$/.test(string(h.handler, w)))
-      throw new SchemaError(`${w}.handler: invalid handler id`);
+    only(h, ['event', 'script', 'command', 'http', 'args', 'tools', 'required', 'background', 'timeoutSeconds'], w);
+    const ways = ['script', 'command', 'http'].filter((k) => h[k] !== undefined);
+    if (ways.length !== 1) throw new SchemaError(`${w}: give exactly one of script, command, http`);
     if (h.timeoutSeconds !== undefined && !(typeof h.timeoutSeconds === 'number' && h.timeoutSeconds > 0))
       throw new SchemaError(`${w}.timeoutSeconds: expected a positive number`);
     for (const flag of ['required', 'background'])
@@ -162,7 +156,6 @@ export function parseHooks(value: unknown, name: string): { description?: string
       throw new SchemaError(`${w}.tools: only tool.* events take tools`);
     return {
       event,
-      ...(h.handler ? { handler: h.handler as string } : {}),
       ...(h.script ? { script: relativePath(h.script, `${w}.script`) } : {}),
       ...(h.command ? { command: strings(h.command, `${w}.command`) } : {}),
       ...(h.http ? { http: string(h.http, `${w}.http`) } : {}),

@@ -31,7 +31,7 @@ function fixture() {
   );
   put(root, 'plugins/a/hooks/hooks.json', {
     hooks: [
-      { event: 'session.started', handler: 'rules' },
+      { event: 'session.started', script: 'hooks/p.mjs' },
       { event: 'tool.completed', script: 'hooks/p.mjs', tools: ['shell'] },
     ],
   });

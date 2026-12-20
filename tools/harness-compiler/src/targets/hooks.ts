@@ -41,12 +41,6 @@ export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): 
       ...(hook.timeoutSeconds ? { timeout: hook.timeoutSeconds } : {}),
     };
     const run = (): Native => {
-      if (hook.handler)
-        return {
-          type: 'command',
-          command: `node "${pluginRoot}/hooks/runtime/run.mjs" --harness ${target.id} --event ${hook.event} --handler ${hook.handler}`,
-          ...common,
-        };
       if (hook.script)
         return {
           type: 'command',
@@ -89,10 +83,10 @@ export function renderSkillHooks(
   const { hooks } = parseHooks({ hooks: list }, 'flows');
   // A missing script would let every tool run, and a source check passes one that never ships (emit/fs.ts).
   for (const { script, background, timeoutSeconds } of hooks) {
-    // A handler's runtime isn't copied for skills, and a background or timed-out hook can't deny: all would fail open.
+    // A background or timed-out hook can't deny: both would fail open.
     if (!script || background || timeoutSeconds)
       throw new SchemaError(
-        `flows: ${lines[at]}: script hooks only, foreground (no handler, command, http, background or timeoutSeconds)`,
+        `flows: ${lines[at]}: script hooks only, foreground (no command, http, background or timeoutSeconds)`,
       );
     if (!statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
       throw new SchemaError(`flows: skill hook script ${script} is not in the built plugin`);

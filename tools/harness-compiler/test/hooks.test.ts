@@ -11,7 +11,7 @@ const hook = (over: Partial<Hook>): Hook => ({
   event: 'session.started',
   required: false,
   background: false,
-  handler: 'rules',
+  script: 'hooks/p.mjs',
   ...over,
 });
 const claude = targetById('claude-code'),
@@ -26,7 +26,7 @@ test('a required hook the target lacks fails the build, an optional one is repor
   assert.deepEqual(r.hooks, []);
   assert.equal(r.diagnostics.length, 1);
 });
-test('runtime handlers get the harness, event and plugin root of the target', () => {
+test('scripts run with node from the plugin root of the target', () => {
   const c = nativeHooks([hook({ background: true, timeoutSeconds: 10 })], claude, '${CLAUDE_PLUGIN_ROOT}');
   assert.deepEqual(c, {
     SessionStart: [
@@ -34,8 +34,8 @@ test('runtime handlers get the harness, event and plugin root of the target', ()
         hooks: [
           {
             type: 'command',
-            command:
-              'node "${CLAUDE_PLUGIN_ROOT}/hooks/runtime/run.mjs" --harness claude-code --event session.started --handler rules',
+            command: 'node',
+            args: ['${CLAUDE_PLUGIN_ROOT}/hooks/p.mjs'],
             async: true,
             timeout: 10,
           },
@@ -45,14 +45,12 @@ test('runtime handlers get the harness, event and plugin root of the target', ()
   });
   assert.match(
     JSON.stringify(nativeHooks([hook({})], codex, '${CODEX_PLUGIN_ROOT}')),
-    /CODEX_PLUGIN_ROOT.*--harness codex/,
+    /CODEX_PLUGIN_ROOT\}\/hooks\/p\.mjs/,
   );
 });
 test('tool hooks map neutral tool names', () => {
   const h = hook({
     event: 'tool.completed',
-    handler: undefined,
-    script: 'hooks/p.mjs',
     tools: ['file.write', 'file.edit'],
   });
   const r = nativeHooks([h], claude, 'ROOT') as any;
@@ -60,7 +58,7 @@ test('tool hooks map neutral tool names', () => {
   assert.equal(
     (
       nativeHooks(
-        [hook({ event: 'tool.completed', handler: undefined, http: 'http://x', tools: ['*'] })],
+        [hook({ event: 'tool.completed', script: undefined, http: 'http://x', tools: ['*'] })],
         claude,
         'R',
       ) as any
@@ -110,9 +108,8 @@ test('renderSkillHooks leaves other text alone and refuses a bad hook', () => {
   assert.throws(() => renderSkillHooks(`---\nhooks : '[]'\n---\n`, claude, dir), /one hooks line|single-quoted/);
 });
 test('renderSkillHooks refuses a hook that would fail open', () => {
-  // a handler's runtime isn't copied for skills, and a background hook can't deny
+  // a background hook can't deny
   for (const hook of [
-    '{"event":"tool.starting","handler":"h"}',
     '{"event":"tool.starting","command":["true"]}',
     '{"event":"tool.starting","script":"skills/t/scripts/w.mjs","background":true}',
     // a hook that times out doesn't deny

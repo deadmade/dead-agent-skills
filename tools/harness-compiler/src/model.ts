@@ -37,8 +37,7 @@ export type HookTool = (typeof HOOK_TOOLS)[number];
 
 export interface Hook {
   event: HookEvent;
-  // Exactly one of the four ways to run something.
-  handler?: string; // a handler of the packaged hook runtime
+  // Exactly one of the three ways to run something.
   script?: string; // a node script inside the plugin
   command?: string[]; // an executable on PATH and its arguments
   http?: string; // a local endpoint that receives the payload

@@ -18,9 +18,5 @@ and band and without superpowers' session bootstrap.
 ## Hooks
 
 `hooks/hooks.json` declares one hook, in the neutral event `session.started`. Each distribution maps it to its agent's
-start-of-session event; the hook is required, so a distribution that can't run it fails the build. A small packaged
-adapter decodes the agent's input, runs the rules and encodes the agent's context. Node must be on PATH.
-
-The hook adds `rules.md` to the context. Where a distribution's hook reads the agent's global instructions, it skips
-`rules.md` when the same rules already sit there as a managed block, so nothing is loaded twice. Fresh installs receive the rules through the hook rather than a second
-global block. Unrelated or changed global instructions stay untouched.
+start-of-session event. It runs `hooks/rules.mjs`, which prints `rules.md`; the agent adds that text to the context. Node
+must be on PATH.

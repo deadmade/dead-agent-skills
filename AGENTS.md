@@ -182,8 +182,7 @@ skill hook.
 Commands: `npm run build:harnesses` (`harness-compiler build`, which exits 1 on a built-text problem after writing),
 `harness-compiler validate` and `lint` (fails when `plugins/` carries harness-specific files or wording outside
 `src/lint-allowlist.json`). Author, build, review the generated output, then commit only the sources.
-Shared handlers must not learn native event or manifest shapes. Required unsupported hooks fail the build; optional ones
-are reported and omitted. Never edit `.claude-plugin/` or `.agents/plugins/` by hand.
+Required unsupported hooks fail the build; optional ones are reported and omitted. Never edit `.claude-plugin/` or `.agents/plugins/` by hand.
 Keep Claude marketplace IDs stable even though the GitHub repository has moved to a
 new slug: `package.json`'s `repository` owns the slug for the installer and the build; `LOOKUP_UA` in
 `tools/web/web-mcp/src/api.rs` and README.md repeat it by hand.
