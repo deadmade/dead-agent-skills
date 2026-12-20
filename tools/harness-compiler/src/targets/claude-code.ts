@@ -16,7 +16,7 @@ const substitute = (value: string) =>
 
 function mcp(plugin: Plugin) {
   const servers = Object.fromEntries(
-    Object.entries(plugin.manifest!.mcpServers).map(([id, s]) => [
+    Object.entries(plugin.manifest.mcpServers).map(([id, s]) => [
       id,
       {
         ...(s.url ? { type: 'http', url: s.url } : {}),
@@ -34,12 +34,10 @@ function mcp(plugin: Plugin) {
 
 function manifest(context: EmitContext) {
   const { plugin, version } = context;
-  const m = plugin.manifest!;
+  const m = plugin.manifest;
   const dependencies = [
-    ...m.dependencies
-      .filter((d) => !d.targets || d.targets.includes('claude-code'))
-      .map((d) => (d.marketplace ? `${d.name}@${d.marketplace}` : d.name)),
-    ...internalDependencies(plugin, context.all, 'claude-code'),
+    ...m.dependencies.map((d) => (d.marketplace ? `${d.name}@${d.marketplace}` : d.name)),
+    ...internalDependencies(plugin, context.all),
   ];
   return {
     name: plugin.name,
@@ -91,9 +89,9 @@ export const claudeCode: Target = {
     'ask-user': 'AskUserQuestion',
   },
   emit(context) {
-    const { plugin, dest, hooks } = context;
-    const m = plugin.manifest!;
-    const events = nativeHooks(hooks, claudeCode, ROOT);
+    const { plugin, dest } = context;
+    const m = plugin.manifest;
+    const events = nativeHooks(plugin.hooks, claudeCode, ROOT);
     const hooksFile = m.hooks ?? 'hooks/hooks.json';
     if (Object.keys(events).length)
       json(join(dest, hooksFile), {
@@ -101,7 +99,6 @@ export const claudeCode: Target = {
         hooks: events,
       });
     if (Object.keys(m.mcpServers).length) json(join(dest, '.mcp.json'), mcp(plugin));
-    if (Object.keys(m.lsp).length) json(join(dest, '.lsp.json'), m.lsp);
     json(join(dest, this.manifestFile), manifest(context));
   },
   marketplace(plugins, version, prefix) {
@@ -115,10 +112,8 @@ export const claudeCode: Target = {
       plugins: plugins.map((p) => ({
         name: p.name,
         description: p.description,
-        source: typeof p.source === 'string' ? `${prefix}/${p.name}` : p.source,
-        category: ['dead-skills', 'mcp-github', 'mcp-azure', 'atlassian'].includes(p.name)
-          ? 'productivity'
-          : 'development',
+        source: `${prefix}/${p.name}`,
+        category: ['dead-skills', 'mcp-azure'].includes(p.name) ? 'productivity' : 'development',
       })),
     };
   },

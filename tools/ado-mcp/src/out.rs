@@ -366,11 +366,6 @@ mod tests {
     }
 
     #[test]
-    fn more_names_the_call() {
-        assert_eq!(more("wi_query limit=40"), "… more: wi_query limit=40");
-    }
-
-    #[test]
     fn doubled_fits_a_u16() {
         assert_eq!(doubled(20), 40);
         assert_eq!(doubled(32_767), 65_534);

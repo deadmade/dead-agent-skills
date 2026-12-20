@@ -2,14 +2,18 @@
 
 `.github/workflows/` and the repository's GitHub settings.
 
-CI: `changes.yml` uses `scripts/ci-changes.mjs` to route checks from the complete Git diff (PR merge base or push range,
-including deleted and renamed paths). `test.yml` runs Node/plugin checks and skill scanning when their inputs change;
-its two OS matrix jobs retain their required check names even when their steps skip. A detection failure fails those
-jobs. `crates.yml` tests selected Rust packages together and independently on Linux and Windows, lints them together,
-checks their minimum Rust version and Nix packages. Root Cargo, Nix and npm dependencies, CI changes and unknown paths
-select all checks; docs/ changes select none. Manual runs select everything. `crates-build.yml` builds only selected
-binaries on PRs, but release calls always build the complete matrix because each version ships all binaries. Keep
-routing and its tests current when adding consumers.
+Which checks run is decided by path rules in the workflows, not by a script:
+
+- `test.yml` has none. Every pull request and every push to main runs all its steps: repo checks, Node tests, typecheck and
+  installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
+  rule skips stays pending and blocks the merge.
+- `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
+  three servers for both. On pull requests (`crates.yml` on main too) they start only when a path under `paths:` changes:
+  the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Neither is required, so a pull request
+  they skip can merge; one where they fail can too, so look at them before merging. A crate in a new folder needs its
+  path in all three lists.
+- `release.yml` calls `crates-build.yml` with the tag, which always builds all three. A new server goes into its
+  `matrix`.
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
@@ -73,16 +77,15 @@ When a build fails, the draft and its tag stay, and no machine sees them. What t
 - **The code was wrong:** merge the repair as `fix:`, merge the next release pull request, and delete the old draft.
 
 The run builds web-mcp, ado-mcp and http-runner from the tag, packs the installer (`installer.tgz`), attaches both to the
-draft and publishes it, the GitHub release npx and the installer download from, then moves the `release` branch to it
-(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distributions that `publish` built
-(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact) and
+draft and publishes it, the GitHub release npx downloads the installer from, then moves the `release` branch to it
+(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distribution that `publish` built
+(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets it as the `native` artifact) and
 removes `.github/workflows`, because GitHub refuses the workflow's token a push that brings other workflow files than main's.
 Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
-Claude Code package that carries it: our three servers from the run's build (checked against their `.sha256` files),
+package that carries it: our three servers from the run's build (checked against their `.sha256` files),
 agent-browser downloaded at its `tools.json` pin and sha256-checked. A missing file or a mismatch fails the
-release. `installer.tgz` and the Codex packages hold no binaries (ADR 0018).
+release. `installer.tgz` holds no binaries (ADR 0018).
 Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
-Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun; Codex's binaries still
-come from the installer. Removing a plugin from the marketplace is enough to retire it on Claude Code: the installer uninstalls installed
-plugins of ours that the manifest no longer lists. Codex removes only the names in `RETIRED` (`core/codex.ts`), and
-what a plugin left on disk (data folders, uv tools) needs a cleanup in `steps/leftovers.ts`.
+Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin
+from the marketplace is enough to retire it: the installer uninstalls installed plugins of ours that the manifest no longer
+lists.

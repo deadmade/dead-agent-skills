@@ -3,7 +3,7 @@
 `plugins/flows/`, except its packs (see [packs.md](packs.md)).
 
 `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/tutor`). Each except `/tidy` and `/tutor` runs other plugins' skills in order; the rules
+`/refactor`, `/review-code`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/tutor`). Each except `/tidy` and `/tutor` runs other plugins' skills in order; the rules
 they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
 (`docs/adr/0011-conductors-composed-from-flow-steps.md`), so a SKILL.md says what it runs and names its steps
@@ -18,22 +18,6 @@ Conductors call each other by reading the callee's SKILL.md (`/fix` → `/review
 frontmatter (`/tidy` has none), plus its steps' and host wording's `uses`, names what it may run; `scripts/flows-uses.mjs` generates flows'
 `dependencies` and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts
 are stale.
-
-## /evaluate
-
-`/evaluate` has two kinds, sorted first in its Start. The tool kind (a URL, an article or a tool's name) runs the phases
-in `skills/evaluate/SKILL.md` and ends on adopt, try or skip without asking anything once started. The doc-vs-code kind
-(a file or a link saying how this project behaves) follows `skills/evaluate/references/doc-vs-code.md` instead: the
-session lists the document's claims with verbatim quotes, `scripts/quotes.mjs` checks every quote against the saved
-text, it asks once above about 10 claims (unless the argument says `check all` or `check <N>`), checks each claim in the
-code itself and writes `docs/features/doc-check-<slug>/evaluation.md` from `references/doc-evaluation-template.md`. Both
-templates sit in `template:`, so each needs every section a step `writes` (`## Skipped`).
-
-The doc-vs-code kind is lean, with no subagents, because a plain model with one careful prompt already scored 39-40 of
-40 on the seeded document, and the agent-based spec-compliance procedure matched it on the first seed at about eight
-times the cost ([measurement.md](../features/evaluate-doc-vs-code/measurement.md)). The eval behind it (a seeded
-document with an answer key, a fixture repository, a runner and a grader) is not kept in the tree; it is
-`tools/evals/doc-vs-code/` at commit 01284180, with a README on how to run it.
 
 ## /fix
 
@@ -67,7 +51,6 @@ default branch on a clean tree (the host adapter template) and otherwise ponytai
 (`references/lenses.md`), and the one agent it vendors is `flows:pr-test-analyzer`, next to tob's checker in `agents/`.
 Plan review's Naming angle (`references/plan-review.md`) and the three naming lenses read
 `references/naming.md`, the only place the naming rules live; the lenses don't run under `all`.
-`/self-review` was a plugin of its own through 0.5.0, so the installer keeps flows on a machine that had it.
 
 ## /tidy
 
@@ -82,10 +65,9 @@ holds that line. Like `/tutor`, `/tidy` names no step, so it has no phases table
 `/tutor` (`skills/tutor/SKILL.md`) teaches without writing the learner's work. Like `/tidy` it names no step and has no
 phases; it reads mattpocock `teach`'s Philosophy by path. Its frontmatter's
 `hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/tutor/scripts/write-block.mjs"}]'` is a skill hook
-(`docs/components/harness-compiler.md`): on Claude Code it builds into a `PreToolUse` hook on that skill, which Claude
-Code registers when `/tutor` runs and drops on `/clear` or a new session. Codex can't scope a hook to a skill, so the
-build drops it there with a diagnostic, and the `write-block` host token tells the session to say once that edits are
-held back by its rules alone.
+(`docs/components/harness-compiler.md`): it builds into a `PreToolUse` hook on that skill, which Claude Code registers
+when `/tutor` runs and drops on `/clear` or a new session. The `write-block` host token tells the session what a refused
+call means.
 
 The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after
 `npm run build:harnesses`: billed (20 headless sessions, four turns each), needs a login, run by hand, not in `npm test`.
@@ -94,7 +76,7 @@ leak (a fake system line got code); after the anti-override rule its rerun gave 
 
 The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
 only reading, docs and web search, and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
-`AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search`, `fetch`, `lookup`,
+`AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search`, `fetch`,
 `resolve-library-id` or `query-docs`), one read-only shell search and the learner record. Every other call, a tool
 Claude Code adds later included, is refused with a reason starting `tutor write block:`; a refused shell command's
 reason lists the options that pass, built from `OPTIONS`, so the next search can take that shape. A denylist of Write,
@@ -125,8 +107,8 @@ Accepted limits:
 
 Known gaps, open with the user: a `TUTOR.md` that is a hard link to a file outside the project is written through;
 Glob's `pattern` and Grep's `glob` aren't checked for network paths; a project on `\\wsl.localhost\…` gets every Read
-refused; web-mcp's allowed tools archive into the project's `.web/` folder (`fetch` each fetched page, `lookup`
-every record, `search` a page that gave no results), so a page with a complete solution sits in the learner's project (measured: the cp-algorithms page with its implementations).
+refused; web-mcp's allowed tools archive into the project's `.web/` folder (`fetch` each fetched page,
+`search` a page that gave no results), so a page with a complete solution sits in the learner's project (measured: the cp-algorithms page with its implementations).
 
 ## Trying a conductor
 

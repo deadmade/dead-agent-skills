@@ -35,9 +35,9 @@ A checklist of the places a new vendored source touches. Tick each or say why no
       `<!-- overrides <pack>/<path inside the pack>: "<sentence>" -->`. `checkOverrides` in `scripts/flows-uses.mjs`
       fails when the pack no longer holds the sentence.
 - [ ] Each conductor's `uses:` frontmatter (or a step's `uses`) lists the pack skills it runs; then `node scripts/flows-uses.mjs` regenerates
-      flows' `dependencies`, README tree and both native distributions.
+      flows' `dependencies`, README tree and the native distribution.
 - [ ] READMEs (root, flows, the plugin's) and the plugin/marketplace `description`s say what the code now does.
 - [ ] `npm test`.
 
-- [ ] Run `npm run build:harnesses` and review both generated trees and root catalogs (gitignored, so they stay out of
+- [ ] Run `npm run build:harnesses` and review the generated tree (gitignored, so it stays out of
       the PR). Never edit generated packages.

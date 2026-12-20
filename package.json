@@ -3,7 +3,7 @@
   "version": "0.6.96",
   "private": true,
   "repository": "deadmade/dead-agent-skills",
-  "description": "Personal skills, flows and integrations for Claude Code and Codex.",
+  "description": "Personal skills, flows and integrations for Claude Code.",
   "type": "module",
   "scripts": {
     "test": "node scripts/test.mjs",
@@ -14,15 +14,12 @@
     "sync": "node tools/upstream-sync/src/cli.ts"
   },
   "bin": {
-    "dead-agent-skills": "tools/installer/install.js",
-    "dead-claude-skills": "tools/installer/install.js"
+    "dead-agent-skills": "tools/installer/install.js"
   },
   "files": [
     "tools/installer/**/*.js",
     "!tools/installer/**/*.test.js",
     "tools/installer/assets/",
-    "plugins/catalog.json",
-    ".agents/plugins/",
     ".claude-plugin/"
   ],
   "engines": {

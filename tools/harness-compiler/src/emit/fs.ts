@@ -5,23 +5,8 @@ export const json = (file: string, value: unknown) => {
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, JSON.stringify(value, null, 2) + '\n');
 };
-export const text = (file: string, value: string) => {
-  mkdirSync(dirname(file), { recursive: true });
-  writeFileSync(file, value);
-};
 // Build output, tests and per-harness metadata of vendored sources never ship.
-const SKIPPED_DIRS = [
-  'node_modules',
-  '.git',
-  '.cache',
-  'target',
-  'dist',
-  'build',
-  'tests',
-  'evals',
-  '.claude-plugin',
-  '.codex-plugin',
-];
+const SKIPPED_DIRS = ['node_modules', '.git', '.cache', 'target', 'dist', 'build', 'tests', 'evals', '.claude-plugin'];
 export const shippable = (path: string) => {
   const parts = path.split(/[\\/]/);
   // Vendored skill packs carry their upstream's own hooks; the packs are read as resources, never loaded as plugins.

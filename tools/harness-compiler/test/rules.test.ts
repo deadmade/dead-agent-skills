@@ -20,17 +20,14 @@ test('line, bullet, paragraph and section edits remove only what they name', () 
 
 const root = join(import.meta.dirname, '../../../plugins');
 for (const rule of RULES) {
-  test(`rule ${rule.file} (${rule.why}) drops its passage only for ${rule.drop}`, () => {
+  test(`rule ${rule.file} (${rule.why}) drops its passage`, () => {
     const text = readFileSync(
       join(root, rule.file.startsWith('packs/') ? 'flows/' + rule.file : lookup(rule.file)),
       'utf8',
     );
-    const dropped = applyRules(rule.drop, rule.file, text);
+    const dropped = applyRules(rule.file, text);
     assert.ok(dropped.length < text.length, 'the rule matches something in the real file');
-    const other = rule.drop === 'codex' ? 'claude-code' : 'codex';
-    const re = new RegExp(rule.edit.match, 'm');
-    assert.ok(!re.test(dropped), 'the passage is gone');
-    assert.ok(re.test(applyRules(other, rule.file, text)), 'the other distribution keeps it');
+    assert.ok(!new RegExp(rule.edit.match, 'm').test(dropped), 'the passage is gone');
   });
 }
 function lookup(file: string) {
@@ -38,8 +35,6 @@ function lookup(file: string) {
   throw new Error(file);
 }
 
-test("the neutral root token becomes each agent's own root", () => {
-  const file = '/o/agents/a.md';
-  assert.equal(transformMarkdown('claude-code', 'x ${PLUGIN_ROOT}/p', file, '/o'), 'x ${CLAUDE_PLUGIN_ROOT}/p');
-  assert.equal(transformMarkdown('codex', 'x ${PLUGIN_ROOT}/p', file, '/o'), 'x ../p');
+test("the neutral root token becomes the agent's own root", () => {
+  assert.equal(transformMarkdown('x ${PLUGIN_ROOT}/p', '/o/agents/a.md', '/o'), 'x ${CLAUDE_PLUGIN_ROOT}/p');
 });

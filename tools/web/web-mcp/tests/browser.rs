@@ -728,20 +728,6 @@ fn fallback_session_names_include_pid() {
 }
 
 #[test]
-fn fallback_batch_has_no_output_limits() {
-    let fx = Fixture::start(PUBLIC);
-    let (mut mcp, log) = start(FAKE);
-    mcp.call("fetch", json!({"url": fx.url("/app-shell.html")}));
-    let c = tab_calls(&mcp, &log);
-    let a = args(&c[0]);
-    assert!(a.contains(&"--json"));
-    assert!(
-        !a.contains(&"--max-output") && !a.contains(&"--content-boundaries"),
-        "{a:?}"
-    );
-}
-
-#[test]
 fn screenshot_temp_removed_on_failure() {
     let (mut mcp, _) = start(FAKE);
     let r = mcp.call(

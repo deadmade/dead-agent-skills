@@ -1,42 +1,26 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { startupRules } from './rules.mjs';
-import { effectiveGlobalInstructions } from '../../../tools/harness-compiler/src/runtime/codex.mjs';
-const markers = { start: '<!-- dead-agent-skills:start -->', end: '<!-- dead-agent-skills:end -->' };
-const block = `${markers.start}\npolicy\n${markers.end}`;
-test('fresh startup supplies packaged context; active owned block suppresses duplication', () => {
-  assert.deepEqual(startupRules({ rules: 'policy', globalInstructions: 'foreign', markers }), {
-    context: 'policy',
-    managedBlockPresent: false,
-  });
-  assert.deepEqual(startupRules({ rules: 'policy', globalInstructions: block, markers }), {
-    context: '',
-    managedBlockPresent: true,
-  });
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const script = fileURLToPath(new URL('./rules.mjs', import.meta.url));
+const run = (file) => {
+  const r = spawnSync(process.execPath, [file], { input: '{}' });
+  assert.equal(r.status, 0, r.stderr.toString());
+  return r.stdout;
+};
+
+test('the script prints rules.md byte for byte', () => {
+  assert.deepEqual(run(script), readFileSync(new URL('../rules.md', import.meta.url)));
 });
-test('edited, unmatched and duplicate markers inject rules and diagnose unsafe cleanup', () => {
-  for (const text of [markers.start, markers.end, block + block, markers.end + markers.start]) {
-    assert.throws(() => startupRules({ rules: 'policy', globalInstructions: text, markers }), /managed|Malformed/);
-  }
-});
-test('edited owned block cannot suppress packaged context', () => {
-  assert.deepEqual(startupRules({ rules: 'policy', globalInstructions: block.replace('policy', 'edited'), markers }), {
-    context: 'policy',
-    managedBlockPresent: false,
-  });
-});
-test('native first nonempty precedence prevents shadowed AGENTS suppression', () => {
-  assert.deepEqual(effectiveGlobalInstructions({ override: 'override', agents: block }), {
-    source: 'override',
-    text: 'override',
-  });
-  assert.deepEqual(effectiveGlobalInstructions({ override: ' \n', agents: block }), { source: 'agents', text: block });
-  assert.deepEqual(effectiveGlobalInstructions({}), { source: 'none', text: '' });
-});
-test('shared authored rules name both host instruction files without maintenance tool requirements', async () => {
-  const { readFileSync } = await import('node:fs');
-  const rules = readFileSync(new URL('../rules.md', import.meta.url), 'utf8');
-  assert.match(rules, /AGENTS.md/);
-  assert.match(rules, /CLAUDE.md/);
-  assert.doesNotMatch(rules, /revise-claude-md/);
+test('quotes, line breaks and non-ASCII text come out unchanged, from a folder with a space in its name', () => {
+  const root = mkdtempSync(join(tmpdir(), 'rules package '));
+  const rules = Buffer.from('- Say "no", \'never\' and `\\n`.\r\n- Größe – 漢字 🦀\n\nno newline at the end');
+  mkdirSync(join(root, 'hooks'));
+  cpSync(script, join(root, 'hooks/rules.mjs'));
+  writeFileSync(join(root, 'rules.md'), rules);
+  assert.deepEqual(run(join(root, 'hooks/rules.mjs')), rules);
 });

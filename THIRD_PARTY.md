@@ -29,10 +29,9 @@ Actions), which removes only the line linking the plugin's `CONNECTORS.md` (not 
 it by path to shape a run's spec; its override markers drop the interview, the connector step, the follow-up offers
 and the sections the spec doesn't keep. The synced upstream commit is in `plugins/flows/packs/write-spec/UPSTREAM`.
 
-## MCP servers (dead-skills, mcp-github)
+## MCP servers (dead-skills)
 
 - **Context7**: hosted service by Upstash (https://context7.com), used over HTTP; nothing vendored.
-- **GitHub MCP server**: hosted by GitHub (https://github.com/github/github-mcp-server), used over HTTP; nothing vendored.
 
 ## mattpocock-picks
 
@@ -146,15 +145,9 @@ synced upstream commit is in `UPSTREAM`.
 
 - **agent-browser**: Apache-2.0, https://github.com/vercel-labs/agent-browser. Redistributed unchanged on the `release`
   branch: the release writes its pinned binaries (`tools/installer/assets/tools.json`, sha256-checked) into the Claude
-  Code package's `libexec/`, beside the full text in `LICENSE-agent-browser`. For Codex the installer downloads it.
+  Code package's `libexec/`, beside the full text in `LICENSE-agent-browser`.
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
-
-## Night City (installer colours)
-
-The `NIGHT_CITY` colours in `tools/installer/ui/view.ts` are derived from the Cyberpunk Neon theme
-(`plugins/theme-gallery/themes/cyberpunk.json`) of [livlign/ccthemes](https://github.com/livlign/ccthemes) (MIT
-License, Copyright its authors), with changed and added colors. Nothing is vendored or synced.
 
 ## agent-review
 
@@ -162,8 +155,7 @@ The self-audit lines in `plugins/default/rules.md` and the review steps in revie
 the method of [captivus/agent-review](https://github.com/captivus/agent-review) (MIT License, Copyright (c) 2026 Corey
 Gallon).
 
-## Re-listed plugins
+## Plugins from other marketplaces
 
-The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. skill-creator,
-which the installer offers, isn't listed here at all: it installs from Anthropic's `claude-plugins-official` marketplace
-under its own upstream license.
+skill-creator, which the installer offers, isn't listed here: it installs from Anthropic's `claude-plugins-official`
+marketplace under its own upstream license.

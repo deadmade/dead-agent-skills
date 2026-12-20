@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 const ALLOWED_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebFetch', 'WebSearch', 'ToolSearch', 'AskUserQuestion']);
 // Docs and web search tools by name, as web-mcp and context7 name theirs: one server (no `__` in its name), then the tool. Any
 // server's tool called `search` passes too.
-const ALLOWED_MCP_TOOL = /^mcp__(?:(?!__).)+__(search|fetch|lookup|resolve-library-id|query-docs)$/;
+const ALLOWED_MCP_TOOL = /^mcp__(?:(?!__).)+__(search|fetch|resolve-library-id|query-docs)$/;
 const UNREADABLE = 'tutor write block: unreadable hook input';
 
 // The options each search tool may carry. Everything else starting with `-` is refused: a list of known-bad options

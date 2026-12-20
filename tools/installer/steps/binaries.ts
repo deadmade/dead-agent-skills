@@ -7,7 +7,6 @@ import { claude } from '../system/proc.ts';
 
 export const WEB_MCP = `web-mcp@${MARKETPLACE}`;
 export const MCP_AZURE = `mcp-azure@${MARKETPLACE}`;
-export const HTTP_RUNNER = `http-runner@${MARKETPLACE}`;
 
 // plugin: its id; values: the settings collectConfig gathered for it, saved in one configure call.
 export async function saveSelfConfigured(plugin: string, values: Record<string, string> = {}) {

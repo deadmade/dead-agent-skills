@@ -22,12 +22,10 @@ use crate::archive::Item;
 use crate::fetch::{self, GetOpts, UseBrowser};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::images;
-use crate::{lookup, pace, papers, rows, search};
+use crate::{pace, papers, rows, search};
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 const FETCH_DEADLINE: Duration = Duration::from_secs(30);
-/// The most characters a `fetch` reply's text holds; also its `maxResultSizeChars`.
-const FETCH_CAP: usize = 50_000;
 
 #[derive(Deserialize, JsonSchema)]
 #[schemars(crate = "schemars")]
@@ -64,21 +62,6 @@ pub struct RowsArgs {
     pub item: Option<String>,
     /// Rows per group, 1-200 (default 30).
     pub limit: Option<usize>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "schemars")]
-pub struct LookupArgs {
-    /// What to look up, and from where. dns: Cloudflare DNS over HTTPS. whois: RDAP. certs: crt.sh. wayback: Internet Archive. ip: Shodan's free IP database. vuln: OSV, EPSS, CISA KEV, NVD
-    pub kind: lookup::Kind,
-    /// A domain name; whois also an IP or AS number; ip an IP address; vuln a CVE/OSV id or name@version.
-    pub target: String,
-    /// dns: a record type such as A, MX or TXT (default A, AAAA, CNAME, MX, NS and TXT).
-    pub record: Option<String>,
-    /// wayback: a timestamp or prefix (2024, 20240102) to read the nearest snapshot; omit to list them.
-    pub at: Option<String>,
-    /// vuln, for name@version: npm, `PyPI`, crates.io, Go, Maven, ...
-    pub ecosystem: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -354,7 +337,7 @@ impl Server {
         let mut router = Self::tool_router();
         if let Some(fetch) = router.map.get_mut("fetch") {
             // Claude Code's per-tool cap on result size; whole pages need more than the default.
-            let meta = json!({"anthropic/maxResultSizeChars": FETCH_CAP});
+            let meta = json!({"anthropic/maxResultSizeChars": fetch::FETCH_CAP});
             fetch.attr.meta = serde_json::from_value(meta).ok();
         }
         Self { ctx, router }
@@ -409,7 +392,7 @@ impl Server {
             allow_private: true, // the user's own localhost sites are fair game
         };
         match fetch::get(&self.ctx, &url, FETCH_DEADLINE, opts).await {
-            Ok(f) => fetch::render(&self.ctx, &f, images, FETCH_CAP).await,
+            Ok(f) => fetch::render(&self.ctx, &f, images).await,
             Err(e) => error(guard::strip(&format!("Fetching {url} failed: {e}"))),
         }
     }
@@ -428,14 +411,6 @@ impl Server {
             Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
             Err(e) => error(guard::strip(&e)),
         }
-    }
-
-    #[tool(
-        description = "Look up one record about a target from public sources, without contacting the target. Records come back as the source sent them and are archived under .web/. When you answer, cite the source URLs and .web paths you used.",
-        annotations(read_only_hint = true)
-    )]
-    async fn lookup(&self, Parameters(args): Parameters<LookupArgs>) -> CallToolResult {
-        lookup::run(&self.ctx, args).await
     }
 
     #[tool(

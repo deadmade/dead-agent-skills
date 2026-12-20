@@ -1,93 +1,50 @@
-// Compiles the neutral sources into one output tree plus the two repository marketplaces.
+// Compiles the neutral sources into one output tree with its marketplace.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { checkBuilt, composeFlows } from '../flows/compose.ts';
-import { loadPlugins, selectTarget } from '../load.ts';
-import type { Diagnostic, Hook } from '../model.ts';
-import { renderSkillHooks, selectHooks } from '../targets/hooks.ts';
+import { loadPlugins } from '../load.ts';
+import { renderSkillHooks } from '../targets/hooks.ts';
 import { TARGETS } from '../targets/index.ts';
-import { TOKENS as CLAUDE_CODE_TOKENS } from '../templates/hosts/claude-code.ts';
-import { TOKENS as CODEX_TOKENS } from '../templates/hosts/codex.ts';
+import { TOKENS } from '../templates/hosts/claude-code.ts';
 import { transformMarkdown } from '../transforms/text.ts';
 import { copy, json } from './fs.ts';
 
-const RUNTIME = join(import.meta.dirname, '../runtime');
-const RUNTIME_FILES = ['common.mjs', 'claude-code.mjs', 'codex.mjs', 'run.mjs'];
-const TOKENS = { 'claude-code': CLAUDE_CODE_TOKENS, codex: CODEX_TOKENS };
-
 export interface Build {
-  diagnostics: Diagnostic[];
   // What checkBuilt finds in the built flows, as `[target] file:line: what`.
   problems: string[];
   // Each flows conductor's rules-plus-Start tokens, keyed `<target>/<conductor>`.
   estimates: Record<string, number>;
 }
-// Writes the generated trees of both targets and the repository marketplaces into <output>, laid out like the repository.
+// Writes each target's generated packages and marketplace into <output>, laid out like the repository.
 export function buildTree(root: string, output: string): Build {
   const plugins = loadPlugins(root);
   const { version, repository }: { version: string; repository: string } = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
   );
-  const built: Build = { diagnostics: [], problems: [], estimates: {} };
-  const { diagnostics } = built;
-  // Resolve and validate every target before touching the output.
-  const plans = TARGETS.map((target) => {
-    const selection = selectTarget(plugins, target.id);
-    diagnostics.push(
-      ...selection.unavailable.map((p) => ({
-        target: target.id,
-        plugin: p.name,
-        message: `${p.name} is unavailable on ${target.id}`,
-      })),
-    );
-    const entries = selection.plugins.map((plugin) => {
-      const selected = selectHooks(plugin.hooks, target, plugin.name);
-      diagnostics.push(...selected.diagnostics);
-      return { plugin, hooks: selected.hooks };
-    });
-    return { target, entries };
-  });
-  for (const { target, entries } of plans) {
-    for (const { plugin, hooks } of entries) {
-      if (!plugin.dir && target.id === 'claude-code') continue;
+  const built: Build = { problems: [], estimates: {} };
+  for (const target of TARGETS) {
+    for (const plugin of plugins) {
+      const { dir, hooks, manifest } = plugin;
       const dest = join(output, target.pluginsDir, plugin.name);
       mkdirSync(dest, { recursive: true });
-      if (plugin.dir) {
-        for (const resource of plugin.resources) copy(join(plugin.dir, resource), join(dest, resource), plugin.dir);
-        for (const file of readdirSync(plugin.dir))
-          if (/^(LICENSE|NOTICE|UPSTREAM|COPYING|THIRD_PARTY)/.test(file))
-            copy(join(plugin.dir, file), join(dest, file));
-      }
+      for (const resource of plugin.resources) copy(join(dir, resource), join(dest, resource), dir);
+      for (const file of readdirSync(dir))
+        if (/^(LICENSE|NOTICE|UPSTREAM|COPYING|THIRD_PARTY)/.test(file)) copy(join(dir, file), join(dest, file));
       // A hook script ships with its sibling modules.
-      if (plugin.dir)
-        for (const dir of new Set(hooks.filter((h: Hook) => h.script).map((h) => dirname(h.script!))))
-          copy(join(plugin.dir, dir), join(dest, dir), plugin.dir);
-      if (plugin.manifest?.hooks) rmSync(join(dest, plugin.manifest.hooks), { force: true });
-      if (hooks.some((h: Hook) => h.handler)) {
-        for (const file of RUNTIME_FILES) copy(join(RUNTIME, file), join(dest, 'hooks/runtime', file));
-        json(join(dest, 'hooks/runtime/package.json'), { version });
-      }
-      target.emit({
-        root,
-        repository,
-        version,
-        plugin,
-        plugins: entries.map((e) => e.plugin),
-        all: plugins,
-        dest,
-        hooks,
-      });
-      const composed = plugin.name === 'flows' && plugin.dir ? composeFlows(plugin.dir, TOKENS[target.id]) : undefined;
+      for (const scripts of new Set(hooks.flatMap((h) => (h.script ? [dirname(h.script)] : []))))
+        copy(join(dir, scripts), join(dest, scripts), dir);
+      if (manifest.hooks) rmSync(join(dest, manifest.hooks), { force: true });
+      target.emit({ repository, version, plugin, all: plugins, dest });
+      const composed = plugin.name === 'flows' ? composeFlows(dir, TOKENS) : undefined;
       for (const [file, text] of composed?.files ?? []) {
         // The resources are copied into dest by now, so a skill hook's script can be checked there.
-        const skill = /^skills\/[^/]+\/SKILL\.md$/.test(file) ? renderSkillHooks(text, target, dest) : undefined;
-        diagnostics.push(...(skill?.diagnostics ?? []));
-        writeFileSync(join(dest, file), skill?.text ?? text);
+        const skill = /^skills\/[^/]+\/SKILL\.md$/.test(file) ? renderSkillHooks(text, target, dest) : text;
+        writeFileSync(join(dest, file), skill);
       }
       for (const file of readdirSync(dest, { recursive: true, encoding: 'utf8' }))
         if (file.endsWith('.md')) {
           const path = join(dest, file);
-          writeFileSync(path, transformMarkdown(target.id, readFileSync(path, 'utf8'), path, dest));
+          writeFileSync(path, transformMarkdown(readFileSync(path, 'utf8'), path, dest));
         }
       if (composed) {
         const found = checkBuilt(dest, target.id, composed);
@@ -96,14 +53,7 @@ export function buildTree(root: string, output: string): Build {
           built.estimates[`${target.id}/${conductor}`] = tokens;
       }
     }
-    json(
-      join(output, target.marketplaceFile),
-      target.marketplace(
-        entries.map((e) => e.plugin),
-        version,
-        target.marketplacePrefix,
-      ),
-    );
+    json(join(output, target.marketplaceFile), target.marketplace(plugins, version, target.marketplacePrefix));
   }
   for (const entry of readdirSync(output, { recursive: true, withFileTypes: true }))
     if (entry.isFile()) {

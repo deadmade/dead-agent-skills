@@ -84,9 +84,8 @@ export function sources(ROOT: string): Source[] {
       title: ({ tag }) => `fix(deps): pin agent-browser to ${tag}`,
       body: ({ tag }) =>
         `Bumps tools/installer/assets/tools.json to https://github.com/vercel-labs/agent-browser/releases/tag/v${tag}\n` +
-        `and pins its Windows and Linux binaries' sha256. The web-mcp plugin carries this version on Claude Code, and\n` +
-        `the installer downloads it for Codex. Check that plugins/shared/web-mcp/LICENSE-agent-browser still matches\n` +
-        `upstream's LICENSE.\n${CC}`,
+        `and pins its Windows and Linux binaries' sha256. The web-mcp plugin carries this version. Check\n` +
+        `that plugins/shared/web-mcp/LICENSE-agent-browser still matches upstream's LICENSE.\n${CC}`,
     },
     {
       name: 'csharp-skills',

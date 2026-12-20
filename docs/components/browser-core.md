@@ -16,7 +16,7 @@
 ## Why a crate
 
 A second server can use the window without taking web-mcp's search, fetch and rows code. The three files import none of
-it (`engines`, `search`, `fetch`, `archive`, `rows`, `papers`, `tools`, `api`, `lookup`), and as a separate crate the
+it (`engines`, `search`, `fetch`, `archive`, `rows`, `papers`, `tools`, `api`), and as a separate crate the
 compiler enforces that. They still carry web-mcp's session-name conventions: see the reserved names below. Search policy stays in web-mcp: which engine, its turn, the `search-<engine>` session name, the
 10 s engine deadline and how long each kind of block rests.
 

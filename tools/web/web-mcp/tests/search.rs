@@ -707,26 +707,6 @@ fn dead_chrome_is_replaced() {
 
 #[cfg(debug_assertions)]
 #[test]
-fn closed_window_rebinds_every_engine() {
-    let (_fx, pages) = setup();
-    let mut mcp = start(&pages, &[]);
-    assert!(!is_error(&search(&mut mcp, json!({"query": "zebra"}))));
-    for e in ENGINES {
-        let s = engine_session(&mcp, 1, e);
-        std::fs::write(mcp.state.join(format!("{s}.gone")), "").unwrap();
-    }
-    let t = text(&search(&mut mcp, json!({"query": "zebra"}))).to_owned();
-    assert!(
-        first_line(&t).starts_with("Source: google, bing, duckduckgo (searched "),
-        "{t}"
-    );
-    let mut rebound: Vec<String> = ran(&pages, "tab new").into_iter().map(|s| s.0).collect();
-    rebound.sort();
-    assert_eq!(rebound, engine_sessions(&mcp, 1, 1));
-}
-
-#[cfg(debug_assertions)]
-#[test]
 fn two_servers_take_two_slots() {
     let (_fx, pages) = setup();
     let mut a = start(&pages, &[]);

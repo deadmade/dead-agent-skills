@@ -1,7 +1,7 @@
 ---
 flow: feature
 phase: execute
-now: 'Waiting for you: merge pull request 2 (branch slim-release-please); then /implement slim-0-7-0 gives the open Dependabot pull requests typed titles and goes on with Task 4 on a new branch slim-drop-unused'
+now: 'Waiting for you: merge pull request 3 (branch slim-drop-unused), not the 0.7.0 one that opens after it; then /implement slim-0-7-0 goes on with Task 14 on a new branch slim-old-files'
 ---
 
 # Slim 0.7.0: flow
@@ -175,7 +175,43 @@ deletions pass check-repo and the scripts tests; T12's cuts pass with the fix. N
   request for this branch, 0.7.0 with every version file for an added `feat:`; a draft on an old commit was published with
   the workflow's token, its tag unmoved and "latest" unchanged; a run by hand does build. Trial release and branches deleted.
 - Task 3: base 185545c3, same untracked file. Steps 1 to 5 in ce66e374; files clean (+73 −28 of ~110). Task 3 and the whole pull request were reviewed on
-  2026-12-20 with no findings; seven findings on Task 2 were fixed and checked again.
+  2026-12-20 with no findings; seven findings on Task 2 were fixed and checked again. Pull request 261 merged as 58428f63
+  without a release. Step 8: Dependabot gave its open pull requests typed titles itself.
+- Task 4: base 58428f63, branch `slim-drop-unused`; untracked at the start: `.usage-local.txt`.
+  6ba8ed84; files clean (outside the list only documents that named Codex), 84 lines added and 2642 removed of ~2400. Reviewed
+  through two lenses: nothing critical or important.
+- Task 5: base 6ba8ed84, same untracked file. 3f0bc056; files clean (outside the list only documents and
+  `package-lock.json`'s copy of the changed `bin` line), 99 lines added and 934 removed of ~850. Reviewed, nothing critical or important.
+- Task 6: base 3f0bc056, same untracked file. ac01b238; files clean (outside the list one sentence in mcp-azure's README),
+  108 lines added and 593 removed of ~620. Step 7 (measured, throwaway home): a fresh setup works, a second run changes
+  nothing, and a setup with mcp-github, old versions and a dcg hook ends as planned; the real home was mounted read-only.
+  Reviewed, nothing critical or important.
+- Task 7: base ac01b238, same untracked file. 7c0ed3ce; files clean (outside the list sentences in README, AGENTS and
+  GLOSSARY), 50 lines added and 805 removed of ~950. Step 5 (measured, Claude Code 2.1.353): a real session got the rules
+  unchanged at start, on resume and after /compact. Reviewed, no findings.
+- Task 8: base 7c0ed3ce, same untracked file. c8f6d7d3; files clean (outside the list sentences in THIRD_PARTY, ci.md and
+  installer.md), 328 lines added and 1008 removed of ~900. The built Claude Code packages are the same byte for byte
+  (measured). After pull request 3, `.agents/` in the main checkout can be deleted: nothing ignores it any more.
+  Reviewed, nothing critical or important.
+- Task 9: base c8f6d7d3, same untracked file. 62cbe7c3; files clean, 56 lines added and 2926 removed of ~2900; one
+  leftover outside the list went to the user (Deviations). Reviewed, nothing critical or important.
+- Task 10: base 62cbe7c3, same untracked file. 894d6666 ends Task 9 (its leftovers), 7ce1e1fa is the task: 47 lines added and
+  1916 removed of ~2000; outside the list `tools.rs`, a comment in `flake.nix`, mcp-azure.md and a test helper, each a few
+  lines. 68 packages fewer in `Cargo.lock`, no kept one moved. The review broke the code
+  behind a sample of the removed tests; three came back in 92ff9354, so 847 Rust tests of 893 stay (measured).
+- Task 11: base 92ff9354, same untracked file. 520303ce; files clean (outside the list one sentence each in http-runner.md,
+  vendor-a-pack.md and upstream-sync's README), 76 lines added and 846 removed of ~1250. GitHub runs the new workflows first
+  in pull request 3. Reviewed, nothing critical or important.
+- Task 12: base 520303ce, same untracked file. 7b50b15d settles small notes from the reviews, b06f7edf is the task: files clean
+  (outside the list a sentence in AGENTS.md and one `export` in upstream-sync's `cli.ts`), 14 lines added and 388 removed of
+  ~520. 508 Node tests of 572 stay (measured). Reviewed, nothing critical or important.
+- Task 13: base b06f7edf, same untracked file. 68d07091; files clean (outside the list one comment in `view.test.ts`), 40 lines
+  added and 518 removed of ~560. Of the packages only /evaluate and /explain differ, and /understand is gone (measured).
+  Reviewed, nothing critical or important.
+- Pull request 3 as a whole was reviewed on 2026-12-20 through five lenses (the machine that upgrades, GitHub, leftovers,
+  code, the skills' text), each finding checked by a second reviewer: nothing critical or important came from this run.
+  Two leftovers and two sentences in /evaluate were fixed in c9ee0c32 and checked again. One older bug went to the user
+  (Deviations, Task 14).
 
 ## Rulings
 
@@ -188,8 +224,52 @@ deletions pass check-repo and the scripts tests; T12's cuts pass with the fix. N
   swaps the two steps ships packages without servers.
 - 2026-12-20, Task 2: `Cargo.toml`'s `members` list takes several lines now — the formatter asks for it once the file is
   changed — nothing.
+- 2026-12-20, Task 5: the installer matches installed plugins by their full id, not by name any more — the removal of
+  duplicates (row 13) was the only reason for matching by name — if wrong, a plugin of our name from another marketplace
+  loads beside ours when ours is picked.
+- 2026-12-20, Task 6: mcp-azure's two hint lines were deleted, not moved — its questions already print the same text from
+  its `plugin.json` — if wrong, one hint is missing.
+- 2026-12-20, Task 6: the review screen still lists the updates, without a choice — otherwise it says "Nothing to change"
+  while plugins are updated — nothing.
+- 2026-12-20, Task 9: one new test for following a redirect and stopping after three, in `tests/papers.rs` — paper search
+  still uses that code and its only tests went with lookup; a changed copy of the code passed every remaining test — if
+  wrong, one small test too many.
+- 2026-12-20, Task 9, by your standing yes: `limits.rs` loses the 6 s wait, the research skill's `literature.md` the word
+  lookup; `tools/upstream-sync/README.md` and ADR 0011 follow in Task 16.
+- 2026-12-20, Task 10: five tests of the list stay (`rows_deep_nesting_around_one_huge_space_text_…`,
+  `every_engine_waits_for_the_page_to_finish_parsing`, `fallback_session_names_include_pid`,
+  `close_waits_for_session_files`, `query_rejected`) — with the code behind each one broken, no other test failed, so each
+  guards something (R11) — if wrong, five small tests too many.
+- 2026-12-20, Task 10: three more tests of the list came back (`trimmed`, `scopes_follow_the_area`, the second page of the
+  rows test) — the review showed that nothing else notices a trimmed answer that reads as complete, a wrong missing-scope
+  hint or a page that stalls `rows` — if wrong, three small tests too many. What stays without a test: the English
+  parameters in Google's and Bing's addresses, the window's idle time, ado-mcp's instructions and argument texts, the texts
+  of rare search notices, `--version` of http-runner, the range of the random pause, and that three views fetch at once.
+- 2026-12-20, Task 10, by your standing yes: a comment in `flake.nix` and one field in ado-mcp's test helper.
+- 2026-12-20, Task 11: the builder's extra `if: !cancelled()` in `crates-build.yml` goes again — the trial of Task 2 showed
+  that the build runs after a skipped first job — if wrong, a release started by hand builds nothing, which shows at once.
+- 2026-12-20, Task 12: four tests of the list stay (`opt-ins from the real manifests`, `a build reports an unresolved node
+path`, `the bar counts files by marker`, `a file with no grammar says so`) — with the code behind each one broken, no other
+  test failed; without the first, a plugin missing in the catalog would be uninstalled on every machine — if wrong, four
+  small tests too many.
+- 2026-12-20, Task 12: the test that searched `install.ts` for one wrong way to find plugin folders stays removed — it
+  caught a single spelling and today's code is right — if wrong, a later edit with that mistake stops updates without a word.
+- 2026-12-20, Task 12, by your standing yes: one `export` in upstream-sync's `cli.ts` that only a removed test used.
+- 2026-12-20, branch review, by your standing yes: a false comment in `crates-build.yml` and the installer's code for
+  plugins from a web address, which only Atlassian used.
 
 ## Parking lot
+
+- `tools/installer/core/tools.ts`: `resolveTool` still builds a download address for our own servers that nothing reads
+  since the Codex step went (Task 4)
+- `tools/installer/core/plugins.ts`: the clean slate and strip-defaults also try to uninstall Claude Code's own `@builtin`
+  plugins, which fails with 7 errors in the summary; older than this run (Task 6)
+- `tools/installer/core/settings.ts`: the clean slate keeps a whole hook entry when dcg shares it with another command, so
+  that command stays too; older than this run (Task 6)
+- `tools/installer/core/config.ts`: only a test calls `configureArgs`; `steps/binaries.ts` spells the same arguments out
+  itself, so the test guards nothing; older than this run (branch review)
+- `tools/harness-compiler/src/model.ts`, `scripts/test.mjs`, `tools/upstream-sync/src/system/context.ts`: an unused `env` on
+  settings, unused `cwd` and `env` on test commands, an unused import; older than this run (branch review)
 
 ## Deviations
 
@@ -203,6 +283,28 @@ Status: decided 2026-12-20: A, the distribution commit leaves `.github/workflows
 - Why the plan doesn't hold: Step 3 keeps `release-branch` "as today".
 - Options: A leave `.github/workflows` out of the distribution commit (recommended, one line, nothing on that branch uses
   them); B put main's copy in it; C leave it and push by hand. A and B both passed in the trial.
+
+### Task 9: leftovers of removed things in files no task lists
+
+Status: decided 2026-12-20: A, fix the four, and leftovers of the same kind for the rest of this run
+
+- What: `limits.rs` still waits 6 s between requests to the vulnerability database only lookup asked, and the research
+  skill still says "every web-mcp search and lookup". Task 8 left similar sentences in `tools/upstream-sync/README.md` and
+  ADR 0011. No task's Files list names these files.
+- Why the plan doesn't hold: a file outside the list needs your yes, also for a line.
+- Options: A fix these four, and allow the rest of the run to fix such leftovers when they only name or serve something
+  0.7.0 removes, a few lines each, with every case recorded under Rulings (recommended); B fix these four and ask each time;
+  C leave them.
+
+### Task 14: csharp-skills' build skill never reaches a machine
+
+Status: decided 2026-12-20: A, fix it in Task 14
+
+- What: the compiler leaves out every folder named `build`, and one of csharp-skills' six skills is named `build`. It is
+  missing from every package, also in today's release, while flows' `stack-packs.md` offers it and its 33 entries are
+  listed nowhere else (measured). Older than this run.
+- Why the plan doesn't hold: no task fixes it. Task 14 changes the same function (`emit/fs.ts`) and its test.
+- Options: A fix it in Task 14, a few lines and one test line (recommended); B after 0.7.0; C leave it.
 
 ## Walkthrough
 

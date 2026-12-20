@@ -30,6 +30,8 @@ const ACCEPT_LANGUAGE_VALUE: &str = "en-US,en;q=0.9";
 const MAX_IMAGES: usize = 24;
 const SHOWN_IMAGES: usize = 6;
 const MAX_REDIRECTS: usize = 10;
+/// The most characters a `fetch` reply's text holds; also the tool's `maxResultSizeChars`.
+pub const FETCH_CAP: usize = 50_000;
 /// Room in a reply for the nonce markers and for placeholders longer than the sentinels they replace.
 const GUARD_MARGIN: usize = 2_000;
 /// The longest final URL a Source line shows; an absurd one would crowd out the page.
@@ -977,9 +979,9 @@ fn truncate(md: &str, limit: usize) -> (&str, bool) {
     (body, true)
 }
 
-/// The `fetch` tool's answer within `cap` characters: the Source line, the guarded markdown, web-mcp's own notes
-/// after it, and with `with_images` up to six images.
-pub async fn render(ctx: &Ctx, f: &Fetched, with_images: bool, cap: usize) -> CallToolResult {
+/// The `fetch` tool's answer within `FETCH_CAP` characters: the Source line, the guarded markdown, web-mcp's own
+/// notes after it, and with `with_images` up to six images.
+pub async fn render(ctx: &Ctx, f: &Fetched, with_images: bool) -> CallToolResult {
     let path = &f.archived.path;
     let page_dir = path.ends_with("page.md").then(|| path.parent()).flatten();
     let (shown, full) = match page_dir {
@@ -1023,7 +1025,7 @@ pub async fn render(ctx: &Ctx, f: &Fetched, with_images: bool, cap: usize) -> Ca
     let fixed = units(&source(""))
         + other_line.as_deref().map_or(0, |l| units(l) + 2)
         + f.note.as_deref().map_or(0, |n| units(n) + 2);
-    let mut limit = cap.saturating_sub(fixed + GUARD_MARGIN);
+    let mut limit = FETCH_CAP.saturating_sub(fixed + GUARD_MARGIN);
     let mut text = String::new();
     // Placeholders can outgrow the sentinels they replace, and astral characters count twice: a reply still over
     // the cap is cut again, at most twice; first in proportion, then by the excess.
@@ -1031,16 +1033,16 @@ pub async fn render(ctx: &Ctx, f: &Fetched, with_images: bool, cap: usize) -> Ca
         let (md, cut) = truncate(&f.page.markdown, limit);
         text = guard::reply(&source, md, &notes(cut), Scan::Remove);
         let len = units(&text);
-        if len <= cap {
+        if len <= FETCH_CAP {
             break;
         }
         limit = if pass == 0 {
-            (limit * cap / len).saturating_sub(1_000)
+            (limit * FETCH_CAP / len).saturating_sub(1_000)
         } else {
-            limit.saturating_sub(len - cap + 1_000)
+            limit.saturating_sub(len - FETCH_CAP + 1_000)
         };
     }
-    if units(&text) > cap {
+    if units(&text) > FETCH_CAP {
         text = guard::reply(&source, "", &notes(true), Scan::Remove);
     }
     let mut content = vec![ContentBlock::text(text)];
@@ -1191,22 +1193,6 @@ pub(crate) mod tests {
                     crossref: Url::parse("https://api.crossref.org/works").unwrap(),
                 },
                 papers_deadline: std::time::Duration::from_secs(8),
-                lookup_urls: crate::config::LookupUrls {
-                    doh: Url::parse("https://cloudflare-dns.com/dns-query").unwrap(),
-                    rdap_bootstrap: Url::parse("https://data.iana.org/rdap/").unwrap(),
-                    crtsh: Url::parse("https://crt.sh/").unwrap(),
-                    cdx: Url::parse("https://web.archive.org/cdx/search/cdx").unwrap(),
-                    wayback: Url::parse("https://web.archive.org/").unwrap(),
-                    internetdb: Url::parse("https://internetdb.shodan.io/").unwrap(),
-                    osv: Url::parse("https://api.osv.dev/v1/").unwrap(),
-                    nvd: Url::parse("https://services.nvd.nist.gov/rest/json/cves/2.0").unwrap(),
-                    epss: Url::parse("https://api.first.org/data/v1/epss").unwrap(),
-                    kev: Url::parse(
-                        "https://www.cisa.gov/sites/default/files/feeds/known_exploited_vulnerabilities.json",
-                    )
-                    .unwrap(),
-                },
-                lookup_deadline: None,
                 project,
                 agent_browser: "agent-browser".into(),
                 search_dir: Some(search),
@@ -1216,7 +1202,6 @@ pub(crate) mod tests {
             http_public: client(true).unwrap(),
             limits: crate::limits::HostLimits::default(),
             inflight: Inflight::default(),
-            lookup: crate::lookup::Cache::default(),
             browser,
             turns: crate::engines::Turns::new(),
             passed_hosts: Mutex::default(),
@@ -1331,7 +1316,7 @@ pub(crate) mod tests {
             },
             note: None,
         };
-        let r = render(&ctx, &f, false, 50_000).await;
+        let r = render(&ctx, &f, false).await;
         let t = &r.content[0].as_text().unwrap().text;
         let units = t.encode_utf16().count();
         assert!(units <= 50_000, "{units}");

@@ -2,82 +2,55 @@
   {
     "name": "dead-skills",
     "source": "plugins/default",
-    "resources": ["rules.md", "hooks/rules.mjs", "skills"],
-    "dependencies": ["web-mcp"],
-    "targets": ["claude-code", "codex"]
+    "resources": ["rules.md", "skills"],
+    "dependencies": ["web-mcp"]
   },
   {
     "name": "flows",
     "source": "plugins/flows",
     "resources": ["skills", "references", "scripts", "packs", "agents"],
-    "dependencies": ["dead-skills", "web-mcp"],
-    "targets": ["claude-code", "codex"]
+    "dependencies": ["dead-skills", "web-mcp"]
   },
   {
     "name": "rust-skills",
     "source": "plugins/opt-in/implementation/rust-skills",
     "resources": ["skills"],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "dependencies": []
   },
   {
     "name": "csharp-skills",
     "source": "plugins/opt-in/implementation/csharp-skills",
     "resources": ["skills", "library"],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "dependencies": []
   },
   {
     "name": "postgres",
     "source": "plugins/opt-in/implementation/postgres",
     "resources": ["skills"],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "dependencies": []
   },
   {
     "name": "web-mcp",
     "source": "plugins/shared/web-mcp",
     "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "dependencies": []
   },
   {
     "name": "shop",
     "source": "plugins/opt-in/shop",
     "resources": ["skills"],
-    "dependencies": ["web-mcp"],
-    "targets": ["claude-code", "codex"]
-  },
-  {
-    "name": "mcp-github",
-    "source": "plugins/opt-in/mcp/mcp-github",
-    "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "dependencies": ["web-mcp"]
   },
   {
     "name": "mcp-azure",
     "source": "plugins/opt-in/mcp/mcp-azure",
     "resources": [],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
+    "dependencies": []
   },
   {
     "name": "http-runner",
     "source": "plugins/opt-in/mcp/http-runner",
     "resources": ["skills"],
-    "dependencies": [],
-    "targets": ["claude-code", "codex"]
-  },
-  {
-    "name": "atlassian",
-    "description": "Atlassian MCP integration for Jira and Confluence.",
-    "source": {
-      "source": "url",
-      "url": "https://github.com/atlassian/atlassian-mcp-server.git"
-    },
-    "resources": [],
-    "dependencies": [],
-    "targets": ["codex"]
+    "dependencies": []
   }
 ]

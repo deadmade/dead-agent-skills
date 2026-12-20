@@ -1,12 +1,11 @@
 import { execFileSync } from 'node:child_process';
-// Each flows conductor's uses, per harness, come from composeFlows: its SKILL.md's `uses:`, its steps' and its host
+// Each flows conductor's uses come from composeFlows: its SKILL.md's `uses:`, its steps' and its host
 // tokens'. From them come flows' dependencies (catalog and plugin.json) and the tree in its README; check-repo fails on
 // drift. Run directly to rewrite both.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { OVERRIDE, composeFlows, isConductor } from '../tools/harness-compiler/src/flows/compose.ts';
-import { TOKENS as CLAUDE_CODE } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
-import { TOKENS as CODEX } from '../tools/harness-compiler/src/templates/hosts/codex.ts';
+import { TOKENS } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
 
 export const FLOWS = 'plugins/flows';
 // The skill packs flows carries, one synced folder each: no marketplace entry, read by path, never loaded on their own.
@@ -70,11 +69,7 @@ export function checkUseNames(root, uses) {
         continue;
       }
       // Only packs and local plugins with skills or agents can be checked offline; MCP servers take tool names.
-      const dir = pack
-        ? join(root, PACKS, plugin)
-        : typeof entry?.source === 'string'
-          ? join(root, entry.source)
-          : undefined;
+      const dir = pack ? join(root, PACKS, plugin) : entry && join(root, entry.source);
       const checkable = dir && ['skills', 'agents', 'workflows'].some((d) => existsSync(join(dir, d)));
       const manifestFile = dir && join(dir, 'plugin.json');
       const mcp =
@@ -218,7 +213,7 @@ export function writeDeps(root, expected) {
     .map((d) => ({ name: d.split('@')[0], marketplace: d.split('@')[1] }));
   const manifestPath = join(root, FLOWS, 'plugin.json');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  // Claude-only extras (no marketplace) stay as the author wrote them.
+  // Dependencies without a marketplace stay as the author wrote them.
   manifest.dependencies = [...external, ...(manifest.dependencies ?? []).filter((d) => !d.marketplace)];
   writeFileSync(manifestPath, toJson(manifest));
   const catalogPath = join(root, 'plugins/catalog.json');
@@ -228,39 +223,22 @@ export function writeDeps(root, expected) {
   writeFileSync(catalogPath, toJson(catalog));
 }
 
-// all: Claude Code's composeFlows(…).uses, the harness whose plugin.json and catalog carry the dependencies.
+// all: composeFlows(…).uses.
 // packNames: packs(root); flows carries those and its own skills, so they are never a dependency.
 export const expectedDeps = (all, packNames) =>
   [...new Set(Object.values(all).flatMap((uses) => Object.keys(uses ?? {})))]
     .filter((p) => p !== BUILTIN && p !== 'flows' && !packNames.includes(p))
     .sort();
 
-// byHost: { harness: composeFlows(…).uses }. Draws every harness's uses at once; a name only some harnesses use is
-// followed by those harnesses, as `Monitor (claude-code)`.
-export function renderTree(byHost) {
-  const hosts = Object.entries(byHost);
-  const union = (pick) => [...new Set(hosts.flatMap(([, all]) => pick(all) ?? []))];
-  const blocks = union(Object.keys).map((conductor) => {
-    const rows = union((all) => Object.keys(all[conductor] ?? {}));
-    return [
-      conductor,
-      ...rows.map((p, i) => {
-        const names = union((all) => all[conductor]?.[p]).map((n) => {
-          const by = hosts.filter(([, all]) => all[conductor]?.[p]?.includes(n)).map(([host]) => host);
-          return by.length < hosts.length ? `${n} (${by.join(', ')})` : n;
-        });
-        return `${i === rows.length - 1 ? '└' : '├'} ${p}: ${names.join(', ')}`;
-      }),
-    ];
+// uses: composeFlows(…).uses, drawn as one block per conductor.
+export function renderTree(uses) {
+  const blocks = Object.entries(uses).map(([conductor, used]) => {
+    const rows = Object.entries(used).map(
+      ([plugin, names], i, all) => `${i === all.length - 1 ? '└' : '├'} ${plugin}: ${names.join(', ')}`,
+    );
+    return [conductor, ...rows].join('\n');
   });
-  return [
-    '```text',
-    ...blocks
-      .map((b) => b.join('\n'))
-      .join('\n\n')
-      .split('\n'),
-    '```',
-  ].join('\n');
+  return ['```text', blocks.join('\n\n'), '```'].join('\n');
 }
 
 // The README with its uses block replaced, or undefined when the markers are missing.
@@ -273,13 +251,10 @@ export function withTree(readme, tree) {
 
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const root = join(import.meta.dirname, '..');
-  const byHost = {
-    'claude-code': composeFlows(join(root, FLOWS), CLAUDE_CODE).uses,
-    codex: composeFlows(join(root, FLOWS), CODEX).uses,
-  };
-  writeDeps(root, expectedDeps(byHost['claude-code'], packs(root)));
+  const { uses } = composeFlows(join(root, FLOWS), TOKENS);
+  writeDeps(root, expectedDeps(uses, packs(root)));
   const readmePath = join(root, FLOWS, 'README.md');
-  const readme = withTree(readFileSync(readmePath, 'utf8'), renderTree(byHost));
+  const readme = withTree(readFileSync(readmePath, 'utf8'), renderTree(uses));
   if (!readme) throw new Error(`${readmePath}: no ${START} … ${END} block`);
   writeFileSync(readmePath, readme);
   execFileSync(process.execPath, [join(root, 'tools/harness-compiler/src/cli.ts'), 'build'], { stdio: 'inherit' });

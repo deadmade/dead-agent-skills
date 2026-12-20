@@ -11,7 +11,7 @@ through one guard in web-mcp (error texts only get the stripping): the Source li
 characters, bidi controls and zero-width characters are stripped in-house (joiners kept); `fetch`'s reply cap falls
 to 50,000 characters; and the offline rule library `llm-guard` matches page text against two short tables of our own,
 multi-word injection phrases and chat-template sentinels (`<|system|>`, `[INST]`), each hit removed and replaced by a
-visible placeholder, counted in the Source line. `.web/` keeps the original. `lookup`'s structured records and `browser eval` output (the agent's own script, with no archive) get the
+visible placeholder, counted in the Source line. `.web/` keeps the original. `browser eval` output (the agent's own script, with no archive) gets the
 markers and stripping only. Hidden elements (`[hidden]`, `aria-hidden`) already never reach a reply: Readability
 drops them, and a test pins that.
 

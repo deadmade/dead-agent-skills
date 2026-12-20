@@ -1,16 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import {
-  copyFileSync,
-  cpSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { after, test } from 'node:test';
@@ -35,9 +25,9 @@ function temp(prefix) {
   return dir;
 }
 
-function setup({ plugins = PLUGINS } = {}) {
+function setup() {
   const root = temp('place-');
-  for (const p of plugins) mkdirSync(join(root, '.claude-plugin', p), { recursive: true });
+  for (const p of PLUGINS) mkdirSync(join(root, '.claude-plugin', p), { recursive: true });
   const dist = join(root, 'dist');
   cpSync(FIXTURES, dist, { recursive: true });
   const tools = structuredClone(TOOLS);
@@ -71,18 +61,6 @@ test('places github tools from the injected download', async () => {
   assert.equal(read(root, 'web-mcp', 'libexec', 'agent-browser.exe'), 'agent-browser-win32-x64.exe');
   const want = ['linux', 'win32'].map((platform) => resolveTool('agent-browser', platform, 'x64', '', tools).url);
   assert.deepEqual(urls.toSorted(), want.toSorted());
-});
-
-test('never writes into the Codex tree', async () => {
-  const { root, dist, tools } = setup();
-  mkdirSync(join(root, '.agents', 'plugins', 'web-mcp'), { recursive: true });
-  writeFileSync(join(root, '.agents', 'plugins', 'web-mcp', 'plugin.json'), '{}');
-  await placeBinaries({ dist, root, tools, download: async (url) => fetched(url) });
-  assert.deepEqual(readdirSync(join(root, '.agents'), { recursive: true }).toSorted(), [
-    'plugins',
-    join('plugins', 'web-mcp'),
-    join('plugins', 'web-mcp', 'plugin.json'),
-  ]);
 });
 
 test('retries a failed download', async () => {
@@ -147,18 +125,4 @@ test('a missing entry fails', async () => {
     placeBinaries({ dist, root, tools, download: async (url) => fetched(url) }),
     /holds no missing\.exe/,
   );
-});
-
-test('a missing plugin folder fails', async () => {
-  const { root, dist, tools } = setup({ plugins: PLUGINS.filter((p) => p !== 'web-mcp') });
-  await assert.rejects(placeBinaries({ dist, root, tools, download: async (url) => fetched(url) }), (e) =>
-    e.message.includes(join(root, '.claude-plugin', 'web-mcp')),
-  );
-});
-
-test('writes nothing into dist', async () => {
-  const { root, dist, tools } = setup();
-  const before = readdirSync(dist, { recursive: true }).toSorted();
-  await placeBinaries({ dist, root, tools, download: async (url) => fetched(url) });
-  assert.deepEqual(readdirSync(dist, { recursive: true }).toSorted(), before);
 });

@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Compiles the neutral plugin definitions under plugins/ into native Claude Code and Codex distributions.",
+  "description": "Compiles the neutral plugin definitions under plugins/ into the native Claude Code distribution.",
   "bin": {
     "harness-compiler": "src/cli.ts"
   },

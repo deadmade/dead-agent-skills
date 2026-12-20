@@ -1,5 +1,4 @@
 // Writes every tool binary, sha256-checked, into the Claude package that carries it (.claude-plugin/<plugin>/libexec/).
-// Codex's packages (.agents/plugins/) are left alone: its binaries come from the installer.
 // Usage, from the repository root after the build: node scripts/place-binaries.mjs <dist>
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';

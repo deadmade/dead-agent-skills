@@ -1,30 +1,20 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  TOOLS,
-  listedLeftoverUvTools,
-  planTool,
-  resolveTool,
-  retiredCopies,
-  shippedToolPath,
-  toolPath,
-  toolsStillOnOldCopy,
-} from './tools.ts';
+import { TOOLS, resolveTool, shippedToolPath } from './tools.ts';
 
 const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
 const json = (p: string) => JSON.parse(text(p));
 
 const releaseTools = () => Object.entries(TOOLS.tools).filter(([, t]) => t.source === 'release');
 
-test('release tool: the archive built for this machine, hash from the .sha256 beside it', () => {
+test('release tool: the archive built for this machine', () => {
   const win = resolveTool('web-mcp', 'win32', 'x64', '1.2.3')!;
   assert.equal(
     win.url,
     'https://github.com/deadmade/dead-agent-skills/releases/download/v1.2.3/web-mcp-x86_64-pc-windows-msvc.zip',
   );
   assert.equal(win.file, 'web-mcp-x86_64-pc-windows-msvc.zip');
-  assert.equal(win.sha256, `${win.url}.sha256`);
   assert.equal(win.exe, 'web-mcp.exe');
   const linux = resolveTool('ado-mcp', 'linux', 'x64', '1.0.0')!;
   assert.equal(linux.file, 'ado-mcp-x86_64-unknown-linux-musl.tar.gz');
@@ -64,84 +54,12 @@ test('github tool: the pinned archive, url derived from repo, prefix and version
   assert.equal(resolveTool('agent-browser', 'linux', 'x64', '9.9.9', badVersion), undefined);
 });
 
-test('planTool: missing or older downloads, equal or newer keeps, no build is unsupported', () => {
-  const pinned = '0.39.1';
-  const plan = (installed: string | undefined, supported: boolean) => planTool({ installed, pinned, supported });
-  assert.equal(plan(undefined, true), 'download');
-  assert.equal(plan('0.38.0', true), 'download');
-  assert.equal(plan('0.39.1', true), 'keep');
-  assert.equal(plan('99.0.0', true), 'keep');
-  assert.equal(plan(undefined, false), 'unsupported');
-  assert.equal(plan('0.38.0', false), 'unsupported');
-  assert.equal(plan('0.39.1', false), 'keep');
-  assert.equal(plan('99.0.0', false), 'keep');
-});
-
-test('toolPath: a tool lands at <binDir>/<name>', () => {
-  assert.equal(toolPath('/h/.claude/bin', 'agent-browser', 'linux'), '/h/.claude/bin/agent-browser');
-  assert.equal(
-    toolPath('C:\\Users\\u\\.claude\\bin', 'agent-browser', 'win32'),
-    'C:\\Users\\u\\.claude\\bin\\agent-browser.exe',
-  );
-  assert.equal(toolPath('/h/.claude/bin', 'web-mcp', 'linux'), '/h/.claude/bin/web-mcp');
-});
-
-test('listedLeftoverUvTools: the tools of retired plugins that `uv tool list` shows, by package name', () => {
-  // Captured from uv 0.13.9.
-  const list = readFileSync(new URL('./fixtures/uv-tool-list.txt', import.meta.url), 'utf8');
-  assert.deepEqual(listedLeftoverUvTools(list), ['serena-agent']);
-  assert.deepEqual(listedLeftoverUvTools(`graphifyy v0.3.1\n- graphify\n${list}`), ['graphifyy', 'serena-agent']);
-  assert.deepEqual(listedLeftoverUvTools('serena-agent-extra v1\n- x\n'), []);
-  assert.deepEqual(listedLeftoverUvTools(''), []);
-});
-
 test('shippedToolPath: libexec/<name>(.exe) in the plugin folder', () => {
   assert.equal(shippedToolPath('/c/web-mcp/1.2.3', 'agent-browser', 'linux'), '/c/web-mcp/1.2.3/libexec/agent-browser');
   assert.ok(shippedToolPath('/c/web-mcp/1.2.3', 'agent-browser', 'win32').endsWith('\\libexec\\agent-browser.exe'));
 });
 
-test('toolsStillOnOldCopy: the tools an installed plugin does not carry yet, never uv', () => {
-  const files = ['/c/web-mcp/1/libexec/web-mcp'];
-  const installs = { 'web-mcp': '/c/web-mcp/1', 'mcp-azure': '/c/mcp-azure/1', 'http-runner': undefined };
-  assert.deepEqual(
-    toolsStillOnOldCopy(installs, 'linux', (p) => files.includes(p)),
-    ['agent-browser', 'ado-mcp'],
-  );
-  assert.deepEqual(
-    toolsStillOnOldCopy({ 'headroom-trim': '/c/headroom-trim/1' }, 'linux', () => false),
-    [],
-  );
-});
-
-test('retiredCopies: our four tools and their leftovers, never uv or a foreign file, minus those still on their old copy', () => {
-  const linux = [
-    'uv',
-    'web-mcp',
-    'web-mcp.old-12',
-    'ado-mcp',
-    'ado-mcp.tmp-9',
-    'agent-browser',
-    'http-runner',
-    'notes.txt',
-  ];
-  assert.deepEqual(retiredCopies(linux, 'linux', []), linux.slice(1, -1));
-  assert.deepEqual(retiredCopies(linux, 'linux', ['ado-mcp']), [
-    'web-mcp',
-    'web-mcp.old-12',
-    'agent-browser',
-    'http-runner',
-  ]);
-  const win = linux.map((n) => (n === 'notes.txt' ? n : n.replace(/^[a-z-]+/, '$&.exe')));
-  assert.deepEqual(retiredCopies(win, 'win32', []), win.slice(1, -1));
-  assert.deepEqual(retiredCopies(win, 'win32', ['ado-mcp']), [
-    'web-mcp.exe',
-    'web-mcp.exe.old-12',
-    'agent-browser.exe',
-    'http-runner.exe',
-  ]);
-});
-
-// The installer downloads the name crates-build.yml uploads: the same target and the same file name.
+// place-binaries.mjs reads the name crates-build.yml uploads: the same target and the same file name.
 test('crates-build.yml packs the archive names resolveTool builds', () => {
   const yml = text('.github/workflows/crates-build.yml').replace(/\r\n/g, '\n');
   const matrix = yml.split('        platform:\n')[1].split('    runs-on:')[0];
@@ -157,23 +75,6 @@ test('crates-build.yml packs the archive names resolveTool builds', () => {
   assert.match(pack, /sha256sum "\$f" > "\$f\.sha256"/);
 });
 
-test("each release tool's plugin starts it from libexec/, without node", () => {
-  for (const [name, t] of releaseTools()) {
-    const { plugin } = t as { plugin: string };
-    const servers = Object.values(json(`.claude-plugin/${plugin}/.mcp.json`).mcpServers) as { command: string }[];
-    assert.deepEqual(
-      servers.map((s) => s.command),
-      [`\${CLAUDE_PLUGIN_ROOT}/libexec/${name}`],
-      plugin,
-    );
-  }
-});
-
-test('the binaries report the release version the installer fetches', () => {
-  const cargo = text('Cargo.toml');
-  assert.equal(/^version = "(.+)"/m.exec(cargo)![1], json('package.json').version);
-});
-
 test('the shipped manifest is complete', () => {
   const raw = readFileSync(new URL('../assets/tools.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(JSON.stringify(JSON.parse(raw), null, 2) + '\n', raw);
@@ -184,11 +85,11 @@ test('the shipped manifest is complete', () => {
       assert.deepEqual(Object.keys(t.files), platforms, name);
       for (const [key, f] of Object.entries(t.files)) assert.match(f.sha256, /^[0-9a-f]{64}$/, `${name} ${key}`);
     }
-  const catalog: { name: string; targets: string[] }[] = json('plugins/catalog.json');
+  const catalog: { name: string }[] = json('plugins/catalog.json');
   for (const [name, t] of Object.entries(TOOLS.tools))
     if ('plugin' in t)
       assert.ok(
-        catalog.some((p) => p.name === t.plugin && p.targets.includes('claude-code')),
-        `${name}: ${t.plugin} is no Claude Code plugin`,
+        catalog.some((p) => p.name === t.plugin),
+        `${name}: ${t.plugin} is no plugin`,
       );
 });

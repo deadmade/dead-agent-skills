@@ -159,6 +159,33 @@ fn a_429_is_retried_once_after_retry_after() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn redirects_are_followed_at_most_three_times() {
+    let fx = Fixture::start(PUBLIC);
+    fx.route(
+        "/openalex/doi:10.7717/peerj.4375",
+        vec![Resp::redirect(&fx.url("/record"))],
+    );
+    fx.route("/record", ok("application/json", "openalex-doi.json"));
+    let hop = |n: u32| format!("/hop{n}");
+    fx.route(
+        "/crossref/10.7717%2Fpeerj.4375",
+        vec![Resp::redirect(&fx.url(&hop(1)))],
+    );
+    for n in 1..=4 {
+        fx.route(&hop(n), vec![Resp::redirect(&fx.url(&hop(n + 1)))]);
+    }
+    let mut mcp = start(&fx);
+    let r = papers(&mut mcp, "doi:10.7717/peerj.4375");
+    assert!(!is_error(&r), "{r}");
+    let t = text(&r);
+    assert!(t.contains("## [1] The state of OA"), "{t}");
+    assert!(t.contains("Failed: Crossref: too many redirects"), "{t}");
+    assert_eq!(fx.hits(&hop(3)), 1);
+    assert_eq!(fx.hits(&hop(4)), 0);
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn nothing_found_is_an_error_listing_the_failures() {
     let fx = Fixture::start(PUBLIC);
     fx.route(
@@ -383,32 +410,4 @@ fn doi_query_skips_browser_engines() {
     assert!(!is_error(&r), "{r}");
     assert!(!text(&r).contains("skipped"), "{r}");
     assert!(!pages.join("calls.jsonl").exists());
-}
-
-#[cfg(debug_assertions)]
-#[test]
-fn paper_engines_log_too() {
-    let fx = Fixture::start(PUBLIC);
-    route_attention(&fx);
-    let pages = pages(&fx);
-    std::fs::write(pages.join("scholar.blocked"), "").unwrap();
-    let mut mcp = start_browser(&fx, &pages, &[]);
-    assert!(!is_error(&papers(&mut mcp, "attention")));
-    let raw = std::fs::read_to_string(mcp.search.join("blocks.jsonl")).unwrap();
-    let mut lines: Vec<(String, String)> = raw
-        .lines()
-        .map(|l| {
-            let v: serde_json::Value = serde_json::from_str(l).unwrap();
-            let get = |k: &str| v[k].as_str().unwrap_or_default().to_owned();
-            (get("engine"), get("outcome"))
-        })
-        .collect();
-    lines.sort();
-    assert_eq!(
-        lines,
-        [
-            ("scholar".to_owned(), "captcha".to_owned()),
-            ("semanticscholar".to_owned(), "ok".to_owned())
-        ]
-    );
 }

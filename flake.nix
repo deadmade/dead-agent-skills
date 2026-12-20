@@ -90,79 +90,6 @@
   in {
     checks = forAllSystems (system: {pre-commit = preCommit system;});
 
-    packages = forAllSystems (system: let
-      pkgs = nixpkgs.legacyPackages.${system};
-      # Cargo resolves the whole workspace even for a single package. Keep every member in the source,
-      # but exclude unrelated plugins/docs and local build artifacts.
-      workspaceSource = pkgs.lib.cleanSourceWith {
-        src = pkgs.lib.cleanSource ./.;
-        filter = path: type: let
-          relative = pkgs.lib.removePrefix (toString ./. + "/") (toString path);
-        in
-          builtins.baseNameOf path
-          != "target"
-          && (relative == "Cargo.toml" || relative == "Cargo.lock" || relative == "tools" || builtins.any (name: relative == "tools/${name}" || pkgs.lib.hasPrefix "tools/${name}/" relative) ["web" "ado-mcp" "http-runner"]);
-      };
-      webMcp = (pkgs.lib.importTOML ./tools/web/web-mcp/Cargo.toml).package;
-      workspace = (pkgs.lib.importTOML ./Cargo.toml).workspace.package;
-      adoMcp = (pkgs.lib.importTOML ./tools/ado-mcp/Cargo.toml).package;
-      httpRunner = (pkgs.lib.importTOML ./tools/http-runner/Cargo.toml).package;
-    in {
-      # web-mcp, the web-mcp plugin's MCP server: `nix build .#web-mcp`.
-      web-mcp = pkgs.rustPlatform.buildRustPackage {
-        pname = webMcp.name;
-        inherit (workspace) version;
-        src = workspaceSource;
-        cargoLock.lockFile = ./Cargo.lock;
-        cargoBuildFlags = ["-p" "web-mcp" "--bin" "web-mcp"];
-        cargoTestFlags = ["-p" "web-mcp" "-p" "browser-core"];
-        # Test clients load the system trust store even when they only call the local fake server.
-        nativeCheckInputs = [pkgs.cacert];
-        # Debug checks: the fetch tests' WEB_MCP_TEST_PUBLIC_IP hook exists only in debug builds or the `test-hooks` feature.
-        checkType = "debug";
-        meta = {
-          inherit (webMcp) description;
-          mainProgram = "web-mcp";
-        };
-      };
-
-      # ado-mcp, the mcp-azure plugin's MCP server: `nix build .#ado-mcp`.
-      ado-mcp = pkgs.rustPlatform.buildRustPackage {
-        pname = adoMcp.name;
-        inherit (workspace) version;
-        src = workspaceSource;
-        cargoLock.lockFile = ./Cargo.lock;
-        cargoBuildFlags = ["-p" "ado-mcp" "--bin" "ado-mcp"];
-        cargoTestFlags = ["-p" "ado-mcp"];
-        # The tests read git remotes and build reqwest clients, whose platform verifier needs CA certificates (cacert's
-        # setup hook sets SSL_CERT_FILE in the sandbox); debug checks keep the ADO_TIMEOUT_MS hook, debug builds only.
-        nativeCheckInputs = [pkgs.git pkgs.cacert];
-        checkType = "debug";
-        meta = {
-          inherit (adoMcp) description;
-          mainProgram = "ado-mcp";
-        };
-      };
-
-      # http-runner, the http-runner plugin's MCP server: `nix build .#http-runner`.
-      http-runner = pkgs.rustPlatform.buildRustPackage {
-        pname = httpRunner.name;
-        inherit (workspace) version;
-        src = workspaceSource;
-        cargoLock.lockFile = ./Cargo.lock;
-        cargoBuildFlags = ["-p" "http-runner" "--bin" "http-runner"];
-        cargoTestFlags = ["-p" "http-runner"];
-        # Test clients load the system trust store even when they only call the local fake server.
-        nativeCheckInputs = [pkgs.cacert];
-        # Debug checks: the HTTP_RUNNER_OPEN and HTTP_RUNNER_DEADLINE_MS hooks exist only in debug builds.
-        checkType = "debug";
-        meta = {
-          inherit (httpRunner) description;
-          mainProgram = "http-runner";
-        };
-      };
-    });
-
     devShells = forAllSystems (system: let
       pkgs = nixpkgs.legacyPackages.${system};
       pre-commit = self.checks.${system}.pre-commit;
@@ -171,7 +98,7 @@
         inherit (pre-commit) shellHook;
         buildInputs = pre-commit.enabledPackages;
         # What tools/upstream-sync/src/adapters/*.ts and the workflows use besides stdenv, and the Rust toolchain for the crates.
-        packages = with pkgs; [git gh nodejs_26 python3 cargo rustc clippy rustfmt rust-analyzer];
+        packages = with pkgs; [git gh nodejs_26 cargo rustc clippy rustfmt rust-analyzer];
         RUST_SRC_PATH = "${pkgs.rustPlatform.rustLibSrc}";
       };
     });

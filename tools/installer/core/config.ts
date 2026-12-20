@@ -1,5 +1,4 @@
 // Plugin settings collected by the installer, with secrets passed only on stdin.
-import { newer } from './release.ts';
 export interface ConfigField {
   title: string;
   description: string;
@@ -32,20 +31,16 @@ export function configValues(prompts: ReturnType<typeof configPrompts>, answers:
   return { values, missing };
 }
 
-// supported: configureSupported(). Without `configure`, a new plugin gets the handoff note and an installed one is left
-// as it is.
+// An installed plugin whose required keys are all saved is left as it is.
 export function selfConfigure({
   installed,
   configuredKeys,
   requiredKeys,
-  supported = true,
 }: {
   installed: boolean;
   configuredKeys: string[];
   requiredKeys: string[];
-  supported?: boolean;
 }) {
-  if (!supported) return installed ? 'skip' : 'handoff';
   return installed && requiredKeys.every((k) => configuredKeys.includes(k)) ? 'skip' : 'prompt';
 }
 
@@ -65,12 +60,6 @@ export function afterPrompts({
   if (!missing.length) return {};
   if (!installed) return { handoff: true };
   return { unset: `${name}: ${missing.join(', ')} not set; run /plugin configure ${id} in Claude Code` };
-}
-
-// `claude plugin configure --values-stdin` came in Claude Code 2.1.285. out: what `claude --version` printed.
-export function configureSupported(out: string | undefined) {
-  const v = /(\d+\.\d+\.\d+)/.exec(out ?? '')?.[1];
-  return v !== undefined && !newer('2.1.285', v);
 }
 
 // The values go over stdin as JSON, never as arguments: the token must not show up in a process list.

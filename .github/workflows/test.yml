@@ -1,4 +1,5 @@
-# Run Node/plugin checks and skill scanning when their inputs change.
+# Node and plugin checks and the skill scan. No path rules here: the main ruleset requires these jobs by name, and a
+# required check that never starts blocks the pull request.
 name: test
 
 on:
@@ -11,13 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    uses: ./.github/workflows/changes.yml
-
   test:
-    needs: changes
-    # Keep both required matrix check names even when no Node checks are needed.
-    if: always()
     strategy:
       fail-fast: false
       matrix:
@@ -28,49 +23,35 @@ jobs:
       run:
         shell: bash
     steps:
-      - name: Change detection succeeded
-        if: needs.changes.result != 'success'
-        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        if: needs.changes.outputs.node == 'true'
 
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        if: needs.changes.outputs.node == 'true'
         with:
           node-version-file: package.json
 
       - name: Claude Code, for plugin validate
-        if: needs.changes.outputs.node == 'true'
         run: npm install -g @anthropic-ai/claude-code@2.1.316
 
       - run: npm ci
-        if: needs.changes.outputs.node == 'true'
 
-      # The repo suite builds the native distributions (gitignored) that the later suites and steps read.
+      # The repo suite builds the native distribution (gitignored) that the later suites and steps read.
       - name: Repo checks and tests
-        if: needs.changes.outputs.node == 'true'
         run: node scripts/test.mjs --strict repo node
 
       - name: Installer and upstream-sync typecheck
-        if: needs.changes.outputs.node == 'true'
-        run: |
-          npm run typecheck
+        run: npm run typecheck
 
       # The installer as npx gets it: built, packed with its assets and without tests, and run through npx without a
       # terminal, which it refuses only after every module has loaded.
       - name: Installer package
-        if: needs.changes.outputs.node == 'true'
         run: |
           npm pack
           tar -tzf dead-agent-skills-*.tgz > packed.txt
-          grep -qx package/plugins/catalog.json packed.txt
           grep -qx package/.claude-plugin/dead-skills/.claude-plugin/plugin.json packed.txt
           grep -qx package/tools/installer/install.js packed.txt
           grep -qx package/tools/installer/assets/tools.json packed.txt
           grep -qx package/tools/installer/assets/i-have-adhd/i-have-adhd.md packed.txt
           grep -qx package/tools/installer/system/proc.js packed.txt
-          grep -qx package/.agents/plugins/marketplace.json packed.txt
-          grep -qx package/.agents/plugins/flows/.codex-plugin/plugin.json packed.txt
           if grep -q '\.test\.js$' packed.txt; then exit 1; fi
           set +e
           out=$(npx --yes ./dead-agent-skills-*.tgz < /dev/null 2>&1)
@@ -82,8 +63,6 @@ jobs:
   # Cisco's skill-scanner over every skill under plugins/, the composed flows skills in .claude-plugin/flows/skills/ and
   # the vendored skill in tools/installer/assets/ (policy: .github/skill-scanner.yaml); fails on high or critical.
   skills:
-    needs: changes
-    if: needs.changes.outputs.skills == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -94,7 +73,7 @@ jobs:
           node-version-file: package.json
 
       # The composed flows skills exist only once built (the compiler imports smol-toml).
-      - name: Native distributions
+      - name: Native distribution
         run: |
           npm ci
           npm run build:harnesses

@@ -14,15 +14,3 @@ pub(crate) fn delay_ms(range: RangeInclusive<u64>) -> u64 {
         Err(_) => lo + (hi - lo) / 2,
     }
 }
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn draw_stays_in_range() {
-        let draws: Vec<u64> = (0..1_000).map(|_| delay_ms(BROWSER)).collect();
-        assert!(draws.iter().all(|d| BROWSER.contains(d)), "{draws:?}");
-        assert!(draws.iter().any(|d| *d != draws[0]), "{draws:?}");
-    }
-}

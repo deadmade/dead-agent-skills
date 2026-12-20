@@ -1,5 +1,5 @@
 // What every step shares: where things are, this release's version, and the summary's done and failed lines.
-import { existsSync, readFileSync, rmSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
 import { confirm, log } from './ui/ui.ts';
@@ -8,7 +8,6 @@ import { paint } from './ui/view.ts';
 export const PKG = join(import.meta.dirname, '..', '..');
 export const CONFIG = process.env.CLAUDE_CONFIG_DIR || join(homedir(), '.claude');
 export const SETTINGS = join(CONFIG, 'settings.json');
-export const BIN_DIR = join(CONFIG, 'bin');
 export const WIN = process.platform === 'win32';
 export const FLAGS = process.argv.slice(2);
 
@@ -40,10 +39,4 @@ export const ask = async (message: string, initialValue: boolean) => must(await 
 export const record = (label: string, r: { ok: boolean; err?: string }) => {
   (r.ok ? done : failures).push(r.ok ? label : `${label}: ${r.err}`);
   return r.ok;
-};
-
-export const remove = (file: string, label: string) => {
-  if (!existsSync(file)) return;
-  rmSync(file);
-  done.push(`deleted ${label}`);
 };

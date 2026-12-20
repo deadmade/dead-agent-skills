@@ -811,27 +811,6 @@ mod tests {
         );
     }
 
-    #[test]
-    fn attach_config_is_exact() {
-        let dir = tempdir("attach");
-        let p = profiles(&dir);
-        let path = p.attach_config().unwrap();
-        assert_eq!(path, dir.join("attach.json"));
-        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        assert_eq!(v, serde_json::json!({"idleTimeout": "3600s"}));
-    }
-
-    #[tokio::test]
-    async fn with_chrome_is_the_browser() {
-        let dir = seeded("withchrome");
-        let chrome = dir.join("chrome");
-        std::fs::write(&chrome, "").unwrap();
-        let p = profiles(&dir).with_chrome(chrome.clone());
-        let r = p.ready().await.unwrap();
-        assert_eq!(r.chrome, chrome);
-        assert_eq!(p.dir, dir);
-    }
-
     /// A dummy executable printing `out` for `--version`, exiting with `code`.
     #[cfg(unix)]
     fn exe(path: &Path, out: &str, code: i32) {

@@ -344,7 +344,7 @@ const CODE_SPAN = /`[^`\n]+`/g;
 const FLOW_ROOT_PATH = /<flow-root>\/[^\s`'"()[\]]+/g;
 const PACK = /(?:<packs>|<flow-root>\/packs)\/([^\s/`'"()[\]]+)\/skills\/([^\s/`'"()[\]]+)/g;
 
-// Checks 5 to 8 and the Codex phrase check on the composed files as built; every finding is a problem.
+// Checks 5 to 8 on the composed files as built; every finding is a problem.
 export function checkBuilt(dest: string, target: TargetId, composed: Composed): Checked {
   const checked: Checked = { problems: [], estimates: {} };
   for (const rel of composed.files.keys()) {
@@ -380,8 +380,6 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
           if (/[<>…*]/.test(path.slice('<flow-root>/'.length)) || scripts.has(path)) continue;
           if (!existsSync(placed(path) ?? '')) problem(`${path} does not resolve in the built tree`);
         }
-      const phrases = target === 'codex' ? CLAUDE_ONLY.flatMap((p) => p.exec(line)?.[0] ?? []) : [];
-      if (phrases.length) problem(`names Claude-only ${phrases.join(', ')}`);
     });
     if (!/^skills\/[^/]+\/SKILL\.md$/.test(rel) || !isConductor(text)) continue;
     const phase = text.search(/^## Phase/m);

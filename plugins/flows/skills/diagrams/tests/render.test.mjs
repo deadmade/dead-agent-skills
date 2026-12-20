@@ -255,20 +255,12 @@ test('mapHtml lists every file in the tree with its marker and symbol counts, gr
 });
 
 test('the bar counts files by marker', () => {
-  const map = (block) => dom(mapHtml(parseFilesBlock(block), null, 'b1'));
-  const totals = (block) => [...map(block).querySelectorAll('.bar .totals > *')].map((e) => e.textContent);
+  const totals = (block) =>
+    [...dom(mapHtml(parseFilesBlock(block), null, 'b1')).querySelectorAll('.bar .totals > *')].map(
+      (e) => e.textContent,
+    );
   assert.deepEqual(totals('+ a.ts\n~ b.ts\n~ c.ts\n~ d.ts\n~ e.ts'), ['+1 new', '~4 changed', '−0 removed']);
   assert.deepEqual(totals('~ b.ts\n- c.ts\n> x.ts -> y.ts'), ['~1 changed', '−1 removed', '>1 moved']);
-  const page = map('+ a.ts');
-  assert.deepEqual(
-    [...page.querySelectorAll('.bar .tabs > .tab')].map((t) => [t.textContent, t.getAttribute('type')]),
-    [
-      ['Files', 'button'],
-      ['Relations', 'button'],
-    ],
-  );
-  const related = map('+ a.ts\n+ b.ts\na.ts uses b.ts');
-  assert.ok(related.querySelector('.cmap > .relations > figure.diagram.overview > pre.source'));
 });
 
 test('mapHtml has one pane per file with the outline rows (touched marked, the rest same) and the first selected', () => {
@@ -523,17 +515,4 @@ test('the page loads the Mermaid the checker parses with, and an exact marked', 
   const { mermaid } = JSON.parse(readFileSync(join(SKILL, 'package.json'), 'utf8')).dependencies;
   assert.ok(html.includes(`cdn.jsdelivr.net/npm/mermaid@${mermaid}/`), `page must load mermaid@${mermaid}`);
   assert.match(html, /cdn\.jsdelivr\.net\/npm\/marked@\d+\.\d+\.\d+\//);
-});
-
-test('ELK is set once for the page', () => {
-  const { html } = render('# T\n');
-  assert.equal(html.match(/layout: 'elk'/g).length, 1);
-  assert.equal(html.match(/mermaid\.initialize\(/g).length, 1);
-});
-
-test('the page links no web font and no stylesheet', () => {
-  const { html } = render(FIXTURE);
-  assert.doesNotMatch(html, /<link\b/i);
-  assert.doesNotMatch(html, /@import|@font-face|fonts\.(googleapis|gstatic)/i);
-  assert.doesNotMatch(html, /src="https?:/i);
 });

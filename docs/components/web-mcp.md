@@ -2,12 +2,10 @@
 
 `plugins/shared/web-mcp/` and `tools/web/web-mcp/`.
 
-`plugins/shared/web-mcp/`: a stdio MCP server (Rust, `tools/web/web-mcp/`) with `search`, `fetch`, `browser`, `rows` and
-`lookup`, built for Windows and Linux x64 only (`crates-build.yml`, `targets` in `assets/tools.json`; no macOS or ARM
-builds). On Claude Code the plugin carries it and agent-browser in `libexec/` and starts it from there directly; on
-Codex the installer finds or downloads both and registers them by absolute path.
-Ranking is BM25 only: the H4 experiment (`examples/h4.rs`, `h4` feature) showed embeddings don't lift recall over
-BM25 on BEIR, so none ship.
+`plugins/shared/web-mcp/`: a stdio MCP server (Rust, `tools/web/web-mcp/`) with `search`, `fetch`, `browser` and
+`rows`, built for Windows and Linux x64 only (`crates-build.yml`, `targets` in `assets/tools.json`; no macOS or ARM
+builds). The plugin carries it and agent-browser in `libexec/` and starts it from there directly.
+Ranking is BM25 only: an experiment showed embeddings don't lift recall over BM25 on BEIR, so none ship.
 
 One browser window per server, every engine, `browser` session and fetch fallback attached to it as a tab
 (`docs/adr/0007-one-browser-window.md`); its daemon behaviour is recorded in
@@ -53,15 +51,14 @@ exact up to ASCII case, so a phrase with doubled spaces, a line break or a non-A
 best-effort tripwire, not a filter. llm-guard's own scanners are off; ADR 0017 says why. `.web/` keeps the original
 text.
 
-`Scan::Keep` (lookup records, `browser eval` output and browser errors) removes only the `marker` table: a lookup
-record is quoted as its source sent it, and an eval's script is the agent's own with no archive to recover a removal
-from. Other error texts get `guard::strip` only, without markers.
+`Scan::Keep` (`browser eval` output and browser errors) removes only the `marker` table: an eval's script is the
+agent's own with no archive to recover a removal from. Other error texts get `guard::strip` only, without markers.
 
 `fetch`'s reply text is capped at 50,000 (`FETCH_CAP`, also its `maxResultSizeChars`), counted in UTF-16 units, as the
 client most likely counts. The page is cut at a paragraph break, the truncation note goes after the closer, and a reply
 still over the cap (placeholders longer than what they replace, astral characters) is cut again: first in proportion,
 then by the excess, and after that the page is left out and only the notes remain. The Source line shortens a URL over
-300 characters. `lookup wayback` with `at` uses the same rendering at 30,000.
+300 characters.
 
 ## fetch
 
@@ -93,8 +90,8 @@ marker: they sit on ordinary pages. A private host's answer is never checked, no
 
 A recognised check is `FetchError::BotCheck` before the page is extracted or archived, so a check page is never cached.
 `GetOpts.use_browser` says what follows: `UseBrowser::OnRefusal` (the `fetch` tool) loads the page in the browser as for
-a 403 or 503, the note then saying the page was a bot check; `Never` (a search's first fetch of its pages,
-`lookup wayback`) keeps the error; `Only` is a search's second try (see A search's checked pages). The browser waits up
+a 403 or 503, the note then saying the page was a bot check; `Never` (a search's first fetch of its pages)
+keeps the error; `Only` is a search's second try (see A search's checked pages). The browser waits up
 to `CHECK_WAIT` (15 s, two `wait --fn` of `bot_check::CLEARED` at 7.5 s each), then reads the title and the body.
 Whether the check cleared is decided from that read, not from `Rendered.wait_held`: a body that `is_page`, or a check
 title on a short page, is `FetchError::NotCleared` ("didn't clear in the browser within 15 s"), and so is a batch that
@@ -139,10 +136,8 @@ block-log line of its own: `search` writes one per checked page, `cleared` true 
 when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
 
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
-token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, a
-private-network refusal (`FetchError::Blocked`, and a browser landing on a private address) names only the host, and
-`lookup certs` and `wayback` report a reply of the wrong JSON shape by line and column, not serde's message, which
-quotes the reply's strings.
+token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, and
+a private-network refusal (`FetchError::Blocked`, and a browser landing on a private address) names only the host.
 
 ## Engine ready checks
 
@@ -244,12 +239,12 @@ Contributor rules: tests drive a fake agent-browser (`tests/bin/fake_agent_brows
 answer web-mcp reads and doesn't model every upstream quirk
 (`docs/solutions/click-and-press-reach-nothing-in-a-hidden-tab.md`). Test-only hooks: the fake's `$FAKE_AB_PAGES` folder
 serves a result page for an engine host and, for any other host, `<last path segment of the URL>.html`;
-`WEB_MCP_TEST_PUBLIC_IP` (debug builds or the `test-hooks` feature) treats a comma-separated list of IPs as public;
-`WEB_MCP_FALLBACK_MS`, `WEB_MCP_PAPERS_MS` and `WEB_MCP_LOOKUP_MS` (read in every build, release included) shorten the
-fetch fallback's, each paper source's and each lookup source's deadline.
+`WEB_MCP_TEST_PUBLIC_IP` (debug builds only) treats a comma-separated list of IPs as public;
+`WEB_MCP_FALLBACK_MS` and `WEB_MCP_PAPERS_MS` (read in every build, release included) shorten the fetch fallback's and
+each paper source's deadline.
 
 Env knobs: `WEB_MCP_CHROME` picks the browser binary; `WEB_MCP_SEARCH_DIR` picks where profile slots live (no temp
-fallback); `WEB_MCP_AGENT_BROWSER` (set by the Codex step) picks agent-browser, and when it is unset or
+fallback); `WEB_MCP_AGENT_BROWSER` picks agent-browser, and when it is unset or
 empty web-mcp runs the one beside its own executable, then the one on PATH (`agent_browser` in `config.rs`).
 
 `fetch` runs with `allow_private: true` (`tools.rs`, for the user's own localhost sites), so a conductor that follows
