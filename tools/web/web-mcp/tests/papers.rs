@@ -159,6 +159,33 @@ fn a_429_is_retried_once_after_retry_after() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn redirects_are_followed_at_most_three_times() {
+    let fx = Fixture::start(PUBLIC);
+    fx.route(
+        "/openalex/doi:10.7717/peerj.4375",
+        vec![Resp::redirect(&fx.url("/record"))],
+    );
+    fx.route("/record", ok("application/json", "openalex-doi.json"));
+    let hop = |n: u32| format!("/hop{n}");
+    fx.route(
+        "/crossref/10.7717%2Fpeerj.4375",
+        vec![Resp::redirect(&fx.url(&hop(1)))],
+    );
+    for n in 1..=4 {
+        fx.route(&hop(n), vec![Resp::redirect(&fx.url(&hop(n + 1)))]);
+    }
+    let mut mcp = start(&fx);
+    let r = papers(&mut mcp, "doi:10.7717/peerj.4375");
+    assert!(!is_error(&r), "{r}");
+    let t = text(&r);
+    assert!(t.contains("## [1] The state of OA"), "{t}");
+    assert!(t.contains("Failed: Crossref: too many redirects"), "{t}");
+    assert_eq!(fx.hits(&hop(3)), 1);
+    assert_eq!(fx.hits(&hop(4)), 0);
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn nothing_found_is_an_error_listing_the_failures() {
     let fx = Fixture::start(PUBLIC);
     fx.route(

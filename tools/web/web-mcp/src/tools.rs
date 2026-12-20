@@ -26,8 +26,6 @@ use crate::{pace, papers, rows, search};
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 const FETCH_DEADLINE: Duration = Duration::from_secs(30);
-/// The most characters a `fetch` reply's text holds; also its `maxResultSizeChars`.
-const FETCH_CAP: usize = 50_000;
 
 #[derive(Deserialize, JsonSchema)]
 #[schemars(crate = "schemars")]
@@ -339,7 +337,7 @@ impl Server {
         let mut router = Self::tool_router();
         if let Some(fetch) = router.map.get_mut("fetch") {
             // Claude Code's per-tool cap on result size; whole pages need more than the default.
-            let meta = json!({"anthropic/maxResultSizeChars": FETCH_CAP});
+            let meta = json!({"anthropic/maxResultSizeChars": fetch::FETCH_CAP});
             fetch.attr.meta = serde_json::from_value(meta).ok();
         }
         Self { ctx, router }
@@ -394,7 +392,7 @@ impl Server {
             allow_private: true, // the user's own localhost sites are fair game
         };
         match fetch::get(&self.ctx, &url, FETCH_DEADLINE, opts).await {
-            Ok(f) => fetch::render(&self.ctx, &f, images, FETCH_CAP).await,
+            Ok(f) => fetch::render(&self.ctx, &f, images).await,
             Err(e) => error(guard::strip(&format!("Fetching {url} failed: {e}"))),
         }
     }
