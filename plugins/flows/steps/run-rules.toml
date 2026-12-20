@@ -56,10 +56,9 @@ report. A skipped check never counts as passed. Preserve all approval gates and 
     skill tool.
   - Inside a pack file, `<pack>:<name>` (`superpowers:writing-plans`) means `<packs>/<pack>/skills/<name>/SKILL.md`,
     and "invoke" or "use" it means read it there. The pack's skill-folder variables and its relative paths
-    (`./implementer-prompt.md`, `scripts/sdd-workspace`) mean the pack skill's folder. `{baseDir}` means that pack's
-    root folder, `<packs>/<pack>`.
-  - A pack's agent runs as a fresh agent, with the text of `<packs>/<pack>/agents/<name>.md` as its prompt, followed
-    by the task.
+    (`./implementer-prompt.md`, `scripts/sdd-workspace`) mean the pack skill's folder.
+  - The packs ship without their upstream's agents. Where a pack file names one (`sharp-edges-analyzer`), follow that
+    skill's own text instead, unless the conductor names the agent to use.
 - **Installed skills:** load them with the host's skill tool when available, otherwise read their SKILL.md.
   Skills restricted to explicit invocation are read directly when a conductor calls them. Use the host adapter
   and `<flow-root>/references/resource-index.md` for cross-package lookup; never guess plugin-cache paths. Other

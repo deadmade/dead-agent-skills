@@ -1,7 +1,7 @@
 ---
 flow: feature
 phase: execute
-now: 'Waiting for you: merge pull request 3 (branch slim-drop-unused), not the 0.7.0 one that opens after it; then /implement slim-0-7-0 goes on with Task 14 on a new branch slim-old-files'
+now: 'Waiting for you: merge pull request 4 of the plan (branch slim-old-files); then /implement slim-0-7-0 goes on with Task 17, which ends with you merging the 0.7.0 pull request (264)'
 ---
 
 # Slim 0.7.0: flow
@@ -212,6 +212,21 @@ deletions pass check-repo and the scripts tests; T12's cuts pass with the fix. N
   code, the skills' text), each finding checked by a second reviewer: nothing critical or important came from this run.
   Two leftovers and two sentences in /evaluate were fixed in c9ee0c32 and checked again. One older bug went to the user
   (Deviations, Task 14).
+- Pull request 263 (the plan's number 3) merged as 57f88ced on 2026-12-20, required checks green on both systems. release-please
+  opened pull request 264 for 0.7.0, which waits for Task 17.
+- Task 14: base 57f88ced, branch `slim-old-files`; untracked at the start: `.usage-local.txt`. 834927a6 ships csharp-skills'
+  `build` skill (your decision), 7fa220aa is the task: files clean (outside the list two READMEs, one test and a sentence in
+  `run-rules.toml`, all about removed parts), 232 lines added and 8392 removed of ~9600. Previews of all five syncs bring
+  nothing back (measured). Reviewed, nothing critical or important.
+- Task 15: base 7fa220aa, same untracked file. 73431d09; files clean (outside the list four comments that cited deleted notes),
+  248 lines added and 90352 removed of ~93000. The review checked the rows against the old notes; five wrong or misleading
+  ones were corrected in ecabf02b.
+- Task 16: base 73431d09, same untracked file. ecabf02b settles small notes from the reviews, d36ebef9 is the task, 789 lines
+  of ~500: files clean (outside the list one-line leftovers in four files, and three component pages that took facts from
+  AGENTS.md). AGENTS.md has 129 lines instead of 206. The repository has 179,000 lines instead of 288,800 (measured).
+- Pull request 4 as a whole was reviewed together with Task 16 through three lenses on 2026-12-20: nothing critical or
+  important. Eight small points and three optional ones were fixed in one commit, "docs: correct what the branch review found",
+  and checked again. One test run hit the known browser-core flake; the second passed. Skill scan: nothing high or critical.
 
 ## Rulings
 
@@ -257,6 +272,14 @@ path`, `the bar counts files by marker`, `a file with no grammar says so`) — w
 - 2026-12-20, Task 12, by your standing yes: one `export` in upstream-sync's `cli.ts` that only a removed test used.
 - 2026-12-20, branch review, by your standing yes: a false comment in `crates-build.yml` and the installer's code for
   plugins from a web address, which only Atlassian used.
+- 2026-12-20, Task 14, by your standing yes: the conductors' rule for running a pack's agent now says the packs ship without
+  agents and the skill's own text holds — if wrong, /review-code's sharp-edges lens loses that agent's output format.
+- 2026-12-20, Task 15: the history page keeps 46 of 120 ideas; merged ones, nits and what a page already records are left
+  out — the page is for scanning — if wrong, an idea is found only in git.
+- 2026-12-20, Task 16, by your standing yes: `smoke.md` names today's installer command, and comments that cited deleted notes
+  or Codex are corrected.
+- 2026-12-20, Task 16: the release notes of 0.7.0 don't mention the `build` skill of csharp-skills by themselves, because pull
+  request 4 has a `chore:` title — Task 17 adds it by hand — nothing.
 
 ## Parking lot
 
@@ -270,6 +293,9 @@ path`, `the bar counts files by marker`, `a file with no grammar says so`) — w
   itself, so the test guards nothing; older than this run (branch review)
 - `tools/harness-compiler/src/model.ts`, `scripts/test.mjs`, `tools/upstream-sync/src/system/context.ts`: an unused `env` on
   settings, unused `cwd` and `env` on test commands, an unused import; older than this run (branch review)
+- `docs/solutions/ado-mcp-test-runs-per-result-file.md`, `ado-wiki-search-path-vs-page-path.md`: say `crates/ado-mcp/`, the
+  folder is `tools/ado-mcp/`; older than this run (Task 15)
+- `docs/adr/0007`, `0009`, `0010`: small gaps, such as `rows` also opening a tab (Task 15, Task 16)
 
 ## Deviations
 

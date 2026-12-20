@@ -20,17 +20,14 @@ _Avoid_: plugin (the feature being integrated), harness (the application being i
 A plugin's distribution in the form a particular harness can install and run.
 _Avoid_: plugin definition (the shared authored description)
 
-**Native extension**:
-A plugin feature available through a particular harness's integration facilities without a shared equivalent.
-_Avoid_: fallback (a substitute for another feature)
-
 **Process file**:
 The short description of a business process that an agent writes and a BPMN diagram is drawn from. It is the source; the
 diagram is replaced on every redraw.
 _Avoid_: BPMN file (the drawn result), diagram source
 
-**Picks plugin**:
-A vendored plugin that carries a hand-chosen subset of one upstream's skills (`tob-picks`, `mattpocock-picks`).
+**Picks pack**:
+A vendored skill pack inside flows that carries a hand-chosen subset of one upstream's skills (`tob-picks`,
+`mattpocock-picks`). It is not a plugin.
 _Avoid_: bundle, collection
 
 **Language plugin**:
@@ -48,23 +45,18 @@ _Avoid_: sub-skill
 
 **Bundle**:
 The default plugin `dead-skills`: the global rules, Context7 and the `bpmn` skill, plus web-mcp as its dependency, on every machine.
-_Avoid_: default set
-
-**Default plugin**:
-The bundle, `dead-skills`. Every machine gets it.
-_Avoid_: core plugin
+_Avoid_: default set, core plugin
 
 **Shared plugin**:
-A plugin that flows depends on and the bundle doesn't: a building block the conductors run.
+A plugin that other plugins here bring along as a dependency. Today that is only web-mcp, which the **Bundle**, flows and
+shop need.
 _Avoid_: included plugin, building block
 
 **Opt-in**:
-A plugin the installer offers but doesn't install unless picked. Flows and some shared plugins are opt-ins too; the
-plain opt-ins are the ones nothing else depends on.
+A plugin the installer offers but doesn't install unless picked, flows included.
 
 **Database plugin**:
-A plugin for one database engine. It can combine vendored skills with an MCP
-server.
+A plugin with vendored skills for one database engine, such as postgres.
 _Avoid_: DB pack, language plugin
 
 **Release**:
@@ -78,22 +70,8 @@ _Avoid_: version bump, release branch (the branch machines install from)
 
 **Typed title**:
 A pull request title that starts with the kind of change (`feat`, `fix`, `docs`, …), with `!` when it breaks something.
-It decides the next version and appears in the notes.
+It decides the next version; the notes list `feat`, `fix`, `perf`, `revert` and breaking ones.
 _Avoid_: commit prefix, semantic title
-
-**Plugin version**:
-The number a vendored pack synced from an upstream release carries: upstream's own. Every other plugin takes the
-repo's version.
-_Avoid_: release version
-
-**Repo fact**:
-A value the repository states once and many files need: a path list, a name, a version, a command.
-_Avoid_: setting, config
-
-**Owner file**:
-The one file that holds a repo fact. Tools read it; none restates it, and where a copy must stay, a check fails when it
-differs.
-_Avoid_: source of truth, manifest
 
 ## Installer
 
@@ -109,7 +87,7 @@ carries it, and its file and sha256 per platform. The installer, the release's p
 _Avoid_: pin file, lockfile (it does not lock a tool's own dependencies)
 
 **Shipped tool**:
-A **Tool** that the release distribution carries inside the plugin that runs it, in its `libexec/` folder, for both
+A **Tool** that a **Release** carries inside the plugin that runs it, in its `libexec/` folder, for both
 platforms. It arrives and updates with that plugin, so its version always matches the plugin's.
 _Avoid_: bundled binary, vendored binary
 
@@ -141,6 +119,11 @@ Worked as a whole and clean, yes, no or not checked each, for one build or revie
 by fixed rules over Decide's table and the run's record (checks, the review's Verdict, rework), not asked.
 _Avoid_: adoption verdict, score, rating, verdict (alone: the review's report and Decide's table each
 have their own)
+
+**History page**:
+`docs/history.md`: one line per finished run, with the commit that still holds its notes, the **Adoption verdicts** on
+tools and the ideas that still apply.
+_Avoid_: changelog, archive, run log
 
 **Flow step**:
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every
@@ -335,7 +318,7 @@ An mcp-azure tool that changes something on the server; Claude Code asks the use
 permission mode but `dontAsk`, which denies it.
 _Avoid_: action, mutation
 
-## shopping-search
+## rows and shop
 
 **Group**:
 A set of sibling elements of one kind that web-mcp's `rows` tool finds on a page, such as the ads in a search result or

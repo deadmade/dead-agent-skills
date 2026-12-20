@@ -55,20 +55,22 @@ test('the neutral sources compile to the native distribution and its marketplace
   assert.match(readFileSync(join(out, '.claude-plugin/a/skills/s/SKILL.md'), 'utf8'), /AskUserQuestion/);
   assert.equal(cc('marketplace.json').plugins[0].source, './.claude-plugin/a');
 });
-test("a vendored pack's skills ship, its own hooks and a hook's fixtures don't", () => {
+test("a pack's skills and a skill named build ship, a hook's fixtures and build output don't", () => {
   const root = fixture();
   const catalog = JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8'));
   catalog[0].resources.push('packs');
   put(root, 'plugins/catalog.json', catalog);
   put(root, 'plugins/a/packs/p/skills/x/SKILL.md', '---\nname: x\ndescription: d\n---\n');
-  put(root, 'plugins/a/packs/p/hooks/h.js', '');
   put(root, 'plugins/a/hooks/fixtures/f.json', '{}');
+  put(root, 'plugins/a/skills/build/SKILL.md', '---\nname: build\ndescription: d\n---\n');
+  put(root, 'plugins/a/skills/s/build/out.js', '');
   const out = join(root, 'out');
   buildTree(root, out);
   const ships = (path: string) => existsSync(join(out, '.claude-plugin/a', path));
   assert.ok(ships('packs/p/skills/x/SKILL.md'));
-  assert.equal(ships('packs/p/hooks'), false);
   assert.equal(ships('hooks/fixtures'), false);
+  assert.ok(ships('skills/build/SKILL.md'));
+  assert.equal(ships('skills/s/build'), false);
   assert.ok(ships('hooks/p.mjs'));
 });
 test('claude maps plugin.root in a server command and ships no launcher', () => {

@@ -39,7 +39,7 @@ rerun.
   `${CLAUDE_PLUGIN_ROOT}` inside a setting's default (measured on 2.1.332).
 - **A Node launch shim with override settings** (the first version of this ADR, v0.6.71). Replaced: it made `node`
   on Claude Code's PATH a requirement, and Claude Code's error without it names `stdio`, not node (measured).
-- **The installer keeps its own copy of every tool** (ADR 0012). Dropped on Claude Code for web-mcp, ado-mcp,
+- **The installer keeps its own copy of every tool** (the rule before this one). Dropped on Claude Code for web-mcp, ado-mcp,
   http-runner and agent-browser, which were stale after almost every merge.
 
 ## Consequences
@@ -68,4 +68,3 @@ rerun.
   launch uses any Chrome it installed.
 - **Licences travel with the binaries.** agent-browser's licence text sits beside it in its plugin
   (THIRD_PARTY.md); a pin bump checks it still matches upstream.
-- **ADR 0008.** ADR 0008's "Rust binaries still need an installer rerun" no longer holds on Claude Code.

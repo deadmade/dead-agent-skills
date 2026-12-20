@@ -5,8 +5,6 @@ export type Edit =
   | { kind: 'lines'; match: string }
   // Remove a bullet (the matching line and its indented continuation lines).
   | { kind: 'bullet'; match: string }
-  // Remove a paragraph (blank-line separated) that starts with the match.
-  | { kind: 'paragraph'; match: string }
   // Remove a heading and everything up to the next heading of the same or a higher level.
   | { kind: 'section'; match: string };
 
@@ -29,11 +27,6 @@ export const RULES: Rule[] = [
     why: 'Codex install instructions',
   },
   {
-    file: 'packs/ponytail/skills/ponytail-help/SKILL.md',
-    edit: { kind: 'paragraph', match: '^In Codex CLI and the IDE extension' },
-    why: 'Codex invocation syntax',
-  },
-  {
     file: 'packs/superpowers/skills/using-superpowers/SKILL.md',
     edit: { kind: 'lines', match: '^- Codex: `references/codex-tools\\.md`$' },
     why: 'pointer to the Codex tool map',
@@ -53,12 +46,6 @@ export function applyEdit(text: string, edit: Edit): string {
     if (edit.kind === 'lines') continue;
     if (edit.kind === 'bullet') {
       while (i + 1 < lines.length && /^\s+\S/.test(lines[i + 1])) i++;
-      continue;
-    }
-    if (edit.kind === 'paragraph') {
-      while (i + 1 < lines.length && lines[i + 1].trim() !== '') i++;
-      // Drop the blank line that separated it, so no double gap remains.
-      if (lines[i + 1] === '' && (out.at(-1) ?? '') === '') i++;
       continue;
     }
     const level = /^(#+)/.exec(line)![1].length;

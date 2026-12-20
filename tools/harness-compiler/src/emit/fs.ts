@@ -9,14 +9,15 @@ export const json = (file: string, value: unknown) => {
 const SKIPPED_DIRS = ['node_modules', '.git', '.cache', 'target', 'dist', 'build', 'tests', 'evals', '.claude-plugin'];
 export const shippable = (path: string) => {
   const parts = path.split(/[\\/]/);
-  // Vendored skill packs carry their upstream's own hooks; the packs are read as resources, never loaded as plugins.
-  if (parts[0] === 'packs' && parts[2] === 'hooks') return false;
   if (parts.some((part, i) => part === 'fixtures' && parts[i - 1] === 'hooks')) return false;
+  // A folder directly under skills/ is a skill, whatever its name.
   return !parts.some(
-    (part) => SKIPPED_DIRS.includes(part) || /(?:\.test\.|\.tsbuildinfo$|^tsconfig(?:\.|$))/.test(part),
+    (part, i) =>
+      (SKIPPED_DIRS.includes(part) && parts[i - 1] !== 'skills') ||
+      /(?:\.test\.|\.tsbuildinfo$|^tsconfig(?:\.|$))/.test(part),
   );
 };
-// root: the folder shippable's paths start at, so a plugin's resource is checked as packs/<pack>/..., not <pack>/...
+// root: the folder shippable's paths start at, so a plugin's resource is checked as skills/<name>/..., not <name>/...
 export const copy = (source: string, destination: string, root = source) => {
   mkdirSync(dirname(destination), { recursive: true });
   cpSync(source, destination, { recursive: true, filter: (path) => shippable(relative(root, path)) });

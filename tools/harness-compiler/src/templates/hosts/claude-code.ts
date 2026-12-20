@@ -1,4 +1,4 @@
-// Claude Code's wording for the tokens flows' neutral text writes (spec §3).
+// Claude Code's wording for the tokens flows' neutral text writes.
 import { readFileSync } from 'node:fs';
 import type { HostTokens } from '../../flows/compose.ts';
 

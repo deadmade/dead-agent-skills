@@ -5,13 +5,12 @@ import { test } from 'node:test';
 import { RULES, applyEdit, applyRules } from '../src/transforms/rules.ts';
 import { transformMarkdown } from '../src/transforms/text.ts';
 
-test('line, bullet, paragraph and section edits remove only what they name', () => {
+test('line, bullet and section edits remove only what they name', () => {
   assert.equal(applyEdit('a\nX one\nb', { kind: 'lines', match: '^X' }), 'a\nb');
   assert.equal(
     applyEdit('- keep\n- X it\n  more\n  still\n- keep2', { kind: 'bullet', match: '^- X' }),
     '- keep\n- keep2',
   );
-  assert.equal(applyEdit('p1\n\nX p2\nline\n\np3', { kind: 'paragraph', match: '^X' }), 'p1\n\np3');
   assert.equal(
     applyEdit('# T\n## Drop\ntext\n### sub\nmore\n## Keep\nok', { kind: 'section', match: '^## Drop$' }),
     '# T\n## Keep\nok',

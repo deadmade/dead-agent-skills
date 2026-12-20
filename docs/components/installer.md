@@ -1,10 +1,8 @@
 # The installer
 
-`tools/installer/`.
-
-`tools/installer/`: TypeScript, by layer. `install.ts` is the entry point and only runs the flow (read state, screens,
-steps, summary); `context.ts` holds the shared paths, version and summary lines; `core/` the pure decisions by topic
-(`settings`, `plugins`, `binaries`, `options`, `config`, `release`,
+`tools/installer/`, in TypeScript, by layer. `install.ts` is the entry point and only runs the flow (read state,
+screens, steps, summary); `context.ts` holds the shared paths, version and summary lines; `core/` the pure decisions by
+topic (`settings`, `plugins`, `binaries`, `options`, `config`, `release`,
 `tools`: pins and where each tool is); `system/` everything that touches the OS (file writes and clean-slate
 backup/delete, processes, system certificates); `steps/` one file per thing the installer applies; `ui/` the screens; `assets/`
 `tools.json`, the manifest of every tool a plugin carries (`core/tools.ts` resolves the manifest; a tool's `plugin`
@@ -21,8 +19,10 @@ instead of "missing".
 
 No runtime npm dependencies: Node's standard library only (`typescript` and `@types/node` are devDependencies, for
 `npm run typecheck` and the build). New logic goes into `core/` or `system/` with a test next to it, not into
-`install.ts` or a step. `core/release.ts` reading `package.json` and `core/tools.ts` reading `assets/tools.json` at load
-time are the two exceptions, needed to make each the single owner of the repository slug and of the tool pins.
+`install.ts` or a step. `core/` reads no files, with two exceptions at load time: `core/release.ts` reads `package.json` and
+`core/tools.ts` reads `assets/tools.json`, which makes each the single owner of the repository slug and of the tool pins.
+Tests of `system/` use the real system, so the cases for Windows are skipped elsewhere. A parser
+of another program's output is tested on captured output in `core/fixtures/`, not on a shape we assume.
 
 Rewrites of `settings.json` keep a regular file's mode (`writeAtomic` in `system/files.ts`).
 
@@ -46,7 +46,7 @@ Node runs the `.ts` files as they are (type stripping; Node 26+, `engines`), so 
 `namespace` or parameter properties (`erasableSyntaxOnly`), and imports name the `.ts` file.
 
 Node won't strip types under `node_modules`, so npx can't run them: `release.yml` packs the installer (`npm pack`, whose
-`prepack` builds the native distribution and runs `tsc` and writes `tools/installer/**/*.js`, gitignored) as
+`prepack` builds the packages, runs `tsc` and writes `tools/installer/**/*.js`, gitignored) as
 `installer.tgz` on the release, and users run `npx --allow-remote=root <release>/latest/download/installer.tgz` (npm 12
 refuses tarball URLs without the flag). npx caches by URL and keeps running the first installer it fetched
 (`--prefer-online` too), so each run reads the tag `latest/` redirects to and, when it is newer, hands over to that

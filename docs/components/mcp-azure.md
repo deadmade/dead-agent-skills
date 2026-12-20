@@ -1,8 +1,6 @@
 # mcp-azure and ado-mcp
 
-`plugins/opt-in/mcp/mcp-azure/` and `tools/ado-mcp/`.
-
-`plugins/opt-in/mcp/mcp-azure/`: `plugin.json` (`mcpServers` and `config`) for `ado-mcp` (Rust, `tools/ado-mcp/`), a
+`plugins/opt-in/mcp/mcp-azure/` and `tools/ado-mcp/`: `plugin.json` (`mcpServers` and `config`) for `ado-mcp` (Rust), a
 stdio MCP server for one Azure DevOps Server collection and PAT: `pr_*`, `wi_*`, `pipeline_*`, `repo_list` and
 `project_list` (both in `pipeline.rs`; no default project: outside an Azure DevOps clone the model passes `project`, but
 `search` without one searches the whole collection), `search` (`search.rs`), `repo_file` (`file.rs`) and `wiki`
@@ -14,7 +12,8 @@ settings itself (`SELF_CONFIGURED` in `core/config.ts`) and saves them in one
 - Calls go through Microsoft's `azure_devops_rust_api` (`=0.39.1`, sending `api-version=7.1-preview`) on our own reqwest
   client via `.transport()`. Its features include `search`, `wiki` and `test`, never `test_results` (its default host is
   the Services-only `vstmr`). Pins are exact (`rmcp`, `reqwest`, `azure_core` too), and `reqwest` must stay the one
-  azure_core uses (`Cargo.lock` holds one `reqwest` entry). The crate compiles in aws-lc-rs (C code). Its repo was
+  azure_core uses (`Cargo.lock` holds one `reqwest` entry), so Dependabot ignores `reqwest` and `azure_core`: move them
+  only together with the crate. The crate compiles in aws-lc-rs (C code). Its repo was
   archived on 2026-10-26, so no fix comes from upstream: a model the server's answer doesn't fit is read from the raw
   body into our own struct (`api::json`; `Batch` and `RawComments` in `wi.rs`, `Props` beside the crate model in
   `pr.rs`).

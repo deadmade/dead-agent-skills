@@ -105,7 +105,7 @@ const ARROW = /^([a-z][\w-]*)\s*->\s*([a-z][\w-]*)(?:\s*:\s*([^{]*[^{\s]))?(?:\s
 const STAGE = /^stage\s+(\d+):\s*(\S.*)$/;
 const FLAGS = { box: ['key', 'new', 'gone', 'db'], arrow: ['new', 'gone', 'hot'] };
 
-// D8: the Design section's `flow` fence, one box, arrow or stage caption per line; any other line is a problem that
+// The Design section's `flow` fence, one box, arrow or stage caption per line; any other line is a problem that
 // names its plan.md line.
 function readFlowGraph(part, problems) {
   const flowGraph = { boxes: [], edges: [], stages: [] };
@@ -274,7 +274,7 @@ function cells(a, b, route) {
   return a.row === b.row ? between(a.col, b.col).map((c) => [c, a.row]) : between(a.row, b.row).map((r) => [a.col, r]);
 }
 
-// R11: each arrow takes the first route that passes over no box; an arrow with none is a problem naming it and its line.
+// Each arrow takes the first route that passes over no box; an arrow with none is a problem naming it and its line.
 function routeArrows(flowGraph, problems) {
   const byId = new Map(flowGraph.boxes.map((b) => [b.id, b]));
   const at = new Map(flowGraph.boxes.map((b) => [`${b.col},${b.row}`, b]));
@@ -376,7 +376,7 @@ function checkPath(problems, root, at, path, isNew, lines = []) {
   if (last > count) problems.push(`${at}: ${path} has no line ${last} (it has ${count})`);
 }
 
-// R13: each wiring row's path, with the lines it cites, and each files-fence path exist; a `new file` row, a `+` line
+// Each wiring row's path, with the lines it cites, and each files-fence path exist; a `new file` row, a `+` line
 // and a `>` line's new path name one that doesn't yet. A row about another repository (`upstream <repo>@<sha> <path>`)
 // is not checked.
 function checkPaths({ rows, entries }, root, problems) {
@@ -398,7 +398,7 @@ function checkPaths({ rows, entries }, root, problems) {
 // The wiring map's kinds; a row of any other kind fails the render (a misspelt `must not change` would vanish).
 const KINDS = ['entry point', 'call site', 'module touched', 'must not change', 'new file'];
 
-// R9: each requirement, goal, decision and must-not-change row, found again line by line with patterns looser than
+// Each requirement, goal, decision and must-not-change row, found again line by line with patterns looser than
 // the parsers' (bold or not, any case), must have its line in the page's data, so an item the parser skipped fails the
 // render instead of vanishing. A repeated id and a wiring row of an unknown kind fail too. A must-not-change row is
 // keyed on its where and what, so two rows citing one line are two rows; its message names the where.

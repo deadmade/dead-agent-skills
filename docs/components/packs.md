@@ -1,28 +1,27 @@
 # The skill packs
 
-`plugins/flows/packs/`.
-
 `plugins/flows/packs/`: the skill packs the conductors run, one folder per upstream, each written by its
 `tools/upstream-sync/src/adapters/*.ts`. They are not marketplace plugins and nothing there loads on its own (Claude
 Code loads components only from a plugin's root, such as `skills/`, `agents/` and `hooks/hooks.json`, never from a
-folder like `packs/`); conductors read a pack's skills by path (`<flow-root>/packs`, written `<packs>`). The folder list is the source of
-truth, not this file.
+folder like `packs/`); conductors read a pack's skills by path (`<flow-root>/packs`, written `<packs>`).
 
-pstack-picks vendors pstack's own `unslop` and `technical-writing`, so the pstack skills that cite them read them as
-siblings; `npm run sync -- apply pstack-picks --ref <hash>` syncs one commit, given as a full 40-character hash, instead of
-upstream's default branch; its entry in `tools/upstream-sync/src/sources.ts` checks the number of vendored skills (19),
-so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
+A pack holds only skills a conductor, step or reference reads, itself or through another pack skill. The others stand in the adapter's skip list (`SKIPPED`,
+or `skippedSkills` in `release.ts`), so a sync neither brings them back nor reports them as new. Agents, workflows and
+hooks of an upstream aren't vendored.
+
+`npm run sync -- apply pstack-picks --ref <hash>` syncs one pstack commit, given as a full 40-character hash, instead of
+upstream's default branch. The mattpocock, pstack and tob entries in `tools/upstream-sync/src/sources.ts` check the number of
+vendored skills (6, 12 and 4), so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
 its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack to get past it. Mentions of the skills in
 `SKIPPED` are rewritten as plain text saying they aren't vendored, and a second, wider check (`danglingNames`) fails the
 sync when a skipped name still appears in bold or backticks, as `/name`, as a hyphenated name, or as a principle's
-title; a bare one-word name in running text passes.
+title; a bare one-word name in running text passes. If cursor/plugins PR 1335 (open on 2026-12-20) lands, pstack's
+principles move under `poteto-mode/references`, and the adapter must read both places.
 
-tob's spec checker ships as flows' own agent, `plugins/flows/agents/spec-compliance-checker.md` (vendored by the `tob`
-sync adapter), because a pack's agents don't load.
+A pack's agents don't load, so the `tob` adapter writes the spec checker to flows' own agents
+(`plugins/flows/agents/spec-compliance-checker.md`).
 
-write-spec vendors one skill from the product-management plugin of anthropics/knowledge-work-plugins, with that
-plugin's `LICENSE` and the `UPSTREAM` stamp at the pack root; its adapter removes only the line linking the plugin's
-`CONNECTORS.md`, which isn't vendored. `/design-feature`'s Phase 2 reads it to shape spec.md: its markers drop the
+`/design-feature`'s Phase 2 reads write-spec to shape spec.md: its markers drop the
 interview (brainstorming asks), the connector step, the follow-up offers and every section but Problem, Goals,
 Non-goals and Requirements, and the conductor adds the Summary and the G and R ids.
 
@@ -38,41 +37,35 @@ quoted sentence is gone. `docs/vendor-a-pack.md` is the checklist for a new pack
 
 ## ponytail and superpowers
 
-`plugins/flows/packs/ponytail/`, `plugins/flows/packs/superpowers/`: vendored unchanged from upstream's newest stable
-release (`npm run sync -- apply <name>`, ADR 0002): ponytail's skills and its
-SessionStart/SubagentStart/UserPromptSubmit hooks and band mod (the hooks and band don't load); superpowers' skills and
-SessionStart hook (its `run-hook.cmd` and `session-start` stay LF via `.gitattributes`). Other hosts' adapters are left
-out. A pack's `hooks/` folder stays in the source only: the build doesn't ship it (`shippable` in
-`tools/harness-compiler/src/emit/fs.ts`). The sync PR carries upstream's release notes, and the sync fails on a
+`plugins/flows/packs/ponytail/`, `plugins/flows/packs/superpowers/`: the skills, unchanged, from upstream's
+newest stable release (`npm run sync -- apply <name>`, ADR 0002), without those in `skippedSkills`. A skill upstream
+adds comes in with the next sync. The sync PR carries upstream's release notes, and the sync fails on a
 `plugin.json` component or default folder it doesn't know.
 
 ## The quote check
 
-`npm test` (check-repo) fails when a sentence an `overrides` marker quotes is gone from its pack. Run it after a pack
-sync and fix the marker or the conductor text in the same PR. It sees only quoted sentences, so also read a superpowers
-sync's `brainstorming` diff against `design-feature`: v7.0.2 added a chat approval that would bypass its Gate 1, and no
-quote covered it. Read a write-spec sync's diff the same way: a new question, connector step or follow-up offer in its
-workflow runs inside Phase 2 unless a marker overrides it. Text that describes a pack skill without quoting it goes
-stale the same way: the pstack sync to 43fc4fd cut `why` to one paragraph while `steps/ground-code.toml` and a
-conductor still described its old investigation, so grep flows' steps and skills for each skill a
-sync rewrites.
+When the check fails after a pack sync, fix the marker or the conductor text in the same PR. It sees only quoted
+sentences, so also read a superpowers sync's `brainstorming` diff against `design-feature`: v7.0.2 added a chat approval
+that would bypass its Gate 1, and no quote covered it. Read a write-spec sync's diff the same way: a new question,
+connector step or follow-up offer in its workflow runs inside Phase 2 unless a marker overrides it. Text that describes
+a pack skill without quoting it goes stale the same way: the pstack sync to 43fc4fd cut `why` to one paragraph while
+`steps/ground-code.toml` and a conductor still described its old investigation, so grep flows' steps and skills for each
+skill a sync rewrites.
 
 ## The vendored language and database plugins
 
-`plugins/opt-in/implementation/rust-skills/`, `plugins/opt-in/implementation/csharp-skills/`: vendored
-(`tools/upstream-sync/src/adapters/simple.ts`, `tools/upstream-sync/src/adapters/csharp.ts`). `paths:` frontmatter
-doesn't gate plugin skills in Claude Code (checked on 2.1.272 and 2.1.296), so csharp-skills exposes six router skills
-over an unscanned `library/`, with upstream's binlog MCP workflows cut (the server isn't vendored); the router reads
-library files via the installer's `Read(~/.claude/plugins/**)` rule (without the installer users get a permission
-prompt).
+`plugins/opt-in/implementation/`: rust-skills, csharp-skills and postgres (adapters `simple.ts` and `csharp.ts`).
+`paths:` frontmatter doesn't gate plugin skills in Claude Code (checked on 2.1.272 and 2.1.296), so csharp-skills
+exposes six router skills over an unscanned `library/`, with upstream's binlog MCP workflows cut (the server isn't
+vendored); the router reads library files via the installer's `Read(~/.claude/plugins/**)` rule (without the installer
+users get a permission prompt).
 
-`plugins/opt-in/implementation/postgres/`: a database plugin. It vendors Neon's and Timescale's Postgres skills from two
-upstreams (`tools/upstream-sync/src/adapters/simple.ts`), so each skill folder carries its own LICENSE and UPSTREAM (the
+postgres has two upstreams, Neon and Timescale, so each skill folder carries its own LICENSE and UPSTREAM (the
 Timescale one a NOTICE too) instead of one set at the plugin root.
 
 ## Syncing
 
-`tools/upstream-sync/`: private TypeScript workspace for upstream vendoring, run directly on Node 26.
+`tools/upstream-sync/` is a TypeScript workspace of its own, run directly on Node 26.
 `npm run sync -- list` lists sources; `preview <source>` shows changes from committed HEAD in an isolated worktree;
 `apply <source>` updates a clean destination and writes a structured result under the runner temp directory. A failed
 `apply` can leave its destination half-written, which breaks the build for the next source in that checkout. The

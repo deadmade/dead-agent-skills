@@ -2,7 +2,7 @@
 
 All paths below are relative to the named package root. Find installed skill roots through the host adapter,
 not assumptions about plugin caches. In a source checkout, resolve package roots through `plugins/catalog.json`
-source entries. Native marketplace entries point at generated distributions.
+source entries. The marketplace points at the built packages.
 
 | Package       | Resource                                                                                      |
 | ------------- | --------------------------------------------------------------------------------------------- |

@@ -1,13 +1,15 @@
 # dead-agent-skills
 
-My personal skills, flows and MCP integrations for **Claude Code**, so every machine (Linux, Windows) gets the same setup. It's
-built for me; use it if it fits, but expect it to change without notice.
+My personal skills, flows and MCP servers for **Claude Code**, so every machine (Linux, Windows) gets the same setup. It's
+built for me. Use it if it fits, but expect it to change without notice.
 
-The native marketplace ships on this repository's `release` branch, which every release moves forward. **The
-installer is optional.** No build or npm setup is needed to add the marketplace or install its skills; `main`
-holds only the sources, so name the branch.
+## Install
 
-Add the marketplace, then pick plugins:
+The installer sets up a whole machine. It needs Claude Code and Node 26 or newer:
+
+    npx --allow-remote=root https://github.com/deadmade/dead-agent-skills/releases/latest/download/installer.tgz
+
+You don't need it to use the plugins. In Claude Code, add the marketplace and pick what you want:
 
 ```text
 /plugin marketplace add deadmade/dead-agent-skills@release
@@ -15,46 +17,41 @@ Add the marketplace, then pick plugins:
 /plugin install flows@dead-claude-skills
 ```
 
-On that branch the catalog is `.claude-plugin/marketplace.json`. The repository moved to this GitHub name, but
-the marketplace and plugin identifiers remain stable for existing users.
+Name the `release` branch: it follows the newest release and holds the built plugins, while `main` holds only the sources.
+The repository was renamed, but the marketplace is still called `dead-claude-skills`.
 
-The packages live under `.claude-plugin/` there, including skill packs, reviewer briefs, C# libraries and licenses, and
-install directly from the Git marketplace. Flows also document fallbacks when an integration is missing.
-Standalone options include shop (price checks on Kleinanzeigen and Geizhals through web-mcp), Rust, C# and Postgres skills, plus the
-MCP servers for Azure and http-runner. Credentials are not embedded in the marketplace.
+The plugins' hooks are Node scripts, so Claude Code needs `node` on its PATH. The MCP servers don't need it. They run on
+Windows and Linux x64 only.
 
-A short script prints the global rules at session start. Flows share phases, approval gates and saved state. Without
-subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
-recorded as not checked.
+## Plugins
 
-For automated machine setup, use the optional installer.
+| Plugin                                                  | What you get                                                                                                                                                                                         |
+| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [dead-skills](plugins/default/README.md)                | The bundle for every machine: my global rules at session start, Context7, a skill that draws business processes as BPMN diagrams, and web-mcp.                                                       |
+| [web-mcp](plugins/shared/web-mcp/README.md)             | Web search, page fetching, a browser, and the repeating items of a page as numbered rows. It uses one browser window of its own and keeps everything it read in the project. Comes with dead-skills. |
+| [flows](plugins/flows/README.md)                        | Conductor skills such as `/design-feature`, `/fix`, `/review-code` and `/learn`. They run other skills in order, most with approval gates, and bring the skill packs they need.                      |
+| [shop](plugins/opt-in/shop/skills/shop/SKILL.md)        | Help with buying decisions, and price checks on Kleinanzeigen and Geizhals through web-mcp.                                                                                                          |
+| rust-skills, csharp-skills, postgres                    | Best-practice skills per language or database, copied from others and kept current by a weekly sync.                                                                                                 |
+| [mcp-azure](plugins/opt-in/mcp/mcp-azure/README.md)     | Pull requests, work items, pipelines, search and wikis of an Azure DevOps Server.                                                                                                                    |
+| [http-runner](plugins/opt-in/mcp/http-runner/README.md) | Runs `.http` files against an API and saves each real reply with its secrets masked.                                                                                                                 |
 
-The default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams, and brings
-[web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's
-repeating items as numbered rows, and a browser with an archive of everything it pulled (built for
-Windows and Linux x64 only: on other platforms its server can't start). Everything else is opt-in: language
-servers, language and database skills (rust, csharp, postgres), integrations ([Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked), and the shop
-skill.
+The installer also offers Anthropic's skill-creator.
 
-The opt-in [flows](plugins/flows/README.md) plugin ties the rest together: conductor skills (`/design-feature`,
-`/fix`, `/review-code`, `/learn` and more), nearly all of which run the other plugins' skills in order,
-most with approval gates. Build and research flows keep a flow.md to resume from; /review-code keeps an audit file.
-They keep the number of agents small, ultracode included, and run each on a model suited to its job rather than the one you picked. Picking flows installs every plugin its conductors use.
-flows also carries the skill packs they read by path from `plugins/flows/packs/` (superpowers, ponytail, paper-lookup,
-Cloudflare's security-audit, Anthropic's claude-md-improver and write-spec, and the mattpocock, pstack and Trail of Bits picks). The packs are not plugins: nothing in them loads on its own, so
-their skills, hooks and ponytail's band stay out of your sessions outside the conductors.
+## What the installer does
 
-    npx --allow-remote=root https://github.com/deadmade/dead-agent-skills/releases/latest/download/installer.tgz
+It shows one page per category, where you pick what to install or remove, and then applies only the changes. It asks before it
+writes `settings.json`, and values you set yourself stay. Every run also:
 
-The installer (Node standard library only, written in TypeScript and attached to each release built to JS) shows one page per category where you pick what to install or remove,
-then applies only the changes. Every run also updates this repository's plugins that are out of date, and the summary names them. It points the marketplace at the `release` branch, which follows the newest
-release, so Claude Code updates the plugins on its own, their binaries included, and
-it always denies Claude reading `.env` files and credential dirs and keeps session transcripts (Claude Code deletes them after 30 days unless `cleanupPeriodDays` is set). It
-lets at most 8 workflow agents run at once (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, unless you set your own) and
-compacts the context at 350K tokens (`autoCompactWindow`, unless you set your own; it only matters on 1M-context models). It writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) output style (next action first, numbered steps, one closing "Next:" step) to `~/.claude/output-styles/i-have-adhd.md` on every run, overwriting a hand edit; to customise it, copy it under another file name, change its `name:`, and set `outputStyle` to that name. On every run it sets `outputStyle` to `i-have-adhd` when it is unset; a style you chose stays. If the file can't be written, or the folder or file is a symlink to something else, the setting isn't switched. It also turns on the experimental Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, unless you set your own; Claude Code 2.1.323+ asks once before the first session). The
-danger zone can strip all foreign plugins or reset `~/.claude` to a clean slate (after a backup, and keeping dcg's hook).
-Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building the
-packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.
+- updates this repository's plugins that are out of date, and removes those it no longer offers
+- points the marketplace at the `release` branch, so Claude Code updates the plugins and their servers on its own
+- denies Claude reading `.env` files and credential folders such as `~/.ssh`
+- keeps session transcripts, which Claude Code deletes after 30 days otherwise
+- lets at most 8 workflow agents run at once, and compacts the context at 350K tokens (this matters only on 1M models)
+- turns on the experimental Code Mode (Claude Code 2.1.323 or newer; it asks you once)
+- writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) answer style and makes it the default if you have none. It
+  overwrites your edits in that file, so change a copy under another name
+- installs web-mcp's browser, and then turns off the built-in web search and fetch, unless you untick that
 
-Native hooks require Node on PATH; on Linux the installer checks the login shell's PATH, which Claude Code gets.
-web-mcp, mcp-azure and http-runner start their binaries directly and don't need it.
+The danger zone can remove all other plugins, or back up `~/.claude` and reset it to a clean slate, which keeps dcg's hook.
+
+How to work on this repository is in [AGENTS.md](AGENTS.md).

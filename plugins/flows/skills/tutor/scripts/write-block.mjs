@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-// Claude Code runs this before every tool call while /tutor is on (a skill-scoped PreToolUse hook). It runs only on
-// Claude Code, never on Codex. It denies by default: a denylist of writing tools let a subagent create a file (measured),
+// Claude Code runs this before every tool call while /tutor is on (a skill-scoped PreToolUse hook).
+// It denies by default: a denylist of writing tools let a subagent create a file (measured),
 // so only reading, docs and web search, and question tools, one read-only search and the learner record pass (docs/components/flows.md).
 // Bad input (empty, not JSON, null) denies. A crash at load time, or `node` missing from PATH, still fails open.
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
