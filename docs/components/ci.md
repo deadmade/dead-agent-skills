@@ -12,29 +12,50 @@ binaries on PRs, but release calls always build the complete matrix because each
 routing and its tests current when adding consumers.
 
 The repo's rulesets live in its GitHub settings (Settings → Rules), not in the repo: main takes squash or rebase PRs
-once `test.yml`'s three jobs pass (admins bypass it, which `npm run release` pushed to main needs), and only admins move
-or delete a `v*` tag. Creating one stays open, since `release.yml` tags each merge with the workflow's token, but
-releases only come from a push to main: `release.yml` has no tag trigger, so a tag pushed any other way publishes
-nothing. Renaming a `test.yml` job or matrix entry changes its check name: update the main ruleset's required checks.
+once `test.yml`'s three jobs pass (admins can bypass it), and only admins move or delete a `v*` tag. Creating one stays
+open, since `release.yml` tags a release with the workflow's token; it has no tag trigger, so a tag pushed any other way
+publishes nothing. Renaming a `test.yml` job or matrix entry changes its check name: update the main ruleset's required
+checks.
 
 `sync.yml` opens its PRs with the workflow's own token, which starts no other workflow, so `test.yml` doesn't run on a
 sync PR: each job runs check-repo and, except for the agent-browser pin bump, the skill scan itself, and their PRs are merged
 past the main ruleset's required checks with the admin bypass.
 
-## How a release is built
+## How a release is made
 
-Whichever way a release starts, the merge's run packs the installer (`installer.tgz`), builds web-mcp, ado-mcp and http-runner from the tag
-and publishes the GitHub release npx and the installer download from, then moves the `release` branch to it (never
-back): the tag plus one `Distribution vX.Y.Z` commit holding the native distributions that `publish` built
+`release.yml` runs release-please on every push to main (ADR 0022).
+
+1. **The number comes from the titles.** Pull requests merge as one commit with a typed title, and release-please reads
+   the types since the last release: `feat` and a breaking change (`!`) raise the middle number while we are on 0.x,
+   `fix` and `perf` the last one. The other types release nothing by themselves and don't appear in the notes. For a
+   number of your own, such as 1.0.0, set `release-as` in `release-please-config.json` and take it out after that release.
+2. **One release pull request stays open** with the next version, `CHANGELOG.md` and every version line
+   (`release-please-config.json`, `.release-please-manifest.json`). Every merge refreshes it, so its checks run on the
+   newest main. GitHub starts none by itself for a pull request opened with the workflow's token: click "Approve
+   workflows to run" on it, again after each refresh.
+3. **Merging it releases.** release-please tags the merge commit and writes the notes into a draft release. The same run
+   builds and publishes it, so `releases/latest` and the `release` branch keep naming the release before it until
+   everything is attached.
+
+When a build fails, the draft and its tag stay, and no machine sees them:
+
+- **A hiccup** (network, runner): "Re-run failed jobs". Never "Re-run all jobs": that run finds no new release and
+  builds nothing.
+- **The workflow was wrong, or the `release-please` job failed although the tag and the draft exist:** repair it on main,
+  then start `release.yml` by hand with the tag (`gh workflow run release.yml -f tag=vX.Y.Z`). It builds that tag again
+  with main's workflow.
+- **The code was wrong:** merge the repair as `fix:`, merge the next release pull request, and delete the old draft.
+
+The run builds web-mcp, ado-mcp and http-runner from the tag, packs the installer (`installer.tgz`), attaches both to the
+draft and publishes it, the GitHub release npx and the installer download from, then moves the `release` branch to it
+(never back): the tag plus one `Distribution vX.Y.Z` commit holding the native distributions that `publish` built
 (`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact).
 Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
 Claude Code package that carries it: our three servers from the run's build (checked against their `.sha256` files),
 agent-browser downloaded at its `tools.json` pin and sha256-checked. A missing file or a mismatch fails the
-release. `installer.tgz` and the Codex packages hold no binaries; a change to the script releases (`paths`) (ADR 0018).
+release. `installer.tgz` and the Codex packages hold no binaries (ADR 0018).
 Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
 Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun; Codex's binaries still
 come from the installer. Removing a plugin from the marketplace is enough to retire it on Claude Code: the installer uninstalls installed
 plugins of ours that the manifest no longer lists. Codex removes only the names in `RETIRED` (`core/codex.ts`), and
-what a plugin left on disk (data folders, uv tools) needs a cleanup in `steps/leftovers.ts`. The release notes start at the release before this one (`--notes-start-tag`,
-from `gh release list`): patch tags sit off main, and without a start tag GitHub's notes started at v0.6.0, the last
-tag on main, and listed everything since.
+what a plugin left on disk (data folders, uv tools) needs a cleanup in `steps/leftovers.ts`.

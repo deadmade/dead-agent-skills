@@ -1,12 +1,11 @@
 {
   "name": "dead-agent-skills",
-  "version": "0.6.0",
+  "version": "0.6.96",
   "private": true,
   "repository": "deadmade/dead-agent-skills",
   "description": "Personal skills, flows and integrations for Claude Code and Codex.",
   "type": "module",
   "scripts": {
-    "release": "node scripts/release.mjs",
     "test": "node scripts/test.mjs",
     "typecheck": "tsc --noEmit && npm run typecheck --workspace=@dead-claude-skills/harness-compiler && npm run typecheck --workspace=@dead-claude-skills/upstream-sync",
     "prepack": "node tools/harness-compiler/src/cli.ts build && tsc",

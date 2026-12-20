@@ -4,8 +4,8 @@ Amended 2026-12-01, after v0.6.71: the servers start their binary directly, with
 settings. The shim had made `node` on Claude Code's PATH a requirement, and on a NixOS machine without it every server
 failed to start.
 
-Every merge cuts a release, and the marketplace's auto-update brings each plugin's text to every machine on its own
-(ADR 0006). Until now, the binaries those plugins run came only from the interactive installer, pinned to the
+Every merge cut a release then (ADR 0022 ended that), and the marketplace's auto-update brings each plugin's text to
+every machine on its own. Until now, the binaries those plugins run came only from the interactive installer, pinned to the
 installer's own version, so on every machine they fell behind within hours.
 
 The `release` branch's `Distribution vX.Y.Z` commit now carries them for Claude Code. Each plugin that runs one holds

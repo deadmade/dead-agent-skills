@@ -3,19 +3,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { readFileSync, readdirSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { selectChecks } from './ci-changes.mjs';
 import { packs } from './flows-uses.mjs';
-import { workspacePackages } from './release.mjs';
 
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), 'utf8').replaceAll('\r\n', '\n');
-
-test('ci-changes routes every Rust package in Cargo.toml', () => {
-  assert.deepEqual(
-    [...selectChecks([], true).packages].sort(),
-    [...workspacePackages()].sort(),
-    'Cargo.toml members and scripts/ci-changes.mjs name different Rust packages',
-  );
-});
 
 test('CI takes its Node version from package.json', () => {
   for (const name of readdirSync(new URL('../.github/workflows/', import.meta.url))) {
