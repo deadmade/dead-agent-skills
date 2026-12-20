@@ -106,8 +106,7 @@ Read `docs/components/ci.md` for how a release is built and published.
 
 - In a fresh clone, run `npm ci` before committing, because check-repo and the compiler, which the pre-commit hook runs, import `smol-toml`.
 - `npm test` is the one list of what runs (`package.json`'s `test` script; `claude plugin validate`, inside
-  `check-repo.mjs`, is skipped when `claude` isn't on PATH). `tools/installer/modules.test.ts` loads
-  every installer module. `system/` tests use the real OS: Windows-only cases skip elsewhere. Parsers of what other tools write test against captured output in `core/fixtures/`,
+  `check-repo.mjs`, is skipped when `claude` isn't on PATH). `system/` tests use the real OS: Windows-only cases skip elsewhere. Parsers of what other tools write test against captured output in `core/fixtures/`,
   not shapes we assume. A test for a bug not fixed yet is marked `todo`, so it shows failing without blocking.
 - Run `npm ci` once, then `npm run typecheck`, which is also one list: `tsc --noEmit` over `tools/installer/` (sources and tests,
   strict), then the harness-compiler's and upstream-sync's own `typecheck`.

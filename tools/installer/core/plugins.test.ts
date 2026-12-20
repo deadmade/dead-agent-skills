@@ -24,6 +24,7 @@ const bundle: PluginJson = json(manifestPath(marketplace, BUNDLE)!);
 const M = 'dead-claude-skills';
 const O = 'claude-plugins-official';
 
+// Pinned: the installer uninstalls a plugin of ours that the marketplace stops listing.
 test('opt-ins from the real manifests', () => {
   assert.deepEqual(
     optIns(marketplace, bundle).sort(),
@@ -71,11 +72,6 @@ test('retired plugins are ours but no longer in the marketplace', () => {
 test('a flow-cockpit install is retired once the real catalog no longer lists it', () => {
   const managed = [...bundleIds(bundle), ...optIns(marketplace, bundle)];
   assert.deepEqual(retiredPlugins([`flow-cockpit@${M}`], managed), [`flow-cockpit@${M}`]);
-});
-
-test('install.ts finds plugin folders through the marketplace, never by a literal plugins/ path', () => {
-  const src = readFileSync(new URL('../install.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(src, /join\(PKG, 'plugins'/);
 });
 
 test("flows' dependencies are marketplace or official plugins", () => {

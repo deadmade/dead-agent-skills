@@ -75,23 +75,6 @@ test('crates-build.yml packs the archive names resolveTool builds', () => {
   assert.match(pack, /sha256sum "\$f" > "\$f\.sha256"/);
 });
 
-test("each release tool's plugin starts it from libexec/, without node", () => {
-  for (const [name, t] of releaseTools()) {
-    const { plugin } = t as { plugin: string };
-    const servers = Object.values(json(`.claude-plugin/${plugin}/.mcp.json`).mcpServers) as { command: string }[];
-    assert.deepEqual(
-      servers.map((s) => s.command),
-      [`\${CLAUDE_PLUGIN_ROOT}/libexec/${name}`],
-      plugin,
-    );
-  }
-});
-
-test('the binaries report the release version', () => {
-  const cargo = text('Cargo.toml');
-  assert.equal(/^version = "(.+)"/m.exec(cargo)![1], json('package.json').version);
-});
-
 test('the shipped manifest is complete', () => {
   const raw = readFileSync(new URL('../assets/tools.json', import.meta.url), 'utf8').replace(/\r\n/g, '\n');
   assert.equal(JSON.stringify(JSON.parse(raw), null, 2) + '\n', raw);

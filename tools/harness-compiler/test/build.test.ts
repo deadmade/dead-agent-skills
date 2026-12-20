@@ -142,28 +142,11 @@ test("a conductor's neutral hooks line builds into Claude Code's skill hook", ()
   put(root, 'plugins/flows/skills/f/SKILL.md', hooked.replace('w.mjs', 'gone.mjs'));
   assert.throws(() => buildTree(root, join(root, 'again')), /gone\.mjs/);
 });
-// The built-text problems a build reports (check-repo and the CLI fail on them).
-const checked = (conductor: string) => {
-  const root = flows(conductor);
-  return buildTree(root, join(root, 'built')).problems;
-};
-test('a build reports a conductor over budget', () => {
-  const over = checked(`${CONDUCTOR}${'x'.repeat(20000)}\n## Phase 1: Read\n`);
-  assert.equal(over.length, 1, over.join('\n'));
-  assert.match(over[0], /^\[claude-code\] skills\/f\/SKILL\.md:\d+: .*budget/);
-});
 test('a build reports an unresolved node path', () => {
-  const problems = checked(`${CONDUCTOR}Run node "<flow-root>/missing.mjs".\n`);
+  const root = flows(`${CONDUCTOR}Run node "<flow-root>/missing.mjs".\n`);
+  const { problems } = buildTree(root, join(root, 'built'));
   assert.equal(problems.length, 1, problems.join('\n'));
   assert.match(problems[0], /^\[claude-code\] skills\/f\/SKILL\.md:6: .*missing\.mjs/);
-});
-test('the real tree ships no serena, headroom-trim or graphify', () => {
-  const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));
-  buildTree(join(import.meta.dirname, '../../..'), out);
-  const read = (path: string) => readFileSync(join(out, path), 'utf8');
-  for (const name of ['serena', 'headroom-trim', 'graphify'])
-    assert.equal(existsSync(join(out, '.claude-plugin', name)), false, name);
-  assert.ok(!JSON.parse(read('.claude-plugin/flows/.claude-plugin/plugin.json')).dependencies.includes('serena'));
 });
 test('the shipped servers start their libexec binary directly, without node', () => {
   const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));

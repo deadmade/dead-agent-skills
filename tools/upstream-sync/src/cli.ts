@@ -7,7 +7,7 @@ import { failed, formatOutputs, issues, passed } from './github.ts';
 import { execute } from './system/context.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-export function parseCommand(args: string[]): {
+function parseCommand(args: string[]): {
   command: string;
   args: string[];
   json: boolean;

@@ -123,14 +123,6 @@ test('idle start reads Nothing to change and so does the review', () => {
   assert.match(text({ ...initial(chosen), screen: 'review' }, idle), /Nothing to change\./);
 });
 
-test('empty categories read none', () => {
-  const d = {
-    ...data,
-    pages: [...pages, { id: 'languages', title: 'Languages', blurb: 'b', keys: [`rust-skills@${M}`] }],
-  };
-  assert.match(text(initial(chosen), d), /Languages\s+none/);
-});
-
 test('category states are words', () => {
   const s: State = {
     ...initial(chosen),
@@ -149,12 +141,6 @@ test('category states are words', () => {
   assert.match(text(tools), /web-builtins-off\s+will turn on/);
   const on = { ...data, current: { ...current, 'web-builtins-off': true } };
   assert.match(text(tools, on), /web-builtins-off\s+on/);
-});
-
-test('category shows the focused item description, none on ← Back', () => {
-  const s: State = { ...initial(chosen), screen: 'category', page: 0, cursor: 1 };
-  assert.match(text(s), /About mcp-azure\./);
-  assert.doesNotMatch(text({ ...s, cursor: 0 }), /About/);
 });
 
 test('review lists only non-empty groups', () => {

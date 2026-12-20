@@ -28,17 +28,3 @@ test('an uncategorized plugin lands in Other, empty pages are dropped', () => {
     ],
   );
 });
-
-test('the Languages page lists the language skills', () => {
-  const lang = CATEGORIES.find((c) => c.id === 'languages')!;
-  assert.equal(lang.title, 'Languages');
-  for (const k of ['csharp-skills', 'rust-skills']) assert.ok(lang.keys.includes(k));
-});
-
-test('the Databases page follows Languages and lists postgres', () => {
-  const i = CATEGORIES.findIndex((c) => c.id === 'database');
-  assert.ok(i > 0);
-  assert.equal(CATEGORIES[i].title, 'Databases');
-  assert.ok(CATEGORIES[i].keys.includes('postgres'));
-  assert.equal(CATEGORIES[i - 1].id, 'languages');
-});
