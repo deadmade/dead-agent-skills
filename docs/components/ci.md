@@ -11,15 +11,20 @@ select all checks; docs/ changes select none. Manual runs select everything. `cr
 binaries on PRs, but release calls always build the complete matrix because each version ships all binaries. Keep
 routing and its tests current when adding consumers.
 
-The repo's rulesets live in its GitHub settings (Settings → Rules), not in the repo: main takes squash or rebase PRs
-once `test.yml`'s three jobs pass (admins can bypass it), and only admins move or delete a `v*` tag. Creating one stays
-open, since `release.yml` tags a release with the workflow's token; it has no tag trigger, so a tag pushed any other way
-publishes nothing. Renaming a `test.yml` job or matrix entry changes its check name: update the main ruleset's required
-checks.
+`title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
+the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
+get their type from `.github/dependabot.yml` (`commit-message`) and `tools/upstream-sync/src/sources.ts` (`title`).
 
-`sync.yml` opens its PRs with the workflow's own token, which starts no other workflow, so `test.yml` doesn't run on a
-sync PR: each job runs check-repo and, except for the agent-browser pin bump, the skill scan itself, and their PRs are merged
-past the main ruleset's required checks with the admin bypass.
+The repo's merge settings and rulesets live in its GitHub settings (Settings → General and Rules), not in the repo. Pull
+requests merge by squash only, with the title as the whole commit message. main takes one once `test (ubuntu-latest)`,
+`test (windows-latest)`, `skills` and `typed-title` pass (admins can bypass it), and only admins move or delete a `v*`
+tag. Creating one stays open, since `release.yml` tags a release with the workflow's token; it has no tag trigger, so a
+tag pushed any other way publishes nothing. Renaming one of those jobs or a matrix entry changes its check name: update
+the main ruleset's required checks.
+
+`sync.yml` opens its PRs with the workflow's own token, so GitHub holds their checks until you click "Approve workflows
+to run", again after each refresh of the PR. Each sync job also runs check-repo and, except for the agent-browser pin
+bump, the skill scan itself before it opens the PR, so a broken sync becomes a `Sync <name> failing` issue, not a PR.
 
 ## How a release is made
 

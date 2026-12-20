@@ -6,7 +6,8 @@ The marketplaces and packages are gitignored on `main` and committed only on the
 Authored plugins live under `plugins/`, grouped by install layer. The optional npx installer in `tools/installer/` sets up a machine from them. README.md is the user-facing description;
 keep it, plugin READMEs and plugin/marketplace `description`s true to what the code does.
 
-The default branch is `main`. Feature branches and PRs target `main`; releases are cut from `main`.
+The default branch is `main`. Feature branches and PRs target `main`; releases are cut from `main`. A PR title needs a
+type, such as `fix: …` (check `typed-title`).
 
 ## Layout
 

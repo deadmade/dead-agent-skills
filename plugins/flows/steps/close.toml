@@ -27,7 +27,7 @@ and merge again; or abort and keep the branch.
 writes; pushing is the owner's call and their hooks block it.
 <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "git push -u origin <feature-branch>" -->
 
-- The title is concise and specific.
+- The title is concise and specific, and follows the repository's own convention for titles when it has one.
 - The body, saved to a scratchpad file, is markdown. When the repository has a pull request template
   (`pull_request_template.md`, or a `PULL_REQUEST_TEMPLATE/` folder of them, in its root, `docs/` or `.github/`, any
   case), the body follows the template's markdown structure, fills its sections for this change and drops its HTML

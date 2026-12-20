@@ -63,7 +63,6 @@ export function main(args = process.argv.slice(2)): void {
         formatOutputs({
           branch: result.branch,
           title: result.title,
-          'commit-message': result.commitMessage,
           'body-path': join(artifactDirectory(name), 'body.md'),
           paths: result.paths.join('\n'),
           scan: String(result.scan),

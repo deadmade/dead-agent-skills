@@ -66,7 +66,8 @@ jobs:
         if: steps.run.outcome == 'success'
         run: node tools/upstream-sync/src/cli.ts issues ${{ matrix.source }}
 
-      # A PR opened with the workflow's token starts no other workflow, so test.yml never sees it: check here.
+      # The other workflows wait for a click on a PR opened with the workflow's token. Checking here first turns a broken
+      # sync into a failure issue instead of a PR.
       - name: Claude Code, for plugin validate
         run: npm install -g @anthropic-ai/claude-code
 
@@ -82,7 +83,7 @@ jobs:
         with:
           branch: ${{ steps.run.outputs.branch }}
           delete-branch: true
-          commit-message: ${{ steps.run.outputs.commit-message }}
+          commit-message: ${{ steps.run.outputs.title }}
           title: ${{ steps.run.outputs.title }}
           body-path: ${{ steps.run.outputs.body-path }}
           add-paths: ${{ steps.run.outputs.paths }}

@@ -52,9 +52,11 @@ test('all registered sources validate the current tree and all adapters are repr
   const all = sources(ROOT);
   assert.equal(new Set(all.map((s) => s.name)).size, 15);
   assert.equal(new Set(all.map((s) => s.adapter)).size, 11);
+  // The pattern of the required title check: a sync title without a type could not be merged.
+  const typed = new RegExp(readFileSync(join(ROOT, '.github/workflows/title.yml'), 'utf8').match(/PATTERN: '(.+)'/)[1]);
   for (const s of all) {
     for (const p of s.paths) assert.ok(existsSync(join(ROOT, p)), p);
-    s.check({ tag: 'v1.2.3' });
+    assert.match(s.title(s.check({ tag: 'v1.2.3' })), typed);
     assert.ok(s.bodyFrom === 'adapter' || s.body);
   }
   assert.throws(() => source(ROOT, '../bad'), /unknown source/);
@@ -214,7 +216,7 @@ test('an agent-browser bump strips the tag prefix and writes its own hashes', (t
       ],
     });
   const result = sync(f.repo, source(f.repo, 'agent-browser'), f.dir, undefined, runner, () => {});
-  assert.equal(result.title, 'Pin agent-browser to 1.2.3');
+  assert.equal(result.title, 'fix(deps): pin agent-browser to 1.2.3');
   assert.equal(result.result.values.tag, '1.2.3');
   const want = manifestFixture();
   want.tools['agent-browser'].version = '1.2.3';
@@ -375,7 +377,7 @@ test('release adapter vendors a local stable tag, carries no manifest and report
     runner,
     () => {},
   );
-  assert.equal(result.title, 'Sync superpowers to v1.2.3');
+  assert.equal(result.title, 'fix(deps): sync superpowers to v1.2.3');
   assert.match(result.body, /Upstream notes/);
   assert.equal(existsSync(join(target.repo, dest, '.claude-plugin')), false, 'a pack carries no manifest');
   assert.equal(existsSync(join(target.repo, dest, 'plugin.json')), false);

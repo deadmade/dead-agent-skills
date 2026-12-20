@@ -12,7 +12,6 @@ export interface RunResult {
   title: string;
   body: string;
   branch: string;
-  commitMessage: string;
   paths: string[];
   scan: boolean;
 }
@@ -60,7 +59,6 @@ export function sync(
     title,
     body,
     branch: `sync/${spec.name}`,
-    commitMessage: spec.commitMessage?.(values) ?? title,
     paths: spec.paths,
     scan: spec.scan ?? true,
   };
