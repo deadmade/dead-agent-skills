@@ -5,8 +5,7 @@
 `plugins/flows/packs/`: the skill packs the conductors run, one folder per upstream, each written by its
 `tools/upstream-sync/src/adapters/*.ts`. They are not marketplace plugins and nothing there loads on its own (Claude
 Code loads components only from a plugin's root, such as `skills/`, `agents/` and `hooks/hooks.json`, never from a
-folder like `packs/`); conductors read a pack's skills by path (`<flow-root>/packs`, written `<packs>`), and the
-installer retires old installs of them and checks none remains (`stillInstalled`). The folder list is the source of
+folder like `packs/`); conductors read a pack's skills by path (`<flow-root>/packs`, written `<packs>`). The folder list is the source of
 truth, not this file.
 
 pstack-picks vendors pstack's own `unslop` and `technical-writing`, so the pstack skills that cite them read them as

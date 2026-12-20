@@ -14,8 +14,7 @@
     "sync": "node tools/upstream-sync/src/cli.ts"
   },
   "bin": {
-    "dead-agent-skills": "tools/installer/install.js",
-    "dead-claude-skills": "tools/installer/install.js"
+    "dead-agent-skills": "tools/installer/install.js"
   },
   "files": [
     "tools/installer/**/*.js",

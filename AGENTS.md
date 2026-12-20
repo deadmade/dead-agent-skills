@@ -46,9 +46,7 @@ type, such as `fix: …` (check `typed-title`).
   web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
 - Atlassian (a `plugins/catalog.json` entry with no folder) is Codex-only (`targets: ["codex"]`): its upstream repo ships most
   skills twice (`skills/` and `skills/v1/`), which the Claude marketplace rejects as duplicate names. Claude Code users
-  connect Atlassian through the official connector. It is the only url-sourced entry, deliberately unpinned. Because it is
-  Codex-only, it never reaches `shippedVersions`, which reads a pinned url entry's version from its `ref` for the Claude
-  marketplace only.
+  connect Atlassian through the official connector. It is the only url-sourced entry, deliberately unpinned.
 - `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
   Their notes are in `docs/components/packs.md`.
 - `tools/`: the installer, the harness compiler, upstream-sync and four Rust packages in one root Cargo workspace:
@@ -63,8 +61,7 @@ type, such as `fix: …` (check `typed-title`).
 - `tools/installer/`: the optional TypeScript installer. `install.ts` only runs the flow; new logic goes into `core/` (pure
   decisions) or `system/` (OS access) with a test next to it. No runtime npm dependencies. Node runs the `.ts` files as
   they are, so code uses only erasable syntax and imports name the `.ts` file. Programs start through `system/proc.ts`, never by
-  bare name. What retired plugins left on a machine (headroom-trim's data folder, serena's and graphify's uv tools, the
-  old uv copy) is cleaned by `steps/leftovers.ts`. Read `docs/components/installer.md` before changing it.
+  bare name. Read `docs/components/installer.md` before changing it.
 - `tools/upstream-sync/`: private TypeScript workspace for upstream vendoring, run with `npm run sync -- list`, `preview <source>`
   or `apply <source>`. Read `docs/components/packs.md` before changing it.
 - `scripts/`: repository validation, placing the release binaries and flow dependency generation; upstream syncing lives
@@ -188,7 +185,7 @@ Commands: `npm run build:harnesses` (`harness-compiler build`, which exits 1 on 
 `src/lint-allowlist.json`). Author, build, review the generated output, then commit only the sources.
 Shared handlers must not learn native event or manifest shapes. Required unsupported hooks fail the build; optional ones
 are reported and omitted. Never edit `.claude-plugin/` or `.agents/plugins/` by hand.
-Keep Claude marketplace IDs and the legacy executable alias stable even though the GitHub repository has moved to a
+Keep Claude marketplace IDs stable even though the GitHub repository has moved to a
 new slug: `package.json`'s `repository` owns the slug for the installer and the build; `LOOKUP_UA` in
 `tools/web/web-mcp/src/api.rs` and README.md repeat it by hand.
 Flow behavior is shared; each built conductor carries its host's wording through the `{{adapter}}` and other tokens in

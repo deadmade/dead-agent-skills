@@ -73,7 +73,7 @@ When a build fails, the draft and its tag stay, and no machine sees them. What t
 - **The code was wrong:** merge the repair as `fix:`, merge the next release pull request, and delete the old draft.
 
 The run builds web-mcp, ado-mcp and http-runner from the tag, packs the installer (`installer.tgz`), attaches both to the
-draft and publishes it, the GitHub release npx and the installer download from, then moves the `release` branch to it
+draft and publishes it, the GitHub release npx downloads the installer from, then moves the `release` branch to it
 (never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distributions that `publish` built
 (`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact) and
 removes `.github/workflows`, because GitHub refuses the workflow's token a push that brings other workflow files than main's.
@@ -84,4 +84,4 @@ release. `installer.tgz` and the Codex packages hold no binaries (ADR 0018).
 Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
 Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin
 from the marketplace is enough to retire it: the installer uninstalls installed plugins of ours that the manifest no longer
-lists. What a plugin left on disk (data folders, uv tools) needs a cleanup in `steps/leftovers.ts`.
+lists.

@@ -32,6 +32,18 @@ test('merge adds owned keys and keeps foreign ones', () => {
   assert.equal(mergeSettings({ cleanupPeriodDays: 7 }, {}).cleanupPeriodDays, 7);
 });
 
+test('keeps what the user chose', () => {
+  const chosen: Settings = {
+    theme: 'custom:dead-skills:night-city',
+    statusLine: { type: 'command', command: 'ccstatusline' },
+    preferredNotifChannel: 'notifications_disabled',
+    sandbox: { enabled: true },
+    outputStyle: 'Concise',
+  };
+  const out = mergeSettings(chosen, { outputStyleInPlace: true });
+  for (const [k, v] of Object.entries(chosen)) assert.deepEqual(out[k], v, k);
+});
+
 test('auto-compact window defaults to 350k and keeps a number the user set', () => {
   assert.equal(mergeSettings({}, {}).autoCompactWindow, 350000);
   assert.equal(mergeSettings({ autoCompactWindow: 500000 }, {}).autoCompactWindow, 500000);
@@ -41,82 +53,14 @@ test('auto-compact window defaults to 350k and keeps a number the user set', () 
 test('output style switches to i-have-adhd only once the style is in place', () => {
   const inPlace = { outputStyleInPlace: true };
   assert.equal(mergeSettings({}, inPlace).outputStyle, 'i-have-adhd');
-  assert.equal(mergeSettings({ outputStyle: 'Concise' }, inPlace).outputStyle, 'i-have-adhd');
-  assert.equal(mergeSettings({ outputStyle: 'concise' }, inPlace).outputStyle, 'i-have-adhd');
   assert.equal(mergeSettings({ outputStyle: 'Explanatory' }, inPlace).outputStyle, 'Explanatory');
   assert.equal(resetSettings({ outputStyle: 'Explanatory' }, inPlace).outputStyle, 'i-have-adhd');
-  assert.equal(mergeSettings({ outputStyle: 'Concise' }, {}).outputStyle, 'Concise');
-  assert.equal(mergeSettings({ outputStyle: 'concise' }, {}).outputStyle, 'Concise');
   assert.equal(mergeSettings({}, {}).outputStyle, undefined);
 });
 
 test('merge is idempotent', () => {
   const once = mergeSettings({}, {});
   assert.deepEqual(mergeSettings(once, {}), once);
-  const cleaned = mergeSettings(
-    {
-      theme: 'custom:dead-skills:night-city',
-      syntaxHighlightingDisabled: true,
-      env: { CLAUDE_CODE_TMUX_TRUECOLOR: '1' },
-      preferredNotifChannel: 'notifications_disabled',
-      statusLine: { type: 'command', command: 'ccstatusline', padding: 0 },
-    },
-    {},
-  );
-  assert.deepEqual(mergeSettings(cleaned, {}), cleaned);
-});
-
-test('Night City leftovers go only when they hold our value', () => {
-  const keys = ['theme', 'syntaxHighlightingDisabled', 'preferredNotifChannel', 'statusLine'];
-  const ours: Settings[] = [
-    { theme: 'custom:dead-skills:night-city' },
-    { theme: 'custom:night-city:night-city' },
-    { syntaxHighlightingDisabled: true },
-    { preferredNotifChannel: 'notifications_disabled' },
-    { statusLine: { type: 'command', command: 'ccstatusline', padding: 0 } },
-  ];
-  for (const s of ours)
-    assert.deepEqual(
-      Object.keys(mergeSettings(s, {})).filter((k) => keys.includes(k)),
-      [],
-      JSON.stringify(s),
-    );
-  assert.deepEqual(mergeSettings({ env: { CLAUDE_CODE_TMUX_TRUECOLOR: '1' } }, {}).env, {
-    CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS: '8',
-    CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
-  });
-
-  const theirs: Settings[] = [
-    { theme: 'dark' },
-    { theme: 'custom:x:night-city' },
-    { syntaxHighlightingDisabled: false },
-    { preferredNotifChannel: 'terminal_bell' },
-    { statusLine: { type: 'command', command: 'npx -y ccstatusline@latest' } },
-    { statusLine: { type: 'command', command: 'ccstatusline --x' } },
-    { statusLine: { type: 'command', command: 'my-line.sh' } },
-  ];
-  for (const s of theirs) {
-    const out = mergeSettings(s, {});
-    for (const [k, v] of Object.entries(s)) assert.deepEqual(out[k], v, JSON.stringify(s));
-  }
-  const envs: Record<string, string>[] = [
-    { CLAUDE_CODE_TMUX_TRUECOLOR: '0' },
-    { CLAUDE_CODE_TMUX_TRUECOLOR: '24bit' },
-    { FOO: 'x' },
-  ];
-  for (const env of envs)
-    assert.deepEqual(mergeSettings({ env }, {}).env, {
-      CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS: '8',
-      CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
-      ...env,
-    });
-
-  const fresh = mergeSettings({}, {});
-  assert.deepEqual(
-    Object.keys(fresh).filter((k) => keys.includes(k)),
-    [],
-  );
-  assert.equal(fresh.env!.CLAUDE_CODE_TMUX_TRUECOLOR, undefined);
 });
 
 test('secret denies are added once and keep existing ones', () => {
@@ -127,14 +71,6 @@ test('secret denies are added once and keep existing ones', () => {
     ...SECRET_DENIES.filter((d) => d !== 'Read(~/.ssh/**)'),
   ]);
   assert.deepEqual(mergeSettings(out, {}), out);
-});
-
-test("the sandbox keys an older installer turned on are removed, the user's stay", () => {
-  const old = { enabled: true, autoAllowBashIfSandboxed: true, allowUnsandboxedCommands: false };
-  const out = mergeSettings({ sandbox: { ...old, excludedCommands: ['make'] } }, {});
-  assert.deepEqual(out.sandbox, { excludedCommands: ['make'] });
-  assert.equal(mergeSettings({ sandbox: old }, {}).sandbox, undefined);
-  assert.equal(mergeSettings({}, {}).sandbox, undefined);
 });
 
 test('dcg hook detection', () => {

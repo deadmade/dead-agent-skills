@@ -1,15 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import {
-  TOOLS,
-  listedLeftoverUvTools,
-  resolveTool,
-  retiredCopies,
-  shippedToolPath,
-  toolPath,
-  toolsStillOnOldCopy,
-} from './tools.ts';
+import { TOOLS, resolveTool, shippedToolPath } from './tools.ts';
 
 const text = (p: string) => readFileSync(new URL(`../../../${p}`, import.meta.url), 'utf8');
 const json = (p: string) => JSON.parse(text(p));
@@ -62,68 +54,9 @@ test('github tool: the pinned archive, url derived from repo, prefix and version
   assert.equal(resolveTool('agent-browser', 'linux', 'x64', '9.9.9', badVersion), undefined);
 });
 
-test('toolPath: a tool lands at <binDir>/<name>', () => {
-  assert.equal(toolPath('/h/.claude/bin', 'agent-browser', 'linux'), '/h/.claude/bin/agent-browser');
-  assert.equal(
-    toolPath('C:\\Users\\u\\.claude\\bin', 'agent-browser', 'win32'),
-    'C:\\Users\\u\\.claude\\bin\\agent-browser.exe',
-  );
-  assert.equal(toolPath('/h/.claude/bin', 'web-mcp', 'linux'), '/h/.claude/bin/web-mcp');
-});
-
-test('listedLeftoverUvTools: the tools of retired plugins that `uv tool list` shows, by package name', () => {
-  // Captured from uv 0.13.9.
-  const list = readFileSync(new URL('./fixtures/uv-tool-list.txt', import.meta.url), 'utf8');
-  assert.deepEqual(listedLeftoverUvTools(list), ['serena-agent']);
-  assert.deepEqual(listedLeftoverUvTools(`graphifyy v0.3.1\n- graphify\n${list}`), ['graphifyy', 'serena-agent']);
-  assert.deepEqual(listedLeftoverUvTools('serena-agent-extra v1\n- x\n'), []);
-  assert.deepEqual(listedLeftoverUvTools(''), []);
-});
-
 test('shippedToolPath: libexec/<name>(.exe) in the plugin folder', () => {
   assert.equal(shippedToolPath('/c/web-mcp/1.2.3', 'agent-browser', 'linux'), '/c/web-mcp/1.2.3/libexec/agent-browser');
   assert.ok(shippedToolPath('/c/web-mcp/1.2.3', 'agent-browser', 'win32').endsWith('\\libexec\\agent-browser.exe'));
-});
-
-test('toolsStillOnOldCopy: the tools an installed plugin does not carry yet, never uv', () => {
-  const files = ['/c/web-mcp/1/libexec/web-mcp'];
-  const installs = { 'web-mcp': '/c/web-mcp/1', 'mcp-azure': '/c/mcp-azure/1', 'http-runner': undefined };
-  assert.deepEqual(
-    toolsStillOnOldCopy(installs, 'linux', (p) => files.includes(p)),
-    ['agent-browser', 'ado-mcp'],
-  );
-  assert.deepEqual(
-    toolsStillOnOldCopy({ 'headroom-trim': '/c/headroom-trim/1' }, 'linux', () => false),
-    [],
-  );
-});
-
-test('retiredCopies: our four tools and their leftovers, never uv or a foreign file, minus those still on their old copy', () => {
-  const linux = [
-    'uv',
-    'web-mcp',
-    'web-mcp.old-12',
-    'ado-mcp',
-    'ado-mcp.tmp-9',
-    'agent-browser',
-    'http-runner',
-    'notes.txt',
-  ];
-  assert.deepEqual(retiredCopies(linux, 'linux', []), linux.slice(1, -1));
-  assert.deepEqual(retiredCopies(linux, 'linux', ['ado-mcp']), [
-    'web-mcp',
-    'web-mcp.old-12',
-    'agent-browser',
-    'http-runner',
-  ]);
-  const win = linux.map((n) => (n === 'notes.txt' ? n : n.replace(/^[a-z-]+/, '$&.exe')));
-  assert.deepEqual(retiredCopies(win, 'win32', []), win.slice(1, -1));
-  assert.deepEqual(retiredCopies(win, 'win32', ['ado-mcp']), [
-    'web-mcp.exe',
-    'web-mcp.exe.old-12',
-    'agent-browser.exe',
-    'http-runner.exe',
-  ]);
 });
 
 // place-binaries.mjs reads the name crates-build.yml uploads: the same target and the same file name.

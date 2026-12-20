@@ -23,7 +23,7 @@ interface GithubTool {
 export type Tool = ReleaseTool | GithubTool;
 
 // One platform's build of a tool. digest: a pinned hex hash. exe: the binary's file name, at the archive's root unless raw.
-export interface Asset {
+interface Asset {
   file: string;
   url: string;
   exe: string;
@@ -71,46 +71,6 @@ export function resolveTool(
   return undefined;
 }
 
-// Where tool `name` goes in binDir on `platform`.
-export const toolPath = (binDir: string, name: string, platform: string) =>
-  platform === 'win32' ? win32.join(binDir, exeName(name, platform)) : posix.join(binDir, name);
-
 // Where Claude Code's package of a plugin carries tool `name`, placed there at release.
 export const shippedToolPath = (pluginDir: string, name: string, platform: string) =>
-  toolPath((platform === 'win32' ? win32 : posix).join(pluginDir, 'libexec'), name, platform);
-
-// The tools earlier installers put in ~/.claude/bin that Claude Code's plugins now carry instead. The old uv copy isn't
-// one: steps/leftovers.ts deletes it once the uv tools below are gone.
-const MOVED_TO_PLUGINS = ['web-mcp', 'ado-mcp', 'http-runner', 'agent-browser'];
-
-// The tools earlier installers put in ~/.claude/bin whose plugin is installed but doesn't carry them yet (a release
-// before this one): their old copy there still runs. installs: each carrying plugin's install folder, or undefined
-// when it isn't installed.
-export const toolsStillOnOldCopy = (
-  installs: Record<string, string | undefined>,
-  platform: string,
-  isFile: (p: string) => boolean,
-) =>
-  Object.entries(installs).flatMap(([plugin, dir]) =>
-    dir
-      ? MOVED_TO_PLUGINS.filter(
-          (n) =>
-            (TOOLS.tools[n] as { plugin?: string }).plugin === plugin && !isFile(shippedToolPath(dir, n, platform)),
-        )
-      : [],
-  );
-
-// The entries of ~/.claude/bin that are old copies of the tools earlier installers put there, or the .old-*/.tmp-*
-// leftovers of their downloads, minus the tools still on their old copy.
-export function retiredCopies(entries: string[], platform: string, stillOnOldCopy: string[]) {
-  const names = MOVED_TO_PLUGINS.filter((n) => !stillOnOldCopy.includes(n)).join('|');
-  const ours = new RegExp(`^(${names})${platform === 'win32' ? '\\.exe' : ''}(\\.(old|tmp)-.+)?$`);
-  return names ? entries.filter((e) => ours.test(e)) : [];
-}
-
-// The uv tools that retired plugins installed (graphify's CLI, serena), by package name.
-const LEFTOVER_UV_TOOLS = ['graphifyy', 'serena-agent'];
-
-// Which of LEFTOVER_UV_TOOLS `uv tool list` shows: each starts a line as `<package> v<version>`.
-export const listedLeftoverUvTools = (list: string) =>
-  LEFTOVER_UV_TOOLS.filter((name) => list.split(/\r?\n/).some((line) => line.startsWith(`${name} `)));
+  (platform === 'win32' ? win32 : posix).join(pluginDir, 'libexec', exeName(name, platform));

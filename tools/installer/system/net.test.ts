@@ -2,10 +2,10 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { createServer as createHttp, type Server } from 'node:http';
+import type { Server } from 'node:http';
 import { createServer as createHttps } from 'node:https';
 import tls from 'node:tls';
-import { stopLocalServer, trustSystemCerts } from './net.ts';
+import { trustSystemCerts } from './net.ts';
 
 const fixture = (f: string) => readFileSync(new URL(`./fixtures/${f}`, import.meta.url));
 const listen = (server: Server) =>
@@ -41,32 +41,5 @@ test('trustSystemCerts adds the OS store to the roots fetch trusts', () => {
     for (const cert of [...before, ...tls.getCACertificates('system')]) assert.ok(now.has(cert));
   } finally {
     tls.setDefaultCACertificates(before);
-  }
-});
-
-const portOf = async (server: Server) => Number((await listen(server)).split(':')[1]);
-
-test('stopLocalServer posts /shutdown and waits for the port to close', async () => {
-  const server = createHttp((req, res) => {
-    res.end('bye');
-    if (req.url === '/shutdown' && req.method === 'POST')
-      setTimeout(() => {
-        server.close();
-        server.closeAllConnections();
-      }, 50);
-  }).unref();
-  const port = await portOf(server);
-  assert.equal(await stopLocalServer(port), true);
-  assert.equal(await stopLocalServer(port, 200), true, 'nothing listens any more');
-});
-
-test('stopLocalServer reports a server that stays up', async () => {
-  const server = createHttp((_, res) => res.end('no')).unref();
-  const port = await portOf(server);
-  try {
-    assert.equal(await stopLocalServer(port, 300), false);
-  } finally {
-    server.close();
-    server.closeAllConnections();
   }
 });

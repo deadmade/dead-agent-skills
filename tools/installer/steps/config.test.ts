@@ -8,10 +8,10 @@ const manifest: Marketplace = {
   plugins: [{ name: 'mcp-azure', description: '', source: './.claude-plugin/mcp-azure' }],
 };
 
-test('self configuration skips complete settings, hands off unsupported installs and collects secrets separately', async () => {
-  for (const scenario of ['complete', 'old', 'old-installed', 'new', 'missing', 'missing-installed', 'bad-json']) {
+test('self configuration skips complete settings, hands off a new plugin without its token and collects secrets separately', async () => {
+  for (const scenario of ['complete', 'new', 'missing', 'missing-installed', 'bad-json']) {
     const calls: string[][] = [];
-    const isInstalled = ['complete', 'old-installed', 'missing-installed', 'bad-json'].includes(scenario);
+    const isInstalled = ['complete', 'missing-installed', 'bad-json'].includes(scenario);
     const services = {
       claude: async (_input: string | undefined, ...args: string[]) => {
         calls.push(args);
@@ -19,13 +19,9 @@ test('self configuration skips complete settings, hands off unsupported installs
           ok: true,
           err: '',
           out:
-            args[0] === '--version'
-              ? scenario.startsWith('old')
-                ? '2.1.284'
-                : '2.1.302'
-              : scenario === 'bad-json'
-                ? '{'
-                : JSON.stringify({ configured: scenario === 'complete' ? ['ado_org_url', 'ado_pat'] : [] }),
+            scenario === 'bad-json'
+              ? '{'
+              : JSON.stringify({ configured: scenario === 'complete' ? ['ado_org_url', 'ado_pat'] : [] }),
         };
       },
       line: async () => 'https://tfs.example/tfs/Coll',
@@ -34,7 +30,7 @@ test('self configuration skips complete settings, hands off unsupported installs
     };
     const before = failures.length;
     const result = await collectConfig([id], isInstalled ? [id] : [], manifest, services);
-    if (scenario === 'old' || scenario === 'missing') {
+    if (scenario === 'missing') {
       assert.deepEqual(result.selfHandoff, [id]);
       assert.deepEqual(result.selected, []);
     } else {

@@ -1,12 +1,11 @@
 // Which plugins exist, which are ours, and what installing a selection means.
-import { join } from 'node:path';
 import { MARKETPLACE, newer } from './release.ts';
 
 // .claude-plugin/marketplace.json and a plugin's .claude-plugin/plugin.json, as far as the installer reads them.
 export interface MarketplacePlugin {
   name: string;
   description: string;
-  source: string | { ref?: string; [key: string]: unknown };
+  source: string | Record<string, unknown>;
 }
 export interface Marketplace {
   plugins: MarketplacePlugin[];
@@ -74,10 +73,6 @@ export function withDependencies(selected: string[], depsOf: (id: string) => str
   return out;
 }
 
-// A plugin we manage, installed from a marketplace we don't take it from (it'd load twice).
-export const duplicates = (installedIds: string[], managedIds: string[]) =>
-  installedIds.filter((id) => !managedIds.includes(id) && managedIds.some((m) => nameOf(m) === nameOf(id)));
-
 // Everything not from our marketplace, except the official plugins we use.
 export const foreignPlugins = (installedIds: string[], managedIds: string[]) =>
   installedIds.filter((id) => marketOf(id) !== MARKETPLACE && !managedIds.includes(id));
@@ -86,12 +81,6 @@ export const foreignPlugins = (installedIds: string[], managedIds: string[]) =>
 export const retiredPlugins = (installedIds: string[], managedIds: string[]) =>
   installedIds.filter((id) => marketOf(id) === MARKETPLACE && !managedIds.includes(id));
 
-// The packs flows carries (pack names) that are still installed as plugins of ours, once per id. rows: `claude plugin
-// list --json`.
-export const stillInstalled = (rows: PluginRow[], packs: string[]) => [
-  ...new Set(rows.map((r) => r.id).filter((id) => marketOf(id) === MARKETPLACE && packs.includes(nameOf(id)))),
-];
-
 // Where Claude Code installed plugin `id`, from its installed_plugins.json; undefined when it isn't installed.
 // The user-scope install wins, else the first.
 export function pluginInstallPath(installed: any, id: string): string | undefined {
@@ -99,17 +88,14 @@ export function pluginInstallPath(installed: any, id: string): string | undefine
   return (entries.find((e) => e?.scope === 'user') ?? entries[0])?.installPath;
 }
 
-// The folder Claude Code keeps for a plugin's data (CLAUDE_PLUGIN_DATA): the id with @ replaced by -.
-export const pluginDataDir = (config: string, id: string) => join(config, 'plugins', 'data', id.replace('@', '-'));
-
 export const foreignMarketplaces = (names: string[]) => names.filter((n) => n !== MARKETPLACE && n !== OFFICIAL);
 
-// { name: version } this release ships: a local plugin's plugin.json version (via localVersion(source)), or a url
-// plugin's pinned vX.Y.Z ref. Plugins without either (unpinned url sources) are left out.
+// { name: version } this release ships: each local plugin's plugin.json version (via localVersion(source)). Url plugins
+// carry none and are left out.
 export function shippedVersions(plugins: PluginEntry[], localVersion: (source: string) => string | undefined) {
   return Object.fromEntries(
     plugins.flatMap(({ name, source }) => {
-      const v = typeof source === 'string' ? localVersion(source) : /^v(\d+\.\d+\.\d+)$/.exec(source?.ref ?? '')?.[1];
+      const v = typeof source === 'string' ? localVersion(source) : undefined;
       return v ? [[name, v]] : [];
     }),
   );

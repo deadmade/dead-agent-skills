@@ -1,16 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
 import {
   optIns,
   needsToken,
   planPlugins,
-  duplicates,
   bundleIds,
   foreignPlugins,
   retiredPlugins,
-  stillInstalled,
   foreignMarketplaces,
   outdated,
   shippedVersions,
@@ -18,7 +15,6 @@ import {
   idOf,
   withDependencies,
   pluginInstallPath,
-  pluginDataDir,
   BUNDLE,
   type Marketplace,
   type PluginJson,
@@ -63,16 +59,6 @@ test('select installs, deselect uninstalls, token plugins hand off', () => {
   assert.deepEqual(plan.uninstall.sort(), [`mattpocock-picks@${M}`, `mcp-azure@${M}`]);
 });
 
-test('duplicates are managed names from the wrong marketplace', () => {
-  assert.deepEqual(
-    duplicates(
-      ['ponytail@ponytail', `ponytail@${M}`, `code-review@${O}`, `code-review@${M}`, 'other@x'],
-      [`ponytail@${M}`, `code-review@${O}`],
-    ),
-    ['ponytail@ponytail', `code-review@${M}`],
-  );
-});
-
 test('foreign plugins and marketplaces spare ours and the official plugins we use', () => {
   assert.deepEqual(
     foreignPlugins([`ponytail@${M}`, `code-review@${O}`, `playwright@${O}`, 'x@y'], [`code-review@${O}`]),
@@ -95,21 +81,6 @@ test('retired plugins are ours but no longer in the marketplace', () => {
 test('a flow-cockpit install is retired once the real catalog no longer lists it', () => {
   const managed = [...bundleIds(bundle), ...optIns(marketplace, bundle)];
   assert.deepEqual(retiredPlugins([`flow-cockpit@${M}`], managed), [`flow-cockpit@${M}`]);
-});
-
-test('stillInstalled names the packs installed from our marketplace, once each', () => {
-  const rows = [
-    { id: `superpowers@${M}`, version: '0.4.0' },
-    { id: `superpowers@${M}`, version: '0.4.0' },
-    { id: `ponytail@${M}` },
-    { id: `superpowers@${O}` },
-    { id: `graphify@${M}` },
-  ];
-  assert.deepEqual(stillInstalled(rows, ['ponytail', 'superpowers', 'tob-picks']), [
-    `superpowers@${M}`,
-    `ponytail@${M}`,
-  ]);
-  assert.deepEqual(stillInstalled(rows, []), []);
 });
 
 test('install.ts finds plugin folders through the marketplace, never by a literal plugins/ path', () => {
@@ -161,21 +132,14 @@ test('outdated compares our shipped versions only, once per id, never downgradin
   ]);
 });
 
-test('shippedVersions counts pinned url plugins and skips unpinned ones', () => {
+test('shippedVersions reads local plugins and skips url ones', () => {
   const plugins = [
     { name: 'feature-flow', source: './plugins/feature-flow' },
     { name: 'nover', source: './plugins/nover' },
-    {
-      name: 'superpowers',
-      source: { source: 'url', url: 'https://github.com/obra/superpowers.git', ref: 'v7.0.0', sha: 'b'.repeat(40) },
-    },
     { name: 'atlassian', source: { source: 'url', url: 'https://github.com/atlassian/atlassian-mcp-server.git' } },
   ];
   const shipped = shippedVersions(plugins, (src) => (src === './plugins/feature-flow' ? '0.1.1' : undefined));
-  assert.deepEqual(shipped, { 'feature-flow': '0.1.1', superpowers: '7.0.0' });
-  assert.deepEqual(outdated([{ id: `superpowers@${M}`, version: '6.4.2' }], shipped), [
-    { id: `superpowers@${M}`, from: '6.4.2', to: '7.0.0' },
-  ]);
+  assert.deepEqual(shipped, { 'feature-flow': '0.1.1' });
 });
 
 test('manifestPath finds a local plugin manifest, null for url sources and unknown names', () => {
@@ -212,11 +176,4 @@ test('pluginInstallPath reads Claude Code installed_plugins.json', () => {
   };
   assert.equal(pluginInstallPath(scoped, 'a@b'), '/u');
   assert.equal(pluginInstallPath({ plugins: { 'a@b': [{ scope: 'local', installPath: '/l' }] } }, 'a@b'), '/l');
-});
-
-test('pluginDataDir replaces @ with - in the id', () => {
-  assert.equal(
-    pluginDataDir('/c', 'headroom-trim@dead-claude-skills'),
-    join('/c', 'plugins', 'data', 'headroom-trim-dead-claude-skills'),
-  );
 });

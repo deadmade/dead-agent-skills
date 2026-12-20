@@ -13,7 +13,7 @@ The default bundle, on every machine:
 
 It no longer depends on superpowers, ponytail or code-review. superpowers and ponytail are skill packs inside the
 [flows](../flows/README.md) plugin that only its conductors read, so outside them Claude runs without ponytail's rules
-and band and without superpowers' session bootstrap. The installer removes old installs of both.
+and band and without superpowers' session bootstrap.
 
 ## Hooks
 

@@ -114,9 +114,8 @@ platforms. It arrives and updates with that plugin, so its version always matche
 _Avoid_: bundled binary, vendored binary
 
 **Retired plugin**:
-A plugin of ours that the marketplace no longer lists, which machines may still have installed, with what it left
-there (a data folder, uv tools, an old uv copy). The installer uninstalls it and cleans what it left
-(`steps/leftovers.ts`).
+A plugin of ours that the marketplace no longer lists, which machines may still have installed. The installer
+uninstalls it.
 _Avoid_: deprecated plugin, removed plugin
 
 ## Flows

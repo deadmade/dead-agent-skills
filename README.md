@@ -42,7 +42,7 @@ Shared startup rules have packaged adapters for both harnesses. Flows share phas
 subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
 recorded as not checked.
 
-For automated machine setup, the optional installer sets up Claude Code. The old executable name remains an alias.
+For automated machine setup, the optional installer sets up Claude Code.
 
 For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams, and brings
 [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's
@@ -57,8 +57,7 @@ most with approval gates. Build and research flows keep a flow.md to resume from
 They keep the number of agents small, ultracode included, and run each on a model suited to its job rather than the one you picked. Picking flows installs every plugin its conductors use.
 flows also carries the skill packs they read by path from `plugins/flows/packs/` (superpowers, ponytail, paper-lookup,
 Cloudflare's security-audit, Anthropic's claude-md-improver and write-spec, and the mattpocock, pstack and Trail of Bits picks). The packs are not plugins: nothing in them loads on its own, so
-their skills, hooks and ponytail's band stay out of your sessions outside the conductors, and the installer removes
-old installs of them.
+their skills, hooks and ponytail's band stay out of your sessions outside the conductors.
 
     npx --allow-remote=root https://github.com/deadmade/dead-agent-skills/releases/latest/download/installer.tgz
 
@@ -67,9 +66,7 @@ update, then applies only the changes. It points the marketplace at the `release
 release, so Claude Code updates the plugins on its own, their binaries included, and
 it always denies Claude reading `.env` files and credential dirs and keeps session transcripts (Claude Code deletes them after 30 days unless `cleanupPeriodDays` is set). It
 lets at most 8 workflow agents run at once (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, unless you set your own) and
-compacts the context at 350K tokens (`autoCompactWindow`, unless you set your own; it only matters on 1M-context models). It writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) output style (next action first, numbered steps, one closing "Next:" step) to `~/.claude/output-styles/i-have-adhd.md` on every run, overwriting a hand edit; to customise it, copy it under another file name, change its `name:`, and set `outputStyle` to that name. On every run it sets `outputStyle` to `i-have-adhd` when it is unset, `Concise` or `concise`; another style you chose stays. If the file can't be written, or the folder or file is a symlink to something else, the setting isn't switched. It also turns on the experimental Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, unless you set your own; Claude Code 2.1.323+ asks once before the first session). Each run also cleans what the retired headroom-trim and serena plugins left: headroom-trim's data folder, the
-installer's old uv copy and uv's cache, and the uv tools `serena-agent` and `graphifyy` (also when you installed them
-yourself). Each run also removes the Night City settings and the ccstatusline status line that earlier versions wrote. An optional
+compacts the context at 350K tokens (`autoCompactWindow`, unless you set your own; it only matters on 1M-context models). It writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) output style (next action first, numbered steps, one closing "Next:" step) to `~/.claude/output-styles/i-have-adhd.md` on every run, overwriting a hand edit; to customise it, copy it under another file name, change its `name:`, and set `outputStyle` to that name. On every run it sets `outputStyle` to `i-have-adhd` when it is unset; a style you chose stays. If the file can't be written, or the folder or file is a symlink to something else, the setting isn't switched. It also turns on the experimental Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, unless you set your own; Claude Code 2.1.323+ asks once before the first session). An optional
 toggle adds dcg; the danger zone can strip all foreign plugins or reset `~/.claude` to a clean slate (after a backup).
 Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building both harness
 packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.

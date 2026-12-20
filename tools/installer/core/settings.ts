@@ -5,8 +5,6 @@ import { OFFICIAL, foreignMarketplaces, marketOf } from './plugins.ts';
 // settings.json: the keys the installer reads or writes; every other key passes through untouched.
 export interface Settings {
   permissions?: { allow?: string[]; deny?: string[]; [key: string]: unknown };
-  sandbox?: Record<string, unknown>;
-  statusLine?: { command?: string; [key: string]: unknown };
   hooks?: { PreToolUse?: HookEntry[]; [key: string]: unknown };
   extraKnownMarketplaces?: Record<
     string,
@@ -15,7 +13,6 @@ export interface Settings {
   pluginConfigs?: Record<string, unknown>;
   enabledPlugins?: Record<string, boolean>;
   env?: Record<string, string>;
-  theme?: string;
   outputStyle?: string;
   cleanupPeriodDays?: number;
   autoCompactWindow?: number;
@@ -51,8 +48,6 @@ export const SECRET_DENIES = [
   'Read(~/.config/gh/**)',
   'Read(~/.gnupg/**)',
 ];
-// The sandbox keys our old sandbox toggle wrote; excludedCommands, network etc. stay the user's.
-const OLD_SANDBOX = ['enabled', 'autoAllowBashIfSandboxed', 'allowUnsandboxedCommands'];
 
 // The program a hook command runs. dcg's installers write a bare path (Linux) or `& '<path>'` (Windows, a PowerShell
 // call with '' for a quote); older ones wrote "<path>".
@@ -99,14 +94,6 @@ export const webBuiltinsDecision = ({
 
 export function mergeSettings(settings: Settings, { webBuiltinsOff, outputStyleInPlace }: Toggles) {
   const out = structuredClone(settings);
-  // Older installers wrote Night City's settings and the ccstatusline status line, and migrated the Night City theme id
-  // a /theme pick saved. They go only while they still hold that exact value; a theme, status line or notification
-  // channel chosen since stays.
-  if (out.theme === 'custom:dead-skills:night-city' || out.theme === 'custom:night-city:night-city') delete out.theme;
-  if (out.syntaxHighlightingDisabled === true) delete out.syntaxHighlightingDisabled;
-  if (out.env?.CLAUDE_CODE_TMUX_TRUECOLOR === '1') delete out.env.CLAUDE_CODE_TMUX_TRUECOLOR;
-  if (out.preferredNotifChannel === 'notifications_disabled') delete out.preferredNotifChannel;
-  if (out.statusLine?.command === 'ccstatusline') delete out.statusLine;
   // At most 8 workflow agents run at once (flows' **Agents** rule), unless the user set their own number. Claude Code
   // before 2.1.269 ignores the variable.
   // Code Mode (experimental, Claude Code 2.1.323+) is on unless the user set the variable; their '0' wins. Claude Code
@@ -116,12 +103,8 @@ export function mergeSettings(settings: Settings, { webBuiltinsOff, outputStyleI
     CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '1',
     ...out.env,
   };
-  // The vendored i-have-adhd style replaces Concise and 'concise' (both written by earlier installers); another style
-  // chosen by hand wins. Only once the style file is in place: a style that isn't there falls back to Default silently.
-  if (outputStyleInPlace && [undefined, 'Concise', 'concise'].includes(out.outputStyle))
-    out.outputStyle = 'i-have-adhd';
-  // Without the style: install.ts deletes the old concise.md, so a bare 'concise' would dangle; the built-in is 'Concise'.
-  if (out.outputStyle === 'concise') out.outputStyle = 'Concise';
+  // Only once the style file is in place: a style that isn't there falls back to Default silently.
+  if (outputStyleInPlace) out.outputStyle ??= 'i-have-adhd';
   const allow = out.permissions?.allow ?? [];
   const deny = out.permissions?.deny ?? [];
   let denied = [...deny, ...SECRET_DENIES.filter((d) => !deny.includes(d))];
@@ -142,10 +125,6 @@ export function mergeSettings(settings: Settings, { webBuiltinsOff, outputStyleI
   out.cleanupPeriodDays ??= KEEP_SESSIONS_DAYS;
   // A window set by hand wins, and /autocompact still overrides it per model; the env var would lock that command out.
   out.autoCompactWindow ??= AUTO_COMPACT_WINDOW;
-  if (out.sandbox) {
-    for (const k of OLD_SANDBOX) delete out.sandbox[k];
-    if (!Object.keys(out.sandbox).length) delete out.sandbox;
-  }
   return out;
 }
 
