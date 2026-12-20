@@ -428,17 +428,13 @@ pub fn is_private(url: &Url) -> bool {
     }
 }
 
-/// Whether `ip` is in the comma-separated `WEB_MCP_TEST_PUBLIC_IP` list.
-#[cfg(debug_assertions)]
-fn listed_public(list: Option<&str>, ip: IpAddr) -> bool {
-    list.is_some_and(|l| l.split(',').any(|v| v.trim() == ip.to_string()))
-}
-
 #[must_use]
 pub fn is_private_ip(ip: IpAddr) -> bool {
     // Tests serve "public" pages from loopback; only debug builds read this, a release never does.
     #[cfg(debug_assertions)]
-    if listed_public(std::env::var("WEB_MCP_TEST_PUBLIC_IP").ok().as_deref(), ip) {
+    if std::env::var("WEB_MCP_TEST_PUBLIC_IP")
+        .is_ok_and(|l| l.split(',').any(|v| v.trim() == ip.to_string()))
+    {
         return false;
     }
     match ip {

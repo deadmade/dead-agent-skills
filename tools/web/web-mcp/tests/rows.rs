@@ -326,43 +326,47 @@ fn rows_deeply_nested_hostile_page_returns_in_bounded_time() {
     );
 }
 
-/// A page of 3,000 nested levels around one huge text must get its answer in under twice the time of a call that skips
-/// the walk. Two servers take the page at the same time: one walks it, and the other is given an `item` that matches
-/// nothing. Both render and archive the page, parse it twice and read its body text, so the bound covers only the
-/// walker's group search and walk; the 1,500-level test keeps an absolute bound on the shared work. The bound is
-/// relative because a fixed one fails on a slow or loaded machine. Deeper pages only slow the test: the HTML parser
-/// alone takes 30 s on 20,000 levels in a debug build.
+/// A page of 3,000 nested levels must get its answer in under twice the time of a call that skips the walk, whether it
+/// holds one huge text (which the visit budget charges by bytes) or almost none (charged by nodes). Two servers take
+/// the page at the same time: one walks it, and the other is given an `item` that matches nothing. Both render and
+/// archive the page, parse it twice and read its body text, so the bound covers only the walker's group search and
+/// walk; the 1,500-level test keeps an absolute bound on the shared work. The bound is relative because a fixed one
+/// fails on a slow or loaded machine. Deeper pages only slow the test: the HTML parser alone takes 30 s on 20,000
+/// levels in a debug build.
 #[test]
-fn rows_deep_nesting_around_one_huge_space_text_returns_in_bounded_time() {
-    let html = format!(
-        "{}{}{}",
-        "<div>".repeat(3_000),
-        " ".repeat(3_900_000),
-        "</div>".repeat(3_000)
-    );
-    let (mut walker, _) = start(&[("nest.html", html.clone())]);
-    let (mut parser, _) = start(&[("nest.html", html)]);
-    let timed = |mcp: &mut Mcp, args: Value| {
-        let started = Instant::now();
-        let r = mcp.call("rows", args);
-        (started.elapsed(), r)
-    };
-    let ((took, walk_reply), (base, parse_reply)) = std::thread::scope(|s| {
-        let walk = s.spawn(|| timed(&mut walker, json!({"url": url("nest")})));
-        let parse = s.spawn(|| {
-            timed(
-                &mut parser,
-                json!({"url": url("nest"), "item": "li.nothing"}),
-            )
+fn rows_deep_nesting_returns_in_bounded_time() {
+    for (open, inside, close) in [
+        ("<div>", " ".repeat(3_900_000), "</div>"),
+        ("<div> ", String::new(), "</div> "),
+    ] {
+        let html = format!("{}{inside}{}", open.repeat(3_000), close.repeat(3_000));
+        let (mut walker, _) = start(&[("nest.html", html.clone())]);
+        let (mut parser, _) = start(&[("nest.html", html)]);
+        let timed = |mcp: &mut Mcp, args: Value| {
+            let started = Instant::now();
+            let r = mcp.call("rows", args);
+            (started.elapsed(), r)
+        };
+        let ((took, walk_reply), (base, parse_reply)) = std::thread::scope(|s| {
+            let walk = s.spawn(|| timed(&mut walker, json!({"url": url("nest")})));
+            let parse = s.spawn(|| {
+                timed(
+                    &mut parser,
+                    json!({"url": url("nest"), "item": "li.nothing"}),
+                )
+            });
+            (walk.join().unwrap(), parse.join().unwrap())
         });
-        (walk.join().unwrap(), parse.join().unwrap())
-    });
-    assert!(!is_error(&walk_reply), "{walk_reply}");
-    assert!(
-        text(&parse_reply).contains("matched nothing"),
-        "{parse_reply}"
-    );
-    assert!(took < base * 2, "walk {took:?} against parse {base:?}");
+        assert!(!is_error(&walk_reply), "{walk_reply}");
+        assert!(
+            text(&parse_reply).contains("matched nothing"),
+            "{parse_reply}"
+        );
+        assert!(
+            took < base * 2,
+            "{open:?}: walk {took:?} against parse {base:?}"
+        );
+    }
 }
 
 #[test]

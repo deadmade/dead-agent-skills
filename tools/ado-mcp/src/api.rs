@@ -621,6 +621,30 @@ mod tests {
     }
 
     #[test]
+    fn scopes_follow_the_area() {
+        let f = |p, s: &str| {
+            assert_eq!(
+                status_error(403, "", "", p).msg,
+                format!("the PAT may not do this: it needs the {s} scope")
+            );
+        };
+        f("P/_apis/git/repositories", "Code");
+        f("P/_apis/policy/evaluations", "Code");
+        f("P/_apis/wit/workitems/1", "Work Items");
+        f("P/_apis/build/builds", "Build");
+        f("P/_apis/pipelines/1/runs", "Build");
+        f("_apis/projects", "Project and Team (Read)");
+        f("_apis/connectionData", "Project and Team (Read)");
+        f(
+            "_apis/search/workitemsearchresults",
+            "Code, Work Items or Wiki (Read)",
+        );
+        f("P/_apis/wiki/wikis/w/pages", "Wiki (Read)");
+        f("P/_apis/test/runs", "Test Management (Read)");
+        f("P/_apis/test/Runs/5/results", "Test Management (Read)");
+    }
+
+    #[test]
     fn unnamed_scope_reads_as_a_broader_one() {
         for p in ["P/_apis/other", "no-area"] {
             assert_eq!(

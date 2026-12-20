@@ -201,6 +201,23 @@ fn query_rejected() {
 }
 
 #[test]
+fn trimmed() {
+    let fx = Fixture::start();
+    fx.route(WIS, vec![answer(8, &[hit(1, "a")])]);
+    let text = ok(&mut env(&fx), "search", json!({"kind": "wi", "text": "a"}));
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(
+        lines[..3],
+        [
+            "the server trimmed the results to its maximum",
+            "1 hit",
+            "#1 [Task] New  a"
+        ],
+        "{text}"
+    );
+}
+
+#[test]
 fn not_installed() {
     for (kind, path) in [("wi", WIS), ("code", CODE), ("wiki", WIKI)] {
         let fx = Fixture::start();
