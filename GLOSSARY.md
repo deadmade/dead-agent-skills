@@ -122,41 +122,25 @@ _Avoid_: deprecated plugin, removed plugin
 
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
-build and research flows; /review-code, /understand, /evaluate, /learn and /explain keep their own (an audit file, a
-scratch file, an evaluation page, the chat for the last two). /tidy runs one agent instead of other skills, and its record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+build and research flows; /review-code, /evaluate, /learn and /explain keep their own (an audit file, an
+evaluation page, the chat for the last two). /tidy runs one agent instead of other skills, and its record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
 **Evaluation page**:
-The one page /evaluate writes: for a tool it ends in an **Adoption verdict**, with the `prior-art.md` beside it; for a
-document it opens with a **Page verdict** over one **Requirement state** per requirement, with the saved document and
-the requirement list beside it. Either way it is that run's whole record.
+The one page /evaluate writes, opening with an **Adoption verdict**; with the `prior-art.md` beside it, it is that run's
+whole record.
 _Avoid_: report, radar entry
 
 **Adoption verdict**:
 Adopt, try or skip, for one tool in one project.
 _Avoid_: ring, rating, score, run verdict
 
-**Requirement state**:
-Agrees, diverges, doc stale or can't tell: how one requirement of a document compares with the code. Doc stale needs
-evidence newer than the document that the code's behaviour is intended.
-_Avoid_: row state (a **Row** is a line `rows` returns), status, compliance verdict, tob verdict
-
-**Page verdict**:
-The one line that sums up the **Requirement states** of a document's **Evaluation page**: diverges in N of M, can't
-tell, holds with the document out of date, or holds, decided by a fixed rule.
-_Avoid_: adoption verdict, run verdict, score
-
 **Run verdict**:
 Worked as a whole and clean, yes, no or not checked each, for one build or review run: written by the model at Decide
 by fixed rules over Decide's table and the run's record (checks, the review's Verdict, rework), not asked.
-_Avoid_: adoption verdict, page verdict, score, rating, verdict (alone: the review's report and Decide's table each
+_Avoid_: adoption verdict, score, rating, verdict (alone: the review's report and Decide's table each
 have their own)
-
-**Seeded document**:
-A made-up document with planted claims and an answer key, checked against a made-up codebase to measure a doc-vs-code
-pass against a plain model.
-_Avoid_: seeded page, test page, benchmark, eval fixture (the fixture is the code it is checked against)
 
 **Flow step**:
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every

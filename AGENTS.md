@@ -26,7 +26,7 @@ type, such as `fix: …` (check `typed-title`).
   install gets it. night-city, mcp-basic and notify were plugins of
   their own until 0.3.0; the installer retires them.
 - `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-  `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/tutor`), plus `flows:diagrams`, the only
+  `/refactor`, `/review-code`, `/explain`, `/learn`, `/evaluate`, `/tidy`, `/tutor`), plus `flows:diagrams`, the only
   skill in it that loads on its own. Each conductor except `/tidy` and `/tutor` runs other plugins' skills in order; the rules the conductors share live
   once in `plugins/flows/steps/*.toml`, composed into each conductor at build time. Keep Claude-only names out of flows'
   steps, skills and references (`harness-compiler lint`). Read `docs/components/flows.md` before changing it.

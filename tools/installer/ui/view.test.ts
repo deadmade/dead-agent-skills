@@ -9,7 +9,7 @@ const M = 'dead-claude-skills';
 const azure = `mcp-azure@${M}`;
 const runner = `http-runner@${M}`;
 const atlassian = `atlassian@${M}`;
-const shop = `shop@${M}`; // on, and no test turns it off
+const shop = `shop@${M}`; // on and kept on, so 'Unchanged' has something to count
 const pages = [
   {
     id: 'mcp',

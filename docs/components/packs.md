@@ -53,8 +53,8 @@ sync and fix the marker or the conductor text in the same PR. It sees only quote
 sync's `brainstorming` diff against `design-feature`: v7.0.2 added a chat approval that would bypass its Gate 1, and no
 quote covered it. Read a write-spec sync's diff the same way: a new question, connector step or follow-up offer in its
 workflow runs inside Phase 2 unless a marker overrides it. Text that describes a pack skill without quoting it goes
-stale the same way: the pstack sync to 43fc4fd cut `why` to one paragraph while `steps/ground-code.toml` and
-`skills/understand/SKILL.md` still described its old investigation, so grep flows' steps and skills for each skill a
+stale the same way: the pstack sync to 43fc4fd cut `why` to one paragraph while `steps/ground-code.toml` and a
+conductor still described its old investigation, so grep flows' steps and skills for each skill a
 sync rewrites.
 
 ## The vendored language and database plugins
