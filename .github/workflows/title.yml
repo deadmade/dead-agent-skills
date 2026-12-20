@@ -1,0 +1,25 @@
+name: title
+
+# Pull requests merge as one commit with their title, and release-please reads the next version from its type
+# (docs/components/ci.md). `edited` runs the check again after a new title.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+jobs:
+  # A required check of the main ruleset, by this name.
+  typed-title:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          TITLE: ${{ github.event.pull_request.title }}
+          # application.test.mjs in tools/upstream-sync reads this line to check the sync titles.
+          PATTERN: '^(build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test)(\([^()]+\))?!?: .+'
+        run: |
+          if [[ ! $TITLE =~ $PATTERN ]]; then
+            echo "::error::\"$TITLE\" has no type. Write \"type: what changes\" or \"type(scope): what changes\", with ! before the colon for a breaking change. Types: build, chore, ci, docs, feat, fix, perf, refactor, revert, style, test."
+            exit 1
+          fi

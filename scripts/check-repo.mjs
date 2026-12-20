@@ -5,6 +5,7 @@
 import { spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { parse as parseToml } from 'smol-toml';
 import { build } from '../tools/harness-compiler/src/emit/commands.ts';
 import { composeFlows } from '../tools/harness-compiler/src/flows/compose.ts';
 import { loadPlugins, selectTarget } from '../tools/harness-compiler/src/load.ts';
@@ -26,7 +27,6 @@ import {
   withTree,
 } from './flows-uses.mjs';
 import { pluginDirs as findPluginDirs } from './plugin-dirs.mjs';
-import { workspacePackages } from './release.mjs';
 import { layoutProblems } from './test.mjs';
 
 // Importing proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers never run in this synchronous script and replace
@@ -134,8 +134,8 @@ const flowsReadme = readFileSync(`${FLOWS}/README.md`, 'utf8').replace(/\r\n/g, 
 if (uses && withTree(flowsReadme, renderTree(uses)) !== flowsReadme)
   problems.push(`${FLOWS}/README.md: uses tree is stale: ${regen}`);
 
-// --- one version: package.json and its lock and each Rust crate (scripts/release.mjs). The marketplaces and plugin
-// manifests take the version when they are generated. ---
+// --- one version: package.json and its lock and each Rust crate. release-please raises them, but skips a file it can't
+// read without failing. The marketplaces and plugin manifests take the version when they are generated. ---
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
 for (const [where, v] of [
@@ -146,9 +146,11 @@ for (const [where, v] of [
 const cargo = /^version = "(.*)"/m.exec(readFileSync('Cargo.toml', 'utf8'))?.[1];
 if (cargo !== version) problems.push(`Cargo.toml: workspace version is ${cargo}, package.json has ${version}`);
 const cargoLock = readFileSync('Cargo.lock', 'utf8');
+const toml = (path) => parseToml(readFileSync(path, 'utf8'));
 // A member manifest that is missing or not TOML throws here; the policy below names which one.
 try {
-  for (const name of workspacePackages()) {
+  for (const member of toml('Cargo.toml').workspace.members) {
+    const { name } = toml(`${member}/Cargo.toml`).package;
     const locked = new RegExp(`^name = "${name}"\\r?\\nversion = "(.*)"`, 'm').exec(cargoLock)?.[1];
     if (locked !== version) problems.push(`Cargo.lock: ${name} is ${locked}, package.json has ${version}`);
   }

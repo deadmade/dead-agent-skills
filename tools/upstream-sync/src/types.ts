@@ -57,6 +57,5 @@ export interface Source {
   check: (values: Record<string, string>) => Record<string, string>;
   title: (values: Record<string, string>) => string;
   body?: (values: Record<string, string>, report?: string) => string;
-  commitMessage?: (values: Record<string, string>) => string;
   newSkills?: NewSkillPolicy;
 }

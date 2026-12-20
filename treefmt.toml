@@ -24,6 +24,8 @@ excludes = [
   ".pre-commit-config.yaml",
   # npm writes it.
   "package-lock.json",
+  # release-please writes it.
+  "CHANGELOG.md",
 ]
 
 [formatter.alejandra]

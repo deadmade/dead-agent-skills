@@ -46,9 +46,9 @@ export function sources(ROOT: string): Source[] {
   const sha7 = (sha: string) => sha.slice(0, 7);
   const CC = '\ncc @deadmade\n';
 
-  // A plain commit-pinned upstream: `<label> to <sha>` and a one-line body naming what was synced from where.
+  // A plain commit-pinned upstream: `fix(deps): sync <label> to <sha>` and a one-line body naming what came from where.
   const commitPr = (label: string, what: string, repo: string): Pick<Source, 'title' | 'body'> => ({
-    title: ({ sha }) => `Sync ${label} to ${sha}`,
+    title: ({ sha }) => `fix(deps): sync ${label} to ${sha}`,
     body: ({ sha }) =>
       `Automated sync of ${what} from https://github.com/${repo} at\nhttps://github.com/${repo}/commit/${sha}.\n${CC}`,
   });
@@ -64,7 +64,7 @@ export function sources(ROOT: string): Source[] {
       assert(out.tag, 'release adapter reported no tag');
       return { tag: out.tag };
     },
-    title: ({ tag }) => `Sync ${name} to ${tag}`,
+    title: ({ tag }) => `fix(deps): sync ${name} to ${tag}`,
   });
 
   return [
@@ -81,7 +81,7 @@ export function sources(ROOT: string): Source[] {
           assert(/^[0-9a-f]{64}$/.test(files[key].sha256 ?? ''), `tools.json has no agent-browser sha256 for ${key}`);
         return { tag };
       },
-      title: ({ tag }) => `Pin agent-browser to ${tag}`,
+      title: ({ tag }) => `fix(deps): pin agent-browser to ${tag}`,
       body: ({ tag }) =>
         `Bumps tools/installer/assets/tools.json to https://github.com/vercel-labs/agent-browser/releases/tag/v${tag}\n` +
         `and pins its Windows and Linux binaries' sha256. The web-mcp plugin carries this version on Claude Code, and\n` +
@@ -101,7 +101,7 @@ export function sources(ROOT: string): Source[] {
         assert(library >= 80, `expected at least 80 library skills, found ${library}`);
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
-      title: ({ sha }) => `Sync csharp-skills to ${sha}`,
+      title: ({ sha }) => `fix(deps): sync csharp-skills to ${sha}`,
       body: ({ sha }, report) =>
         `Automated sync of https://github.com/dotnet/skills at https://github.com/dotnet/skills/commit/${sha}.\n\n` +
         'Sync report (added/removed/moved/dropped skills, plugin parts not vendored, unmapped plugins, mentions of skipped agents):\n\n' +
@@ -161,7 +161,7 @@ export function sources(ROOT: string): Source[] {
           pgai: upstream(`${d}/skills/postgres-database-migration/UPSTREAM`),
         };
       },
-      title: ({ neon, pgai }) => `Sync postgres to neon ${sha7(neon)}, pg-aiguide ${sha7(pgai)}`,
+      title: ({ neon, pgai }) => `fix(deps): sync postgres to neon ${sha7(neon)}, pg-aiguide ${sha7(pgai)}`,
       body: ({ neon, pgai }) =>
         "Automated sync of the postgres plugin's vendored skills:\n\n" +
         '- `skills/postgres-best-practices` from https://github.com/neondatabase/postgres-skills at\n' +
@@ -181,7 +181,7 @@ export function sources(ROOT: string): Source[] {
         exists(`${d}/agents/comment-sicko.md`);
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
-      title: ({ sha }) => `Sync pstack-picks to ${sha}`,
+      title: ({ sha }) => `fix(deps): sync pstack-picks to ${sha}`,
       body: ({ sha }) =>
         'Automated sync of the curated pstack skills from https://github.com/cursor/plugins at\n' +
         `https://github.com/cursor/plugins/commit/${sha}, with the Claude Code\n` +
@@ -275,8 +275,7 @@ export function sources(ROOT: string): Source[] {
         assert(official, `${s}/UPSTREAM lacks a commit`);
         return { official };
       },
-      commitMessage: ({ official }) => `Sync review-code's agent to claude-plugins-official ${official}`,
-      title: () => "Sync review-code's agent",
+      title: ({ official }) => `fix(deps): sync review-code's agent to claude-plugins-official ${official}`,
       body: ({ official }) =>
         'Automated sync of the pr-review-toolkit agent /review-code runs, vendored in plugins/flows/agents:\n' +
         `- https://github.com/anthropics/claude-plugins-official/commit/${official} (pr-test-analyzer)\n` +

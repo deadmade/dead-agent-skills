@@ -6,7 +6,8 @@ The marketplaces and packages are gitignored on `main` and committed only on the
 Authored plugins live under `plugins/`, grouped by install layer. The optional npx installer in `tools/installer/` sets up a machine from them. README.md is the user-facing description;
 keep it, plugin READMEs and plugin/marketplace `description`s true to what the code does.
 
-The default branch is `main`. Feature branches and PRs target `main`; releases are cut from `main`.
+The default branch is `main`. Feature branches and PRs target `main`; releases are cut from `main`. A PR title needs a
+type, such as `fix: …` (check `typed-title`).
 
 ## Layout
 
@@ -66,7 +67,7 @@ The default branch is `main`. Feature branches and PRs target `main`; releases a
   old uv copy) is cleaned by `steps/leftovers.ts`. Read `docs/components/installer.md` before changing it.
 - `tools/upstream-sync/`: private TypeScript workspace for upstream vendoring, run with `npm run sync -- list`, `preview <source>`
   or `apply <source>`. Read `docs/components/packs.md` before changing it.
-- `scripts/`: repository validation, releases and flow dependency generation; upstream syncing lives
+- `scripts/`: repository validation, placing the release binaries and flow dependency generation; upstream syncing lives
   in `tools/upstream-sync/`. It also holds the tutor leak test (`tutor-leaks.mjs`), run by hand: it is billed, needs a
   login and is not part of `npm test` (only its unit tests are).
 
@@ -90,25 +91,22 @@ Everything ships as one version, recorded in `package.json` and `package-lock.js
 and all four local package entries in `Cargo.lock`. The build stamps this version into the marketplaces and generated
 plugin manifests. README.md's installer command carries no version (it names `latest/`); `newerInstaller` is how a
 stale cached run of it hands over to a newer release.
-`check-repo.mjs` fails on drift. Never bump by hand.
+`check-repo.mjs` fails on drift. Never bump by hand: release-please does, in its release pull request.
 
-A merge to `main` that touches `plugins/`, `tools/` or shared
-build inputs (the allowlist in `release.yml`) releases a patch on its own: `release.yml` runs `npm run release -- patch --detach`, which commits the
-bump off `main` and tags it. `main`'s `package.json` therefore lags behind the tags, and the next version counts from the
-highest `vX.Y.Z` tag (`nextVersion` in `scripts/release.mjs`; fetch tags before a local release). Changes to CI, root docs,
-audit notes and analysis artifacts alone do not release; Markdown inside plugins still counts as shipped content.
-So `node tools/installer/install.ts` from a checkout downloads the binaries of the release `package.json` names, not
-the latest; an end-to-end run of the Codex step needs a copy with the latest tag's version stamped in.
+On every merge to `main`, `release.yml` refreshes one release pull request with the next version and its notes, both read
+from the types in the merged titles: `feat` and a breaking change (`!`) raise the middle number while we are on 0.x,
+`fix`, `perf` and `revert` the last one, the other types release nothing by themselves. The user releases by clicking "Approve
+workflows to run" on it and merging it; the release stays a draft until its binaries and the installer are attached
+(ADR 0022). When the build of a release fails, re-run only its failed jobs, or start `release.yml` by hand with the tag
+after a repair in the workflow, or when the `release-please` job failed although the tag and the draft exist; a repair in
+the code needs a new release. Never "Re-run all jobs". `docs/components/ci.md` has every case and its commands.
+`main`'s `package.json` names the last release, so `node tools/installer/install.ts` from a checkout downloads that
+release's binaries.
 
 The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
 `release.yml`, ADR 0018), and each server's `command` is that binary's path, `${plugin.root}/libexec/<name>`, with no
 extension and no node. A local build has no binaries, so a local folder marketplace, which runs plugins from that
 folder, can't start their servers. Codex still gets its binaries from the installer.
-
-For a release you choose:
-
-    npm run release -- minor      # on main, clean tree; bumps, runs npm test, commits and tags
-    git push --follow-tags origin main
 
 Read `docs/components/ci.md` for how a release is built and published.
 

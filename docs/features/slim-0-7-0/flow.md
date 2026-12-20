@@ -1,7 +1,7 @@
 ---
 flow: feature
 phase: execute
-now: Waiting for you: merge the pull request of branch slim-0-7-0, then run the installer of the 0.6 release it makes on every machine, Windows too; /implement slim-0-7-0 goes on with Task 2
+now: 'Waiting for you: merge pull request 2 (branch slim-release-please); then /implement slim-0-7-0 gives the open Dependabot pull requests typed titles and goes on with Task 4 on a new branch slim-drop-unused'
 ---
 
 # Slim 0.7.0: flow
@@ -167,7 +167,15 @@ deletions pass check-repo and the scripts tests; T12's cuts pass with the fix. N
 ## Tasks
 
 - Task 1: base d991c24a2dbaf8dfc8718765de1b5022aa4aba4d (HEAD bedafb254f7376d8be6dfac3382489a3fde54017); untracked at the start: ADRs 0022 and 0023, `docs/features/slim-0-7-0/`.
-  Steps 1 to 7 done in 89053c48, reviewed clean; files clean (+14 −9 of ~50). Open: Step 9, the check of the release
+  Steps 1 to 7 done in 89053c48, reviewed clean; files clean (+14 −9 of ~50). Pull request 260 merged as 97506e05 with the
+  required checks green on both systems. v0.6.96 published 2026-12-20 with installer.tgz and six server archives with
+  checksums; the release branch is at 0.6.96 (measured). The user ran its installer on every machine, 2026-12-20.
+- Task 2: base 97506e0516a551c1ed56bbdc441cdbbaab63189b, branch `slim-release-please`; untracked at the start: `.usage-local.txt`.
+  fbbac033 and the review fixes in 185545c3; files clean, 135 lines added and 520 removed of ~620. Step 5 (measured): no pull
+  request for this branch, 0.7.0 with every version file for an added `feat:`; a draft on an old commit was published with
+  the workflow's token, its tag unmoved and "latest" unchanged; a run by hand does build. Trial release and branches deleted.
+- Task 3: base 185545c3, same untracked file. Steps 1 to 5 in ce66e374; files clean (+73 −28 of ~110). Task 3 and the whole pull request were reviewed on
+  2026-12-20 with no findings; seven findings on Task 2 were fixed and checked again.
 
 ## Rulings
 
@@ -175,10 +183,26 @@ deletions pass check-repo and the scripts tests; T12's cuts pass with the fix. N
   name promises a little more than it checks, the shortcut comment sits away from the 30 s stop) — D22 chose the first,
   Task 4 deletes the second, the third is taste — if wrong, a diagram of more than 100 steps is drawn slower, up to the
   30 s stop.
+- 2026-12-20, Task 2: the workflow's order "place the binaries, then pack them for the release branch" has no test any more — the
+  plan removes tests that search workflow text, and the workflow itself checks the placed files — if wrong, a later edit that
+  swaps the two steps ships packages without servers.
+- 2026-12-20, Task 2: `Cargo.toml`'s `members` list takes several lines now — the formatter asks for it once the file is
+  changed — nothing.
 
 ## Parking lot
 
 ## Deviations
+
+### Task 2: the push to the release branch after a workflow repair
+
+Status: decided 2026-12-20: A, the distribution commit leaves `.github/workflows` out
+
+- What: when main's workflow files differ from the tag's, GitHub refuses the workflow's token to push the tag's workflow
+  files to `release` (measured in a trial run, 2026-12-20). A release repaired by hand (D27) is then published, but the
+  machines don't get it. The same is expected when a workflow change is merged while a release builds (inferred).
+- Why the plan doesn't hold: Step 3 keeps `release-branch` "as today".
+- Options: A leave `.github/workflows` out of the distribution commit (recommended, one line, nothing on that branch uses
+  them); B put main's copy in it; C leave it and push by hand. A and B both passed in the trial.
 
 ## Walkthrough
 
