@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { danglingNames, GUARD, rewrite, SKIPPED } from './pstack.ts';
 
-// The seven lines the GUARD rejected at upstream eb55343 (the text after each `path:line:`).
+// Lines the GUARD rejected at upstream eb55343 in skills we vendor (the text after each `path:line:`).
 const SURVIVORS = [
   [
     'skills/arena/SKILL.md:19',
@@ -17,20 +17,12 @@ const SURVIVORS = [
     `Spawn one Agent subagent with \`subagent_type: generalPurpose\` and \`readonly: true\` that explores and explains in one pass. Give it the user's question and this brief:`,
   ],
   [
-    'skills/no-comments/SKILL.md:21',
-    `1. Spawn \`Agent\` with \`subagent_type: "comment-sicko"\`. Pass the scope. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill. Do not restate its rules.`,
-  ],
-  [
     'skills/recall/SKILL.md:21',
     `3. Fan out across your chat history. Spawn parallel subagents on a fast, cheap model, each taking a slice of the corpus. Tell every subagent to order candidates by real modification time (\`ls -t\`) and never by UUID name, grep the topic first and then read only the matching chats and only their relevant regions, and skip the current chat plus obvious noise (subagent, eval, and test chats). Each returns the same schema, one block per chat: topic, the user's goal, decisions, open threads, struggles and corrections, and artifacts (PRs, tickets, branches), each citing the chat UUID. For one or two chats, skip the fan-out and search directly. The raw transcripts stay in the subagents. The main thread gets only their findings. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.`,
   ],
   [
     'skills/recall/SKILL.md:22',
     `4. Sweep the shared record whenever the topic names a feature, file, subsystem, area, or bug. This is the default, not a judgment call, and "my work on X" does not exempt it. Spawn one investigator subagent per source, in agent mode because readonly strips MCP access, and ask each "what's the current state, what's been tried and didn't hold, and what are users still reporting". Run them in parallel with the chat-history mining. Null results are findings. Skip an unavailable MCP and say so. Fold what comes back into the brief. Skip this step only for pure activity recall with no named target ("what did I do this week"), where your own history and live state are the entire answer.`,
-  ],
-  [
-    'skills/show-me-your-work/SKILL.md:69',
-    `Before handing back, spawn a subagent on another vendor's model than the one that did the work. Self-review is not a substitute. The subagent reads the audit trail and the run's transcript, then flags what the user should pay attention to. Not a redo of the work, a scan for what's suboptimal or risky. Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.`,
   ],
 ];
 
@@ -92,7 +84,7 @@ const NAMED = [
 const PLAIN_AFTER_REWRITES = [
   "Pick each subagent's reasoning level per the Subagents section of the **poteto-mode** skill.",
   "Pick each subagent's reasoning level for the job, per the Subagents section of the **poteto-mode** skill.",
-  ...[0, 3, 4, 6].map((i) => SURVIVORS[i][1]),
+  ...[0, 3].map((i) => SURVIVORS[i][1]),
   "The scope is what the user names. Otherwise it is the branch diff from its merge base with the base branch, through the working tree. State the intent in your own words, from the user's message, the commits, and the PR description. Ask the user when the intent is unclear.",
 ];
 

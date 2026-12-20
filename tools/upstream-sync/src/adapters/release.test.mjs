@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PLUGINS, missingParts, releaseNotes, tagRange, unknownParts } from './release.ts';
@@ -15,14 +15,14 @@ const manifest = {
   userConfig: {},
 };
 const top = ['.claude-plugin', 'hooks', 'skills', 'LICENSE', 'README.md', 'assets', 'commands'];
-const { skipped } = PLUGINS.ponytail;
+const { skippedFolders } = PLUGINS.ponytail;
 
 test('a manifest and tree like v5.3.2 have no unknown parts', () => {
-  assert.deepEqual(unknownParts(manifest, top, skipped), []);
+  assert.deepEqual(unknownParts(manifest, top, skippedFolders), []);
 });
 
 test('a new manifest key is an unknown part', () => {
-  assert.deepEqual(unknownParts({ ...manifest, mcpServers: {} }, top, skipped), ['mcpServers']);
+  assert.deepEqual(unknownParts({ ...manifest, mcpServers: {} }, top, skippedFolders), ['mcpServers']);
 });
 
 test("superpowers' v7.0.1 manifest and tree have no unknown parts", () => {
@@ -37,11 +37,11 @@ test("superpowers' v7.0.1 manifest and tree have no unknown parts", () => {
     keywords: [],
   };
   const tree = ['.agents', '.claude-plugin', '.codex-plugin', '.opencode', 'hooks', 'skills', 'tests', 'package.json'];
-  assert.deepEqual(unknownParts(sp, tree, PLUGINS.superpowers.skipped), []);
+  assert.deepEqual(unknownParts(sp, tree, PLUGINS.superpowers.skippedFolders), []);
 });
 
 test('a new default component folder is an unknown part', () => {
-  assert.deepEqual(unknownParts(manifest, [...top, 'agents'], skipped), ['agents']);
+  assert.deepEqual(unknownParts(manifest, [...top, 'agents'], skippedFolders), ['agents']);
 });
 
 const sha = (c) => c.repeat(40);
@@ -131,13 +131,7 @@ test('releaseNotes stays under the PR body limit, cutting older releases first',
 
 test('missingParts names every file the copy needs that the clone lacks', () => {
   const up = mkdtempSync(join(tmpdir(), 'pt-'));
-  mkdirSync(join(up, 'hooks', 'band'), { recursive: true });
-  writeFileSync(join(up, 'hooks', 'claude-band.json'), '{}');
-  const manifest = { hooks: ['./hooks/claude-band.json', './hooks/gone.json'], types: './hooks/band/types.d.ts' };
-  assert.deepEqual(missingParts(up, manifest, PLUGINS.ponytail.entry), [
-    './hooks/gone.json',
-    './hooks/band/types.d.ts',
-    'skills/ponytail/SKILL.md',
-    'LICENSE',
-  ]);
+  assert.deepEqual(missingParts(up, PLUGINS.ponytail.entry), ['skills/ponytail/SKILL.md', 'LICENSE']);
+  writeFileSync(join(up, 'LICENSE'), '');
+  assert.deepEqual(missingParts(up, PLUGINS.ponytail.entry), ['skills/ponytail/SKILL.md']);
 });

@@ -6,13 +6,10 @@ import { fail } from '../text.ts';
 import type { SyncContext, AdapterResult } from '../types.ts';
 
 const UPSTREAM_URL = 'https://github.com/trailofbits/skills.git';
-// Upstream plugins whose one skill (plus agents and workflows) we vendor.
+// Upstream plugins whose one skill we vendor, without their agents and workflows.
 const SKILLS = ['property-based-testing', 'spec-to-code-compliance', 'sharp-edges', 'mutation-testing'];
-const AGENTS = [
-  'spec-to-code-compliance/agents/spec-compliance-checker.md',
-  'sharp-edges/agents/sharp-edges-analyzer.md',
-];
-const WORKFLOWS = ['spec-to-code-compliance/workflows/spec-compliance.js'];
+// The spec checker, shipped as flows' own agent: a pack's agents don't load.
+const CHECKER = 'spec-to-code-compliance/agents/spec-compliance-checker.md';
 // Upstream plugins deliberately not vendored. Anything in neither list is reported as new (returned in result.newSkills).
 const SKIPPED = [
   'agentic-actions-auditor',
@@ -66,12 +63,6 @@ const REWRITES: [string, RegExp, string][] = [
     '/tob-picks:spec-compliance',
   ],
   ['skills/spec-to-code-compliance/SKILL.md', /`spec-to-code-compliance:/g, '`tob-picks:'],
-  // A pack's agents don't load: flows ships the checker (FLOWS_CHECKER below).
-  [
-    'workflows/spec-compliance.js',
-    /'spec-to-code-compliance:spec-compliance-checker'/g,
-    "'flows:spec-compliance-checker'",
-  ],
   // Upstream's detection command misses C#'s PBT libraries.
   ['skills/property-based-testing/references/libraries.md', /\|invariant_"/g, '|invariant_|FsCheck|CsCheck"'],
 ];
@@ -79,7 +70,7 @@ const REWRITES: [string, RegExp, string][] = [
 export function run(ctx: SyncContext): AdapterResult {
   const { ROOT, finish, git, reportNew, sparseClone } = ctx;
   const PLUGIN = join(ROOT, 'plugins', 'flows', 'packs', 'tob-picks');
-  // The spec-compliance workflow's checker, loaded as flows' own agent; its reference paths point into the pack.
+  // Its reference paths point into the pack.
   const FLOWS_CHECKER = join(ROOT, 'plugins', 'flows', 'agents', 'spec-compliance-checker.md');
 
   const up = sparseClone(UPSTREAM_URL, ['.claude-plugin', ...SKILLS.map((s) => `plugins/${s}`)]);
@@ -87,9 +78,7 @@ export function run(ctx: SyncContext): AdapterResult {
     if (!existsSync(join(up, 'plugins', s, 'skills', s, 'SKILL.md')))
       fail(`upstream plugins/${s}/skills/${s}/SKILL.md not found (renamed or removed?)`);
   }
-  for (const f of [...AGENTS, ...WORKFLOWS]) {
-    if (!existsSync(join(up, 'plugins', f))) fail(`upstream plugins/${f} not found`);
-  }
+  if (!existsSync(join(up, 'plugins', CHECKER))) fail(`upstream plugins/${CHECKER} not found`);
 
   // New upstream plugins: every marketplace entry that is neither vendored nor skipped.
   const known = new Set([...SKILLS, ...SKIPPED]);
@@ -99,8 +88,8 @@ export function run(ctx: SyncContext): AdapterResult {
   const NEW = marketplace.plugins.filter((p) => !known.has(p.name));
   if (NEW.length) reportNew(NEW.map((p) => [p.name, p.description ?? '']));
 
-  for (const d of ['skills', 'agents', 'workflows']) rmSync(join(PLUGIN, d), { recursive: true, force: true });
-  for (const d of ['skills', 'agents', 'workflows']) mkdirSync(join(PLUGIN, d), { recursive: true });
+  rmSync(join(PLUGIN, 'skills'), { recursive: true, force: true });
+  mkdirSync(join(PLUGIN, 'skills'), { recursive: true });
   for (const s of SKILLS) {
     // agents/openai.yaml (Codex metadata) and the icon it points at are of no use to Claude Code.
     cpSync(join(up, 'plugins', s, 'skills', s), join(PLUGIN, 'skills', s), {
@@ -108,8 +97,6 @@ export function run(ctx: SyncContext): AdapterResult {
       filter: (src) => !['agents', 'assets'].includes(basename(src)),
     });
   }
-  for (const f of AGENTS) cpSync(join(up, 'plugins', f), join(PLUGIN, 'agents', basename(f)));
-  for (const f of WORKFLOWS) cpSync(join(up, 'plugins', f), join(PLUGIN, 'workflows', basename(f)));
   cpSync(join(up, 'LICENSE'), join(PLUGIN, 'LICENSE'));
 
   for (const [rel, pattern, replacement] of REWRITES) {
@@ -119,7 +106,7 @@ export function run(ctx: SyncContext): AdapterResult {
     writeFileSync(file, text.replace(pattern, replacement));
   }
 
-  const checker = readFileSync(join(PLUGIN, 'agents', 'spec-compliance-checker.md'), 'utf8');
+  const checker = readFileSync(join(up, 'plugins', CHECKER), 'utf8');
   if (!checker.includes('{baseDir}/skills/'))
     fail('{baseDir}/skills/ not found in the checker agent (upstream changed?)');
   mkdirSync(dirname(FLOWS_CHECKER), { recursive: true });

@@ -8,10 +8,13 @@ Code loads components only from a plugin's root, such as `skills/`, `agents/` an
 folder like `packs/`); conductors read a pack's skills by path (`<flow-root>/packs`, written `<packs>`). The folder list is the source of
 truth, not this file.
 
-pstack-picks vendors pstack's own `unslop` and `technical-writing`, so the pstack skills that cite them read them as
-siblings; `npm run sync -- apply pstack-picks --ref <hash>` syncs one commit, given as a full 40-character hash, instead of
-upstream's default branch; its entry in `tools/upstream-sync/src/sources.ts` checks the number of vendored skills (19),
-so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
+A pack holds only skills a conductor, step or reference reads, itself or through another pack skill. The others stand in the adapter's skip list (`SKIPPED`,
+or `skippedSkills` in `release.ts`), so a sync neither brings them back nor reports them as new. Agents, workflows and
+hooks of an upstream aren't vendored.
+
+`npm run sync -- apply pstack-picks --ref <hash>` syncs one pstack commit, given as a full 40-character hash, instead of
+upstream's default branch. The mattpocock and pstack entries in `tools/upstream-sync/src/sources.ts` check the number of
+vendored skills (6 and 12), so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
 its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack to get past it. Mentions of the skills in
 `SKIPPED` are rewritten as plain text saying they aren't vendored, and a second, wider check (`danglingNames`) fails the
 sync when a skipped name still appears in bold or backticks, as `/name`, as a hyphenated name, or as a principle's
@@ -38,12 +41,9 @@ quoted sentence is gone. `docs/vendor-a-pack.md` is the checklist for a new pack
 
 ## ponytail and superpowers
 
-`plugins/flows/packs/ponytail/`, `plugins/flows/packs/superpowers/`: vendored unchanged from upstream's newest stable
-release (`npm run sync -- apply <name>`, ADR 0002): ponytail's skills and its
-SessionStart/SubagentStart/UserPromptSubmit hooks and band mod (the hooks and band don't load); superpowers' skills and
-SessionStart hook (its `run-hook.cmd` and `session-start` stay LF via `.gitattributes`). Other hosts' adapters are left
-out. A pack's `hooks/` folder stays in the source only: the build doesn't ship it (`shippable` in
-`tools/harness-compiler/src/emit/fs.ts`). The sync PR carries upstream's release notes, and the sync fails on a
+`plugins/flows/packs/ponytail/`, `plugins/flows/packs/superpowers/`: the skills, unchanged, from upstream's
+newest stable release (`npm run sync -- apply <name>`, ADR 0002), without those in `skippedSkills`. A skill upstream
+adds comes in with the next sync. The sync PR carries upstream's release notes, and the sync fails on a
 `plugin.json` component or default folder it doesn't know.
 
 ## The quote check

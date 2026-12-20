@@ -42,7 +42,7 @@ most with approval gates. Build and research flows keep a flow.md to resume from
 They keep the number of agents small, ultracode included, and run each on a model suited to its job rather than the one you picked. Picking flows installs every plugin its conductors use.
 flows also carries the skill packs they read by path from `plugins/flows/packs/` (superpowers, ponytail, paper-lookup,
 Cloudflare's security-audit, Anthropic's claude-md-improver and write-spec, and the mattpocock, pstack and Trail of Bits picks). The packs are not plugins: nothing in them loads on its own, so
-their skills, hooks and ponytail's band stay out of your sessions outside the conductors.
+their skills stay out of your sessions outside the conductors.
 
     npx --allow-remote=root https://github.com/deadmade/dead-agent-skills/releases/latest/download/installer.tgz
 

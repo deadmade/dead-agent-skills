@@ -116,7 +116,7 @@ export function sources(ROOT: string): Source[] {
       check: () => {
         const d = 'plugins/flows/packs/mattpocock-picks';
         json();
-        count('mattpocock-picks skills', skillCount(`${d}/skills`), 13);
+        count('mattpocock-picks skills', skillCount(`${d}/skills`), 6);
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('mattpocock-picks', 'the curated skills', 'mattpocock/skills'),
@@ -176,8 +176,7 @@ export function sources(ROOT: string): Source[] {
       check: () => {
         const d = 'plugins/flows/packs/pstack-picks';
         json();
-        count('pstack-picks skills', skillCount(`${d}/skills`), 19);
-        exists(`${d}/agents/comment-sicko.md`);
+        count('pstack-picks skills', skillCount(`${d}/skills`), 12);
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       title: ({ sha }) => `fix(deps): sync pstack-picks to ${sha}`,
@@ -296,7 +295,7 @@ export function sources(ROOT: string): Source[] {
         lead: (skill) => `trailofbits/skills now publishes \`${skill}\`, which is neither vendored nor skipped.`,
         source: (skill) => `https://github.com/trailofbits/skills/tree/main/plugins/${skill}`,
         script: 'tools/upstream-sync/src/adapters/tob.ts',
-        include: (skill) => `add \`${skill}\` to \`SKILLS\` (its agents and workflows to \`AGENTS\`/\`WORKFLOWS\`)`,
+        include: (skill) => `add \`${skill}\` to \`SKILLS\``,
         overlap: 'review-code, superpowers and the other picks',
       },
     },

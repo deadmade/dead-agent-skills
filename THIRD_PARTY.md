@@ -37,12 +37,12 @@ and the sections the spec doesn't keep. The synced upstream commit is in `plugin
 
 `plugins/flows/packs/mattpocock-picks/skills/` vendors a picked set of skills from [mattpocock/skills](https://github.com/mattpocock/skills)
 (MIT License, Copyright (c) 2026 Matt Pocock; full text in `plugins/flows/packs/mattpocock-picks/LICENSE`), unmodified
-apart from flattening `engineering/` and `productivity/` into one folder. Synced by `tools/upstream-sync/src/adapters/mattpocock.ts`
+apart from flattening `engineering/` and `productivity/` into one folder and dropping the Codex-only `agents/openai.yaml`. Synced by `tools/upstream-sync/src/adapters/mattpocock.ts`
 (weekly via GitHub Actions); the synced upstream commit is in `plugins/flows/packs/mattpocock-picks/UPSTREAM`.
 
 ## pstack-picks
 
-`plugins/flows/packs/pstack-picks/` vendors a picked set of skills and the `comment-sicko` agent from
+`plugins/flows/packs/pstack-picks/` vendors a picked set of skills from
 [pstack](https://github.com/cursor/plugins/tree/main/pstack) (MIT License, Copyright (c) 2026 Lauren Tan;
 full text in `plugins/flows/packs/pstack-picks/LICENSE`). Modified mechanically for Claude Code by
 `tools/upstream-sync/src/adapters/pstack.ts` (tool names, subagent types, model names, paths, mentions of skills not
@@ -52,13 +52,12 @@ vendored here, and an added port note under each file's frontmatter). The synced
 ## tob-picks
 
 `plugins/flows/packs/tob-picks/` vendors four skills (property-based-testing, spec-to-code-compliance, sharp-edges,
-mutation-testing), the `spec-compliance-checker` and `sharp-edges-analyzer` agents and the `spec-compliance` workflow
-from [trailofbits/skills](https://github.com/trailofbits/skills) (Creative Commons Attribution-ShareAlike 4.0,
+mutation-testing) from [trailofbits/skills](https://github.com/trailofbits/skills) (Creative Commons Attribution-ShareAlike 4.0,
 Copyright Trail of Bits; full text in `plugins/flows/packs/tob-picks/LICENSE`). The vendored files stay under CC BY-SA 4.0.
-Modified by `tools/upstream-sync/src/adapters/tob.ts`: each upstream plugin's skill, agents and workflow are merged into one plugin,
-the Codex-only `agents/openai.yaml` and its icon are dropped, the `spec-to-code-compliance:` namespace is renamed to
-`tob-picks:`, the workflow's typed dispatch is pointed at `flows:spec-compliance-checker`, and `FsCheck|CsCheck` is
-added to property-based-testing's library detection command. The `spec-compliance-checker` agent is also copied to
+Modified by `tools/upstream-sync/src/adapters/tob.ts`: each upstream plugin's skill is copied into one pack without
+the plugin's agents and workflows, the Codex-only `agents/openai.yaml` and its icon are dropped, the
+`spec-to-code-compliance:` namespace is renamed to `tob-picks:`, and `FsCheck|CsCheck` is added to
+property-based-testing's library detection command. The `spec-compliance-checker` agent is vendored as
 `plugins/flows/agents/spec-compliance-checker.md` (same CC BY-SA 4.0), because a pack's agents don't load. Synced weekly via
 GitHub Actions; the synced upstream commit is in `plugins/flows/packs/tob-picks/UPSTREAM`.
 
@@ -128,16 +127,16 @@ writes that file as Claude Code's default output style. The synced upstream comm
 ## ponytail
 
 `plugins/flows/packs/ponytail/` is vendored from [DietrichGebert/ponytail](https://github.com/DietrichGebert/ponytail) (MIT
-License, Copyright (c) 2026 DietrichGebert; full text in `LICENSE`): `hooks/` (without the other hosts' hook configs)
-and `skills/`, at upstream's newest stable release, unchanged (a pack carries no `plugin.json`: it is a plain
+License, Copyright (c) 2026 DietrichGebert; full text in `LICENSE`): the skills in
+`skills/` that a conductor reads, at upstream's newest stable release, unchanged (a pack carries no `plugin.json`: it is a plain
 resource folder, never loaded as a plugin). It is synced by `tools/upstream-sync/src/adapters/release.ts` (weekly via
 GitHub Actions). The synced upstream commit is in `UPSTREAM`.
 
 ## superpowers
 
 `plugins/flows/packs/superpowers/` is vendored from [obra/superpowers](https://github.com/obra/superpowers) (MIT License,
-Copyright (c) 2025 Jesse Vincent; full text in `LICENSE`): `hooks/` (without Cursor's hook config) and `skills/`, at
-upstream's newest stable release, unchanged (a pack carries no `plugin.json`: it is a plain resource folder, never
+Copyright (c) 2025 Jesse Vincent; full text in `LICENSE`): the skills in `skills/` that a conductor
+reads, at upstream's newest stable release, unchanged (a pack carries no `plugin.json`: it is a plain resource folder, never
 loaded as a plugin). It is synced by `tools/upstream-sync/src/adapters/release.ts` (weekly via GitHub Actions). The
 synced upstream commit is in `UPSTREAM`.
 
