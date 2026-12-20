@@ -118,7 +118,7 @@
         cargoTestFlags = ["-p" "web-mcp" "-p" "browser-core"];
         # Test clients load the system trust store even when they only call the local fake server.
         nativeCheckInputs = [pkgs.cacert];
-        # Debug checks: the fetch tests' WEB_MCP_TEST_PUBLIC_IP hook exists only in debug builds or the `test-hooks` feature.
+        # Debug checks: the fetch tests' WEB_MCP_TEST_PUBLIC_IP hook exists only in debug builds.
         checkType = "debug";
         meta = {
           inherit (webMcp) description;

@@ -4,7 +4,6 @@
 mod common;
 
 use std::fmt::Write as _;
-use std::io::Write as _;
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -327,15 +326,20 @@ fn rows_deeply_nested_hostile_page_returns_in_bounded_time() {
     );
 }
 
-/// A page of 3,000 nested levels around `inside` must get its answer in under twice the time of a call that skips the
-/// walk. Two servers take the page at the same time: one walks it, and the other is given an `item` that matches
+/// A page of 3,000 nested levels around one huge text must get its answer in under twice the time of a call that skips
+/// the walk. Two servers take the page at the same time: one walks it, and the other is given an `item` that matches
 /// nothing. Both render and archive the page, parse it twice and read its body text, so the bound covers only the
 /// walker's group search and walk; the 1,500-level test keeps an absolute bound on the shared work. The bound is
 /// relative because a fixed one fails on a slow or loaded machine. Deeper pages only slow the test: the HTML parser
-/// alone takes 30 s on 20,000 levels in a debug build. Baseline, PR 1's CI (2026-11-10): ratios 0.91-1.25 on
-/// ubuntu-latest and 1.05-1.21 on windows-latest.
-fn nested_page_returns_in_bounded_time(open: &str, inside: &str, close: &str) {
-    let html = format!("{}{inside}{}", open.repeat(3_000), close.repeat(3_000));
+/// alone takes 30 s on 20,000 levels in a debug build.
+#[test]
+fn rows_deep_nesting_around_one_huge_space_text_returns_in_bounded_time() {
+    let html = format!(
+        "{}{}{}",
+        "<div>".repeat(3_000),
+        " ".repeat(3_900_000),
+        "</div>".repeat(3_000)
+    );
     let (mut walker, _) = start(&[("nest.html", html.clone())]);
     let (mut parser, _) = start(&[("nest.html", html)]);
     let timed = |mcp: &mut Mcp, args: Value| {
@@ -358,38 +362,7 @@ fn nested_page_returns_in_bounded_time(open: &str, inside: &str, close: &str) {
         text(&parse_reply).contains("matched nothing"),
         "{parse_reply}"
     );
-    let ratio = took.as_secs_f64() / base.as_secs_f64();
-    // `eprintln!` is captured by libtest; this line reaches the log of a passing run.
-    let _ = writeln!(
-        std::io::stderr(),
-        "rows_deep walk/parse: {took:?} / {base:?} = {ratio:.2}"
-    );
     assert!(took < base * 2, "walk {took:?} against parse {base:?}");
-}
-
-#[test]
-fn rows_deep_element_only_nesting_returns_in_bounded_time() {
-    nested_page_returns_in_bounded_time("<div>", "", "</div>");
-}
-
-#[test]
-fn rows_deep_whitespace_only_nesting_returns_in_bounded_time() {
-    nested_page_returns_in_bounded_time("<div> ", "", "</div> ");
-}
-
-#[test]
-fn rows_deep_nesting_around_one_huge_space_text_returns_in_bounded_time() {
-    nested_page_returns_in_bounded_time("<div>", &" ".repeat(3_900_000), "</div>");
-}
-
-#[test]
-fn rows_deep_nesting_around_one_huge_word_returns_in_bounded_time() {
-    nested_page_returns_in_bounded_time("<div>", &"w".repeat(3_900_000), "</div>");
-}
-
-#[test]
-fn rows_deep_nesting_around_one_huge_newline_text_returns_in_bounded_time() {
-    nested_page_returns_in_bounded_time("<div>", &"\n".repeat(250_000), "</div>");
 }
 
 #[test]

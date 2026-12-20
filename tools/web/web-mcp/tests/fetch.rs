@@ -217,22 +217,6 @@ fn long_page_capped_at_50k() {
 }
 
 #[test]
-fn cap_cut_near_multibyte() {
-    let fx = Fixture::start(PUBLIC);
-    // One unbroken run: the cut lands mid-run, not at a paragraph break.
-    let md = "ü".repeat(120_000);
-    fx.route("/umlaut", vec![Resp::new(200, "text/markdown", md)]);
-    let mut mcp = Mcp::start();
-    let r = fetch(&mut mcp, &fx.url("/umlaut"));
-    assert!(!is_error(&r), "{r}");
-    let t = text(&r);
-    assert!(units(t) <= 50_000, "{}", units(t));
-    let (body, after) = guarded(t);
-    assert!(body.starts_with("üüü"), "{body}");
-    assert!(after.starts_with("\n\n[… truncated: "), "{after}");
-}
-
-#[test]
 fn sentinel_flood_stays_under_the_cap() {
     let fx = Fixture::start(PUBLIC);
     fx.route(

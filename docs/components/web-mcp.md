@@ -5,8 +5,7 @@
 `plugins/shared/web-mcp/`: a stdio MCP server (Rust, `tools/web/web-mcp/`) with `search`, `fetch`, `browser` and
 `rows`, built for Windows and Linux x64 only (`crates-build.yml`, `targets` in `assets/tools.json`; no macOS or ARM
 builds). The plugin carries it and agent-browser in `libexec/` and starts it from there directly.
-Ranking is BM25 only: the H4 experiment (`examples/h4.rs`, `h4` feature) showed embeddings don't lift recall over
-BM25 on BEIR, so none ship.
+Ranking is BM25 only: an experiment showed embeddings don't lift recall over BM25 on BEIR, so none ship.
 
 One browser window per server, every engine, `browser` session and fetch fallback attached to it as a tab
 (`docs/adr/0007-one-browser-window.md`); its daemon behaviour is recorded in
@@ -240,7 +239,7 @@ Contributor rules: tests drive a fake agent-browser (`tests/bin/fake_agent_brows
 answer web-mcp reads and doesn't model every upstream quirk
 (`docs/solutions/click-and-press-reach-nothing-in-a-hidden-tab.md`). Test-only hooks: the fake's `$FAKE_AB_PAGES` folder
 serves a result page for an engine host and, for any other host, `<last path segment of the URL>.html`;
-`WEB_MCP_TEST_PUBLIC_IP` (debug builds or the `test-hooks` feature) treats a comma-separated list of IPs as public;
+`WEB_MCP_TEST_PUBLIC_IP` (debug builds only) treats a comma-separated list of IPs as public;
 `WEB_MCP_FALLBACK_MS` and `WEB_MCP_PAPERS_MS` (read in every build, release included) shorten the fetch fallback's and
 each paper source's deadline.
 

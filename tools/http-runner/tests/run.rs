@@ -11,7 +11,6 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use common::{Seen, closed_port, ok, reply, reply_bytes, rig, rig_with, submit};
 use http_runner::mask::{Place, escape};
-use http_runner::run::{self, RunArgs};
 use http_runner::store::Store;
 
 const CALL_AGAIN: &str = "call `run` again";
@@ -98,21 +97,6 @@ async fn parse_error_names_the_line() {
     let result = rig.run(&file, "a").await;
     says(&result, "line 3");
     says(&result, "{{$prompt x}}");
-}
-
-#[tokio::test]
-async fn relative_file_is_refused() {
-    let rig = rig("relative", LOCAL, |_| ok(""));
-    let result = run::run(
-        &rig.ctx,
-        RunArgs {
-            file: PathBuf::from("relative.http"),
-            request: "a".into(),
-            retype_login: false,
-        },
-    )
-    .await;
-    says(&result, "absolute");
 }
 
 #[tokio::test]

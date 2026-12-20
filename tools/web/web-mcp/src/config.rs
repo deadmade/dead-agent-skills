@@ -23,8 +23,8 @@ pub struct Config {
 }
 
 impl Config {
-    /// Reads `WEB_MCP_PROJECT_DIR` (fallback: `CLAUDE_PROJECT_DIR`, then the working directory), `WEB_MCP_AGENT_BROWSER` (unset or empty:
-    /// the agent-browser beside this executable, then the one on PATH), `WEB_MCP_SEARCH_DIR` (unset:
+    /// Reads `CLAUDE_PROJECT_DIR` (unset: the working directory), `WEB_MCP_AGENT_BROWSER` (unset or empty: the
+    /// agent-browser beside this executable, then the one on PATH), `WEB_MCP_SEARCH_DIR` (unset:
     /// `$XDG_DATA_HOME/web-mcp`, `~/.local/share/web-mcp`, or `%LOCALAPPDATA%\web-mcp` on Windows),
     /// `WEB_MCP_{ARXIV,OPENALEX,CROSSREF}_URL`, each with its default, and `WEB_MCP_PAPERS_MS` (8 s; shorter for tests).
     ///
@@ -42,7 +42,7 @@ impl Config {
             papers_deadline: var("WEB_MCP_PAPERS_MS")
                 .and_then(|v| v.parse().ok())
                 .map_or(Duration::from_secs(8), Duration::from_millis),
-            project: project_dir(var("WEB_MCP_PROJECT_DIR"), var("CLAUDE_PROJECT_DIR")),
+            project: var("CLAUDE_PROJECT_DIR").map_or_else(|| ".".into(), PathBuf::from),
             agent_browser: agent_browser(
                 var("WEB_MCP_AGENT_BROWSER"),
                 std::env::current_exe().ok(),
@@ -55,12 +55,6 @@ impl Config {
             }),
         })
     }
-}
-
-fn project_dir(portable: Option<String>, claude: Option<String>) -> PathBuf {
-    portable
-        .or(claude)
-        .map_or_else(|| PathBuf::from("."), PathBuf::from)
 }
 
 /// The agent-browser to run: `explicit` (empty counts as unset), else the one beside `exe` (a plugin's `libexec/`
@@ -97,19 +91,6 @@ fn search_dir(var: impl Fn(&str) -> Option<PathBuf>) -> Option<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn project_directory_is_portable_and_backwards_compatible() {
-        assert_eq!(project_dir(None, None), PathBuf::from("."));
-        assert_eq!(
-            project_dir(None, Some("legacy".into())),
-            PathBuf::from("legacy")
-        );
-        assert_eq!(
-            project_dir(Some("portable".into()), Some("legacy".into())),
-            PathBuf::from("portable")
-        );
-    }
 
     fn sibling() -> PathBuf {
         PathBuf::from(format!("/p/libexec/agent-browser{EXE_SUFFIX}"))

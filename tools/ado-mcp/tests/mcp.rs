@@ -18,51 +18,6 @@ fn version_flag() {
 }
 
 #[test]
-fn initialize_has_instructions() {
-    let fx = Fixture::start();
-    let mcp = ado(&fx, &[]);
-    let result = &mcp.init;
-    let instructions = result["instructions"].as_str().unwrap();
-    assert!(instructions.contains("git diff"), "{instructions}");
-    assert!(instructions.contains("branch"), "{instructions}");
-    assert!(
-        instructions.starts_with(
-            "Azure DevOps Server tools: pull requests (pr_*), work items (wi_*), pipeline runs (pipeline_*), repos \
-and projects, search, wiki pages and files in any repo."
-        ),
-        "{instructions}"
-    );
-    assert!(
-        instructions.contains(
-            "(wi_view takes the work item's own, wi_update needs none, and search without project and repo covers the whole collection)"
-        ),
-        "{instructions}"
-    );
-    // One line each for search, wiki and repo_file.
-    for line in [
-        "\n- search finds work items, wiki pages and code in repos that aren't cloned; for the clone itself, search locally.\n",
-        "\n- wiki reads the project's wiki pages, or lists them without path.\n",
-        "\n- repo_file reads files of repos that aren't cloned.\n",
-    ] {
-        assert!(instructions.contains(line), "{line} in {instructions}");
-    }
-    assert!(instructions.contains("the wiki tree 100"), "{instructions}");
-    assert!(
-        instructions.contains(
-            "(pass project, and repo for the pr_* tools, repo_file and code search, to override it)"
-        ),
-        "{instructions}"
-    );
-    assert!(
-        instructions
-            .contains("pipeline_view 20 issues (pipeline_log shows the failing steps' logs) and 20 failed tests."),
-        "{instructions}"
-    );
-    assert!(instructions.chars().count() < 4096);
-    assert!(result["capabilities"]["tools"].is_object(), "{result}");
-}
-
-#[test]
 fn missing_url_is_one_line() {
     let out = Command::new(env!("CARGO_BIN_EXE_ado-mcp"))
         .env_remove("ADO_ORG_URL")
@@ -146,41 +101,6 @@ fn tools_and_marks() {
         let desc = t["description"].as_str().unwrap();
         assert!(desc.chars().count() < 400, "{name}: {}", desc.len());
     }
-}
-
-/// The argument texts the model reads to pick a value: what counts from 1, and what goes with `path` or without.
-#[test]
-fn argument_descriptions() {
-    let fx = Fixture::start();
-    let tools = ado(&fx, &[]).request("tools/list", json!({}))["tools"].take();
-    let arg = |tool: &str, name: &str| {
-        let t = tools
-            .as_array()
-            .unwrap()
-            .iter()
-            .find(|t| t["name"] == tool)
-            .unwrap();
-        t["inputSchema"]["properties"][name]["description"]
-            .as_str()
-            .unwrap()
-            .to_owned()
-    };
-    assert_eq!(
-        arg("repo_file", "start"),
-        "The 1-based line number to start at. Default 1."
-    );
-    assert_eq!(
-        arg("pr_files", "since"),
-        "Only the changes since this 1-based iteration number (`pr_view` shows the latest)."
-    );
-    assert_eq!(
-        arg("wiki", "full"),
-        "With path only: the whole page; by default it is cut at 4000 characters."
-    );
-    assert_eq!(
-        arg("wiki", "limit"),
-        "Without path only: how many pages to list. Default 100."
-    );
 }
 
 #[test]

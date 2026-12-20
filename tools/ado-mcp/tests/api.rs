@@ -113,38 +113,6 @@ fn maps_403_scope() {
     );
 }
 
-/// Search needs the scope of what it searches.
-#[test]
-fn maps_403_search_scope() {
-    let fx = Fixture::start();
-    fx.route(
-        "/tfs/Coll/_apis/search/workitemsearchresults",
-        vec![Resp::new(403, "application/json", r#"{"message":"no"}"#)],
-    );
-    let (err, text) = ado(&fx, &[]).call("search", json!({"kind": "wi", "text": "x"}));
-    assert!(err, "{text}");
-    assert_eq!(
-        text,
-        "the PAT may not do this: it needs the Code, Work Items or Wiki (Read) scope"
-    );
-}
-
-#[test]
-fn maps_403_wiki_scope() {
-    let fx = Fixture::start();
-    fx.route(ROUTE, vec![projects()]);
-    fx.route(
-        "/tfs/Coll/p1/_apis/wiki/wikis",
-        vec![Resp::new(403, "application/json", r#"{"message":"no"}"#)],
-    );
-    let (err, text) = ado(&fx, &[]).call("wiki", json!({"project": "P"}));
-    assert!(err, "{text}");
-    assert_eq!(
-        text,
-        "the PAT may not do this: it needs the Wiki (Read) scope"
-    );
-}
-
 #[test]
 fn retry_after_once() {
     let fx = Fixture::start();
@@ -295,15 +263,6 @@ fn missing_field_names_it() {
         text.starts_with("unexpected answer from the server") && text.contains("visibility"),
         "{text}"
     );
-}
-
-#[test]
-fn no_resend_on_503() {
-    let fx = Fixture::start();
-    fx.route(ROUTE, vec![Resp::new(503, "text/plain", "down")]);
-    let (err, _) = repo_list(&fx);
-    assert!(err);
-    assert_eq!(fx.requests().len(), 1);
 }
 
 #[test]

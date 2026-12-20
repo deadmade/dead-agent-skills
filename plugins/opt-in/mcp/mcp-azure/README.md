@@ -108,13 +108,3 @@ sensitive setting and is only ever sent to the collection URL.
   Wiki); without it, `search` says Search isn't installed.
 - Builds for Windows and Linux x64 only.
 - TLS trusts the operating system's certificate store (on Windows, the Windows store).
-
-## Upgrading from the npm server
-
-Before `ado-mcp`, mcp-azure ran `@tiberriver256/mcp-server-azure-devops` through `npx`. Now:
-
-- There is nothing to download: `ado-mcp` ships with the plugin. A `binPath` saved by an older installer is ignored.
-- The server is now called `ado`, so old `mcp__plugin_mcp-azure_azure-devops-server__*` allow rules no longer match.
-  Remove them and allow the new reads.
-- The `ado_api_version` and `ado_default_project` settings are gone; saved values are ignored. The collection URL
-  and PAT carry over. Outside an Azure DevOps clone, Claude passes `project`.

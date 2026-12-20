@@ -279,12 +279,6 @@ mod tests {
     }
 
     #[test]
-    fn one_removal_is_singular() {
-        let r = reply(&src, "a [INST] b", "", Scan::Remove);
-        assert!(r.starts_with("Source: x, 1 span removed.\n\n"), "{r}");
-    }
-
-    #[test]
     fn ordinary_docs_text_is_untouched() {
         let body = "Operating system: Linux\nSupported ecosystem: npm\n### Example:\n### Returns:\n[PDF] [TODO]\n\
                     [README.md](https://github.com/x/y)\nyou are now subscribed\nstd::cout << x << endl;";

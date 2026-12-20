@@ -124,8 +124,7 @@ can't start logs no line. Every web-mcp on the machine writes to it, and nothing
 ## The archive
 
 `.web/<date>_<run>/` holds an `index.jsonl` plus the searches, pages, PDFs and screenshots of one server run. `.web/`
-writes its own `.gitignore`. `.web/index/` is no longer written; an old one can be deleted. Archived items are never
-deleted, so it grows; delete it by hand if you like.
+writes its own `.gitignore`. Archived items are never deleted, so it grows; delete it by hand if you like.
 
 ## Install
 
@@ -148,7 +147,7 @@ server doesn't start.
 
 ## Configuration
 
-Environment variables web-mcp reads: `WEB_MCP_PROJECT_DIR` (where `.web/` lives; falls back to `CLAUDE_PROJECT_DIR`, then the server working directory), `WEB_MCP_AGENT_BROWSER` (unset or empty: the agent-browser beside `web-mcp`, then PATH; at least agent-browser 0.43.0, whose `type` takes `--delay` and `--`),
+Environment variables web-mcp reads: `CLAUDE_PROJECT_DIR` (where `.web/` lives, set by the plugin; unset: the server working directory), `WEB_MCP_AGENT_BROWSER` (unset or empty: the agent-browser beside `web-mcp`, then PATH; at least agent-browser 0.43.0, whose `type` takes `--delay` and `--`),
 `WEB_MCP_SEARCH_DIR` and `WEB_MCP_CHROME` (see above). `WEB_MCP_ARXIV_URL`,
 `WEB_MCP_OPENALEX_URL` and `WEB_MCP_CROSSREF_URL` repoint the paper APIs (for tests); `WEB_MCP_PAPERS_MS` shortens each paper source's deadline (test-only).
 

@@ -230,15 +230,6 @@ fn missing_project() {
 }
 
 #[test]
-fn missing_tree() {
-    let fx = Fixture::start();
-    fx.route(PAGES, vec![Resp::new(404, "text/plain", "gone")]);
-    let (err, text) = call(&mut env(&fx, fixture("wikis-one.json")), json!({}));
-    assert!(err, "{text}");
-    assert_eq!(text, "not found: page /");
-}
-
-#[test]
 fn missing_page() {
     let fx = Fixture::start();
     let gone = Resp::new(

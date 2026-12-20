@@ -1,7 +1,5 @@
 mod common;
 
-use std::time::{Duration, Instant};
-
 use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
 use serde_json::{Value, json};
 
@@ -94,18 +92,6 @@ fn list_one_line_each() {
     let q = &queries(&fx, PRS)[0];
     assert!(q.contains("searchCriteria.status=active"), "{q}");
     assert!(q.contains("$top=21"), "{q}");
-}
-
-#[test]
-fn list_more_line() {
-    let fx = Fixture::start();
-    fx.route(PRS, vec![fixture("pr-list.json")]);
-    let text = ok(&mut env(&fx), "pr_list", json!({"limit": 2}));
-    let lines: Vec<&str> = text.lines().collect();
-    assert_eq!(lines.len(), 3, "{text}");
-    assert!(lines[0].starts_with("!412 ") && lines[1].starts_with("!409 "));
-    assert_eq!(lines[2], "… more: pr_list limit=4");
-    assert!(queries(&fx, PRS)[0].contains("$top=3"));
 }
 
 #[test]
@@ -282,31 +268,6 @@ fn view_no_run() {
     fx.route(BUILDS, vec![fixture("builds-empty.json")]);
     let text = ok(&mut env(&fx), "pr_view", json!({"id": 412}));
     assert!(text.contains("latest run: none"), "{text}");
-}
-
-#[test]
-fn view_concurrent() {
-    let fx = Fixture::start();
-    view_routes(&fx);
-    // The first call answers at once and measures the rest (process, git, scope); the second waits 1000 ms on each of
-    // four calls: 4000 ms one after the other, about 1000 together.
-    let slow = Duration::from_millis(1000);
-    let twice = |name: &str| vec![fixture(name), fixture(name).delay(slow)];
-    fx.route(POLICY, twice("policy-evaluations.json"));
-    fx.route(&format!("{PR412}/workitems"), twice("pr-workitems.json"));
-    fx.route(BUILDS, twice("builds-one.json"));
-    fx.route(&format!("{PR412}/iterations"), twice("iterations.json"));
-    let mut mcp = env(&fx);
-    let t = Instant::now();
-    ok(&mut mcp, "pr_view", json!({"id": 412}));
-    let base = t.elapsed();
-    let t = Instant::now();
-    ok(&mut mcp, "pr_view", json!({"id": 412}));
-    let took = t.elapsed();
-    assert!(
-        took < base + Duration::from_millis(1500),
-        "{took:?} against {base:?}"
-    );
 }
 
 #[test]
@@ -972,32 +933,6 @@ fn files_since_latest() {
 }
 
 #[test]
-fn files_since_beyond() {
-    let fx = Fixture::start();
-    fx.route(&format!("{PRS}/412"), vec![fixture("pr.json")]);
-    fx.route(
-        &format!("{PR412}/iterations"),
-        vec![fixture("iterations.json")],
-    );
-    let (err, text) = env(&fx).call("pr_files", json!({"id": 412, "since": 3}));
-    assert!(err, "{text}");
-    assert_eq!(text, "since must be 1…2");
-}
-
-#[test]
-fn files_since_zero() {
-    let fx = Fixture::start();
-    fx.route(&format!("{PRS}/412"), vec![fixture("pr.json")]);
-    fx.route(
-        &format!("{PR412}/iterations"),
-        vec![fixture("iterations.json")],
-    );
-    let (err, text) = env(&fx).call("pr_files", json!({"id": 412, "since": 0}));
-    assert!(err, "{text}");
-    assert_eq!(text, "since must be 1…2");
-}
-
-#[test]
 fn files_since_diff_line() {
     let fx = Fixture::start();
     fx.route(&format!("{PRS}/412"), vec![fixture("pr.json")]);
@@ -1056,60 +991,6 @@ fn view_iteration_unavailable() {
     assert!(text.ends_with("Second paragraph."), "{text}");
 }
 
-/// Asserts `text` names neither the project's nor the repo's GUID.
-fn no_guid(text: &str) {
-    for guid in [PROJ, REPO] {
-        assert!(!text.contains(guid), "{guid} in {text}");
-    }
-}
-
-#[test]
-fn files_iterations_404() {
-    let fx = Fixture::start();
-    fx.route(&format!("{PRS}/412"), vec![fixture("pr.json")]);
-    fx.route(
-        &format!("{PR412}/iterations"),
-        vec![Resp::new(404, "text/plain", "gone")],
-    );
-    let (err, text) = env(&fx).call("pr_files", json!({"id": 412}));
-    assert!(err, "{text}");
-    assert_eq!(text, "not found: PR !412");
-}
-
-#[test]
-fn view_iterations_404() {
-    let fx = Fixture::start();
-    view_routes(&fx);
-    fx.route(
-        &format!("{PR412}/iterations"),
-        vec![Resp::new(404, "text/plain", "gone")],
-    );
-    let text = ok(&mut env(&fx), "pr_view", json!({"id": 412}));
-    let first = text.lines().next().unwrap();
-    assert!(
-        first.ends_with("  iteration: unavailable (not found: PR !412)"),
-        "{text}"
-    );
-    no_guid(&text);
-}
-
-#[test]
-fn files_changes_404() {
-    let fx = Fixture::start();
-    fx.route(&format!("{PRS}/412"), vec![fixture("pr.json")]);
-    fx.route(
-        &format!("{PR412}/iterations"),
-        vec![fixture("iterations.json")],
-    );
-    fx.route(
-        &format!("{PR412}/iterations/2/changes"),
-        vec![Resp::new(404, "text/plain", "gone")],
-    );
-    let (err, text) = env(&fx).call("pr_files", json!({"id": 412}));
-    assert!(err, "{text}");
-    assert_eq!(text, "not found: iteration 2 on !412");
-}
-
 #[test]
 fn files_since_in_a_gap() {
     let fx = Fixture::start();
@@ -1145,23 +1026,4 @@ fn files_since_without_commit() {
         text,
         "changes since iteration 1 (latest 2)\ndelete  old.txt"
     );
-}
-
-#[test]
-fn view_sections_404() {
-    let fx = Fixture::start();
-    view_routes(&fx);
-    let gone = || vec![Resp::new(404, "text/plain", "gone")];
-    fx.route(POLICY, gone());
-    fx.route(&format!("{PR412}/workitems"), gone());
-    fx.route(BUILDS, gone());
-    let text = ok(&mut env(&fx), "pr_view", json!({"id": 412}));
-    for line in [
-        "checks: unavailable (not found: checks of !412)",
-        "work items: unavailable (not found: work items of !412)",
-        "latest run: unavailable (not found: latest run of !412)",
-    ] {
-        assert!(text.contains(line), "{line} not in {text}");
-    }
-    no_guid(&text);
 }

@@ -32,15 +32,12 @@ settings itself (`SELF_CONFIGURED` in `core/config.ts`) and saves them in one
   read tool needs `annotations(read_only_hint = true)` and a `READS` entry in `tests/mcp.rs`, which also catches a
   mistyped `WRITES` name that `tools.rs` would skip silently.
 - Tests run the binary over stdio against a fake server (`tests/common/mod.rs`) serving `tests/fixtures/`.
-  `tests/fixtures.rs` maps each fixture to the crate model its route returns, so every fixture must fit that model;
-  fixtures no crate model reads are listed apart, in `HAND_WRITTEN`. Fitting the model doesn't prove the server's shape:
-  build fixtures from real answers or the Server docs' samples (the comments fixture carried a `url` the server leaves
-  out of mentions, D7). The inline answers in `tests/api.rs` use a non-GUID project id (`p1`), unlike the files in
-  `tests/fixtures/`, so a test that a reply prints no GUID needs a GUID-shaped id, or a leak passes unseen. Test-only
-  hook: `ADO_TIMEOUT_MS` (debug builds) replaces the 60 s request timeout.
+  A fixture that fits the crate's model doesn't prove the server's shape: build fixtures from real answers or the
+  Server docs' samples (the comments fixture carried a `url` the server leaves out of mentions, D7). The inline answers
+  in `tests/api.rs` use a non-GUID project id (`p1`), unlike the files in `tests/fixtures/`, so a test that a reply
+  prints no GUID needs a GUID-shaped id, or a leak passes unseen. Test-only hook: `ADO_TIMEOUT_MS` (debug builds)
+  replaces the 60 s request timeout.
 
 ## Checks
 
-ado-mcp: `cargo test --locked -p ado-mcp` from the root. A test that times concurrency makes one fast call first and
-bounds the slow one against it (`view_concurrent` in `tests/pr.rs`, `tests/wi.rs`): under the full parallel run on
-Windows, process start and git subprocesses outweigh a fixed wall-clock bound.
+ado-mcp: `cargo test --locked -p ado-mcp` from the root.

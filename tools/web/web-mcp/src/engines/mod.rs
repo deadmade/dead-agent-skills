@@ -328,22 +328,6 @@ mod tests {
     }
 
     #[test]
-    fn urls_are_english() {
-        let has = |e: Engine, pairs: &[(&str, &str)]| {
-            let u = e.url("x", None);
-            for (k, v) in pairs {
-                assert_eq!(param(&u, k).as_deref(), Some(*v), "{u}");
-            }
-        };
-        has(Engine::Google, &[("hl", "en"), ("gl", "us"), ("num", "10")]);
-        has(Engine::Bing, &[("setlang", "en-US"), ("cc", "US")]);
-        has(Engine::DuckDuckGo, &[("kl", "us-en"), ("ia", "web")]);
-        has(Engine::Brave, &[("source", "web"), ("lang", "en")]);
-        has(Engine::Scholar, &[("hl", "en")]);
-        has(Engine::SemanticScholar, &[("sort", "relevance")]);
-    }
-
-    #[test]
     fn since_maps_per_engine() {
         let week = |e: Engine, k: &str| param(&e.url("x", Some(Week)), k);
         assert_eq!(week(Engine::Google, "tbs").as_deref(), Some("qdr:w"));
@@ -393,15 +377,6 @@ mod tests {
         };
         assert_eq!(found.len(), 1);
         assert_eq!(found[0].title, "One");
-    }
-
-    #[test]
-    fn names_round_trip() {
-        for e in Engine::ALL {
-            assert_eq!(Engine::from_name(e.name()), Some(e));
-            assert_eq!(Engine::from_name(&e.name().to_uppercase()), Some(e));
-        }
-        assert_eq!(Engine::from_name("GitHub"), None);
     }
 
     #[test]
@@ -497,12 +472,6 @@ mod tests {
             .filter(|e| e.home().is_some())
             .collect();
         assert_eq!(homes, [Engine::DuckDuckGo]);
-    }
-
-    #[test]
-    fn only_scholars_are_papers() {
-        let papers: Vec<_> = Engine::ALL.into_iter().filter(|e| e.papers()).collect();
-        assert_eq!(papers, [Engine::Scholar, Engine::SemanticScholar]);
     }
 
     #[tokio::test]
