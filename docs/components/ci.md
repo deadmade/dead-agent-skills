@@ -74,13 +74,13 @@ When a build fails, the draft and its tag stay, and no machine sees them. What t
 
 The run builds web-mcp, ado-mcp and http-runner from the tag, packs the installer (`installer.tgz`), attaches both to the
 draft and publishes it, the GitHub release npx downloads the installer from, then moves the `release` branch to it
-(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distributions that `publish` built
-(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact) and
+(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distribution that `publish` built
+(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets it as the `native` artifact) and
 removes `.github/workflows`, because GitHub refuses the workflow's token a push that brings other workflow files than main's.
 Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
-Claude Code package that carries it: our three servers from the run's build (checked against their `.sha256` files),
+package that carries it: our three servers from the run's build (checked against their `.sha256` files),
 agent-browser downloaded at its `tools.json` pin and sha256-checked. A missing file or a mismatch fails the
-release. `installer.tgz` and the Codex packages hold no binaries (ADR 0018).
+release. `installer.tgz` holds no binaries (ADR 0018).
 Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
 Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin
 from the marketplace is enough to retire it: the installer uninstalls installed plugins of ours that the manifest no longer

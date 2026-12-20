@@ -4,25 +4,7 @@ import { join } from 'node:path';
 import type { Hook } from '../model.ts';
 import { SchemaError } from '../schema/check.ts';
 import { parseHooks } from '../schema/manifest.ts';
-import type { Diagnostic, Target } from './target.ts';
-
-export function selectHooks(
-  hooks: Hook[],
-  target: Target,
-  plugin: string,
-): { hooks: Hook[]; diagnostics: Diagnostic[] } {
-  const selected: Hook[] = [],
-    diagnostics: Diagnostic[] = [];
-  for (const hook of hooks) {
-    if (target.events[hook.event]) selected.push(hook);
-    else {
-      const message = `${hook.required ? 'Required' : 'Optional'} hook ${hook.event} is unavailable on ${target.id}`;
-      if (hook.required) throw new SchemaError(`${plugin}: ${message}`);
-      diagnostics.push({ target: target.id, plugin, message });
-    }
-  }
-  return { hooks: selected, diagnostics };
-}
+import type { Target } from './target.ts';
 
 interface Native {
   type: string;
@@ -35,7 +17,7 @@ interface Native {
 export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): Record<string, object[]> {
   const events: Record<string, { matcher?: string; hooks: Native[] }[]> = {};
   for (const hook of hooks) {
-    const mapping = target.events[hook.event]!;
+    const mapping = target.events[hook.event];
     const common = {
       ...(hook.background ? { async: true } : {}),
       ...(hook.timeoutSeconds ? { timeout: hook.timeoutSeconds } : {}),
@@ -59,16 +41,12 @@ export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): 
 }
 
 // A built SKILL.md's `hooks: '<JSON array of neutral hooks>'` frontmatter line becomes the target's native hooks
-// line, or goes with a diagnostic when the target maps none of them. dest is the plugin's built folder.
-export function renderSkillHooks(
-  text: string,
-  target: Target,
-  dest: string,
-): { text: string; diagnostics: Diagnostic[] } {
+// line. dest is the plugin's built folder.
+export function renderSkillHooks(text: string, target: Target, dest: string): string {
   const lines = text.split('\n');
   const close = lines[0] === '---' ? lines.indexOf('---', 1) : -1;
   const found = lines.flatMap((line, i) => (i > 0 && i < close && /^hooks\s*:/.test(line) ? [i] : []));
-  if (!found.length) return { text, diagnostics: [] };
+  if (!found.length) return text;
   // a second one would ship unrendered, and the skill would run without its hook
   if (found.length > 1) throw new SchemaError(`flows: one hooks line per skill, found ${found.length}`);
   const at = found[0];
@@ -91,10 +69,6 @@ export function renderSkillHooks(
     if (!statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
       throw new SchemaError(`flows: skill hook script ${script} is not in the built plugin`);
   }
-  const selected = selectHooks(hooks, target, 'flows');
-  const native = selected.hooks.length
-    ? [`hooks: ${JSON.stringify(nativeHooks(selected.hooks, target, target.pluginRoot))}`]
-    : [];
-  lines.splice(at, 1, ...native);
-  return { text: lines.join('\n'), diagnostics: selected.diagnostics };
+  lines[at] = `hooks: ${JSON.stringify(nativeHooks(hooks, target, target.pluginRoot))}`;
+  return lines.join('\n');
 }

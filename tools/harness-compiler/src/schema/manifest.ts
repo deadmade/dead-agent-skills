@@ -2,11 +2,9 @@
 import {
   HOOK_EVENTS,
   HOOK_TOOLS,
-  TARGET_IDS,
   type ConfigField,
   type Dependency,
   type Hook,
-  type LspServer,
   type Manifest,
   type McpServer,
 } from '../model.ts';
@@ -21,11 +19,8 @@ const FIELDS = [
   'dependencies',
   'config',
   'mcpServers',
-  'lsp',
   'hooks',
-  'instructions',
 ];
-const targets = (v: unknown, where: string) => strings(v, where).map((t) => oneOf(t, TARGET_IDS, where));
 
 export function parseManifest(value: unknown, name: string): Manifest {
   const where = `${name}/plugin.json`;
@@ -45,11 +40,10 @@ export function parseManifest(value: unknown, name: string): Manifest {
     const w = `${where}.dependencies[${i}]`;
     if (typeof d === 'string') return { name: string(d, w) };
     const o = object(d, w);
-    only(o, ['name', 'marketplace', 'targets'], w);
+    only(o, ['name', 'marketplace'], w);
     return {
       name: string(o.name, `${w}.name`),
       ...(o.marketplace ? { marketplace: string(o.marketplace, w) } : {}),
-      ...(o.targets ? { targets: targets(o.targets, `${w}.targets`) } : {}),
     };
   });
   const config = Object.fromEntries(
@@ -100,22 +94,6 @@ export function parseManifest(value: unknown, name: string): Manifest {
       },
     ),
   );
-  const lsp = Object.fromEntries(
-    Object.entries(m.lsp === undefined ? {} : object(m.lsp, `${where}.lsp`)).map(([key, raw]): [string, LspServer] => {
-      const w = `${where}.lsp.${key}`;
-      const o = object(raw, w);
-      only(o, ['command', 'extensionToLanguage'], w);
-      return [
-        key,
-        {
-          command: string(o.command, w),
-          extensionToLanguage: Object.fromEntries(
-            Object.entries(object(o.extensionToLanguage, w)).map(([k, v]) => [k, string(v, w)]),
-          ),
-        },
-      ];
-    }),
-  );
   if (m.dependencies !== undefined && !Array.isArray(m.dependencies))
     throw new SchemaError(`${where}.dependencies: expected an array`);
   return {
@@ -127,9 +105,7 @@ export function parseManifest(value: unknown, name: string): Manifest {
     dependencies,
     config,
     mcpServers,
-    lsp,
     ...(m.hooks ? { hooks: relativePath(m.hooks, `${where}.hooks`) } : {}),
-    ...(m.instructions ? { instructions: relativePath(m.instructions, `${where}.instructions`) } : {}),
   };
 }
 
@@ -143,14 +119,13 @@ export function parseHooks(value: unknown, name: string): { description?: string
   const hooks = list.map((raw, i): Hook => {
     const w = `${where}[${i}]`;
     const h = object(raw, w);
-    only(h, ['event', 'script', 'command', 'http', 'args', 'tools', 'required', 'background', 'timeoutSeconds'], w);
+    only(h, ['event', 'script', 'command', 'http', 'args', 'tools', 'background', 'timeoutSeconds'], w);
     const ways = ['script', 'command', 'http'].filter((k) => h[k] !== undefined);
     if (ways.length !== 1) throw new SchemaError(`${w}: give exactly one of script, command, http`);
     if (h.timeoutSeconds !== undefined && !(typeof h.timeoutSeconds === 'number' && h.timeoutSeconds > 0))
       throw new SchemaError(`${w}.timeoutSeconds: expected a positive number`);
-    for (const flag of ['required', 'background'])
-      if (h[flag] !== undefined && typeof h[flag] !== 'boolean')
-        throw new SchemaError(`${w}.${flag}: expected a boolean`);
+    if (h.background !== undefined && typeof h.background !== 'boolean')
+      throw new SchemaError(`${w}.background: expected a boolean`);
     const event = oneOf(h.event, HOOK_EVENTS, `${w}.event`);
     if (h.tools !== undefined && !['tool.starting', 'tool.completed'].includes(event))
       throw new SchemaError(`${w}.tools: only tool.* events take tools`);
@@ -161,7 +136,6 @@ export function parseHooks(value: unknown, name: string): { description?: string
       ...(h.http ? { http: string(h.http, `${w}.http`) } : {}),
       ...(h.args ? { args: strings(h.args, `${w}.args`) } : {}),
       ...(h.tools ? { tools: strings(h.tools, `${w}.tools`).map((t) => oneOf(t, HOOK_TOOLS, `${w}.tools`)) } : {}),
-      required: h.required === true,
       background: h.background === true,
       ...(h.timeoutSeconds !== undefined ? { timeoutSeconds: h.timeoutSeconds as number } : {}),
     };

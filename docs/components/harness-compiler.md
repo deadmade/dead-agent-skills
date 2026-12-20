@@ -1,25 +1,27 @@
 # The harness compiler
 
-`tools/harness-compiler/`. The rules for authoring plugins are in AGENTS.md, under Multiple agents.
+`tools/harness-compiler/`. The rules for authoring plugins are in AGENTS.md, under Neutral sources.
 
-`tools/harness-compiler/` is the one tool that turns these sources into `.agents/plugins/` (Codex) and `.claude-plugin/`
-plus both marketplaces: `schema/` validates, `load.ts` builds the plugin list, `targets/<id>.ts` is one emitter per
-harness (event and tool maps, manifest, MCP, LSP, marketplace, and on Codex the per-conductor invocation policy:
-`agents/openai.yaml` with `allow_implicit_invocation: false`, written from `disable-model-invocation: true`),
-`transforms/` rewrites shipped Markdown per target (`rules.ts` holds the per-file edits for vendored text), `templates/`
-holds all harness-specific prose. Adding a harness touches
-more than one file: a new `targets/<id>.ts` emitter and a `templates/hosts/<id>.ts` for its wording, at least.
+`tools/harness-compiler/` is the one tool that turns these sources into `.claude-plugin/`, the Claude Code packages and
+their marketplace: `schema/` validates, `load.ts` builds the plugin list and checks its dependencies, `targets/claude-code.ts`
+is the emitter (event and tool maps, manifest, MCP, marketplace), `transforms/` rewrites shipped Markdown (`rules.ts` holds
+the per-file edits for vendored text), `templates/hosts/` holds the wording flows' tokens get, and `lint.ts` keeps harness
+names out of `plugins/`.
+
+Claude Code is the only harness (ADR 0023, which names the last commit that also built for Codex). Adding one takes at
+least a new `Target` in `targets/`, listed in `TARGETS`, its wording in `templates/hosts/`, and `build.ts` picking the
+wording per target.
 
 Neutral tokens in a plugin's `mcpServers` strings (`command`, `args`, `env`, `headers`):
 
 - `${config.<key>}`: a value of the plugin's `config`, `${user_config.<key>}` on Claude Code.
 - `${project.dir}`: the project folder, `${CLAUDE_PROJECT_DIR}` on Claude Code.
-- `${plugin.root}`: the installed plugin's folder, `${CLAUDE_PLUGIN_ROOT}` on Claude Code only; Codex settings drop args that hold it.
+- `${plugin.root}`: the installed plugin's folder, `${CLAUDE_PLUGIN_ROOT}` on Claude Code.
 
 A flows skill can carry its own hook: a one-line `hooks: '<JSON array>'` in its SKILL.md frontmatter, single-quoted so
 the formatter leaves it, holding neutral hooks like `hooks/hooks.json` (`renderSkillHooks` in `targets/hooks.ts`, run on
-each composed `skills/<name>/SKILL.md` by `build.ts`). Claude Code gets the native skill hook, which runs only once the
-skill is invoked; Codex has no skill-scoped hooks, so the line is dropped with a diagnostic. A skill hook takes script
+each composed `skills/<name>/SKILL.md` by `build.ts`). It becomes the native skill hook, which runs only once the
+skill is invoked. A skill hook takes script
 hooks only, foreground: a `command` or `http` hook, a `background` one or one with `timeoutSeconds` (neither can deny), or a second `hooks` line fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
 `*.test.*` don't ship), because each would let every tool run.
 The host token `{{write-block}}` carries the per-host sentence about what a refused call means.

@@ -1,11 +1,11 @@
 # dead-agent-skills
 
-Personal native Claude Code and Codex marketplaces and the installer that sets up a machine from it.
+A personal native Claude Code marketplace and the installer that sets up a machine from it.
 
 ## Language
 
 **Harness**:
-The coding-agent application that runs a conversation and hosts plugins, such as Claude Code or Codex.
+The coding-agent application that runs a conversation and hosts plugins, such as Claude Code.
 _Avoid_: model (the model is selected within a harness)
 
 **Plugin definition**:
@@ -216,13 +216,11 @@ _Avoid_: hint levels, scaffolding
 /tutor's hook on Claude Code that lets through only reading, searching (one read-only shell search included),
 docs and web searches, questions to the learner and the code-free **Learner record**, and refuses every other tool call (writes,
 other shell commands, subagents), from the moment /tutor starts until the session is cleared, resumed or ended.
-Codex has none.
 _Avoid_: gate (a gate is the user's approval), sandbox, read-only mode
 
 **Skill hook**:
 A hook declared in one skill's frontmatter, in neutral events and tools, that the harness runs only once that skill
-is invoked; the build renders it for Claude Code and drops it, with a diagnostic, where a harness can't scope a hook
-to a skill.
+is invoked; the build writes it as the harness's own hook.
 _Avoid_: plugin hook (runs whenever the plugin is enabled), frontmatter hook
 
 **Plan header**:
@@ -299,12 +297,8 @@ _Avoid_: ban, suspension, cooldown
 
 ## Harness compiler
 
-**Capability diagnostic**:
-A target-specific explanation of an optional feature omitted during package generation. Required unsupported
-features fail the build; matching event names alone do not establish support.
-
 **Owned generated output**:
-Both native distributions (`.agents/plugins/` and `.claude-plugin/`) and both root marketplaces. Author sources, rebuild and review the outputs; they are gitignored, and only the release branch commits them.
+The native distribution, `.claude-plugin/` with its marketplace. Author sources, rebuild and review the output; it is gitignored, and only the release branch commits it.
 
 ## Azure DevOps (mcp-azure)
 

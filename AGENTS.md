@@ -1,8 +1,8 @@
 # dead-agent-skills
 
-Personal skills, flows and MCP integrations for Claude Code and Codex. The native marketplaces
-(`.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`) sit beside the generated packages they load (`.claude-plugin/<name>/` and `.agents/plugins/<name>/`).
-The marketplaces and packages are gitignored on `main` and committed only on the `release` branch (ADR 0010).
+Personal skills, flows and MCP integrations for Claude Code. The native marketplace
+(`.claude-plugin/marketplace.json`) sits beside the generated packages it loads (`.claude-plugin/<name>/`).
+The marketplace and packages are gitignored on `main` and committed only on the `release` branch (ADR 0010).
 Authored plugins live under `plugins/`, grouped by install layer. The optional npx installer in `tools/installer/` sets up a machine from them. README.md is the user-facing description;
 keep it, plugin READMEs and plugin/marketplace `description`s true to what the code does.
 
@@ -42,10 +42,7 @@ type, such as `fix: …` (check `typed-title`).
   REST Client `.http` files and returns real replies with their secrets masked. Read `docs/components/http-runner.md`
   before changing it.
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
-  web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
-- Atlassian (a `plugins/catalog.json` entry with no folder) is Codex-only (`targets: ["codex"]`): its upstream repo ships most
-  skills twice (`skills/` and `skills/v1/`), which the Claude marketplace rejects as duplicate names. Claude Code users
-  connect Atlassian through the official connector. It is the only url-sourced entry, deliberately unpinned.
+  web-mcp's `rows`. Picking it brings web-mcp.
 - `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
   Their notes are in `docs/components/packs.md`.
 - `tools/`: the installer, the harness compiler, upstream-sync and four Rust packages in one root Cargo workspace:
@@ -84,7 +81,7 @@ Dependabot (`.github/dependabot.yml`, weekly, one grouped PR per entry) keeps Gi
 ## Versions and releases
 
 Everything ships as one version, recorded in `package.json` and `package-lock.json`, the root `Cargo.toml` workspace version
-and all four local package entries in `Cargo.lock`. The build stamps this version into the marketplaces and generated
+and all four local package entries in `Cargo.lock`. The build stamps this version into the marketplace and generated
 plugin manifests. README.md's installer command carries no version (it names `latest/`); `newerInstaller` is how a
 stale cached run of it hands over to a newer release.
 `check-repo.mjs` fails on drift. Never bump by hand: release-please does, in its release pull request.
@@ -98,7 +95,7 @@ after a repair in the workflow, or when the `release-please` job failed although
 the code needs a new release. Never "Re-run all jobs". `docs/components/ci.md` has every case and its commands.
 `main`'s `package.json` names the last release.
 
-The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
+The `release` branch carries the binaries in the packages' `libexec/` (`scripts/place-binaries.mjs` in
 `release.yml`, ADR 0018), and each server's `command` is that binary's path, `${plugin.root}/libexec/<name>`, with no
 extension and no node. A local build has no binaries, so a local folder marketplace, which runs plugins from that
 folder, can't start their servers.
@@ -166,23 +163,24 @@ Read `docs/components/ci.md` for how a release is built and published.
 
 Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` job or relying on what CI runs.
 
-## Multiple agents
+## Neutral sources
+
+Only Claude Code is built for; the sources stay neutral so that a second harness can be added (ADR 0023).
 
 `plugins/` is agent-neutral: no `.claude-plugin`, `.codex-plugin`, `.mcp.json`, native hook files, install instructions
 or harness paths. Each local plugin has a neutral `plugin.json` (description, author, dependencies, `config`, `mcpServers`,
-`lsp`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
+`hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
 `tool.completed`; tools such as `file.write`); a flows skill can instead carry a skill hook in its SKILL.md frontmatter
 (`docs/components/harness-compiler.md`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
-`${project.dir}` and `${plugin.root}` (the installed plugin's folder, Claude Code only; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources,
-dependencies and targets. The one script under `plugins/` that reads a harness's native hook input is
-`plugins/flows/skills/tutor/scripts/write-block.mjs`, because only Claude Code ever runs it: Codex drops `/tutor`'s
-skill hook.
+`${project.dir}` and `${plugin.root}` (the installed plugin's folder; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources
+and dependencies. The one script under `plugins/` that reads a harness's native hook input is
+`plugins/flows/skills/tutor/scripts/write-block.mjs`, `/tutor`'s skill hook.
 
-`tools/harness-compiler/` is the one tool that turns these sources into `.agents/plugins/` (Codex) and `.claude-plugin/` plus both marketplaces. Read `docs/components/harness-compiler.md` before changing it or adding a harness.
+`tools/harness-compiler/` is the one tool that turns these sources into `.claude-plugin/`, the packages and their marketplace. Read `docs/components/harness-compiler.md` before changing it or adding a harness.
 Commands: `npm run build:harnesses` (`harness-compiler build`, which exits 1 on a built-text problem after writing),
 `harness-compiler validate` and `lint` (fails when `plugins/` carries harness-specific files or wording outside
 `src/lint-allowlist.json`). Author, build, review the generated output, then commit only the sources.
-Required unsupported hooks fail the build; optional ones are reported and omitted. Never edit `.claude-plugin/` or `.agents/plugins/` by hand.
+Never edit `.claude-plugin/` by hand.
 Keep Claude marketplace IDs stable even though the GitHub repository has moved to a
 new slug: `package.json`'s `repository` owns the slug for the installer and the build; `LOOKUP_UA` in
 `tools/web/web-mcp/src/api.rs` and README.md repeat it by hand.
@@ -191,12 +189,12 @@ Flow behavior is shared; each built conductor carries its host's wording through
 Without subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
 recorded as not checked, never replaced by a review in the main session or claimed as passed.
 
-`.agents/plugins/` and `.claude-plugin/` are gitignored build output (ADR 0010): change sources and rebuild rather
-than editing them. Both native marketplaces work directly from the `release` branch (`@release`, `--ref release`),
-without the installer or a build; a `main` checkout has them only after a build. check-repo builds them first, so
+`.claude-plugin/` is gitignored build output (ADR 0010): change sources and rebuild rather
+than editing it. The native marketplace works directly from the `release` branch (`@release`),
+without the installer or a build; a `main` checkout has it only after a build. check-repo builds it first, so
 `npm test` and the pre-commit hook always read a fresh tree; run `npm run build:harnesses` yourself before a single
-test file that reads them (the installer's `core/*.test.ts`), before
-`node tools/installer/install.ts`, and after checking out an older commit that still tracked them (git deletes them
+test file that reads it (the installer's `core/*.test.ts`), before
+`node tools/installer/install.ts`, and after checking out an older commit that still tracked it (git deletes it
 on the way back). Sync PRs and release commits carry sources only.
 
 ## Docs

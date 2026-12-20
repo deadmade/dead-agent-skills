@@ -155,8 +155,7 @@ The self-audit lines in `plugins/default/rules.md` and the review steps in revie
 the method of [captivus/agent-review](https://github.com/captivus/agent-review) (MIT License, Copyright (c) 2026 Corey
 Gallon).
 
-## Re-listed plugins
+## Plugins from other marketplaces
 
-The marketplace entry for Atlassian only points at its upstream repository; no code is vendored here. skill-creator,
-which the installer offers, isn't listed here at all: it installs from Anthropic's `claude-plugins-official` marketplace
-under its own upstream license.
+skill-creator, which the installer offers, isn't listed here: it installs from Anthropic's `claude-plugins-official`
+marketplace under its own upstream license.

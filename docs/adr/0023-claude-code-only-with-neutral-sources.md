@@ -6,7 +6,7 @@ user wants to be able to add a second harness one day but doesn't know when, or 
 plugin sources keep naming no harness, a check enforces it, and the wording one harness needs stays in one place in the
 build.
 
-The last commit with Codex support is the one tagged with the last 0.6 release.
+The last commit with Codex support is `64443b60c2ca1506222fa2ebe1859c1ea8785d87`, tagged v0.6.96.
 
 ## Considered options
 

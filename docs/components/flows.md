@@ -81,10 +81,9 @@ holds that line. Like `/tutor`, `/tidy` names no step, so it has no phases table
 `/tutor` (`skills/tutor/SKILL.md`) teaches without writing the learner's work. Like `/tidy` it names no step and has no
 phases; it reads mattpocock `teach`'s Philosophy by path. Its frontmatter's
 `hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/tutor/scripts/write-block.mjs"}]'` is a skill hook
-(`docs/components/harness-compiler.md`): on Claude Code it builds into a `PreToolUse` hook on that skill, which Claude
-Code registers when `/tutor` runs and drops on `/clear` or a new session. Codex can't scope a hook to a skill, so the
-build drops it there with a diagnostic, and the `write-block` host token tells the session to say once that edits are
-held back by its rules alone.
+(`docs/components/harness-compiler.md`): it builds into a `PreToolUse` hook on that skill, which Claude Code registers
+when `/tutor` runs and drops on `/clear` or a new session. The `write-block` host token tells the session what a refused
+call means.
 
 The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after
 `npm run build:harnesses`: billed (20 headless sessions, four turns each), needs a login, run by hand, not in `npm test`.

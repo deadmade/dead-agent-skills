@@ -4,7 +4,7 @@
 
 `plugins/shared/web-mcp/`: a stdio MCP server (Rust, `tools/web/web-mcp/`) with `search`, `fetch`, `browser`, `rows` and
 `lookup`, built for Windows and Linux x64 only (`crates-build.yml`, `targets` in `assets/tools.json`; no macOS or ARM
-builds). On Claude Code the plugin carries it and agent-browser in `libexec/` and starts it from there directly.
+builds). The plugin carries it and agent-browser in `libexec/` and starts it from there directly.
 Ranking is BM25 only: the H4 experiment (`examples/h4.rs`, `h4` feature) showed embeddings don't lift recall over
 BM25 on BEIR, so none ship.
 

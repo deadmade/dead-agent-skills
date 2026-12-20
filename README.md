@@ -1,13 +1,13 @@
 # dead-agent-skills
 
-My personal skills, flows and MCP integrations for **Claude Code and Codex**, so every machine (Linux, Windows) gets the same setup. It's
+My personal skills, flows and MCP integrations for **Claude Code**, so every machine (Linux, Windows) gets the same setup. It's
 built for me; use it if it fits, but expect it to change without notice.
 
-Both native marketplaces ship on this repository's `release` branch, which every release moves forward. **The
-installer is optional.** No build or npm setup is needed to add either marketplace or install its skills; `main`
+The native marketplace ships on this repository's `release` branch, which every release moves forward. **The
+installer is optional.** No build or npm setup is needed to add the marketplace or install its skills; `main`
 holds only the sources, so name the branch.
 
-**Claude Code** — add the marketplace, then pick plugins:
+Add the marketplace, then pick plugins:
 
 ```text
 /plugin marketplace add deadmade/dead-agent-skills@release
@@ -15,40 +15,25 @@ holds only the sources, so name the branch.
 /plugin install flows@dead-claude-skills
 ```
 
-**Codex** — add the same repository using Codex's native marketplace commands:
+On that branch the catalog is `.claude-plugin/marketplace.json`. The repository moved to this GitHub name, but
+the marketplace and plugin identifiers remain stable for existing users.
 
-```sh
-codex plugin marketplace add deadmade/dead-agent-skills --ref release
-codex plugin add flows@dead-agent-skills
-codex plugin add dead-skills@dead-agent-skills
-codex plugin add web-mcp@dead-agent-skills
-```
+The packages live under `.claude-plugin/` there, including skill packs, reviewer briefs, C# libraries and licenses, and
+install directly from the Git marketplace. Flows also document fallbacks when an integration is missing.
+Standalone options include shop (price checks on Kleinanzeigen and Geizhals through web-mcp), Rust, C# and Postgres skills, plus the
+MCP servers for Azure and http-runner. Credentials are not embedded in the marketplace.
 
-On that branch the Claude catalog is `.claude-plugin/marketplace.json`; the Codex catalog is `.agents/plugins/marketplace.json`.
-They have separate plugin selections and host-specific packages. The repository moved to this GitHub name, but
-Claude's marketplace/plugin identifiers remain stable for existing users.
-
-The native packages live under `.agents/plugins/` (Codex) and `.claude-plugin/` (Claude Code), including skill packs, reviewer briefs, C# libraries and licenses.
-They install directly from the Git marketplace. Codex does not apply Claude's plugin dependency declarations, so
-install the companion plugins shown above for flows. Flows also document fallbacks when an integration is missing.
-Standalone options include shop (price checks on Kleinanzeigen and Geizhals through web-mcp), Rust, C# and Postgres skills, plus MCP setup plugins for Azure,
-http-runner and Atlassian. MCP setup skills provide native `codex mcp add` commands and authentication instructions; installing a
-setup skill alone does not configure a global server. No setup skill requires the project installer.
-
-Each MCP setup skill and package README carries the exact `codex mcp add` command, the release binary it needs and
-the environment variables to set, so no setup is spelled out here. Credentials are not embedded in the marketplace.
-
-A short script prints the global rules at session start. Flows share phases, approval gates and saved state through host adapters. Without
+A short script prints the global rules at session start. Flows share phases, approval gates and saved state. Without
 subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
 recorded as not checked.
 
-For automated machine setup, the optional installer sets up Claude Code.
+For automated machine setup, use the optional installer.
 
-For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams, and brings
+The default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams, and brings
 [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's
 repeating items as numbered rows, passive lookups and a browser with an archive of everything it pulled (built for
 Windows and Linux x64 only: on other platforms its server can't start). Everything else is opt-in: language
-servers, language and database skills (rust, csharp, postgres), integrations ([Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked, Atlassian on Codex), and the shop
+servers, language and database skills (rust, csharp, postgres), integrations ([Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked), and the shop
 skill.
 
 The opt-in [flows](plugins/flows/README.md) plugin ties the rest together: conductor skills (`/design-feature`,
@@ -68,10 +53,8 @@ it always denies Claude reading `.env` files and credential dirs and keeps sessi
 lets at most 8 workflow agents run at once (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, unless you set your own) and
 compacts the context at 350K tokens (`autoCompactWindow`, unless you set your own; it only matters on 1M-context models). It writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) output style (next action first, numbered steps, one closing "Next:" step) to `~/.claude/output-styles/i-have-adhd.md` on every run, overwriting a hand edit; to customise it, copy it under another file name, change its `name:`, and set `outputStyle` to that name. On every run it sets `outputStyle` to `i-have-adhd` when it is unset; a style you chose stays. If the file can't be written, or the folder or file is a symlink to something else, the setting isn't switched. It also turns on the experimental Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, unless you set your own; Claude Code 2.1.323+ asks once before the first session). The
 danger zone can strip all foreign plugins or reset `~/.claude` to a clean slate (after a backup, and keeping dcg's hook).
-Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building both harness
+Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building the
 packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.
 
 Native hooks require Node on PATH; on Linux the installer checks the login shell's PATH, which Claude Code gets.
 web-mcp, mcp-azure and http-runner start their binaries directly and don't need it.
-Review native hook trust before enabling them in Codex, then verify startup in a
-fresh session. Installation alone does not prove trust.

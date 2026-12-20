@@ -35,8 +35,8 @@ Installing flows installs every plugin below except `claude-code`, which names t
 
 ```text
 design-feature
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch, code-review, security-review
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -46,31 +46,31 @@ design-feature
 └ write-spec: write-spec
 
 evaluate
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch, code-review, security-review
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
 └ web-mcp: fetch, search
 
 explain
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch, code-review, security-review
 ├ dead-skills: context7
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, teach, unslop, why
 └ web-mcp: fetch, search
 
 fix
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, WebSearch, code-review, security-review
 ├ flows: diagrams
 ├ pstack-picks: blast-radius, how, interrogate, why
 ├ superpowers: finishing-a-development-branch, systematic-debugging, test-driven-development, using-git-worktrees
 └ web-mcp: fetch, search
 
 implement
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, code-review, security-review
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, interrogate, why
@@ -78,16 +78,16 @@ implement
 └ web-mcp: fetch
 
 learn
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: WebFetch, code-review, security-review
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills
 ├ pstack-picks: recall
 ├ superpowers: writing-skills
 └ web-mcp: fetch
 
 refactor
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, code-review, security-review
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -96,8 +96,8 @@ refactor
 └ web-mcp: fetch
 
 research-feature
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), WebFetch (claude-code), WebSearch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch, code-review, security-review
 ├ flows: diagrams
 ├ mattpocock-picks: grilling, setup-matt-pocock-skills
 ├ paper-lookup: paper-lookup
@@ -105,8 +105,8 @@ research-feature
 └ web-mcp: fetch, search
 
 review-code
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Monitor, WebFetch, code-review, security-review
 ├ flows: diagrams
 ├ mattpocock-picks: domain-modeling, grilling, improve-codebase-architecture
 ├ ponytail: ponytail-audit, ponytail-review
@@ -119,21 +119,21 @@ review-code
 tidy
 
 tutor
-├ claude-code: WebFetch (claude-code), WebSearch (claude-code)
+├ claude-code: WebFetch, WebSearch
 ├ dead-skills: context7
 ├ mattpocock-picks: teach
 └ web-mcp: fetch, search
 
 understand
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: Explore (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: Explore, WebFetch, code-review, security-review
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills, teach
 ├ pstack-picks: how, why
 └ web-mcp: fetch
 
 upgrade
-├ anthropic-picks: claude-md-improver (claude-code)
-├ claude-code: AskUserQuestion (claude-code), Explore (claude-code), Monitor (claude-code), WebFetch (claude-code), code-review (claude-code), security-review (claude-code)
+├ anthropic-picks: claude-md-improver
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, code-review, security-review
 ├ dead-skills: context7
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
@@ -180,16 +180,13 @@ Pick it in the installer (see the [main README](../../README.md)), which also in
 
 ## Supported agents
 
-The same conductors and flow-state documents work in every supported coding agent, except `/tidy`, which needs Claude Code's memory folder and a tool-limited subagent and stops elsewhere. `/tutor`'s write block runs only on Claude Code; Codex gets its rules alone. Each distribution carries all pack
-resources; only conductor skills are discovered automatically. A conductor runs only when called by name: the build
-writes each host's form of that policy from the conductor's `disable-model-invocation: true`. The host-specific tool
-mapping is written into each built conductor (`tools/harness-compiler/src/templates/hosts/`), and cross-package lookups are described in
-`references/resource-index.md`.
+Claude Code. These sources name no harness: the build writes its tool names into each built conductor
+(`tools/harness-compiler/src/templates/hosts/`), and cross-package lookups are described in
+`references/resource-index.md`. Only the skills under `skills/` are discovered automatically, and a conductor runs only
+when called by name (`disable-model-invocation: true`).
 If a session cannot launch subagents, the main session does the delegated work (searching, exploring) itself, and
 independent checks (reviewers, source checks) are skipped and recorded as not checked. Keep approval gates.
 
-Install instructions are generated with each distribution and listed in the repository README.
-
-Author conductors here; `node scripts/flows-uses.mjs` regenerates dependencies, the tree and native packages.
+Author conductors here; `node scripts/flows-uses.mjs` regenerates dependencies, the tree and the native packages.
 `npm run build:harnesses` refreshes all outputs (gitignored; only the release branch commits them).
 Independent checks skipped for want of subagents are never claimed successful.

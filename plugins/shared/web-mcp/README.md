@@ -150,7 +150,7 @@ deleted, so it grows; delete it by hand if you like.
 
 Pick it in the installer (see the [main README](../../../README.md)).
 
-On Claude Code the `web-mcp` binary ships with the plugin, which starts it directly, and web-mcp runs the
+The `web-mcp` binary ships with the plugin, which starts it directly, and web-mcp runs the
 agent-browser shipped beside it. A plugin built from a checkout (`npm run build:harnesses`) has no binaries, so its
 server doesn't start.
 
@@ -158,7 +158,7 @@ server doesn't start.
   toggle, WebSearch and WebFetch are denied, but only once the window can open (see above).
 - **agent-browser** (for `browser`, `rows` and `fetch`'s fallback): upstream's release binary for the version pinned in
   `tools/installer/assets/tools.json` (checked against the sha256 pinned there; the weekly `sync.yml` bumps both),
-  shipped beside `web-mcp` on Claude Code. The installer runs `agent-browser install` for the browser on every run, so a failed
+  shipped beside `web-mcp`. The installer runs `agent-browser install` for the browser on every run, so a failed
   browser download is retried. Without it, `browser`, `rows` and the fallback fail with an install hint; plain
   `fetch` still works.
 - **The window**: `search`, `browser`, `rows` and the fetch fallback all need it, so they need a search folder, a browser from
@@ -193,7 +193,3 @@ Environment variables web-mcp reads: `WEB_MCP_PROJECT_DIR` (where `.web/` lives;
 - Rate limits (per API host, for example arXiv one request per 3 s) are per server process. Two sessions in one project
   each run their own server, so they double them.
 - Pages that hide text in inactive tabs (some docs sites) can lose that text in extraction.
-
-On Codex, place the release `web-mcp` binary on PATH or use an absolute path, and install agent-browser for
-browser/search/rows. Credentials and MCP configuration remain owned by the
-agent; each distribution carries the setup steps for its agent.

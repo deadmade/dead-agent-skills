@@ -4,6 +4,9 @@ Amended 2026-12-01, after v0.6.71: the servers start their binary directly, with
 settings. The shim had made `node` on Claude Code's PATH a requirement, and on a NixOS machine without it every server
 failed to start.
 
+Amended by [ADR 0023](0023-claude-code-only-with-neutral-sources.md): since 0.7.0 nothing is built or installed for
+Codex.
+
 Every merge cut a release then (ADR 0022 ended that), and the marketplace's auto-update brings each plugin's text to
 every machine on its own. Until now, the binaries those plugins run came only from the interactive installer, pinned to the
 installer's own version, so on every machine they fell behind within hours.
@@ -17,8 +20,7 @@ rerun.
 - **Where the binaries come from.** `release.yml`'s publish job runs `scripts/place-binaries.mjs` after `npm pack`, so
   `installer.tgz` holds none. It takes our three servers from that run's build and downloads agent-browser,
   checked against the sha256 pins in `tools/installer/assets/tools.json`, whose `plugin` field names the package that
-  carries each. A missing binary or a mismatch fails the release. A local build has no binaries, and Codex's packages
-  get none.
+  carries each. A missing binary or a mismatch fails the release. A local build has no binaries.
 - **How a server starts.** Each server's `command` is its binary's path, `${CLAUDE_PLUGIN_ROOT}/libexec/<name>`, with
   no extension and no arguments. On Windows the spawn (Bun, then libuv) tries `<name>.com` and `<name>.exe`, never the
   bare Linux file beside them (read from Claude Code 2.1.334's Windows bundle and the Bun and libuv sources; not yet
@@ -50,13 +52,13 @@ rerun.
   taken (also measured with uv). The user accepted this cost.
 - **Old settings.** `binPath` and `agentBrowserPath`, and then v0.6.71's `binOverride` and `agentBrowserOverride`,
   are gone. Values that older installers or users saved are never read (Claude Code ignores them without a warning,
-  measured), so no machine stays on its old `~/.claude/bin` copy. The installer deletes those copies once the shipped ones are there.
+  measured), so no machine stays on its old `~/.claude/bin` copy. Installers up to 0.6 deleted those copies once the shipped ones were there; 0.7.0 doesn't look for them.
 - **A local folder marketplace** runs plugins from that folder, not from Claude Code's cache (measured). A checkout's
   build has no binaries, so its servers don't start.
 - **Node is for the hooks only.** The servers start without it; the plugins' hooks are Node scripts, so the installer
   still checks node on the PATH Claude Code gets.
-- **Codex is unchanged.** The installer still downloads its binaries and registers them by absolute path, so Codex
-  still needs a rerun per release. Moving it is a follow-up that must handle three behaviours measured on Codex 0.172:
+- **Codex never got this.** Installers up to 0.6 downloaded its binaries and registered them by absolute path. A build
+  for Codex that carries them would have to handle three behaviours measured on Codex 0.172:
   - a package-declared server runs in the plugin's cache folder;
   - Codex doesn't refresh a git marketplace by itself;
   - it deletes an old version folder while servers still run from it.

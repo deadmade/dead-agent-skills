@@ -73,18 +73,6 @@ test('places github tools from the injected download', async () => {
   assert.deepEqual(urls.toSorted(), want.toSorted());
 });
 
-test('never writes into the Codex tree', async () => {
-  const { root, dist, tools } = setup();
-  mkdirSync(join(root, '.agents', 'plugins', 'web-mcp'), { recursive: true });
-  writeFileSync(join(root, '.agents', 'plugins', 'web-mcp', 'plugin.json'), '{}');
-  await placeBinaries({ dist, root, tools, download: async (url) => fetched(url) });
-  assert.deepEqual(readdirSync(join(root, '.agents'), { recursive: true }).toSorted(), [
-    'plugins',
-    join('plugins', 'web-mcp'),
-    join('plugins', 'web-mcp', 'plugin.json'),
-  ]);
-});
-
 test('retries a failed download', async () => {
   const { root, dist, tools } = setup();
   let calls = 0;

@@ -4,8 +4,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { composeFlows, isConductor } from '../tools/harness-compiler/src/flows/compose.ts';
-import { TOKENS as CLAUDE_CODE } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
-import { TOKENS as CODEX } from '../tools/harness-compiler/src/templates/hosts/codex.ts';
+import { TOKENS } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
 import {
   FLOWS,
   checkOverrides,
@@ -42,16 +41,15 @@ function repo(skillText, files = {}) {
     JSON.stringify([
       { name: 'picks', source: './plugins/picks' },
       { name: 'web', source: './plugins/web' },
-      { name: 'remote', source: { source: 'url', url: 'https://example.invalid/remote.git' } },
     ]),
   );
   return fx;
 }
 
-// checkUseNames on a repo whose conductor uses `uses`, fed the uses composed for Claude Code.
+// checkUseNames on a repo whose conductor uses `uses`, fed the composed uses.
 function fixture(uses, files) {
   const fx = repo(conductor(uses), files);
-  return checkUseNames(fx, composeFlows(join(fx, FLOWS), CLAUDE_CODE).uses);
+  return checkUseNames(fx, composeFlows(join(fx, FLOWS), TOKENS).uses);
 }
 
 test('isConductor reads only frontmatter and trims values across line endings', () => {
@@ -71,9 +69,9 @@ test('every flows skill but diagrams is a conductor, so none starts on its own',
     assert.equal(isConductor(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')), true, name);
 });
 
-test('a valid map has no problems: local skill and agent, MCP tool, url plugin, official, builtin', () => {
+test('a valid map has no problems: local skill and agent, MCP tool, official, builtin', () => {
   const uses =
-    'picks:how, picks:reviewer, web:search, remote:deep, claude-security@claude-plugins-official:deep, claude-code:general-purpose';
+    'picks:how, picks:reviewer, web:search, claude-security@claude-plugins-official:deep, claude-code:general-purpose';
   assert.deepEqual(fixture(uses), []);
 });
 
@@ -121,11 +119,10 @@ test('expectedDeps: every plugin once, sorted, builtins and packs left out', () 
   assert.deepEqual(expectedDeps(all, ['superpowers']), ['m', 'z']);
 });
 
-test("expectedDeps takes Claude Code's composed uses, host text included", () => {
+test('expectedDeps takes the composed uses, host text included', () => {
   const fx = repo(conductor('picks:how', 'Ask how.\n[step: host]\n'));
-  const claude = composeFlows(join(fx, FLOWS), CLAUDE_CODE).uses;
-  assert.deepEqual(expectedDeps(claude, []), ['anthropic-picks', 'picks']);
-  assert.deepEqual(expectedDeps(composeFlows(join(fx, FLOWS), CODEX).uses, []), ['picks']);
+  const { uses } = composeFlows(join(fx, FLOWS), TOKENS);
+  assert.deepEqual(expectedDeps(uses, []), ['anthropic-picks', 'picks']);
 });
 
 test('packs lists the folders under plugins/flows/packs', () => {
@@ -136,20 +133,20 @@ test('packs lists the folders under plugins/flows/packs', () => {
   assert.deepEqual(packs(fx), ['a', 'b']);
 });
 
-test('renderTree draws one block per conductor from every harness, marking what only one host uses', () => {
-  const codex = { fix: { picks: ['how', 'why'], web: ['search'] }, learn: { picks: ['recall'] } };
-  const claude = { ...codex, fix: { 'claude-code': ['Monitor'], picks: ['how', 'why'], web: ['WebSearch', 'search'] } };
+test('renderTree draws one block per conductor, a conductor without uses included', () => {
+  const uses = { fix: { 'claude-code': ['Monitor'], picks: ['how', 'why'] }, learn: { picks: ['recall'] }, tidy: {} };
   assert.equal(
-    renderTree({ 'claude-code': claude, codex }),
+    renderTree(uses),
     [
       '```text',
       'fix',
-      '├ claude-code: Monitor (claude-code)',
-      '├ picks: how, why',
-      '└ web: WebSearch (claude-code), search',
+      '├ claude-code: Monitor',
+      '└ picks: how, why',
       '',
       'learn',
       '└ picks: recall',
+      '',
+      'tidy',
       '```',
     ].join('\n'),
   );
@@ -161,8 +158,8 @@ test('withTree replaces only the marked block, and refuses a README without one'
   assert.equal(withTree('no markers', 'NEW'), undefined);
 });
 
-test('the real conductors pass, and flows depends on exactly what they use on Claude Code', () => {
-  const uses = composeFlows(join(ROOT, FLOWS), CLAUDE_CODE).uses;
+test('the real conductors pass, and flows depends on exactly what they use', () => {
+  const uses = composeFlows(join(ROOT, FLOWS), TOKENS).uses;
   assert.deepEqual(checkUseNames(ROOT, uses), []);
   assert.deepEqual(currentDeps(ROOT), expectedDeps(uses, packs(ROOT)));
   assert.deepEqual(checkOverrides(ROOT), []);
@@ -181,8 +178,8 @@ test('writeDeps with the current dependencies leaves catalog.json and plugin.jso
 
 test('writeDeps keeps a dependencies line of 120 columns on one line and splits one of 121, as prettier does', () => {
   const deps = currentDeps(ROOT);
-  // flows' line as the catalog has it, a comma after; each added name adds `, "<name>"`.
-  const now = `    "dependencies": [${deps.map((d) => `"${d}"`).join(', ')}],`.length;
+  // flows' line as the catalog has it; each added name adds `, "<name>"`.
+  const now = `    "dependencies": [${deps.map((d) => `"${d}"`).join(', ')}]`.length;
   const opening = (columns) => {
     const fx = mkdtempSync(join(tmpdir(), 'wd-'));
     for (const f of ['plugins/catalog.json', `${FLOWS}/plugin.json`]) cpSync(join(ROOT, f), join(fx, f));

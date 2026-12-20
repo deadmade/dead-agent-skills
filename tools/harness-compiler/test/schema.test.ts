@@ -3,13 +3,12 @@ import { test } from 'node:test';
 import { parseCatalog } from '../src/schema/catalog.ts';
 import { parseHooks, parseManifest } from '../src/schema/manifest.ts';
 
-const entry = { name: 'x', source: 'plugins/x', resources: [], dependencies: [], targets: ['codex'] };
-test('catalog rejects unknown fields, duplicates, bad targets and escaping paths', () => {
+const entry = { name: 'x', source: 'plugins/x', resources: [], dependencies: [] };
+test('catalog rejects unknown fields, duplicates, unknown dependencies and paths outside the repository', () => {
   assert.equal(parseCatalog([entry]).length, 1);
   for (const bad of [
     [{ ...entry, overlays: {} }],
     [entry, entry],
-    [{ ...entry, targets: ['vim'] }],
     [{ ...entry, source: '../x' }],
     [{ ...entry, resources: ['/etc'] }],
     [{ ...entry, dependencies: ['nope'] }],
@@ -34,7 +33,7 @@ test('manifest accepts the neutral shape and rejects harness leftovers', () => {
 });
 test('hooks need exactly one way to run and use neutral events', () => {
   const ok = { event: 'session.started', script: 'a.mjs' };
-  assert.equal(parseHooks({ hooks: [ok] }, 'x').hooks[0].required, false);
+  assert.equal(parseHooks({ hooks: [ok] }, 'x').hooks[0].background, false);
   for (const bad of [
     { ...ok, command: ['a'] },
     { ...ok, event: 'SessionStart' },

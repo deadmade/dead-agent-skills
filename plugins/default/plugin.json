@@ -9,6 +9,5 @@
       "url": "https://mcp.context7.com/mcp"
     }
   },
-  "instructions": "rules.md",
   "hooks": "hooks/hooks.json"
 }

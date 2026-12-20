@@ -80,7 +80,7 @@ auto and bypass modes, and allow rules don't skip it. In `dontAsk` mode writes a
 
 ## Install
 
-On Claude Code the `ado-mcp` binary ships with the plugin, which starts it directly.
+The `ado-mcp` binary ships with the plugin, which starts it directly.
 
 The installer, with mcp-azure ticked, asks for the collection URL (e.g. `https://tfs.company/tfs/DefaultCollection`)
 and the PAT (hidden) unless both are saved already, installs the plugin and saves them. Enter keeps a value already
@@ -113,7 +113,7 @@ sensitive setting and is only ever sent to the collection URL.
 
 Before `ado-mcp`, mcp-azure ran `@tiberriver256/mcp-server-azure-devops` through `npx`. Now:
 
-- On Claude Code there is nothing to download: `ado-mcp` ships with the plugin. A `binPath` saved by an older installer is ignored.
+- There is nothing to download: `ado-mcp` ships with the plugin. A `binPath` saved by an older installer is ignored.
 - The server is now called `ado`, so old `mcp__plugin_mcp-azure_azure-devops-server__*` allow rules no longer match.
   Remove them and allow the new reads.
 - The `ado_api_version` and `ado_default_project` settings are gone; saved values are ignored. The collection URL

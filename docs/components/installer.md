@@ -8,7 +8,7 @@ steps, summary); `context.ts` holds the shared paths, version and summary lines;
 `tools`: pins and where each tool is); `system/` everything that touches the OS (file writes and clean-slate
 backup/delete, processes, system certificates); `steps/` one file per thing the installer applies; `ui/` the screens; `assets/`
 `tools.json`, the manifest of every tool a plugin carries (`core/tools.ts` resolves the manifest; a tool's `plugin`
-names the Claude Code package `scripts/place-binaries.mjs` writes it into at release; bump a pin with
+names the package `scripts/place-binaries.mjs` writes it into at release; bump a pin with
 `npm run sync -- apply agent-browser`), and `i-have-adhd/`, the vendored default output style (refreshed with
 `npm run sync -- apply i-have-adhd`).
 
@@ -46,7 +46,7 @@ Node runs the `.ts` files as they are (type stripping; Node 26+, `engines`), so 
 `namespace` or parameter properties (`erasableSyntaxOnly`), and imports name the `.ts` file.
 
 Node won't strip types under `node_modules`, so npx can't run them: `release.yml` packs the installer (`npm pack`, whose
-`prepack` builds the native distributions and runs `tsc` and writes `tools/installer/**/*.js`, gitignored) as
+`prepack` builds the native distribution and runs `tsc` and writes `tools/installer/**/*.js`, gitignored) as
 `installer.tgz` on the release, and users run `npx --allow-remote=root <release>/latest/download/installer.tgz` (npm 12
 refuses tarball URLs without the flag). npx caches by URL and keeps running the first installer it fetched
 (`--prefer-online` too), so each run reads the tag `latest/` redirects to and, when it is newer, hands over to that
