@@ -200,6 +200,7 @@ on the way back). Sync PRs and release commits carry sources only.
 - `docs/adr/`: decisions hard to reverse or surprising without context. A new one takes the next free number.
 - `docs/solutions/`: solved problems someone may hit again.
 - `docs/features/<slug>/`: a conductor run's working files. Once a run is finished and nothing links to its folder, move
-  what lasts to one of the folders above and delete the folder; git keeps the history.
-- `docs/audits/`: `/review-code` reports.
+  what lasts to one of the folders above, give the run a line in `docs/history.md` and delete the folder; git keeps it.
+- `docs/history.md`: one line per finished run, the verdicts on tools we looked at and the ideas that still apply.
+- `docs/audits/`: where `/review-code` writes its reports. The ones before 0.7.0 are only in git (`docs/history.md`).
 - `docs/vendor-a-pack.md`: the checklist for adding a vendored pack.

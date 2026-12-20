@@ -198,7 +198,7 @@ impl Load {
 /// has one (`Engine::home`). When typing fails or lands on another query, the same search loads the result URL
 /// instead, and nothing rests.
 ///
-/// A consent page waits a search out first (R16): a wall never satisfies `ready_js`, so it takes the whole
+/// A consent page waits a search out first: a wall never satisfies `ready_js`, so it takes the whole
 /// deadline, and the cookie extension's click in the tab, which stays open, lands for the next search. Only a
 /// consent page met twice in a row rests the engine.
 ///

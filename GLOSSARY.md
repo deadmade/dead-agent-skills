@@ -142,6 +142,11 @@ by fixed rules over Decide's table and the run's record (checks, the review's Ve
 _Avoid_: adoption verdict, score, rating, verdict (alone: the review's report and Decide's table each
 have their own)
 
+**History page**:
+`docs/history.md`: one line per finished run, with the commit that still holds its notes, the **Adoption verdicts** on
+tools and the ideas that still apply.
+_Avoid_: changelog, archive, run log
+
 **Flow step**:
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every
 conductor that names it. It reads the same in each.

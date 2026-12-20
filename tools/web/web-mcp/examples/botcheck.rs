@@ -1,4 +1,4 @@
-//! Bot-check run (spec G6): opens four public bot-check pages in web-mcp's real window, each in its own session,
+//! Bot-check run: opens four public bot-check pages in web-mcp's real window, each in its own session,
 //! saves each page's text and a screenshot under `<search dir>/botcheck/<timestamp>/`, and prints the checks each page
 //! flags. Opt-in and by hand only; not in `npm test` or CI.
 //!

@@ -2,9 +2,10 @@
 
 Status: approved, Gate 1 on 2026-10-28 after grilling the same day ("grill Qn": the user's answer); goal 1a's transport reopened at plan review round 1 (2026-10-28); goal 3's test-run counting changed by the user on 2026-10-29 (final review).
 
-- Written from the chat and the decisions in [flow.md](flow.md) (Brainstorm notes, Options).
+- Written from the chat and the decisions in flow.md (Brainstorm notes, Options).
+- Files named here without a link are only in git; [the history page](../../history.md) says how to read them.
 - _(my call)_ marks a choice the user didn't make.
-- The base is the [ado-mcp spec](../ado-mcp/spec.md); everything there still holds unless this spec changes it.
+- The base is the ado-mcp spec; everything there still holds unless this spec changes it.
 
 ## Intent
 
@@ -50,18 +51,14 @@ Azure DevOps MCP does it, and web-mcp's H4 experiment found BM25 as good as embe
      - code search over a repo the server hasn't indexed
 
 1a. **`repo_file`: read one file in any repo on the server** (the user's pick, 2026-10-28, from the builder check:
-    search finds files in repos Claude hasn't cloned and otherwise can't read).
-    - `project`, `repo` and `path`; inside a clone, project and repo default to it like the other tools. `branch`
-      optional, default the repo's default branch.
-    - Returns numbered lines, `start` (default 1) and at most 200 lines or the reply cap per call, ending with the
-      call that shows the next lines (grill Q7).
-    - A binary file, a folder or a missing path is one line saying so; a folder lists nothing (the agent has
-      `repo_list`; browsing trees is out of scope) (grill Q7).
-    - Sent by hand (`api.get`, `GET …/_apis/git/repositories/{repo}/items?path=…&includeContent=true&$format=json`)
-      into a small struct of ours, not through the crate (plan review round 1, the user's pick, 2026-10-28): the
-      crate's items call puts `path` into the URL unescaped and then again escaped (`git/mod.rs:2912`, `:2835`), so
-      `#`, `+`, `&` and `%` in a path read the wrong file, and it asks for no JSON, so the server answers with the
-      raw file. Same pattern as `pipeline_cancel`.
+search finds files in repos Claude hasn't cloned and otherwise can't read). - `project`, `repo` and `path`; inside a clone, project and repo default to it like the other tools. `branch`
+optional, default the repo's default branch. - Returns numbered lines, `start` (default 1) and at most 200 lines or the reply cap per call, ending with the
+call that shows the next lines (grill Q7). - A binary file, a folder or a missing path is one line saying so; a folder lists nothing (the agent has
+`repo_list`; browsing trees is out of scope) (grill Q7). - Sent by hand (`api.get`, `GET …/_apis/git/repositories/{repo}/items?path=…&includeContent=true&$format=json`)
+into a small struct of ours, not through the crate (plan review round 1, the user's pick, 2026-10-28): the
+crate's items call puts `path` into the URL unescaped and then again escaped (`git/mod.rs:2912`, `:2835`), so
+`#`, `+`, `&` and `%` in a path read the wrong file, and it asks for no JSON, so the server answers with the
+raw file. Same pattern as `pipeline_cancel`.
 
 2. **`wiki`: one read tool for wiki pages.**
    - Scope: the project from the clone, or `project`. `wiki` names the wiki; without it, a project with one wiki

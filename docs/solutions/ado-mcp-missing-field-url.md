@@ -6,7 +6,7 @@
 - **Cause:** `azure_devops_rust_api` 0.39.1's `CommentList` holds `CommentMention`s, whose `url` is required; the
   server leaves `url` out of a mention. The crate's repo is archived (2026-10-26), so no upstream fix comes.
 - **Fix:** read the raw body (`.send()` + `into_raw_response().into_body()`) into our own struct with only what the
-  tool shows (`RawComments` in `crates/ado-mcp/src/wi.rs`, via `api::json`); `wi_comment` doesn't decode its reply.
-  Fix-flow `docs/features/ado-mcp-wi-comments-missing-url/`, deviation D7 in `docs/features/ado-mcp/flow.md`.
+  tool shows (`RawComments` in `tools/ado-mcp/src/wi.rs`, via `api::json`); `wi_comment` doesn't decode its reply.
+  Deviation D7 in `docs/features/ado-mcp/flow.md`.
 - **Spot it next time:** a fixture shaped to fit the crate model passes every test while the live server fails; build
   fixtures from real answers or the Server docs' samples, and give any field you don't show no chance to fail the read.

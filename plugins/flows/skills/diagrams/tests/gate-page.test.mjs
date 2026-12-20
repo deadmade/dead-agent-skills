@@ -427,7 +427,7 @@ test('the page carries exactly the checked data, and no text in the documents ca
 });
 
 // Every module the gate page loads, followed through its relative imports, with the specifiers each one imports.
-// R12 is about what runs when the script is loaded, so the check covers the whole graph, not gate-page.mjs alone.
+// What counts is what runs when the script is loaded, so the check covers the whole graph, not gate-page.mjs alone.
 function moduleGraph(file, seen = new Map()) {
   if (seen.has(file)) return seen;
   const source = readFileSync(file, 'utf8');
