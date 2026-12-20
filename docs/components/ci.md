@@ -2,14 +2,18 @@
 
 `.github/workflows/` and the repository's GitHub settings.
 
-CI: `changes.yml` uses `scripts/ci-changes.mjs` to route checks from the complete Git diff (PR merge base or push range,
-including deleted and renamed paths). `test.yml` runs Node/plugin checks and skill scanning when their inputs change;
-its two OS matrix jobs retain their required check names even when their steps skip. A detection failure fails those
-jobs. `crates.yml` tests selected Rust packages together and independently on Linux and Windows, lints them together,
-checks their minimum Rust version and Nix packages. Root Cargo, Nix and npm dependencies, CI changes and unknown paths
-select all checks; docs/ changes select none. Manual runs select everything. `crates-build.yml` builds only selected
-binaries on PRs, but release calls always build the complete matrix because each version ships all binaries. Keep
-routing and its tests current when adding consumers.
+Which checks run is decided by path rules in the workflows, not by a script:
+
+- `test.yml` has none. Every pull request and every push to main runs all its steps: repo checks, Node tests, typecheck and
+  installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
+  rule skips stays pending and blocks the merge.
+- `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
+  three servers for both. On pull requests (`crates.yml` on main too) they start only when a path under `paths:` changes:
+  the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Neither is required, so a pull request
+  they skip can merge; one where they fail can too, so look at them before merging. A crate in a new folder needs its
+  path in all three lists.
+- `release.yml` calls `crates-build.yml` with the tag, which always builds all three. A new server goes into its
+  `matrix`.
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests

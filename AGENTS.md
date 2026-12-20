@@ -14,8 +14,9 @@ type, such as `fix: …` (check `typed-title`).
 - `plugins/` is grouped by how a plugin gets installed. Two plain plugins sit at the top: `default/` (the bundle, dead-skills, on every machine)
   and `flows` (the conductors). Below them are `shared/` (what flows pulls in) and `opt-in/` (extras
   nothing else depends on; `opt-in/mcp/` holds the MCP configs, `opt-in/implementation/` the language and database
-  plugins). `shared`, `opt-in` and its two subfolders are `GROUPS` folders (`scripts/plugin-dirs.mjs`, which nests them):
-  every other folder under them is a plugin and keeps its plugin's name. A plugin sits with whatever pulls it in; web-mcp
+  plugins). `shared`, `opt-in` and its two subfolders are grouping folders: every other folder under them is a plugin, keeps its
+  plugin's name and is listed in `plugins/catalog.json` (no check reports one that isn't; it just doesn't ship).
+  A plugin sits with whatever pulls it in; web-mcp
   is pulled in by the dead-skills bundle as well as flows and shop, and lives in `shared/`. Moving a folder doesn't touch installs (they key on the
   plugin `name`); renaming a plugin does.
 - `plugins/default/`: the dead-skills bundle. It carries the global rules
@@ -49,9 +50,8 @@ type, such as `fix: …` (check `typed-title`).
   `web-mcp`, `ado-mcp`, `http-runner` and `browser-core`. The root `Cargo.toml` owns all dependency versions,
   package metadata, Clippy settings and the release profile; members inherit them and select their own features.
   There is one root `Cargo.lock` and `target/`. Use `-p <package>` to build or test one member. Nothing in the
-  plugins reaches into the crates at runtime. `scripts/cargo-workspace.mjs` (run by check-repo) rejects local
-  dependency versions, nested workspaces and extra lockfiles in CI. Incompatible upstream transitive versions
-  may coexist; direct dependency versions must be declared only in `[workspace.dependencies]`.
+  plugins reaches into the crates at runtime. Incompatible upstream transitive versions may coexist; declare direct dependency
+  versions only in `[workspace.dependencies]` (no check enforces it).
 - `tools/web/browser-core/` (Rust library): the agent-browser driver, the one browser window and the search folder's profile slots, split out of
   `web-mcp`, its only consumer. It names no search or fetch code. Read `docs/components/browser-core.md` before changing it.
 - `tools/installer/`: the optional TypeScript installer. `install.ts` only runs the flow; new logic goes into `core/` (pure
@@ -114,8 +114,7 @@ Read `docs/components/ci.md` for how a release is built and published.
 - Rust, from the root: `cargo build --locked -p web-mcp --bin fake-agent-browser`, then
   `cargo test --workspace --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, and
   `cargo fmt --all -- --check`. Use `-p web-mcp` or another member instead of `--workspace`
-  for independent checks. The workspace policy is `scripts/cargo-workspace.mjs`, tested by `scripts/cargo-workspace.test.mjs`.
-  CI lints with latest stable Rust and separately checks the selected packages with the workspace's declared `rust-version` (1.97).
+  for independent checks. CI uses the latest stable Rust; nothing checks the declared `rust-version`.
 - On Windows, run cargo from PowerShell, not Git Bash: Git Bash's `/usr/bin/link` shadows MSVC's `link.exe`, so
   linking fails.
 - `flows:diagrams`' checker installs into one user cache folder (`dead-agent-skills/diagrams-node`) shared by every

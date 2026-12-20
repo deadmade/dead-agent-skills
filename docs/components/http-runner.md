@@ -18,5 +18,4 @@ The user types each host's login once on a loopback page the server opens (`logi
 
 Tests run the binary over stdio and the library against a fake carrier (`tests/common/mod.rs`), with a fake browser
 (`tests/bin/fake_browser.rs`, a `[[bin]]`). Test-only hooks (debug builds): `HTTP_RUNNER_OPEN` names a program that
-opens the login page in place of the system browser, and `HTTP_RUNNER_DEADLINE_MS` replaces the 55 s call deadline. The
-Nix package's tests therefore run with `checkType = "debug"`.
+opens the login page in place of the system browser, and `HTTP_RUNNER_DEADLINE_MS` replaces the 55 s call deadline.

@@ -1,9 +1,18 @@
 name: Build crates
 
 # Build release archives and checksums for all binaries.
-# release.yml calls this with the release tag. PR and manual runs only build.
+# release.yml calls this with the release tag; the paths below count for pull requests only. PR and manual runs only build.
 on:
   pull_request:
+    paths:
+      - 'tools/web/**'
+      - 'tools/ado-mcp/**'
+      - 'tools/http-runner/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'scripts/test.mjs'
+      - '.github/workflows/crates-build.yml'
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -16,18 +25,13 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    uses: ./.github/workflows/changes.yml
-    with:
-      full: ${{ inputs.ref != '' }}
-
   build:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
+    # Without a status function here, the release-please job that a release by hand skips could skip this one too.
+    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:
-        crate: ${{ fromJSON(needs.changes.outputs.binaries) }}
+        crate: [web-mcp, ado-mcp, http-runner]
         platform:
           - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, archive: tar.gz }

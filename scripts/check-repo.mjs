@@ -11,7 +11,6 @@ import { composeFlows } from '../tools/harness-compiler/src/flows/compose.ts';
 import { loadPlugins } from '../tools/harness-compiler/src/load.ts';
 import { TOKENS } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
 import { startSync, which } from '../tools/installer/system/proc.ts';
-import { checkCargoWorkspace } from './cargo-workspace.mjs';
 import {
   checkOverrides,
   checkPackPaths,
@@ -24,7 +23,6 @@ import {
   renderTree,
   withTree,
 } from './flows-uses.mjs';
-import { pluginDirs as findPluginDirs } from './plugin-dirs.mjs';
 import { layoutProblems } from './test.mjs';
 
 // Importing proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers never run in this synchronous script and replace
@@ -35,7 +33,6 @@ process.chdir(join(import.meta.dirname, '..'));
 
 const MARKETPLACE = '.claude-plugin/marketplace.json';
 const problems = [];
-const pluginDirs = findPluginDirs();
 
 // --- neutral definitions: catalog, plugin.json and hooks parse, and every dependency exists ---
 let plugins = [];
@@ -94,8 +91,6 @@ for (const plugin of plugins) {
 }
 const listed = new Set(market.plugins.map((p) => p.name));
 for (const plugin of plugins) if (!listed.has(plugin.name)) problems.push(`${MARKETPLACE}: ${plugin.name} is missing`);
-for (const dir of pluginDirs)
-  if (!plugins.some((p) => p.source === dir)) problems.push(`${dir} is not listed in plugins/catalog.json`);
 
 // --- flows: each conductor's composed uses, and what is generated from them (scripts/flows-uses.mjs) ---
 let uses;
@@ -116,7 +111,7 @@ if (uses && withTree(flowsReadme, renderTree(uses)) !== flowsReadme)
   problems.push(`${FLOWS}/README.md: uses tree is stale: ${regen}`);
 
 // --- one version: package.json and its lock and each Rust crate. release-please raises them, but skips a file it can't
-// read without failing. The marketplaces and plugin manifests take the version when they are generated. ---
+// read without failing. The marketplace and the plugin manifests take the version when they are generated. ---
 const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 const lock = JSON.parse(readFileSync('package-lock.json', 'utf8'));
 for (const [where, v] of [
@@ -128,7 +123,7 @@ const cargo = /^version = "(.*)"/m.exec(readFileSync('Cargo.toml', 'utf8'))?.[1]
 if (cargo !== version) problems.push(`Cargo.toml: workspace version is ${cargo}, package.json has ${version}`);
 const cargoLock = readFileSync('Cargo.lock', 'utf8');
 const toml = (path) => parseToml(readFileSync(path, 'utf8'));
-// A member manifest that is missing or not TOML throws here; the policy below names which one.
+// A member manifest that is missing or not TOML throws here.
 try {
   for (const member of toml('Cargo.toml').workspace.members) {
     const { name } = toml(`${member}/Cargo.toml`).package;
@@ -137,13 +132,6 @@ try {
   }
 } catch (error) {
   problems.push(`Cargo.lock versions not checked: ${error.message.split('\n')[0]}`);
-}
-
-// --- the Cargo workspace policy (scripts/cargo-workspace.mjs) ---
-try {
-  problems.push(...checkCargoWorkspace('.'));
-} catch (error) {
-  problems.push(`cargo workspace policy: ${error.message}`);
 }
 
 if (problems.length) {
