@@ -7,7 +7,7 @@ import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { packagesFolder } from '../scripts/draw.mjs';
+import { packagesFolder, triesFor } from '../scripts/draw.mjs';
 import { takePictures } from '../scripts/picture.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
@@ -145,18 +145,20 @@ test('five organisations: neighbours in the picture differ in colour', { skip: N
   for (let i = 1; i < fills.length; i++) assert.notEqual(fills[i], fills[i - 1], fills.join());
 });
 
-test('a very large process is drawn in one try', { skip: NEEDS_PACKAGES }, async () => {
+test('a very large process is drawn', { skip: NEEDS_PACKAGES }, async () => {
   const ids = Array.from({ length: 120 }, (_, i) => `t${i}`);
   const lane = (n) => Object.fromEntries(ids.filter((_, i) => i % 3 === n).map((id) => [id, 'task: Work']));
   const lanes = { One: { s: 'start', ...lane(0) }, Two: lane(1), Three: { ...lane(2), e: 'end' } };
   const jumps = ids.slice(3).flatMap((id, i) => (i % 5 === 2 ? [`t${i} > ${id}`] : []));
-  const started = performance.now();
   const { code, err } = await draw({
     pools: [{ name: 'P', lanes, arrows: [['s', ...ids, 'e'].join(' > '), ...jumps] }],
   });
   assert.equal(code, 0, err);
-  // Ten tries stop only after 30 s.
-  assert.ok(performance.now() - started < 30_000);
+});
+
+test('more than 100 steps get one try, up to 100 get ten', () => {
+  assert.equal(triesFor(101), 1);
+  assert.equal(triesFor(100), 10);
 });
 
 test('same file, same diagram', { skip: NEEDS_PACKAGES }, async () => {

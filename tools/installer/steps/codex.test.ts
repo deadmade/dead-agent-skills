@@ -623,7 +623,7 @@ test('Codex MCP setup fails when web-mcp, part of the bundle, has no build for t
 test('Codex offers shop when web-mcp has a build for the platform', async () => {
   const f = fixture();
   try {
-    const keys = await offered(f, 'linux', 'x64', false);
+    const keys = await offered(f, 'linux', 'x64', true);
     for (const shown of ['flows', 'shop']) assert.ok(keys.includes(shown), `${shown} was not offered`);
     assert.ok(!keys.includes('web-mcp'), 'web-mcp, part of the bundle, was offered');
   } finally {
