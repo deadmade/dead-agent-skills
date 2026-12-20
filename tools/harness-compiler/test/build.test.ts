@@ -63,12 +63,16 @@ test("a vendored pack's skills ship, its own hooks and a hook's fixtures don't",
   put(root, 'plugins/a/packs/p/skills/x/SKILL.md', '---\nname: x\ndescription: d\n---\n');
   put(root, 'plugins/a/packs/p/hooks/h.js', '');
   put(root, 'plugins/a/hooks/fixtures/f.json', '{}');
+  put(root, 'plugins/a/skills/build/SKILL.md', '---\nname: build\ndescription: d\n---\n');
+  put(root, 'plugins/a/skills/s/build/out.js', '');
   const out = join(root, 'out');
   buildTree(root, out);
   const ships = (path: string) => existsSync(join(out, '.claude-plugin/a', path));
   assert.ok(ships('packs/p/skills/x/SKILL.md'));
   assert.equal(ships('packs/p/hooks'), false);
   assert.equal(ships('hooks/fixtures'), false);
+  assert.ok(ships('skills/build/SKILL.md'));
+  assert.equal(ships('skills/s/build'), false);
   assert.ok(ships('hooks/p.mjs'));
 });
 test('claude maps plugin.root in a server command and ships no launcher', () => {
