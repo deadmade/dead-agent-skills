@@ -19,7 +19,7 @@ export function source(root: string, name: string): Source {
   const all = sources(root);
   const found = all.find((s) => s.name === name);
   if (!found) throw new Error(`unknown source ${name}; one of ${all.map((s) => s.name).join(', ')}`);
-  // The generated distributions are gitignored (only the release branch commits them), so a sync PR carries sources only.
+  // The generated packages are gitignored (only the release branch commits them), so a sync PR carries sources only.
   return found;
 }
 export function artifactDirectory(name: string): string {

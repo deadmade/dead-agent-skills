@@ -50,15 +50,20 @@ Azure DevOps MCP does it, and web-mcp's H4 experiment found BM25 as good as embe
      - the index is still building (indexing hasn't started, or is in progress: results may be partial)
      - code search over a repo the server hasn't indexed
 
-1a. **`repo_file`: read one file in any repo on the server** (the user's pick, 2026-10-28, from the builder check:
-search finds files in repos Claude hasn't cloned and otherwise can't read). - `project`, `repo` and `path`; inside a clone, project and repo default to it like the other tools. `branch`
-optional, default the repo's default branch. - Returns numbered lines, `start` (default 1) and at most 200 lines or the reply cap per call, ending with the
-call that shows the next lines (grill Q7). - A binary file, a folder or a missing path is one line saying so; a folder lists nothing (the agent has
-`repo_list`; browsing trees is out of scope) (grill Q7). - Sent by hand (`api.get`, `GET …/_apis/git/repositories/{repo}/items?path=…&includeContent=true&$format=json`)
-into a small struct of ours, not through the crate (plan review round 1, the user's pick, 2026-10-28): the
-crate's items call puts `path` into the URL unescaped and then again escaped (`git/mod.rs:2912`, `:2835`), so
-`#`, `+`, `&` and `%` in a path read the wrong file, and it asks for no JSON, so the server answers with the
-raw file. Same pattern as `pipeline_cancel`.
+**1a. `repo_file`: read one file in any repo on the server** (the user's pick, 2026-10-28, from the builder check:
+search finds files in repos Claude hasn't cloned and otherwise can't read).
+
+- `project`, `repo` and `path`; inside a clone, project and repo default to it like the other tools. `branch`
+  optional, default the repo's default branch.
+- Returns numbered lines, `start` (default 1) and at most 200 lines or the reply cap per call, ending with the
+  call that shows the next lines (grill Q7).
+- A binary file, a folder or a missing path is one line saying so; a folder lists nothing (the agent has
+  `repo_list`; browsing trees is out of scope) (grill Q7).
+- Sent by hand (`api.get`, `GET …/_apis/git/repositories/{repo}/items?path=…&includeContent=true&$format=json`)
+  into a small struct of ours, not through the crate (plan review round 1, the user's pick, 2026-10-28): the
+  crate's items call puts `path` into the URL unescaped and then again escaped (`git/mod.rs:2912`, `:2835`), so
+  `#`, `+`, `&` and `%` in a path read the wrong file, and it asks for no JSON, so the server answers with the
+  raw file. Same pattern as `pipeline_cancel`.
 
 2. **`wiki`: one read tool for wiki pages.**
    - Scope: the project from the clone, or `project`. `wiki` names the wiki; without it, a project with one wiki

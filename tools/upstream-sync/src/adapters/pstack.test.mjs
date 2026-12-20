@@ -62,7 +62,7 @@ test('danglingNames ignores plain words', () => {
   assert.deepEqual(danglingNames('Correct the tdd notes, then teach it.\nthe experience first'), []);
 });
 
-// recon-sync.md §b and dangling-eb55343.txt at upstream eb55343: each names a skipped skill or principle.
+// Lines from pstack at upstream eb55343; each names a skipped skill or principle.
 const NAMED = [
   'The **principle-fix-root-causes** and **principle-prove-it-works** skills guide intent.',
   'the `session-pickup` playbooks',

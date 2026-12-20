@@ -1,4 +1,4 @@
-// Builds each flows conductor from its `[step: name]` lines and host tokens, and refuses a broken one (spec §1–§4).
+// Builds each flows conductor from its `[step: name]` lines and host tokens, and refuses a broken one.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 import { TomlError, parse } from 'smol-toml';
@@ -74,7 +74,7 @@ export function isConductor(text: string): boolean {
   );
 }
 
-// A step is steps/<name>.toml (spec §1); its keys, their types and values come from step.schema.json.
+// A step is steps/<name>.toml; its keys, their types and values come from step.schema.json.
 interface StepKeys {
   in?: string;
   uses?: string[];
