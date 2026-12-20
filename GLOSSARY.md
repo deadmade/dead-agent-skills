@@ -99,27 +99,19 @@ _Avoid_: source of truth, manifest
 
 **Tool**:
 A program a plugin runs that its text doesn't hold: one of our release binaries or an upstream binary pinned by hash.
-Each is one entry in the tool manifest. On Claude Code the binaries a plugin starts are
-**Shipped tools**; the installer downloads every binary for Codex.
+Each is one entry in the tool manifest, and a **Shipped tool** of the plugin that runs it.
 _Avoid_: dependency, package (alone)
 
 **Tool manifest**:
 `tools/installer/assets/tools.json`: the one file that says where each tool comes from, its version, the plugin that
-carries it, and its file and sha256 per platform. The installer's engine, the release's placement script
+carries it, and its file and sha256 per platform. The installer, the release's placement script
 (`scripts/place-binaries.mjs`) and the weekly upstream sync read it.
 _Avoid_: pin file, lockfile (it does not lock a tool's own dependencies)
 
 **Shipped tool**:
 A **Tool** that the release distribution carries inside the plugin that runs it, in its `libexec/` folder, for both
-platforms. It arrives and updates with that plugin on Claude Code, so its version always matches the plugin's.
+platforms. It arrives and updates with that plugin, so its version always matches the plugin's.
 _Avoid_: bundled binary, vendored binary
-
-**Our copy**:
-The copy of a **Tool** that the installer downloads for Codex: the binaries its Codex step registers, in
-`<codex home>/dead-agent-skills/bin`. A **Shipped tool** on Claude Code is never an **Our copy**. A copy elsewhere on PATH is never used, except by
-the Codex step, which looks on PATH first for web-mcp, ado-mcp and http-runner, and for agent-browser only where no
-build is pinned.
-_Avoid_: managed copy, local copy
 
 **Retired plugin**:
 A plugin of ours that the marketplace no longer lists, which machines may still have installed, with what it left

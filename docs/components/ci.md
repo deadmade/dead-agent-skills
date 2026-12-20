@@ -82,7 +82,6 @@ Claude Code package that carries it: our three servers from the run's build (che
 agent-browser downloaded at its `tools.json` pin and sha256-checked. A missing file or a mismatch fails the
 release. `installer.tgz` and the Codex packages hold no binaries (ADR 0018).
 Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
-Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun; Codex's binaries still
-come from the installer. Removing a plugin from the marketplace is enough to retire it on Claude Code: the installer uninstalls installed
-plugins of ours that the manifest no longer lists. Codex removes only the names in `RETIRED` (`core/codex.ts`), and
-what a plugin left on disk (data folders, uv tools) needs a cleanup in `steps/leftovers.ts`.
+Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin
+from the marketplace is enough to retire it: the installer uninstalls installed plugins of ours that the manifest no longer
+lists. What a plugin left on disk (data folders, uv tools) needs a cleanup in `steps/leftovers.ts`.

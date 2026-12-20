@@ -80,8 +80,7 @@ auto and bypass modes, and allow rules don't skip it. In `dontAsk` mode writes a
 
 ## Install
 
-On Claude Code the `ado-mcp` binary ships with the plugin, which starts it directly. On Codex the installer downloads
-the binary and registers it with Codex by absolute path.
+On Claude Code the `ado-mcp` binary ships with the plugin, which starts it directly.
 
 The installer, with mcp-azure ticked, asks for the collection URL (e.g. `https://tfs.company/tfs/DefaultCollection`)
 and the PAT (hidden) unless both are saved already, installs the plugin and saves them. Enter keeps a value already

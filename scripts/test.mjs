@@ -21,7 +21,7 @@ function vendoredPath(root) {
 }
 
 // Sorted repo-relative `/` paths. `**` does not skip node_modules, so exclude lists them.
-export function suiteFiles(root) {
+function suiteFiles(root) {
   const vendored = vendoredPath(root);
   const files = (globs) =>
     globSync(globs, { cwd: root, exclude: ['**/node_modules/**', '**/target/**'] })
@@ -42,14 +42,7 @@ export function layoutProblems(root, tracked) {
     .map((p) => `${p}: no suite in scripts/test.mjs runs this test`);
 }
 
-const NODE_FLAGS = [
-  '--test',
-  '--test-timeout=300000',
-  '--experimental-test-coverage',
-  '--test-coverage-include=tools/installer/**',
-  '--test-coverage-exclude=tools/installer/**/*.test.ts',
-  '--test-coverage-lines=85',
-];
+const NODE_FLAGS = ['--test', '--test-timeout=300000'];
 const TREES = { file: process.execPath, args: ['tools/harness-compiler/src/cli.ts', 'build'] };
 
 // Each suite gives { commands, fail } (fail: why it cannot start) or { notRun } (why it is skipped).

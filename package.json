@@ -21,8 +21,6 @@
     "tools/installer/**/*.js",
     "!tools/installer/**/*.test.js",
     "tools/installer/assets/",
-    "plugins/catalog.json",
-    ".agents/plugins/",
     ".claude-plugin/"
   ],
   "engines": {

@@ -4,7 +4,6 @@ import { readFileSync } from 'node:fs';
 import {
   TOOLS,
   listedLeftoverUvTools,
-  planTool,
   resolveTool,
   retiredCopies,
   shippedToolPath,
@@ -17,14 +16,13 @@ const json = (p: string) => JSON.parse(text(p));
 
 const releaseTools = () => Object.entries(TOOLS.tools).filter(([, t]) => t.source === 'release');
 
-test('release tool: the archive built for this machine, hash from the .sha256 beside it', () => {
+test('release tool: the archive built for this machine', () => {
   const win = resolveTool('web-mcp', 'win32', 'x64', '1.2.3')!;
   assert.equal(
     win.url,
     'https://github.com/deadmade/dead-agent-skills/releases/download/v1.2.3/web-mcp-x86_64-pc-windows-msvc.zip',
   );
   assert.equal(win.file, 'web-mcp-x86_64-pc-windows-msvc.zip');
-  assert.equal(win.sha256, `${win.url}.sha256`);
   assert.equal(win.exe, 'web-mcp.exe');
   const linux = resolveTool('ado-mcp', 'linux', 'x64', '1.0.0')!;
   assert.equal(linux.file, 'ado-mcp-x86_64-unknown-linux-musl.tar.gz');
@@ -62,19 +60,6 @@ test('github tool: the pinned archive, url derived from repo, prefix and version
   const badVersion = clone();
   (badVersion.tools['agent-browser'] as Github).version = '0.13; rm';
   assert.equal(resolveTool('agent-browser', 'linux', 'x64', '9.9.9', badVersion), undefined);
-});
-
-test('planTool: missing or older downloads, equal or newer keeps, no build is unsupported', () => {
-  const pinned = '0.39.1';
-  const plan = (installed: string | undefined, supported: boolean) => planTool({ installed, pinned, supported });
-  assert.equal(plan(undefined, true), 'download');
-  assert.equal(plan('0.38.0', true), 'download');
-  assert.equal(plan('0.39.1', true), 'keep');
-  assert.equal(plan('99.0.0', true), 'keep');
-  assert.equal(plan(undefined, false), 'unsupported');
-  assert.equal(plan('0.38.0', false), 'unsupported');
-  assert.equal(plan('0.39.1', false), 'keep');
-  assert.equal(plan('99.0.0', false), 'keep');
 });
 
 test('toolPath: a tool lands at <binDir>/<name>', () => {
@@ -141,7 +126,7 @@ test('retiredCopies: our four tools and their leftovers, never uv or a foreign f
   ]);
 });
 
-// The installer downloads the name crates-build.yml uploads: the same target and the same file name.
+// place-binaries.mjs reads the name crates-build.yml uploads: the same target and the same file name.
 test('crates-build.yml packs the archive names resolveTool builds', () => {
   const yml = text('.github/workflows/crates-build.yml').replace(/\r\n/g, '\n');
   const matrix = yml.split('        platform:\n')[1].split('    runs-on:')[0];
@@ -169,7 +154,7 @@ test("each release tool's plugin starts it from libexec/, without node", () => {
   }
 });
 
-test('the binaries report the release version the installer fetches', () => {
+test('the binaries report the release version', () => {
   const cargo = text('Cargo.toml');
   assert.equal(/^version = "(.+)"/m.exec(cargo)![1], json('package.json').version);
 });

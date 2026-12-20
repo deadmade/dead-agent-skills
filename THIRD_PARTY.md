@@ -146,7 +146,7 @@ synced upstream commit is in `UPSTREAM`.
 
 - **agent-browser**: Apache-2.0, https://github.com/vercel-labs/agent-browser. Redistributed unchanged on the `release`
   branch: the release writes its pinned binaries (`tools/installer/assets/tools.json`, sha256-checked) into the Claude
-  Code package's `libexec/`, beside the full text in `LICENSE-agent-browser`. For Codex the installer downloads it.
+  Code package's `libexec/`, beside the full text in `LICENSE-agent-browser`.
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
 

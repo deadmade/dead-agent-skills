@@ -100,13 +100,12 @@ workflows to run" on it and merging it; the release stays a draft until its bina
 (ADR 0022). When the build of a release fails, re-run only its failed jobs, or start `release.yml` by hand with the tag
 after a repair in the workflow, or when the `release-please` job failed although the tag and the draft exist; a repair in
 the code needs a new release. Never "Re-run all jobs". `docs/components/ci.md` has every case and its commands.
-`main`'s `package.json` names the last release, so `node tools/installer/install.ts` from a checkout downloads that
-release's binaries.
+`main`'s `package.json` names the last release.
 
 The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
 `release.yml`, ADR 0018), and each server's `command` is that binary's path, `${plugin.root}/libexec/<name>`, with no
 extension and no node. A local build has no binaries, so a local folder marketplace, which runs plugins from that
-folder, can't start their servers. Codex still gets its binaries from the installer.
+folder, can't start their servers.
 
 Read `docs/components/ci.md` for how a release is built and published.
 
@@ -114,9 +113,8 @@ Read `docs/components/ci.md` for how a release is built and published.
 
 - In a fresh clone, run `npm ci` before committing, because check-repo and the compiler, which the pre-commit hook runs, import `smol-toml`.
 - `npm test` is the one list of what runs (`package.json`'s `test` script; `claude plugin validate`, inside
-  `check-repo.mjs`, is skipped when `claude` isn't on PATH). The installer tests run with a line-coverage floor
-  (`--test-coverage-lines` in that script; raise it, never lower it), and `tools/installer/modules.test.ts`
-  loads every module so none hides from it. `system/` tests use the real OS: Windows-only cases skip elsewhere. Parsers of what other tools write test against captured output in `core/fixtures/`,
+  `check-repo.mjs`, is skipped when `claude` isn't on PATH). `tools/installer/modules.test.ts` loads
+  every installer module. `system/` tests use the real OS: Windows-only cases skip elsewhere. Parsers of what other tools write test against captured output in `core/fixtures/`,
   not shapes we assume. A test for a bug not fixed yet is marked `todo`, so it shows failing without blocking.
 - Run `npm ci` once, then `npm run typecheck`, which is also one list: `tsc --noEmit` over `tools/installer/` (sources and tests,
   strict), then the harness-compiler's and upstream-sync's own `typecheck`.

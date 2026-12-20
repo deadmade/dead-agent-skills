@@ -24,9 +24,3 @@ hooks only, foreground: a `handler`, `command` or `http` hook (a handler's runti
 `background` one or one with `timeoutSeconds` (neither can deny), or a second `hooks` line fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
 `*.test.*` don't ship), because each would let every tool run.
 The host token `{{write-block}}` carries the per-host sentence about what a refused call means.
-
-Don't `import` a JSON file in `tools/harness-compiler/src` (compose reads `steps/step.schema.json` with `readFileSync`):
-the installer's catalog test compiles the compiler with `tsc --outDir`, which emits the JSON there and breaks the test.
-
-`tools/installer/core/agents.ts` holds host metadata for the installer; `tools/installer/steps/codex.ts` uses Codex's
-native plugin and MCP commands, respecting CODEX_HOME.

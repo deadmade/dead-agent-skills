@@ -1,21 +1,10 @@
 // The installer's file writes and the clean slate's backup and delete, split out of install.ts so they can be tested.
-import {
-  chmodSync,
-  cpSync,
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  readdirSync,
-  renameSync,
-  rmSync,
-  writeFileSync,
-} from 'node:fs';
-import { basename, dirname, join } from 'node:path';
+import { chmodSync, cpSync, existsSync, lstatSync, mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { CLEAN_TARGETS } from '../core/settings.ts';
 
-// Windows refuses a rename while another program has either file open: Defender scanning a fresh exe, an editor or
-// Claude Code holding settings.json. That passes (a scan of a large exe can take seconds), so it's retried for up to 5 s
-// before the refusal is thrown.
+// Windows refuses a rename while another program has either file open: a virus scanner, an editor or Claude Code
+// holding settings.json. That passes, so it's retried for up to 5 s before the refusal is thrown.
 function rename(from: string, to: string) {
   for (let i = 0; ; i++) {
     try {
@@ -36,43 +25,6 @@ export function writeAtomic(file: string, text: string | Buffer) {
   // A rewrite keeps the file's mode; the umask can narrow `mode` on create, hence the chmod.
   if (mode !== undefined) chmodSync(tmp, mode);
   rename(tmp, file);
-}
-
-// Moves staged to bin. aside (Windows): a running exe can be renamed but not replaced, so the old one is moved to
-// bin.old-<pid> first, put back if the swap fails, and deleted when nothing runs it any more (a later call sweeps it).
-export function replaceBin(staged: string, bin: string, aside: boolean) {
-  const old = `${bin}.old-${process.pid}`;
-  for (const f of readdirSync(dirname(bin)))
-    if (f.startsWith(`${basename(bin)}.old-`))
-      try {
-        rmSync(join(dirname(bin), f), { recursive: true, force: true });
-      } catch {
-        /* still running */
-      }
-  const moved = aside && existsSync(bin);
-  if (moved) rename(bin, old);
-  try {
-    rename(staged, bin);
-  } catch (e) {
-    try {
-      if (moved) rename(old, bin);
-    } catch (r) {
-      // The swap's error stays the one reported; the next sweep would delete old, so say where it is.
-      e.message += `; the old binary is at ${old} (${r.code}), rename it back to ${bin}`;
-    } finally {
-      try {
-        rmSync(staged, { recursive: true, force: true });
-      } catch {
-        /* a leftover staged copy; the swap's error is the one to report */
-      }
-    }
-    throw e;
-  }
-  try {
-    rmSync(old, { recursive: true, force: true });
-  } catch {
-    /* still running: the next call sweeps it */
-  }
 }
 
 // Deletes each path that exists. busy: those Windows refuses to delete because a program still runs them; failed:

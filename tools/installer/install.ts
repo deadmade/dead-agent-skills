@@ -1,8 +1,6 @@
 #!/usr/bin/env node
 // Interactive installer for the dead-claude-skills marketplace: the flow. Decisions live in core/, the OS in system/,
 // each thing it applies in steps/.
-import { AGENTS, selectedAgents } from './core/agents.ts';
-import { applyCodex } from './steps/codex.ts';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { SELF_CONFIGURED } from './core/config.ts';
@@ -35,7 +33,6 @@ import {
 import { LATEST_INSTALLER, MARKETPLACE, installerUrl, newerInstaller, npxArgs } from './core/release.ts';
 import { hasDcgHook, isStripped, isWebBuiltinsOff, restoreHint, webBuiltinsDecision } from './core/settings.ts';
 import {
-  ask,
   BIN_DIR,
   CONFIG,
   FLAGS,
@@ -85,23 +82,9 @@ if (npx) {
   process.exit(startSync(npx, [...npxArgs(installerUrl(next)), ...FLAGS], { stdio: 'inherit', env }).status ?? 1);
 }
 
-let agents = selectedAgents(FLAGS);
-if (!agents) {
-  agents = [];
-  for (const host of AGENTS) {
-    if (await ask(`Configure ${host.label}?`, onPath(host.binary))) agents.push(host.id);
-  }
-}
-if (agents.includes('codex')) {
-  try {
-    await applyCodex();
-  } catch (error) {
-    failures.push(`Codex: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-if (!agents.includes('claude-code')) {
-  note('Summary', [...done, ...failures.map((f) => `ERROR: ${f}`)]);
-  process.exit(failures.length ? 1 : 0);
+if (!onPath('claude')) {
+  log('error', "Claude Code isn't on PATH. Install it, then run this again.");
+  process.exit(1);
 }
 
 const RULES = join(CONFIG, 'rules', 'dead-claude-skills.md');
@@ -296,14 +279,14 @@ const webMcpDir = installs['web-mcp'];
 const shippedAgentBrowser = webMcpDir && shippedToolPath(webMcpDir, 'agent-browser', process.platform);
 
 // The built-in web tools are denied only once web-mcp's browser window can open.
-const browser = await installAgentBrowser(
+const windowOpens = await installAgentBrowser(
   shippedAgentBrowser && existsSync(shippedAgentBrowser) ? shippedAgentBrowser : undefined,
 );
 const webBuiltinsOff = webBuiltinsDecision({
   toggle: on('web-builtins-off'),
   was: current['web-builtins-off'],
   installed: has(WEB_MCP),
-  healthy: browser.works,
+  healthy: windowOpens,
 });
 cleanUvLeftovers(toolPath(BIN_DIR, 'uv', process.platform));
 

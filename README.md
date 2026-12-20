@@ -42,10 +42,7 @@ Shared startup rules have packaged adapters for both harnesses. Flows share phas
 subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
 recorded as not checked.
 
-For automated machine setup, the optional installer manages either or both agents and handles binaries, native MCP
-registration and safe migration from existing managed global rules. It accepts `--agents=codex`, `--agents=claude-code`, or both separated by a
-comma. Codex installer state lives under `$CODEX_HOME/dead-agent-skills` (default `~/.codex/dead-agent-skills`).
-The old executable name remains an alias.
+For automated machine setup, the optional installer sets up Claude Code. The old executable name remains an alias.
 
 For Claude Code, the default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams, and brings
 [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's
@@ -67,13 +64,12 @@ old installs of them.
 
 The installer (Node standard library only, written in TypeScript and attached to each release built to JS) shows one page per category where you pick what to install, remove or
 update, then applies only the changes. It points the marketplace at the `release` branch, which follows the newest
-release, so Claude Code updates the plugins on its own, their binaries included (Codex still needs a rerun for new
-binaries), and
+release, so Claude Code updates the plugins on its own, their binaries included, and
 it always denies Claude reading `.env` files and credential dirs and keeps session transcripts (Claude Code deletes them after 30 days unless `cleanupPeriodDays` is set). It
 lets at most 8 workflow agents run at once (`CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS`, unless you set your own) and
 compacts the context at 350K tokens (`autoCompactWindow`, unless you set your own; it only matters on 1M-context models). It writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) output style (next action first, numbered steps, one closing "Next:" step) to `~/.claude/output-styles/i-have-adhd.md` on every run, overwriting a hand edit; to customise it, copy it under another file name, change its `name:`, and set `outputStyle` to that name. On every run it sets `outputStyle` to `i-have-adhd` when it is unset, `Concise` or `concise`; another style you chose stays. If the file can't be written, or the folder or file is a symlink to something else, the setting isn't switched. It also turns on the experimental Code Mode (`CLAUDE_CODE_EXPERIMENTAL_CODE_MODE=1`, unless you set your own; Claude Code 2.1.323+ asks once before the first session). Each run also cleans what the retired headroom-trim and serena plugins left: headroom-trim's data folder, the
 installer's old uv copy and uv's cache, and the uv tools `serena-agent` and `graphifyy` (also when you installed them
-yourself). Each run also removes the Night City settings and the ccstatusline status line that earlier versions wrote, and the Codex step removes their Codex theme. An optional
+yourself). Each run also removes the Night City settings and the ccstatusline status line that earlier versions wrote. An optional
 toggle adds dcg; the danger zone can strip all foreign plugins or reset `~/.claude` to a clean slate (after a backup).
 Contributor steps — versioning and releases, the Rust workspace, authoring plugins and building both harness
 packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.
@@ -81,7 +77,4 @@ packages — are in [AGENTS.md](AGENTS.md), which this file doesn't repeat.
 Native hooks require Node on PATH; on Linux the installer checks the login shell's PATH, which Claude Code gets.
 web-mcp, mcp-azure and http-runner start their binaries directly and don't need it.
 Review native hook trust before enabling them in Codex, then verify startup in a
-fresh session. Installation alone does not prove trust. Existing installer-managed instructions stay until a matching
-runtime receipt and your explicit verification allow removal of only our block; unrelated instructions remain.
-Do not delete the block manually just because a plugin appears installed. Effective `AGENTS.override.md` sources
-are respected, and changed blocks or paths are preserved.
+fresh session. Installation alone does not prove trust.

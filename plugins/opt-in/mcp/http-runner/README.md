@@ -7,8 +7,7 @@ starting `.http` file from a local OpenAPI 3 file. The `http-runner` skill tells
 ## Install
 
 On Claude Code the `http-runner` binary ships with the plugin, which starts it directly. A plugin built from a checkout
-(`npm run build:harnesses`) has no binaries, so its server doesn't start. On Codex the installer downloads the binary
-and registers it with Codex by absolute path.
+(`npm run build:harnesses`) has no binaries, so its server doesn't start.
 
 ## Where typed values live
 

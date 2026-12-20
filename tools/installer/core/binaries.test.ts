@@ -4,7 +4,6 @@ import {
   missingBinaries,
   newestChromeForTesting,
   nodeProblem,
-  versionIn,
   windowProblem,
   sha256Of,
   sha256Matches,
@@ -35,12 +34,6 @@ test('checksum lines', () => {
   assert.ok(sha256Matches(Buffer.from('abc'), abc));
   assert.ok(!sha256Matches(Buffer.from('abd'), abc));
   assert.ok(!sha256Matches(Buffer.from('abc'), undefined));
-});
-
-test('versionIn reads the version a tool prints', () => {
-  assert.equal(versionIn('agent-browser 0.39.1\n'), '0.39.1');
-  assert.equal(versionIn('nixd 2.6.4 (abc 2026-01-01)'), '2.6.4');
-  assert.equal(versionIn('nope'), undefined);
 });
 
 test('newestChromeForTesting picks the newest version', () => {

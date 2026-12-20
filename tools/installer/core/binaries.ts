@@ -1,4 +1,4 @@
-// The binaries the installer can only ask the user to install, and the checksum and version helpers its downloads use.
+// The binaries the installer can only ask the user to install, and the checksum helpers scripts/place-binaries.mjs uses.
 import { createHash } from 'node:crypto';
 import { BUNDLE } from './plugins.ts';
 
@@ -53,9 +53,6 @@ export function nodeProblem(
     return 'node: not on PATH, and Claude Code runs the plugin hooks with it: install Node.js (winget install -e --id OpenJS.NodeJS.LTS), then open a new terminal';
   return 'node: not on the PATH your login shell gives Claude Code, which runs the plugin hooks with it: install Node.js (NixOS: add nodejs to home.packages), then open a new terminal';
 }
-
-// `<tool> --version` may print a name prefix ("agent-browser 0.39.1", "nixd 2.6.4 (…)"); undefined when no version is in it.
-export const versionIn = (out: string | undefined) => /(\d+\.\d+\.\d+)/.exec(out ?? '')?.[1];
 
 // The newest `chrome-<a>.<b>.<c>.<d>` among a browsers folder's entries, compared numerically (upstream sorts the names
 // as strings, where chrome-99 beats chrome-156).
