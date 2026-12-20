@@ -2,7 +2,7 @@
 name: evaluate
 description: "Answer 'is this tool useful here?' for a tool you came across: read a URL, an article or a tool's name, work out what it could do for this project, gather prior art, check the sources, and end on adopt, try or skip in one page. Reads only: it never installs or runs the tool, and it never stops to ask once the run has started. Use for /evaluate <url or tool name> [purpose]."
 disable-model-invocation: true
-argument-hint: 'A URL, an article or a tool name, then optionally what you would want it for'
+argument-hint: "A URL, an article's URL or a tool name, then optionally what you would want it for"
 template: skills/evaluate/references/evaluation-template.md
 ---
 
@@ -43,8 +43,9 @@ purpose; without a URL, the first phrase is the name and the rest, if any, the p
 in one line.
 
 A document isn't a tool: a local file, pasted text, or a link to a page that says how this project behaves or should
-behave. Answer in one line that /evaluate judges tools only, and that a plain question or /review-code checks a document against
-the code. Then stop, with no page.
+behave. Answer in one line that /evaluate judges tools only, that a plain question checks any document against the code, and that
+/review-code checks the repository's own docs. For a file or pasted text about a tool, say instead to run
+/evaluate with the tool's name or link. Then stop, with no page.
 
 /evaluate keeps no flow.md: its record is the page, written from
 [references/evaluation-template.md](references/evaluation-template.md), and the `prior-art.md` beside it. Wherever a rule

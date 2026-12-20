@@ -5,7 +5,7 @@ import { MARKETPLACE, newer } from './release.ts';
 export interface MarketplacePlugin {
   name: string;
   description: string;
-  source: string | Record<string, unknown>;
+  source: string;
 }
 export interface Marketplace {
   plugins: MarketplacePlugin[];
@@ -30,10 +30,10 @@ const OFFICIAL_OPT_INS = ['skill-creator'];
 
 export const nameOf = (id: string) => id.split('@')[0];
 
-// Repo-relative manifest path of a marketplace plugin with a local (string) source; null for url sources and unknown names.
+// Repo-relative manifest path of a marketplace plugin; null for an unknown name.
 export function manifestPath(manifest: { plugins: PluginEntry[] }, id: string) {
   const source = manifest.plugins.find((p) => p.name === nameOf(id))?.source;
-  return typeof source === 'string' ? `${source.replace(/^\.\//, '')}/.claude-plugin/plugin.json` : null;
+  return source ? `${source.replace(/^\.\//, '')}/.claude-plugin/plugin.json` : null;
 }
 
 export const marketOf = (id: string) => id.split('@')[1];
@@ -74,12 +74,12 @@ export function pluginInstallPath(installed: any, id: string): string | undefine
 
 export const foreignMarketplaces = (names: string[]) => names.filter((n) => n !== MARKETPLACE && n !== OFFICIAL);
 
-// { name: version } this release ships: each local plugin's plugin.json version (via localVersion(source)). Url plugins
-// carry none and are left out.
+// { name: version } this release ships: each plugin's plugin.json version (via localVersion(source)). A plugin
+// without one is left out.
 export function shippedVersions(plugins: PluginEntry[], localVersion: (source: string) => string | undefined) {
   return Object.fromEntries(
     plugins.flatMap(({ name, source }) => {
-      const v = typeof source === 'string' ? localVersion(source) : undefined;
+      const v = localVersion(source);
       return v ? [[name, v]] : [];
     }),
   );

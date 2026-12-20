@@ -16,7 +16,7 @@ on:
   workflow_dispatch:
   workflow_call:
     inputs:
-      # The release tag to build: each binary reports its crate's version, which the installer checks against its own.
+      # The release tag to build; empty builds the checked-out commit.
       ref:
         type: string
         default: ''

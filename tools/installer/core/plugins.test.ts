@@ -105,28 +105,23 @@ test('outdated compares our shipped versions only, once per id, never downgradin
   ]);
 });
 
-test('shippedVersions reads local plugins and skips url ones', () => {
+test('shippedVersions leaves out a plugin without a version', () => {
   const plugins = [
     { name: 'feature-flow', source: './plugins/feature-flow' },
     { name: 'nover', source: './plugins/nover' },
-    { name: 'atlassian', source: { source: 'url', url: 'https://github.com/atlassian/atlassian-mcp-server.git' } },
   ];
   const shipped = shippedVersions(plugins, (src) => (src === './plugins/feature-flow' ? '0.1.1' : undefined));
   assert.deepEqual(shipped, { 'feature-flow': '0.1.1' });
 });
 
-test('manifestPath finds a local plugin manifest, null for url sources and unknown names', () => {
+test('manifestPath finds a plugin manifest, null for an unknown name', () => {
   const m = {
-    plugins: [
-      { name: 'rust-skills', source: './plugins/opt-in/implementation/rust-skills' },
-      { name: 'superpowers', source: { source: 'url' } },
-    ],
+    plugins: [{ name: 'rust-skills', source: './plugins/opt-in/implementation/rust-skills' }],
   };
   assert.equal(
     manifestPath(m, 'rust-skills@dead-claude-skills'),
     'plugins/opt-in/implementation/rust-skills/.claude-plugin/plugin.json',
   );
-  assert.equal(manifestPath(m, 'superpowers@dead-claude-skills'), null);
   assert.equal(manifestPath(m, 'nope@dead-claude-skills'), null);
 });
 
