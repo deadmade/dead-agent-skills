@@ -43,13 +43,13 @@ bump, the skill scan itself before it opens the PR, so a broken sync becomes a `
 3. **Merging it releases.** release-please tags the merge commit and writes the notes into a draft release. The same run
    builds and publishes it, so `releases/latest` and the `release` branch keep naming the release before it until
    everything is attached. Merge it only once the Release run of the last merge is finished and the pull request shows its
-   refresh: before that it releases a wrong number, and the notes miss a change. Then merge nothing that changes
+   refresh: before that it can release a wrong number, and the notes miss a change. Then merge nothing that changes
    `.github/workflows/` until the release run is finished.
 
 When a build fails, the draft and its tag stay, and no machine sees them. What to do:
 
-- **A hiccup** (network, runner) in a job after `release-please`: "Re-run failed jobs". Never "Re-run all jobs": that run
-  finds no new release and builds nothing.
+- **A hiccup** (network, runner) in a job after `release-please`, or in that job before the tag exists: "Re-run failed
+  jobs". Never "Re-run all jobs": that run finds no new release and builds nothing.
 - **The workflow was wrong:** repair it on main, then start `release.yml` by hand with the tag
   (`gh workflow run release.yml -f tag=vX.Y.Z`). It builds that tag again with main's workflow.
 - **The `release-please` job failed although the tag and the draft exist:** don't re-run it, start `release.yml` by hand
@@ -57,8 +57,9 @@ When a build fails, the draft and its tag stay, and no machine sees them. What t
   `autorelease: tagged` before the next merge (make that label if it is missing), or the next run makes the same release
   again.
 - **The `release-please` job is refused (403) and there is no tag or draft:** main's workflow files changed after the
-  release pull request was merged, and every later run fails the same way. Make both with your own `gh` login, where
-  `<n>` is that pull request and `notes.md` the newest section of `CHANGELOG.md`:
+  release pull request was merged, and every later run fails the same way. Make both with your own `gh` login, which
+  needs the `workflow` scope, where `<n>` is that pull request and `notes.md` the text under the newest heading of
+  `CHANGELOG.md`:
 
   ```sh
   sha=$(gh pr view <n> --json mergeCommit -q .mergeCommit.oid)
@@ -66,15 +67,16 @@ When a build fails, the draft and its tag stay, and no machine sees them. What t
   gh api 'repos/{owner}/{repo}/releases' -f tag_name=vX.Y.Z -f name=vX.Y.Z -f target_commitish="$sha" -F draft=true -F body=@notes.md
   ```
 
-  Then change the label as above and start `release.yml` by hand with the tag.
+  Then `gh pr edit <n> --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'`
+  and start `release.yml` by hand with the tag.
 
 - **The code was wrong:** merge the repair as `fix:`, merge the next release pull request, and delete the old draft.
 
 The run builds web-mcp, ado-mcp and http-runner from the tag, packs the installer (`installer.tgz`), attaches both to the
 draft and publishes it, the GitHub release npx and the installer download from, then moves the `release` branch to it
-(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distributions that `publish` built and
-removes `.github/workflows`, because GitHub refuses the workflow's token a push whose workflow files differ from main's
-(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact).
+(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distributions that `publish` built
+(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact) and
+removes `.github/workflows`, because GitHub refuses the workflow's token a push that brings other workflow files than main's.
 Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
 Claude Code package that carries it: our three servers from the run's build (checked against their `.sha256` files),
 agent-browser downloaded at its `tools.json` pin and sha256-checked. A missing file or a mismatch fails the

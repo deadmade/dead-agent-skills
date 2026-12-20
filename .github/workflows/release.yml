@@ -161,7 +161,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898283+github-actions[bot]@users.noreply.github.com'
           git add -f .claude-plugin .agents/plugins
-          # GitHub refuses this token a push whose workflow files differ from main's.
+          # GitHub refuses this token a push that brings other workflow files than main's.
           git rm -rq .github/workflows
           git commit -q -m "Distribution $TAG"
           git push --force origin HEAD:refs/heads/release

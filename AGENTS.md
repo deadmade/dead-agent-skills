@@ -99,7 +99,7 @@ from the types in the merged titles: `feat` and a breaking change (`!`) raise th
 workflows to run" on it and merging it; the release stays a draft until its binaries and the installer are attached
 (ADR 0022). When the build of a release fails, re-run only its failed jobs, or start `release.yml` by hand with the tag
 after a repair in the workflow, or when the `release-please` job failed although the tag and the draft exist; a repair in
-the code needs a new release. Never "Re-run all jobs".
+the code needs a new release. Never "Re-run all jobs". `docs/components/ci.md` has every case and its commands.
 `main`'s `package.json` names the last release, so `node tools/installer/install.ts` from a checkout downloads that
 release's binaries.
 
