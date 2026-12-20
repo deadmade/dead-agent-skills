@@ -10,8 +10,8 @@ or `skippedSkills` in `release.ts`), so a sync neither brings them back nor repo
 hooks of an upstream aren't vendored.
 
 `npm run sync -- apply pstack-picks --ref <hash>` syncs one pstack commit, given as a full 40-character hash, instead of
-upstream's default branch. The mattpocock and pstack entries in `tools/upstream-sync/src/sources.ts` check the number of
-vendored skills (6 and 12), so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
+upstream's default branch. The mattpocock, pstack and tob entries in `tools/upstream-sync/src/sources.ts` check the number of
+vendored skills (6, 12 and 4), so change that count whenever you change `SKILLS`. When upstream's text gets past the rewrites, the sync's `GUARD` fails
 its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack to get past it. Mentions of the skills in
 `SKIPPED` are rewritten as plain text saying they aren't vendored, and a second, wider check (`danglingNames`) fails the
 sync when a skipped name still appears in bold or backticks, as `/name`, as a hyphenated name, or as a principle's

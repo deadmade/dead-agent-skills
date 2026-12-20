@@ -70,7 +70,7 @@ _Avoid_: version bump, release branch (the branch machines install from)
 
 **Typed title**:
 A pull request title that starts with the kind of change (`feat`, `fix`, `docs`, …), with `!` when it breaks something.
-It decides the next version and appears in the notes.
+It decides the next version; the notes list `feat`, `fix`, `perf`, `revert` and breaking ones.
 _Avoid_: commit prefix, semantic title
 
 ## Installer

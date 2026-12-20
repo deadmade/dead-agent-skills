@@ -19,10 +19,10 @@ instead of "missing".
 
 No runtime npm dependencies: Node's standard library only (`typescript` and `@types/node` are devDependencies, for
 `npm run typecheck` and the build). New logic goes into `core/` or `system/` with a test next to it, not into
-`install.ts` or a step. Tests of `system/` use the real system, so the cases for Windows are skipped elsewhere. A parser
+`install.ts` or a step. `core/` reads no files, with two exceptions at load time: `core/release.ts` reads `package.json` and
+`core/tools.ts` reads `assets/tools.json`, which makes each the single owner of the repository slug and of the tool pins.
+Tests of `system/` use the real system, so the cases for Windows are skipped elsewhere. A parser
 of another program's output is tested on captured output in `core/fixtures/`, not on a shape we assume.
-`core/release.ts` reading `package.json` and `core/tools.ts` reading `assets/tools.json` at load
-time are the two exceptions, needed to make each the single owner of the repository slug and of the tool pins.
 
 Rewrites of `settings.json` keep a regular file's mode (`writeAtomic` in `system/files.ts`).
 

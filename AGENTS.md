@@ -37,8 +37,10 @@ Rules:
 
 - A plugin's folder says how it gets installed: `default/` on every machine, `shared/` pulled in by others, `opt-in/`
   picked. A new plugin needs an entry in `plugins/catalog.json`: without one it doesn't ship, and no check says so.
-- Moving a plugin's folder is safe. Renaming a plugin or the marketplace (`dead-claude-skills`) is not: installs are
-  keyed on these names. `package.json`'s `repository` owns the GitHub name; README.md repeats it by hand.
+- Moving a plugin's folder doesn't touch installs, but search the repository for its old path (`catalog.json`,
+  `treefmt.toml`, `dependabot.yml`, `upstream-sync`, `lint-allowlist.json`). Renaming a plugin or the marketplace
+  (`dead-claude-skills`) breaks installs: they are keyed on these names. `package.json`'s `repository` owns the GitHub
+  name; README.md repeats it by hand.
 - The Rust crates are one Cargo workspace. Dependency versions go only in the root `Cargo.toml`'s
   `[workspace.dependencies]`; no check enforces it.
 
@@ -72,6 +74,7 @@ Dependabot and the weekly sync open pull requests for most things. Update these 
 - `bpmn-auto-layout` of the bpmn skill: an alpha, so look at sample diagrams before and after
 - the Mermaid and marked versions in `plugins/flows/skills/diagrams/scripts/render.mjs`
 - the `cisco-ai-skill-scanner` version in `package.json` and the Claude Code version in `test.yml`
+- the cookie extension in `tools/web/browser-core/src/profile.rs` (address and sha256)
 
 ## Versions and releases
 
@@ -86,8 +89,9 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
   runs one of `repo`, `node` and `rust`. It skips the Rust tests without `cargo`, and `claude plugin validate` without
   `claude`.
 - `npm run typecheck`
-- Rust: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`. Before `cargo
-test -p web-mcp` or `-p browser-core`, run `cargo build --locked -p web-mcp --bin fake-agent-browser`.
+- Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
+- One crate's tests, `cargo test -p <crate>`: for web-mcp and browser-core, first run
+  `cargo build --locked -p web-mcp --bin fake-agent-browser`.
 - After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`).
 - A test for a bug that isn't fixed yet is marked `todo`.
 
@@ -101,15 +105,15 @@ Traps:
 - `nix develop` gives the tools and installs the commit hook. Start it only from the repository root: from a subfolder
   it uninstalls the hook. Run it once in a new worktree, where a commit fails without it, and after changing `flake.nix`
   or `treefmt.toml`'s `excludes`.
-- Format only the files you changed: `treefmt <files>`, never a folder. Without Nix: `npx -y prettier@3 --write
---no-config --print-width 120 --single-quote <files>`; TOML stays unformatted then.
+- Format only the files you changed: `treefmt <files>`, never a folder. Without Nix: `cargo fmt` for Rust,
+  `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` for JS, TS, JSON, Markdown and YAML.
 - The commit hook sets `GIT_DIR` and `GIT_INDEX_FILE` for the tests. Code that runs git on a repository of its own must
   drop every `GIT_*` variable, or it commits to this one.
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
-- Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with `git
-checkout --`, don't commit it.
+- Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
+  `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it.
 
 ## Docs
 

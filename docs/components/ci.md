@@ -79,7 +79,7 @@ When a build fails, the draft and its tag stay, and no machine sees them. What t
 
 The run's jobs, all from the tag:
 
-- `build` makes web-mcp, ado-mcp and http-runner for both platforms.
+- `binaries` (`crates-build.yml`) makes web-mcp, ado-mcp and http-runner for both platforms.
 - `publish` packs the installer (`installer.tgz`, without binaries), then `scripts/place-binaries.mjs` writes each
   binary into the `libexec/` of the package that carries it (ADR 0018): our three servers from this run, agent-browser
   downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a mismatch fails the release.

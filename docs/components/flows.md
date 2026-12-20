@@ -7,7 +7,8 @@ Each conductor except `/tidy` and `/tutor` runs the skills of packs and other pl
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
 (`docs/adr/0011-conductors-composed-from-flow-steps.md`): a SKILL.md says what it runs and names its steps
 (`[step: <name>]`). Compose (`tools/harness-compiler/src/flows/compose.ts`) stops the build on a broken step and fails
-the build (and check-repo) on built text that doesn't hold; host wording comes from `src/templates/hosts/<target>.ts`,
+the build (and check-repo) on built text that doesn't hold. Where a conductor or step changes or pastes a pack's rule, quote
+the sentence in an `overrides` marker ([packs.md](packs.md)); no check notices a missing one. Host wording comes from `src/templates/hosts/<target>.ts`,
 and `harness-compiler lint`'s flows phrase list (`CLAUDE_ONLY`) keeps Claude-only names out of steps, skills and
 references. run-rules' **Agents** paragraph asks for few agents, combined where it makes sense, each on a model that
 fits its job (`docs/adr/0005-agent-limits-and-models.md`). The installer's only part is
@@ -24,7 +25,8 @@ are stale.
 `principle-attack-the-premise` (after repeated failed fixes, suspect the assumption they share) is not used there and
 stays in `SKIPPED` in `tools/upstream-sync/src/adapters/pstack.ts`. Measured on 2026-12-01 with 90 runs on
 `claude-opus-5-5`: where the shared assumption was wrong, replies named the real cause 96.7% of the time without the
-principle and 3.3 points more often with it, which cost more turns (9.3 against 3.4). Try it again with a weaker model, or
+principle and 100% with it (9.1 turns against 10.7). Where it was right, the principle cost 9.3 turns against 3.4, and
+replies kept the assumption 93.3% of the time instead of 100%. Try it again with a weaker model, or
 when real `/fix` runs reach that stop (0 of 11 recorded ones did).
 
 ## /design-feature
@@ -111,8 +113,9 @@ After `npm run build:harnesses`, run one end to end in print mode:
 Print mode denies every MCP tool not listed, so name the web-mcp and Context7 tools a route needs
 (`mcp__plugin_web-mcp_web__search`, …) or the run quietly takes its no-source path; the stream shows each tool call,
 so "Context7 before any fetch" or "one Explore agent" can be counted rather than read off the reply. Leave a tool out
-on purpose to test a missing-piece fallback. It runs under your own output style. An installed `flows` plugin hides the
-`--plugin-dir` copy, so rename the copy first (`name` in `.claude-plugin/flows/.claude-plugin/plugin.json`).
+on purpose to test a missing-piece fallback. It runs under your own output style. Where managed settings enable
+`flows` (as on the NixOS machines), they hide the `--plugin-dir` copy: copy the built folder elsewhere, change `name` in
+that copy's `.claude-plugin/plugin.json`, and call `/<new name>:<conductor>`.
 
 ## Diagrams
 
