@@ -29,6 +29,10 @@ const WIN = process.platform === 'win32';
 const SUFFIX = '.process.json';
 const ARRANGEMENTS = 10;
 
+// shortcut: over 100 steps get one try, because another can take the layout library over a minute, and close to 100 can
+// get fewer than ten, depending on the machine's speed; matters once the library is faster or such diagrams are common.
+export const triesFor = (steps) => (steps > 100 ? 1 : ARRANGEMENTS);
+
 // An npm that can be started without a shell: `npm` on a POSIX PATH, npm-cli.js beside npm.cmd on Windows, where a
 // .cmd cannot be spawned directly. Returns [command, ...leading args], or nothing.
 function findNpm() {
@@ -166,9 +170,7 @@ async function draw(path) {
   const file = JSON.parse(text.replace(/^\uFEFF/, ''));
   const started = performance.now();
   let best;
-  // shortcut: over 100 steps get one try, because another can take the layout library over a minute, and close to 100 can
-  // get fewer than ten, depending on the machine's speed; matters once the library is faster or such diagrams are common.
-  const tries = stepColours.size > 100 ? 1 : ARRANGEMENTS;
+  const tries = triesFor(stepColours.size);
   for (let i = 0; i < tries; i++) {
     if (best && performance.now() - started > 30_000) break;
     const next = await arrange(i ? convert(JSON.stringify(shuffled(file, random))).xml : xml);
