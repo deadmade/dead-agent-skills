@@ -1,23 +1,39 @@
 # The harness compiler
 
-`tools/harness-compiler/`. The rules for authoring plugins are in AGENTS.md, under Neutral sources.
+`tools/harness-compiler/` turns `plugins/` into `.claude-plugin/`, the Claude Code packages and their marketplace, and
+writes `package.json`'s version into them. The rules for writing plugins are in AGENTS.md, under Neutral sources.
 
-`tools/harness-compiler/` is the one tool that turns these sources into `.claude-plugin/`, the Claude Code packages and
-their marketplace: `schema/` validates, `load.ts` builds the plugin list and checks its dependencies, `targets/claude-code.ts`
-is the emitter (event and tool maps, manifest, MCP, marketplace), `transforms/` rewrites shipped Markdown (`rules.ts` holds
-the per-file edits for vendored text), `templates/hosts/` holds the wording flows' tokens get, and `lint.ts` keeps harness
-names out of `plugins/`.
+- `npm run build:harnesses` builds. A problem in the built text fails the run, but the tree is written.
+- `npx harness-compiler validate` checks the sources, `npx harness-compiler lint` looks for harness names in `plugins/`
+  (`src/lint-allowlist.json` holds the exceptions). `npm test` runs both.
 
-Claude Code is the only harness (ADR 0023, which names the last commit that also built for Codex). Adding one takes at
-least a new `Target` in `targets/`, listed in `TARGETS`, its wording in `templates/hosts/`, `build.ts` picking the
-wording per target, and `transforms/` deciding per target: `text.ts` writes Claude Code's root variable, `rules.ts` drops
-the text meant for other hosts.
+In `src/`: `schema/` validates, `load.ts` builds the plugin list and checks its dependencies, `targets/claude-code.ts`
+writes the packages (event and tool names, manifest, MCP, marketplace), `transforms/` rewrites shipped Markdown
+(`rules.ts` holds the per-file edits for vendored text), `templates/hosts/` holds the wording flows' tokens get, and
+`lint.ts` keeps harness names out of `plugins/`.
 
-Neutral tokens in a plugin's `mcpServers` strings (`command`, `args`, `env`, `headers`):
+Claude Code is the only harness (ADR 0023, which also names the last commit that built for a second one). Adding one
+takes at least a new `Target` in `targets/`, listed in `TARGETS`, its wording in `templates/hosts/`, `build.ts` picking
+the wording per target, and `transforms/` deciding per target: `text.ts` writes Claude Code's root variable, `rules.ts`
+drops the text meant for other hosts.
+
+## The neutral form
+
+- `plugins/catalog.json`: which plugins exist: `name`, `source`, `resources` (the files and folders that ship) and
+  `dependencies`.
+- `plugin.json`: `description` (required), `author`, `homepage`, `license`, `keywords`, `dependencies`, `config` (values
+  the user is asked for), `mcpServers`, and `hooks` (the path of the hook file).
+- `hooks/hooks.json`: a list of hooks, each with an `event` (`session.started`, `tool.starting`, …) and one of `script`,
+  `command` or `http`. A `tool.*` event can name `tools` (`shell`, `file.write`, `*`, …). `HOOK_EVENTS` and `HOOK_TOOLS`
+  in `model.ts` are the whole lists, `schema/` has every field, and an unknown one fails the build.
+
+Tokens in `mcpServers` strings (`command`, `args`, `env`, `headers`):
 
 - `${config.<key>}`: a value of the plugin's `config`, `${user_config.<key>}` on Claude Code.
 - `${project.dir}`: the project folder, `${CLAUDE_PROJECT_DIR}` on Claude Code.
 - `${plugin.root}`: the installed plugin's folder, `${CLAUDE_PLUGIN_ROOT}` on Claude Code.
+
+## Hooks in a skill
 
 A flows skill can carry its own hook: a one-line `hooks: '<JSON array>'` in its SKILL.md frontmatter, single-quoted so
 the formatter leaves it, holding neutral hooks like `hooks/hooks.json` (`renderSkillHooks` in `targets/hooks.ts`, run on

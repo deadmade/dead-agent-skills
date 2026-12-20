@@ -9,7 +9,8 @@ Which checks run is decided by path rules in the workflows, not by a script:
   rule skips stays pending and blocks the merge.
 - `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
   three servers for both. On pull requests (`crates.yml` on main too) they start only when a path under `paths:` changes:
-  the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Neither is required, so a pull request
+  the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Both use the newest stable Rust; nothing
+  checks the `rust-version` that `Cargo.toml` declares. Neither is required, so a pull request
   they skip can merge; one where they fail can too, so look at them before merging. A crate in a new folder needs its
   path in all three lists.
 - `release.yml` calls `crates-build.yml` with the tag, which always builds all three. A new server goes into its
@@ -26,9 +27,10 @@ tag. Creating one stays open, since `release.yml` tags a release with the workfl
 tag pushed any other way publishes nothing. Renaming one of those jobs or a matrix entry changes its check name: update
 the main ruleset's required checks.
 
-`sync.yml` opens its PRs with the workflow's own token, so GitHub holds their checks until you click "Approve workflows
-to run", again after each refresh of the PR. Each sync job also runs check-repo and, except for the agent-browser pin
-bump, the skill scan itself before it opens the PR, so a broken sync becomes a `Sync <name> failing` issue, not a PR.
+GitHub holds the checks of a pull request opened with the workflow's own token, which are the sync ones and the release
+one: click "Approve workflows to run" on it, again after each refresh. Each sync job also runs check-repo and, except
+for the agent-browser pin bump, the skill scan itself before it opens the PR, so a broken sync becomes a
+`Sync <name> failing` issue, not a PR.
 
 ## How a release is made
 
@@ -41,9 +43,8 @@ bump, the skill scan itself before it opens the PR, so a broken sync becomes a `
    release. It needs an unreleased change that shows in the notes; without one, the pull request that sets it needs a
    `feat:` title.
 2. **One release pull request stays open** with the next version, `CHANGELOG.md` and every version line
-   (`release-please-config.json`, `.release-please-manifest.json`). Every merge refreshes it, so its checks run on the
-   newest main. GitHub starts none by itself for a pull request opened with the workflow's token: click "Approve
-   workflows to run" on it, again after each refresh.
+   (`release-please-config.json`, `.release-please-manifest.json`). Every merge refreshes it, so its checks, which wait
+   for your click, run on the newest main. The version lines on main name the last release until then.
 3. **Merging it releases.** release-please tags the merge commit and writes the notes into a draft release. The same run
    builds and publishes it, so `releases/latest` and the `release` branch keep naming the release before it until
    everything is attached. Merge it only once the Release run of the last merge is finished and the pull request shows its
@@ -76,16 +77,44 @@ When a build fails, the draft and its tag stay, and no machine sees them. What t
 
 - **The code was wrong:** merge the repair as `fix:`, merge the next release pull request, and delete the old draft.
 
-The run builds web-mcp, ado-mcp and http-runner from the tag, packs the installer (`installer.tgz`), attaches both to the
-draft and publishes it, the GitHub release npx downloads the installer from, then moves the `release` branch to it
-(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distribution that `publish` built
-(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets it as the `native` artifact) and
-removes `.github/workflows`, because GitHub refuses the workflow's token a push that brings other workflow files than main's.
-Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
-package that carries it: our three servers from the run's build (checked against their `.sha256` files),
-agent-browser downloaded at its `tools.json` pin and sha256-checked. A missing file or a mismatch fails the
-release. `installer.tgz` holds no binaries (ADR 0018).
-Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
-Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin
-from the marketplace is enough to retire it: the installer uninstalls installed plugins of ours that the manifest no longer
-lists.
+The run's jobs, all from the tag:
+
+- `build` makes web-mcp, ado-mcp and http-runner for both platforms.
+- `publish` packs the installer (`installer.tgz`, without binaries), then `scripts/place-binaries.mjs` writes each
+  binary into the `libexec/` of the package that carries it (ADR 0018): our three servers from this run, agent-browser
+  downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a mismatch fails the release.
+  Then it attaches the installer and the servers to the draft and publishes it.
+- `release-branch` moves the `release` branch, never back: the tag plus one `Distribution vX.Y.Z` commit, which adds
+  `.claude-plugin/` as `publish` built it and removes `.github/workflows`, because GitHub refuses the workflow's token a
+  push that brings other workflow files than main's. It holds the write token, so it runs no `npm ci`.
+
+The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so Claude Code's marketplace
+auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin from the marketplace is enough
+to retire it: the installer uninstalls installed plugins of ours that the manifest no longer lists.
+
+## Trying a release's packages locally
+
+A marketplace added as a local folder runs its plugins from that folder, not from Claude Code's copy. To see what a
+machine gets from the `release` branch, serve the packages from git:
+
+1. Build, put the binaries into the packages' `libexec/`, and commit `.claude-plugin/` in a scratch git repository.
+2. Make git read that repository for an `https://` address, because Claude Code takes no `file://` one, and keep your
+   own Claude Code settings out of it:
+
+   ```sh
+   export CLAUDE_CONFIG_DIR=<empty folder> GIT_CONFIG_COUNT=1
+   export GIT_CONFIG_KEY_0=url.file://<repository>.insteadOf GIT_CONFIG_VALUE_0=https://local.invalid/mkt.git
+   ```
+
+3. `claude plugin marketplace add https://local.invalid/mkt.git`, then `claude plugin install <plugin>@<marketplace>`. A
+   machine whose settings already name our marketplace refuses the name from another source: rename it in the scratch
+   `marketplace.json`.
+4. `claude --debug-file <log> mcp list` shows each server's path and, in a folder you trusted in Claude Code, whether it
+   starts. The option goes before `mcp`.
+
+## The skill scan
+
+`npm run scan-skills` runs Cisco's skill-scanner, at the version `package.json` names, through `pipx`. It reads every
+skill under `plugins/`, the built conductors in `.claude-plugin/flows/skills/` (so build first) and
+`tools/installer/assets/`, and fails on a high or critical finding. A finding you judge harmless gets an entry with its
+reason in `.github/skill-scanner.yaml`, limited to its skill and file.

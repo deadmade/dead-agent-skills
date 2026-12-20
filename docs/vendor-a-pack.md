@@ -24,9 +24,8 @@ A checklist of the places a new vendored source touches. Tick each or say why no
 ## Docs and config
 
 - [ ] `THIRD_PARTY.md`: source, license, what is vendored.
-- [ ] `AGENTS.md`: add the path to "Vendored content: don't edit".
-- [ ] `treefmt.toml`: add the vendored path to `excludes`. The formatters and the flake's hooks both read it from there;
-      `.pre-commit-config.yaml` is generated, so don't edit it.
+- [ ] `treefmt.toml`: add the vendored path to `excludes`, the one list of vendored paths. The formatters and the
+      flake's hooks both read it from there; `.pre-commit-config.yaml` is generated, so don't edit it.
 
 ## Checks and wiring
 
@@ -35,9 +34,7 @@ A checklist of the places a new vendored source touches. Tick each or say why no
       `<!-- overrides <pack>/<path inside the pack>: "<sentence>" -->`. `checkOverrides` in `scripts/flows-uses.mjs`
       fails when the pack no longer holds the sentence.
 - [ ] Each conductor's `uses:` frontmatter (or a step's `uses`) lists the pack skills it runs; then `node scripts/flows-uses.mjs` regenerates
-      flows' `dependencies`, README tree and the native distribution.
+      flows' `dependencies`, README tree, and builds.
 - [ ] READMEs (root, flows, the plugin's) and the plugin/marketplace `description`s say what the code now does.
-- [ ] `npm test`.
-
-- [ ] Run `npm run build:harnesses` and review the generated tree (gitignored, so it stays out of
-      the PR). Never edit generated packages.
+- [ ] Read the built packages in `.claude-plugin/`.
+- [ ] `npm test` and `npm run scan-skills`.

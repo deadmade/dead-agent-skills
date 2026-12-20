@@ -1,13 +1,11 @@
 # web-mcp
 
-`plugins/shared/web-mcp/` and `tools/web/web-mcp/`.
-
-`plugins/shared/web-mcp/`: a stdio MCP server (Rust, `tools/web/web-mcp/`) with `search`, `fetch`, `browser` and
+`plugins/shared/web-mcp/` and `tools/web/web-mcp/`: a stdio MCP server (Rust) with `search`, `fetch`, `browser` and
 `rows`, built for Windows and Linux x64 only (`crates-build.yml`, `targets` in `assets/tools.json`; no macOS or ARM
 builds). The plugin carries it and agent-browser in `libexec/` and starts it from there directly.
 Ranking is BM25 only: an experiment showed embeddings don't lift recall over BM25 on BEIR, so none ship.
 
-One browser window per server, every engine, `browser` session and fetch fallback attached to it as a tab
+There is one browser window per server, with every engine, `browser` session and fetch fallback attached to it as a tab
 (`docs/adr/0007-one-browser-window.md`); its daemon behaviour is recorded in
 `docs/features/web-mcp-one-window/findings.md`, tab raising in
 `docs/solutions/click-and-press-reach-nothing-in-a-hidden-tab.md`, the engine and daemon timings in
@@ -123,17 +121,18 @@ check marker (`Reason::Refused`) and a check the plain retry meets after a passe
 `search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
 whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (8 s) as each
 fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
-`READ_MARGIN`, halved). `Only` is one browser load as above, under the host's check lock, with no plain request and no
-plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked` and goes in the
-search's "Refused (private address)" note. The landing check runs after the load, so a result's redirect or script has
-already sent its requests, private addresses included: an accepted risk (ADR 0021). A read that cleared joins the
-passages and marks the host as passed, so the `fetch` tool's later loads of it go to the browser first. Those whose
-check didn't clear, that ran out of the 8 s, or beyond the two are named in a "Not fetched, a bot check:" note; one
-whose load failed otherwise (the browser failed, or the page read after its check cleared was 400 or more, near-empty or
-not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two checked pages on one host
-wait one after the other: the second loads once the first passed, or is named when the 8 s run out. `Only` writes no
-block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose check cleared, also
-when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
+`READ_MARGIN`, halved). That is often too short for the first visit to a host: in a live run Cloudflare's check cleared
+about 12 s after the page was opened (2026-12-14). `Only` is one browser load as above, under the host's check lock,
+with no plain request and no plain fallback; a private address, before the load or where the browser landed, is
+`FetchError::Blocked` and goes in the search's "Refused (private address)" note. The landing check runs after the load,
+so a result's redirect or script has already sent its requests, private addresses included: an accepted risk (ADR 0021).
+A read that cleared joins the passages and marks the host as passed, so the `fetch` tool's later loads of it go to the
+browser first. Those whose check didn't clear, that ran out of the 8 s, or beyond the two are named in a "Not fetched, a
+bot check:" note; one whose load failed otherwise (the browser failed, or the page read after its check cleared was 400
+or more, near-empty or not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two
+checked pages on one host wait one after the other: the second loads once the first passed, or is named when the 8 s run
+out. `Only` writes no block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose
+check cleared, also when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
 
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, and
@@ -196,6 +195,9 @@ A block rests its engine for a length fixed by its kind (`search::rest_length`, 
 minute, Brave's check 10 minutes, a CAPTCHA or a consent page met again 30 minutes, Google's 403 page 2 hours.
 `Profiles::rest` keeps the later end, so another web-mcp's shorter block never cuts a running longer rest short.
 
+There is no pause between queries on one engine: CAPTCHAs were not more common with several searches at once (2,948
+runs, 2026-11-28 to 2026-12-14).
+
 ## Typing
 
 The `browser` tool's `type` sends `type <ref> --delay N -- <text>`: N is drawn from 30–60 ms per character
@@ -204,7 +206,7 @@ one character every N ms as input events, without keydown or keyup (measured), s
 pressing keys; agent-browser 0.43.0 is the minimum for `--delay` and `--`. The `--` keeps text that starts with `-` from being read
 as a flag. Empty text is rejected.
 
-Search typing is unchanged: one `press` per key, as fast as agent-browser sends them. Pacing it was measured and
+A search types with one `press` per key, as fast as agent-browser sends them. Pacing it was measured and
 deferred: `type --delay` sends no key events in a hidden tab, DuckDuckGo's first `--clear` after a load doesn't clear
 there, and at a human pace only about 16 characters fit in the 8 s an engine has before its read margin
 (`ENGINE_DEADLINE` less `READ_MARGIN`), with a fallback load kept in reserve. `blocks.jsonl` is meant to show whether it
@@ -232,9 +234,9 @@ under `<search dir>/botcheck/<timestamp>/`, printing the checks each page flags.
 `WEB_MCP_CHROME` and `WEB_MCP_AGENT_BROWSER` (each optional, with the server's defaults). It is run by hand only, not in
 `npm test` or CI.
 
-## Contributor rules
+## Tests and variables
 
-Contributor rules: tests drive a fake agent-browser (`tests/bin/fake_agent_browser.rs`, a `[[bin]]`;
+Tests drive a fake agent-browser (`tests/bin/fake_agent_browser.rs`, a `[[bin]]`;
 `cargo build --locked -p web-mcp --bin fake-agent-browser` before the unit tests), which changes with any agent-browser
 answer web-mcp reads and doesn't model every upstream quirk
 (`docs/solutions/click-and-press-reach-nothing-in-a-hidden-tab.md`). Test-only hooks: the fake's `$FAKE_AB_PAGES` folder
@@ -243,7 +245,7 @@ serves a result page for an engine host and, for any other host, `<last path seg
 `WEB_MCP_FALLBACK_MS` and `WEB_MCP_PAPERS_MS` (read in every build, release included) shorten the fetch fallback's and
 each paper source's deadline.
 
-Env knobs: `WEB_MCP_CHROME` picks the browser binary; `WEB_MCP_SEARCH_DIR` picks where profile slots live (no temp
+Variables: `WEB_MCP_CHROME` picks the browser binary; `WEB_MCP_SEARCH_DIR` picks where profile slots live (no temp
 fallback); `WEB_MCP_AGENT_BROWSER` picks agent-browser, and when it is unset or
 empty web-mcp runs the one beside its own executable, then the one on PATH (`agent_browser` in `config.rs`).
 

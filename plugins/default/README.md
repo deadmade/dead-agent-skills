@@ -17,6 +17,6 @@ and band and without superpowers' session bootstrap.
 
 ## Hooks
 
-`hooks/hooks.json` declares one hook, in the neutral event `session.started`. Each distribution maps it to its agent's
+`hooks/hooks.json` declares one hook, in the neutral event `session.started`. The build maps it to the host's
 start-of-session event. It runs `hooks/rules.mjs`, which prints `rules.md`; the agent adds that text to the context. Node
 must be on PATH.

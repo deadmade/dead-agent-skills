@@ -1,9 +1,7 @@
 # http-runner
 
-`plugins/opt-in/mcp/http-runner/` and `tools/http-runner/`.
-
-`plugins/opt-in/mcp/http-runner/`: `plugin.json` and the `http-runner` skill for `http-runner` (Rust,
-`tools/http-runner/`), a stdio MCP server with two fixed tools. `run` sends one named request of a VS Code REST Client
+`plugins/opt-in/mcp/http-runner/` and `tools/http-runner/`: `plugin.json` and the `http-runner` skill for `http-runner`
+(Rust), a stdio MCP server with two fixed tools. `run` sends one named request of a VS Code REST Client
 `.http` file after the named requests it references, and returns the real reply, which it also saves with its secrets
 masked in `http-replies/` beside the file (`extract::credential_values` also masks values named like credentials in a
 reply to a request that carried a typed or masked value, and a reply with too many values to mask, over 32 MiB or not
