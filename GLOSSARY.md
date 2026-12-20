@@ -72,6 +72,15 @@ One tagged `vX.Y.Z` cut of the whole repository: the installer, the marketplace 
 together. Its number is the repo's, not any plugin's.
 _Avoid_: version (alone), plugin release
 
+**Release pull request**:
+The one open pull request that names the next version and its notes. Merging it makes the **Release**.
+_Avoid_: version bump, release branch (the branch machines install from)
+
+**Typed title**:
+A pull request title that starts with the kind of change (`feat`, `fix`, `docs`, …), with `!` when it breaks something.
+It decides the next version and appears in the notes.
+_Avoid_: commit prefix, semantic title
+
 **Plugin version**:
 The number a vendored pack synced from an upstream release carries: upstream's own. Every other plugin takes the
 repo's version.
