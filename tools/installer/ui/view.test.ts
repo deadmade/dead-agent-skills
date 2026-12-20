@@ -9,12 +9,13 @@ const M = 'dead-claude-skills';
 const azure = `mcp-azure@${M}`;
 const runner = `http-runner@${M}`;
 const atlassian = `atlassian@${M}`;
+const shop = `shop@${M}`; // on, and no test turns it off
 const pages = [
   {
     id: 'mcp',
     title: 'Integrations',
     blurb: 'MCP servers for the services you work with.',
-    keys: [azure, runner, atlassian],
+    keys: [azure, runner, atlassian, shop],
   },
   {
     id: 'tools',
@@ -23,7 +24,7 @@ const pages = [
     keys: ['web-builtins-off'],
   },
 ];
-const current = { [azure]: false, [runner]: false, [atlassian]: true, 'web-builtins-off': false };
+const current = { [azure]: false, [runner]: false, [atlassian]: true, [shop]: true, 'web-builtins-off': false };
 const chosen = { ...current };
 const data: Data = {
   version: '0.1.1',
@@ -49,7 +50,7 @@ test('changeList groups changes and drops updates of removed plugins', () => {
     [[azure], [atlassian], ['web-builtins-off'], [], [], []],
   );
   assert.equal(r.count, 3);
-  assert.deepEqual(r.unchanged, { installed: 0, notInstalled: 1 });
+  assert.deepEqual(r.unchanged, { installed: 1, notInstalled: 1 });
 });
 
 test('changeList counts the pending update', () => {
@@ -167,7 +168,7 @@ test('review lists only non-empty groups', () => {
   assert.match(out, /http-runner/);
   assert.match(out, /Remove\s+atlassian/);
   assert.doesNotMatch(out, /Turn on|Update/);
-  assert.match(out, /Unchanged: 0 installed, 1 not installed/);
+  assert.match(out, /Unchanged: 1 installed, 1 not installed/);
   assert.match(text({ ...s, chosen }), /Update\s+atlassian\s+0\.1\.0 → 0\.1\.1/);
   assert.match(out, /Apply 3 changes\s+Back\s+Quit/);
 });
@@ -222,7 +223,7 @@ test('every screen fits short, narrow terminals', () => {
     }
   }
   const review = render({ ...many, screen: 'review' }, d, { columns: 80, rows: 10 }).map(plain);
-  assert.match(review.at(-1)!, /Apply 8 changes/);
+  assert.match(review.at(-1)!, /Apply 9 changes/);
   assert.ok(review.some((l) => /… \d+ more/.test(l)));
 });
 

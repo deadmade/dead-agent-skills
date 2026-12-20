@@ -9,8 +9,9 @@ the per-file edits for vendored text), `templates/hosts/` holds the wording flow
 names out of `plugins/`.
 
 Claude Code is the only harness (ADR 0023, which names the last commit that also built for Codex). Adding one takes at
-least a new `Target` in `targets/`, listed in `TARGETS`, its wording in `templates/hosts/`, and `build.ts` picking the
-wording per target.
+least a new `Target` in `targets/`, listed in `TARGETS`, its wording in `templates/hosts/`, `build.ts` picking the
+wording per target, and `transforms/` deciding per target: `text.ts` writes Claude Code's root variable, `rules.ts` drops
+the text meant for other hosts.
 
 Neutral tokens in a plugin's `mcpServers` strings (`command`, `args`, `env`, `headers`):
 

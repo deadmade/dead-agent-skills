@@ -26,9 +26,9 @@ time are the two exceptions, needed to make each the single owner of the reposit
 
 Rewrites of `settings.json` keep a regular file's mode (`writeAtomic` in `system/files.ts`).
 
-Every run updates our installed plugins whose version differs from the one this release ships (`outdated` in
-`core/plugins.ts`); there is nothing to pick. A clean slate keeps dcg's hook in `settings.json`, because nothing else here
-would put it back.
+Every run updates our installed plugins that are older than what this release ships (`outdated` in `core/plugins.ts`),
+except the ones picked for removal. A clean slate keeps dcg's hook in `settings.json`, because nothing else here would
+put it back.
 
 The default output style is i-have-adhd. `steps/output-style.ts` writes the vendored `assets/i-have-adhd/i-have-adhd.md`
 to `~/.claude/output-styles/i-have-adhd.md` on every run when it differs, overwriting a hand edit (the installer owns

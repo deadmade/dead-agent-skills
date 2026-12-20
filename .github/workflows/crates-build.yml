@@ -26,8 +26,6 @@ permissions:
 
 jobs:
   build:
-    # Without a status function here, the release-please job that a release by hand skips could skip this one too.
-    if: ${{ !cancelled() }}
     strategy:
       fail-fast: false
       matrix:

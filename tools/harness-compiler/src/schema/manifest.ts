@@ -8,7 +8,7 @@ import {
   type Manifest,
   type McpServer,
 } from '../model.ts';
-import { SchemaError, isObject, object, only, oneOf, relativePath, string, strings } from './check.ts';
+import { SchemaError, object, only, oneOf, relativePath, string, strings } from './check.ts';
 
 const FIELDS = [
   'description',
@@ -142,4 +142,3 @@ export function parseHooks(value: unknown, name: string): { description?: string
   });
   return { ...(file.description ? { description: string(file.description, `${where}.description`) } : {}), hooks };
 }
-export { isObject };
