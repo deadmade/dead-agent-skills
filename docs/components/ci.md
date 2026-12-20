@@ -27,28 +27,48 @@ past the main ruleset's required checks with the admin bypass.
 
 1. **The number comes from the titles.** Pull requests merge as one commit with a typed title, and release-please reads
    the types since the last release: `feat` and a breaking change (`!`) raise the middle number while we are on 0.x,
-   `fix` and `perf` the last one. The other types release nothing by themselves and don't appear in the notes. For a
-   number of your own, such as 1.0.0, set `release-as` in `release-please-config.json` and take it out after that release.
+   `fix`, `perf` and `revert` the last one. The other types release nothing by themselves and don't appear in the notes.
+   For a number of your own, such as 1.0.0, set `release-as` in `release-please-config.json` and take it out after that
+   release. It needs an unreleased change that shows in the notes; without one, the pull request that sets it needs a
+   `feat:` title.
 2. **One release pull request stays open** with the next version, `CHANGELOG.md` and every version line
    (`release-please-config.json`, `.release-please-manifest.json`). Every merge refreshes it, so its checks run on the
    newest main. GitHub starts none by itself for a pull request opened with the workflow's token: click "Approve
    workflows to run" on it, again after each refresh.
 3. **Merging it releases.** release-please tags the merge commit and writes the notes into a draft release. The same run
    builds and publishes it, so `releases/latest` and the `release` branch keep naming the release before it until
-   everything is attached.
+   everything is attached. Merge it only once the Release run of the last merge is finished and the pull request shows its
+   refresh: before that it releases a wrong number, and the notes miss a change. Then merge nothing that changes
+   `.github/workflows/` until the release run is finished.
 
-When a build fails, the draft and its tag stay, and no machine sees them:
+When a build fails, the draft and its tag stay, and no machine sees them. What to do:
 
-- **A hiccup** (network, runner): "Re-run failed jobs". Never "Re-run all jobs": that run finds no new release and
-  builds nothing.
-- **The workflow was wrong, or the `release-please` job failed although the tag and the draft exist:** repair it on main,
-  then start `release.yml` by hand with the tag (`gh workflow run release.yml -f tag=vX.Y.Z`). It builds that tag again
-  with main's workflow.
+- **A hiccup** (network, runner) in a job after `release-please`: "Re-run failed jobs". Never "Re-run all jobs": that run
+  finds no new release and builds nothing.
+- **The workflow was wrong:** repair it on main, then start `release.yml` by hand with the tag
+  (`gh workflow run release.yml -f tag=vX.Y.Z`). It builds that tag again with main's workflow.
+- **The `release-please` job failed although the tag and the draft exist:** don't re-run it, start `release.yml` by hand
+  with the tag. If the release pull request still has the label `autorelease: pending`, change it to
+  `autorelease: tagged` before the next merge (make that label if it is missing), or the next run makes the same release
+  again.
+- **The `release-please` job is refused (403) and there is no tag or draft:** main's workflow files changed after the
+  release pull request was merged, and every later run fails the same way. Make both with your own `gh` login, where
+  `<n>` is that pull request and `notes.md` the newest section of `CHANGELOG.md`:
+
+  ```sh
+  sha=$(gh pr view <n> --json mergeCommit -q .mergeCommit.oid)
+  gh api 'repos/{owner}/{repo}/git/refs' -f ref=refs/tags/vX.Y.Z -f sha="$sha"
+  gh api 'repos/{owner}/{repo}/releases' -f tag_name=vX.Y.Z -f name=vX.Y.Z -f target_commitish="$sha" -F draft=true -F body=@notes.md
+  ```
+
+  Then change the label as above and start `release.yml` by hand with the tag.
+
 - **The code was wrong:** merge the repair as `fix:`, merge the next release pull request, and delete the old draft.
 
 The run builds web-mcp, ado-mcp and http-runner from the tag, packs the installer (`installer.tgz`), attaches both to the
 draft and publishes it, the GitHub release npx and the installer download from, then moves the `release` branch to it
-(never back): the tag plus one `Distribution vX.Y.Z` commit holding the native distributions that `publish` built
+(never back): the tag plus one `Distribution vX.Y.Z` commit, which adds the native distributions that `publish` built and
+removes `.github/workflows`, because GitHub refuses the workflow's token a push whose workflow files differ from main's
 (`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact).
 Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
 Claude Code package that carries it: our three servers from the run's build (checked against their `.sha256` files),
