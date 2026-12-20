@@ -8,7 +8,7 @@ The default bundle, on every machine:
   `<name>.process.json`; the skill's script writes `<name>.bpmn` and `<name>.png` beside it, and the agent looks at the
   picture and fixes the process file. The first run downloads its libraries from npm into the user's cache folder
   (`dead-agent-skills/bpmn-node`, about 15 MB); the picture needs an installed Chrome, Chromium or Edge.
-- **[web-mcp](../shared/web-mcp/README.md)**: web search, fetch, rows, lookups and a browser, as a dependency. It is
+- **[web-mcp](../shared/web-mcp/README.md)**: web search, fetch, rows and a browser, as a dependency. It is
   built for Windows and Linux x64 only; on other platforms its server can't start.
 
 It no longer depends on superpowers, ponytail or code-review. superpowers and ponytail are skill packs inside the

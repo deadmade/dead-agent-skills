@@ -429,7 +429,7 @@ type Answer = (&'static str, Result<Vec<Paper>, String>);
 
 /// GET through `api::send`: host limits, and a 429 or 5xx retried once after `Retry-After`.
 async fn get_text(ctx: &Ctx, url: &Url) -> Result<String, String> {
-    let got = crate::api::send(ctx, url, None, None, ctx.cfg.papers_deadline, false).await?;
+    let got = crate::api::send(ctx, url, ctx.cfg.papers_deadline).await?;
     if (200..300).contains(&got.status) {
         Ok(got.body)
     } else {

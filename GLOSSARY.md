@@ -252,13 +252,8 @@ _Avoid_: tab, browser instance
 A piece of a page's text, a few hundred tokens long, returned word for word as one ranked search result.
 _Avoid_: chunk, excerpt
 
-**Lookup**:
-One request for one record about a target, such as a domain's DNS records or a CVE, answered by sources rather than
-by search.
-_Avoid_: query, probe
-
 **Source**:
-An outside service web-mcp reads records from directly, such as OSV or crt.sh.
+An outside service web-mcp reads records from directly, such as OpenAlex or arXiv.
 _Avoid_: provider, backend
 
 **Engine**:

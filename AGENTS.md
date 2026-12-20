@@ -33,8 +33,8 @@ type, such as `fix: …` (check `typed-title`).
   Don't hand-edit a pack to get past a failing sync. Where a conductor or step changes a pack's rule, it quotes the
   sentence in an `overrides` marker, and check-repo fails when the sentence is gone. Read `docs/components/packs.md`
   before changing or syncing a pack.
-- `plugins/shared/web-mcp/` (Rust, `tools/web/web-mcp/`): a stdio MCP server with `search`, `fetch`, `browser`, `rows` and
-  `lookup`, built for Windows and Linux x64 only. Read `docs/components/web-mcp.md` before changing it.
+- `plugins/shared/web-mcp/` (Rust, `tools/web/web-mcp/`): a stdio MCP server with `search`, `fetch`, `browser` and
+  `rows`, built for Windows and Linux x64 only. Read `docs/components/web-mcp.md` before changing it.
 - `plugins/opt-in/mcp/mcp-azure/` (Rust, `tools/ado-mcp/`): a stdio MCP server for one Azure DevOps Server collection and
   PAT. A new write tool goes in `WRITES` in `tools.rs`; a new read tool needs `read_only_hint` and a `READS` entry in
   `tests/mcp.rs`. Read `docs/components/mcp-azure.md` before changing it.
@@ -182,8 +182,8 @@ Commands: `npm run build:harnesses` (`harness-compiler build`, which exits 1 on 
 `src/lint-allowlist.json`). Author, build, review the generated output, then commit only the sources.
 Never edit `.claude-plugin/` by hand.
 Keep Claude marketplace IDs stable even though the GitHub repository has moved to a
-new slug: `package.json`'s `repository` owns the slug for the installer and the build; `LOOKUP_UA` in
-`tools/web/web-mcp/src/api.rs` and README.md repeat it by hand.
+new slug: `package.json`'s `repository` owns the slug for the installer and the build; README.md
+repeats it by hand.
 Flow behavior is shared; each built conductor carries its host's wording through the `{{adapter}}` and other tokens in
 `tools/harness-compiler/src/templates/hosts/`.
 Without subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and

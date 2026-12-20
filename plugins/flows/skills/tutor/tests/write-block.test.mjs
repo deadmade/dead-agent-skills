@@ -48,7 +48,6 @@ test('lets reading, docs and web searches and the record through', () => {
     'AskUserQuestion',
     'mcp__plugin_web-mcp_web__search',
     'mcp__plugin_web-mcp_web__fetch',
-    'mcp__plugin_web-mcp_web__lookup',
     'mcp__plugin_dead-skills_context7__resolve-library-id',
     'mcp__plugin_dead-skills_context7__query-docs',
   ])
@@ -179,6 +178,7 @@ test('refuses writes, subagents, skills, other MCP tools and unknown tools', () 
     { tool_name: 'MultiEdit', tool_input: { file_path: join(P, 'x.py') } },
     { tool_name: 'NotebookEdit', tool_input: {} },
     { tool_name: 'mcp__plugin_web-mcp_web__browser', tool_input: {} },
+    { tool_name: 'mcp__plugin_web-mcp_web__lookup', tool_input: {} },
     { tool_name: 'mcp__github__create_issue', tool_input: {} },
     // `search` behind a second `__`: not one server's search tool
     { tool_name: 'mcp__srv__run__search', tool_input: {} },

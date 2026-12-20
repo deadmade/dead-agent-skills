@@ -31,7 +31,7 @@ For automated machine setup, use the optional installer.
 
 The default bundle, **[dead-skills](plugins/default/README.md)**, carries Context7, my global rules and a skill that draws business processes as BPMN diagrams, and brings
 [web-mcp](plugins/shared/web-mcp/README.md) for web search read in one browser window of its own, page fetching, a page's
-repeating items as numbered rows, passive lookups and a browser with an archive of everything it pulled (built for
+repeating items as numbered rows, and a browser with an archive of everything it pulled (built for
 Windows and Linux x64 only: on other platforms its server can't start). Everything else is opt-in: language
 servers, language and database skills (rust, csharp, postgres), integrations ([Azure DevOps Server](plugins/opt-in/mcp/mcp-azure/README.md), http-runner, which runs `.http` files against an API and saves each real reply with its secrets masked), and the shop
 skill.

@@ -9,7 +9,6 @@ mod fuse;
 mod guard;
 mod images;
 mod limits;
-mod lookup;
 mod pace;
 mod papers;
 mod passages;
@@ -35,7 +34,6 @@ pub struct Ctx {
     pub limits: limits::HostLimits,
     pub archive: archive::Archive,
     pub inflight: fetch::Inflight,
-    pub lookup: lookup::Cache,
     /// `Err` without a search folder: then `search`, `browser`, `rows` and the fetch fallback fail.
     pub profiles: Result<Arc<Profiles>, String>,
     pub browser: Browser,
@@ -105,7 +103,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         http_public: fetch::client(true)?,
         limits: limits::HostLimits::default(),
         inflight: fetch::Inflight::default(),
-        lookup: lookup::Cache::default(),
         turns: engines::Turns::new(),
         passed_hosts: Mutex::default(),
         check_locks: Mutex::default(),
