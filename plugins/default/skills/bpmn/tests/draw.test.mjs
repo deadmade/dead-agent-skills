@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { packagesFolder, triesFor } from '../scripts/draw.mjs';
+import { findNpm, packagesFolder, triesFor } from '../scripts/draw.mjs';
 import { takePictures } from '../scripts/picture.mjs';
 import { COLOURS } from '../scripts/theme.mjs';
 
@@ -151,9 +151,11 @@ test('a very large process is drawn', { skip: NEEDS_PACKAGES }, async () => {
   const lane = (n) => Object.fromEntries(ids.filter((_, i) => i % 3 === n).map((id) => [id, 'task: Work']));
   const lanes = { One: { s: 'start', ...lane(0) }, Two: lane(1), Three: { ...lane(2), e: 'end' } };
   const jumps = ids.slice(3).flatMap((id, i) => (i % 5 === 2 ? [`t${i} > ${id}`] : []));
-  const { code, err } = await draw({
-    pools: [{ name: 'P', lanes, arrows: [['s', ...ids, 'e'].join(' > '), ...jumps] }],
-  });
+  // No browser, so no screenshots: the layout is what takes the time.
+  const { code, err } = await draw(
+    { pools: [{ name: 'P', lanes, arrows: [['s', ...ids, 'e'].join(' > '), ...jumps] }] },
+    { env: { WEB_MCP_CHROME: join(temp(), 'missing') } },
+  );
   assert.equal(code, 0, err);
 });
 
@@ -244,7 +246,13 @@ test('no npm', async () => {
 
 test('failed download', async () => {
   const env = emptyCache();
-  const npm = { npm_config_cache: temp(), npm_config_registry: 'http://127.0.0.1:9/' };
+  const npm = {
+    npm_config_cache: temp(),
+    npm_config_registry: 'http://127.0.0.1:9/',
+    // npm's default retry waits 10 s
+    npm_config_fetch_retry_mintimeout: '100',
+    npm_config_fetch_retry_maxtimeout: '200',
+  };
   const { code, out, err, bpmn } = await draw(ORDER, { env: { ...env, ...npm } });
   assert.equal(code, 1);
   assert.match(out, /^First use: downloading the drawing libraries\.$/m);
@@ -259,7 +267,10 @@ test('failed download', async () => {
 });
 
 test('two first runs at once', { skip: NEEDS_PACKAGES }, async () => {
-  const env = emptyCache();
+  // Read before emptyCache() moves HOME; npm's own cache stays warm, the skill's cache is empty.
+  const npm = findNpm();
+  const npmCache = execFileSync(npm[0], [...npm.slice(1), 'config', 'get', 'cache'], { encoding: 'utf8' }).trim();
+  const env = { ...emptyCache(), npm_config_cache: npmCache };
   const runs = await Promise.all([draw(ORDER, { env }), draw(ORDER, { env })]);
   for (const { code, err, bpmn } of runs) {
     assert.equal(code, 0, err);
