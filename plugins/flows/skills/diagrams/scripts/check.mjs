@@ -175,7 +175,11 @@ async function installParser() {
   const dir = cacheDir();
   const stampFile = join(dir, 'stamp');
   mkdirSync(dir, { recursive: true });
-  for (const [from, name] of files) copyFileSync(from, join(dir, name));
+  for (const [from, name] of files) {
+    const to = join(dir, name);
+    // Skipped when identical: a rewrite could be read half-written by a parallel runner.
+    if (!existsSync(to) || !readFileSync(from).equals(readFileSync(to))) copyFileSync(from, to);
+  }
   const current = existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp;
   if (current && existsSync(join(dir, 'node_modules'))) return dir;
   const npm = findNpm();
