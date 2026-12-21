@@ -27,8 +27,9 @@ export default {
   // The default stamps @ts-nocheck on every file, fixtures included, which breaks check.test.mjs.
   disableTypeChecks: false,
   buildCommand: 'node tools/harness-compiler/src/cli.ts build',
-  // Stryker ignores .gitignore; .direnv's folder symlinks crash its copy.
-  ignorePatterns: ['/.claude-plugin', '/target', '/reports', '/.direnv', '/.web'],
+  // Stryker ignores .gitignore. target and .direnv (its folder symlinks crash the copy) at any depth, and the main
+  // checkout's .claude, which holds the worktrees.
+  ignorePatterns: ['/.claude', '/.claude-plugin', 'target', '/reports', '.direnv', '/.web'],
   // The JSON is for agents reading the results.
   reporters: ['html', 'json', 'clear-text', 'progress'],
 };
