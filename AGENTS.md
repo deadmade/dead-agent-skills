@@ -120,9 +120,6 @@ Traps:
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
-- A machine whose only browser is `WEB_MCP_CHROME` (Nix): put it on PATH before `npm test` or a commit,
-  `export PATH="$PATH:$(dirname $WEB_MCP_CHROME)"`. Otherwise `draw.test.mjs`'s "a broken browser" fails: it blanks
-  that variable and falls back to a `chromium` on PATH.
 - Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
   `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it. `writeDeps … byte for byte` fails there too (CRLF
   working copy against LF output, also on `main`): the machine, not your change.
