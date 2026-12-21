@@ -34,6 +34,9 @@ export const CLAUDE_ONLY: RegExp[] = [
   /Explore agent/,
   /the Skill tool/,
   /\b(haiku|sonnet|opus|fable)\b/i,
+  // Whole names only: `tidy-prompt-audit` (a feature folder) is not the audit.
+  /(?<![\w-])claude-api(?![\w-])/,
+  /(?<![\w-])prompt-audit(?![\w-])/,
 ];
 // Skill names that are also plain words, so only `plugin:name` or a pack path counts as naming them.
 export const SHORT_NAMES: string[] = ['how', 'why', 'fetch', 'teach'];

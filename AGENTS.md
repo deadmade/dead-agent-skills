@@ -63,7 +63,8 @@ Only Claude Code is built for, but `plugins/` names no harness, so that a second
 
 `treefmt.toml`'s `excludes` lists every vendored path, and the weekly `sync.yml` overwrites them. To change one, change
 its adapter in `tools/upstream-sync/src/adapters/`, also when a sync fails. Hand-written, although the rest of their
-folder is not: the `plugin.json` of rust-skills, csharp-skills and postgres, and `plugins/flows/agents/tidy.md`.
+folder is not: the `plugin.json` of rust-skills, csharp-skills and postgres, `plugins/flows/agents/tidy.md` and
+`plugins/flows/agents/tidy-docs.md`.
 
 When what is vendored or its license changes, update THIRD_PARTY.md. For a new pack, follow `docs/vendor-a-pack.md`.
 
@@ -120,7 +121,8 @@ Traps:
   `export PATH="$PATH:$(dirname $WEB_MCP_CHROME)"`. Otherwise `draw.test.mjs`'s "a broken browser" fails: it blanks
   that variable and falls back to a `chromium` on PATH.
 - Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
-  `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it.
+  `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it. `writeDeps … byte for byte` fails there too (CRLF
+  working copy against LF output, also on `main`): the machine, not your change.
 
 ## Docs
 

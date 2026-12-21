@@ -106,7 +106,7 @@ _Avoid_: deprecated plugin, removed plugin
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
 build and research flows; /review-code, /evaluate, /learn and /explain keep their own (an audit file, an
-evaluation page, the chat for the last two). /tidy runs one agent instead of other skills, and its record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+evaluation page, the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit instead of other skills, and its record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
@@ -167,6 +167,17 @@ _Avoid_: Flow block, flow fence (that is its notation), graph (alone), flow (alo
 The read-only page a /design-feature gate shows, built from spec.md and plan.md: the flow graph first, then what you
 get, what must not change and what is decided. Its decisions are asked in chat, never on the page.
 _Avoid_: diagrams page (that is /flows:diagrams' page, still used by other conductors), review page
+
+**Instruction file**:
+A file a coding agent loads as instructions for a project: CLAUDE.md, CLAUDE.local.md, AGENTS.md, the rules, skills,
+commands, agent briefs and output styles under the project's `.claude/`, and any file one of these imports. /tidy's
+instruction audit covers these and nothing outside the project.
+_Avoid_: memory file (that is a memory note), prompt file, config file
+
+**Strange proposal**:
+A /tidy proposal the run asks about instead of applying: closing or promoting a flow, a `user` or `feedback` note, a
+rule about behaviour, new text without evidence, and every instruction-file or docs edit.
+_Avoid_: risky proposal, flagged proposal
 
 **Handoff phase**:
 A phase key a conductor puts on its `phases:` line (its `handoff:` frontmatter) but never runs, because another

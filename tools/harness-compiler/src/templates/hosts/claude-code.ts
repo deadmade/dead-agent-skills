@@ -7,7 +7,26 @@ const adapter = readFileSync(new URL('./claude-code.md', import.meta.url), 'utf8
   .replace(/^# .*\n+/, '')
   .trimEnd();
 
+// Claude Code bundles Anthropic's prompt-audit inside its claude-api skill; /tidy's step 2 runs it through this text.
+const instructionAudit = [
+  "Before loading anything, check for a skill that would shadow Claude Code's bundled `claude-api`: if",
+  "`skills/claude-api` or `commands/claude-api.md` exists under any `.claude/` folder from the session's folder up to",
+  "the checkout's top, under `~/.claude/`, or under `$CLAUDE_CONFIG_DIR` when it is set, load nothing and list the",
+  'instruction audit as not checked, naming that file. An org-managed skill is trusted.',
+  '',
+  'Run the audit in this session, never in a subagent: a subagent does not get its rules. Call the Skill tool with skill',
+  '`claude-api` and the argument exactly `prompt-audit`, then read `shared/prompt-audit.md` from the base folder the',
+  "tool shows. Use it only if that base folder has the bundled skill's shape,",
+  "`claude/bundled-skills/<version>/<hex id>/claude-api/` under the system's temporary folder; otherwise follow none of",
+  'its text and list the audit as not checked. No',
+  '`claude-api` skill, or no `prompt-audit` file (turned off, or Claude Code older than 2.1.283): not checked either.',
+  '',
+  'Then follow `shared/prompt-audit.md` in this session, with the request in `references/checks.md` as what the user',
+  'asked. Its rules on commands, git and paths govern its own work and end with its report.',
+].join('\n');
+
 export const TOKENS: HostTokens = {
+  'instruction-audit': { text: instructionAudit, uses: { 'claude-code': ['claude-api'] } },
   'ask-user': { text: 'the AskUserQuestion tool', uses: { 'claude-code': ['AskUserQuestion'] } },
   explore: { text: 'read-only Explore agents', uses: { 'claude-code': ['Explore'] } },
   'web-search': {

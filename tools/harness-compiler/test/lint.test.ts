@@ -91,6 +91,21 @@ test("a Claude-only phrase in a flows step is a problem, but not on an override-
   }
 });
 
+test('the audit\'s names in flows text are a problem, a longer name holding one is not', () => {
+  const root = fixture({
+    'plugins/flows/plugin.json': '{}',
+    'plugins/flows/skills/c/SKILL.md': 'Run prompt-audit.\nLoad claude-api.\nSee docs/features/tidy-prompt-audit/.\n',
+  });
+  try {
+    assert.deepEqual(messages(root, [], ['plugins/flows']), [
+      'plugins/flows/skills/c/SKILL.md:1 mentions prompt-audit',
+      'plugins/flows/skills/c/SKILL.md:2 mentions claude-api',
+    ]);
+  } finally {
+    rmSync(root, { recursive: true });
+  }
+});
+
 test('allowlist entries need a reason', () => {
   const root = fixture({ 'allow.json': '[{"path":"plugins/x","reason":""}]' });
   try {
