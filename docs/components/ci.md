@@ -15,6 +15,15 @@ Which checks run is decided by path rules in the workflows, not by a script:
   path in all three lists.
 - `release.yml` calls `crates-build.yml` with the tag, which always builds all three. A new server goes into its
   `matrix`.
+- Rust caches are saved from main only. `crates.yml` and `crates-build.yml` also run on main every Monday and Friday, so
+  no cache goes 7 days unused and Friday's run catches a Thursday Rust release. `crates-build.yml` also runs on pushes
+  to main under the same `paths:`. Pull requests restore main's caches and save none; a failed run on main saves too.
+  `crates-build.yml` saves only when it builds the checked-out commit (`inputs.ref` empty), so a release or a rebuilt
+  tag only restores. A release push runs `crates-build.yml` twice, by its push trigger and by `release.yml`'s call; only
+  the push run saves.
+- `crates.yml` sets `CARGO_PROFILE_DEV_DEBUG: line-tables-only` and the cache `prefix-key: v1-rust`; the new prefix
+  keeps the older, larger entries from being restored. `crates-build.yml` sets neither (a debug setting would change its
+  release caches' key), and its `v0-rust` entries are the current ones.
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
