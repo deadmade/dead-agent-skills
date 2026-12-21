@@ -7,6 +7,7 @@
   "type": "module",
   "scripts": {
     "test": "node scripts/test.mjs",
+    "mutate:node": "case \"$XDG_CACHE_HOME\" in /*) ;; *) XDG_CACHE_HOME=$HOME/.cache ;; esac; export XDG_CACHE_HOME=$XDG_CACHE_HOME/dead-agent-skills-mutation; T=$(mktemp -d) && trap 'rm -rf \"$T\"' EXIT && export HOME=$T CLAUDE_CONFIG_DIR=$T/.claude GIT_CEILING_DIRECTORIES=$PWD/.stryker-tmp && unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN && stryker run",
     "typecheck": "tsc --noEmit && npm run typecheck --workspace=@dead-claude-skills/harness-compiler && npm run typecheck --workspace=@dead-claude-skills/upstream-sync",
     "prepack": "node tools/harness-compiler/src/cli.ts build && tsc",
     "build:harnesses": "node tools/harness-compiler/src/cli.ts build",
@@ -33,6 +34,8 @@
     }
   },
   "devDependencies": {
+    "@stryker-mutator/core": "10.2.0",
+    "@stryker-mutator/tap-runner": "10.2.0",
     "@types/node": "26.6.12",
     "jsdom": "31.3.0",
     "typescript": "7.0.2"

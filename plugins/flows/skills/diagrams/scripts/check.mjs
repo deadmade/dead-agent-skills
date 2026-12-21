@@ -343,6 +343,7 @@ export async function checkMarkdown(markdown, root) {
 }
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const at = args.indexOf('--root');

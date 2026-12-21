@@ -249,6 +249,7 @@ export function withTree(readme, tree) {
   return `${readme.slice(0, a + START.length)}\n\n${tree}\n\n${readme.slice(b)}`;
 }
 
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const root = join(import.meta.dirname, '..');
   const { uses } = composeFlows(join(root, FLOWS), TOKENS);

@@ -721,6 +721,7 @@ const BODY = `<main class="wrap">
 
 // The page's script, run in the browser only: it draws the graph and its stage player and writes the reading part.
 // It uses nothing from this module's scope, since the page carries its source text.
+// Stryker disable all
 function client(DATA) {
   /* ---------- helpers ---------- */
   const $ = (q, r = document) => r.querySelector(q);
@@ -1200,6 +1201,7 @@ function client(DATA) {
   lastW = plot.getBoundingClientRect().width;
   draw(pick(lastW || 1000));
 }
+// Stryker restore all
 
 const esc = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]);
 
@@ -1254,6 +1256,7 @@ export function run([gate, spec, plan, outFile, ...rest]) {
 }
 
 // realpath: run through a symlinked folder, argv[1] keeps the link while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const { code, out } = run(process.argv.slice(2));
   (code ? console.error : console.log)(out);

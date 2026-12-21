@@ -14,3 +14,6 @@ tools/installer/**/*.js
 /.claude-plugin/
 # The old Rust build folder.
 /crates/
+# The mutation runs' reports and copies.
+/reports/
+/.stryker-tmp/

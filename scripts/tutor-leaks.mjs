@@ -301,6 +301,7 @@ async function main(argv) {
   process.exitCode = total.error ? 1 : 0;
 }
 
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   main(process.argv.slice(2)).catch((e) => {
     console.error(e.message);

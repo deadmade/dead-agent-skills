@@ -123,4 +123,5 @@ function main() {
 }
 
 // realpath both sides: a symlinked launch leaves argv[1] or, with --preserve-symlinks-main, import.meta.url as the link.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && realpathSync(process.argv[1]) === realpathSync(fileURLToPath(import.meta.url))) main();

@@ -407,6 +407,7 @@ export async function main(argv, io) {
   return 2;
 }
 
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const cwd = process.cwd();
   process.exitCode = await main(process.argv.slice(2), {

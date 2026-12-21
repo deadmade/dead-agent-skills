@@ -569,6 +569,7 @@ ${script()}</script>
 }
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const [doc, out] = process.argv.slice(2);
   if (!doc || !out) {
