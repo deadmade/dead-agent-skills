@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: execute
-now: 'Waiting for you: /implement shared-theme'
+phase: finish
+now: 'Waiting for you: pick how the branch ends.'
 ---
 
 # Shared theme: flow
@@ -24,8 +24,13 @@ Hey, could we design a simplae but nice design theme for the whole skills which 
 
 - Gate 1, spec and Design section approved: 2026-12-20. Reopened 2026-12-20: Files block gains the test files and the installer callers the tasks touch; plan review round 1 drops the installer copy, renames roles (D3, D12) and rewrites D4, D5, D7; round 2 raises the BPMN outline to 4.5:1 (R7, D4) and gives the soft tint its uses (D8). Re-approved: 2026-12-21.
 - Gate 2, plan approved: 2026-12-21, execution: subagent-driven (user).
+- Gate 3, review-code: report: 2026-12-21 (picks 1, 2, 3, 4)
+- Gate 4, decide: decisions a-h confirmed, Skipped row accepted: 2026-12-21
 
 ## Skipped
+
+- /review-code correctness lens: the built-in `code-review` skill did not run (the tree held uncommitted run notes, so
+  its scope didn't match); the neutral ponytail brief ran in its place. Accepted by the user, 2026-12-21.
 
 ## Grounding
 
@@ -59,6 +64,22 @@ is Baseline (Chrome 123, Firefox 120, Safari 17.5). Source check: 35 confirmed, 
 10 cite nothing; three inferred claims relabelled as following only in part.
 
 ## Findings
+
+- Full suite after Task 6 (2026-12-21, commit 45c04cd, tree clean but flow.md; chromium on PATH): `npm test` → repo
+  passed, node 510/512 pass, 0 fail, 2 skipped, rust passed, exit 0.
+- Latest run, /review-code Phase 2 (2026-12-21, commit 0551636, `git status --short`: ` M docs/features/shared-theme/flow.md`,
+  ` M docs/features/shared-theme/plan.md`; chromium on PATH): `npm test` (repo passed; node 511/513 pass, 0 fail,
+  2 skipped; rust passed), `npm run typecheck`, `cargo clippy --workspace --all-targets --locked -- -D warnings`,
+  `cargo fmt --all -- --check`, and the three `scan-skills` scans through `uvx` (pipx missing) — all exit 0.
+
+- Baseline before any change (2026-12-21, commit d16870d, tree clean): `npm test` → repo passed, rust passed, node
+  494/497 pass, 1 fail, 2 skipped. Failing: `plugins/default/skills/bpmn/tests/draw.test.mjs:324` "a broken browser"
+  (`chrome-9999.0.0.0/chrome did not start ... no picture`). Likely cause (inferred): the test needs a real browser in
+  `~/.agent-browser/browsers` to fall back to; this machine has none (measured: the folder is missing) and gets its
+  browser only through `WEB_MCP_CHROME`, which the test blanks. Measured after the user's "Go on": with
+  `PATH="$PATH:$(dirname $WEB_MCP_CHROME)"` the test passes (the drawer falls back to `chromium` on PATH), so it is
+  this machine's PATH, not the code. The commit hook (installed this session with `nix develop -c true`; none was
+  installed before) runs the Node tests, so builders commit with chromium on PATH. User, 2026-12-21: go on.
 
 ## Options
 
@@ -161,22 +182,98 @@ in the plan as the agent's calls; none changes a user decision:
 
 ## Tasks
 
+- Task 1: base 43d9d89d05ad (untracked at start: none; `docs/features/shared-theme/flow.md` modified, run bookkeeping). Commit 9347c0a. files clean (size 483 of ~330, within twice; adds as named). Review: approved, 0 Critical/Important, 6 Minor deferred to the final review.
+- Task 2: base 1e02aa91ed59 (untracked at start: none). Commits a977392, 597951f. files clean (size 159 of ~100, within twice). Review: 1 Important (Mermaid's fixed light drop shadow glowed in dark), fixed in round 1 (`dropShadow: 'none'`), re-review clean; 3 Minor deferred.
+- Task 3: base ac778471cd78 (untracked at start: none). Commit e91ff11. files clean (size 141 of ~100, within twice). Review: approved, 2 Minor deferred.
+- Task 4: base ee3d13e925fd (untracked at start: none). Commit 472cbe2. files clean (size 44 of ~50). Review: approved, 3 Minor deferred.
+- Task 5: base 33613b7d9fa0 (untracked at start: none). Commit 5491481. files clean (size 66 of ~45, within twice). Review: approved, Minor deferred.
+- Task 6: base e09d14b2403c (untracked at start: none). Commit 45c04cd. files clean (size 41 of ~25, within twice; adds `ACCENT` as named). Review: approved, Minor deferred.
+- Task 7 and final-review fix wave: base 4703b9ba3ab6 (untracked at start: none). Commits 75d6236 (Task 7), 0551636
+  (ADR 0024 wording, `.diagram-error` → `--error`, a long comment wrapped). files clean (size 23 of ~15 plus three
+  minor fixes in listed files). Re-review: all 4 findings addressed, no new breakage.
+- Fix 1, Fix 2, Fix 3, Fix 4 (/review-code picks; one fixer, same two files): base 72729a57bf1f (untracked at start:
+  `docs/audits/2026-12-21-review-branch-shared-theme.md`). Commit 70bbc5e. files clean (size 38; no new export). Fix check: all four PASS.
+- Executor's final whole-branch review (opus): "With fixes": 1 Important (D4 gap → Deviations, decided, Task 7), 3
+  Minor fixed in the wave; every per-task deferred Minor triaged "can stay" (two follow-ups in the Parking lot).
+
 ## Rulings
+
+- 2026-12-21, Pre-flight: Task 1's BPMN-outline test is named for 4.5:1 on its fill, not 3:1 — its regex and D4
+  (round 2) say 4.5:1; the name was left over — costs nothing if wrong. Confirmed 2026-12-21.
+- 2026-12-21, Task 1: this machine has no git identity, so builders commit with `git -c user.name=… -c user.email=…`
+  copied from d16870d's author (the branch's own author); no git config is changed — if wrong, the branch's commits
+  need their author rewritten before a push. Confirmed 2026-12-21.
+- 2026-12-21, Pre-flight: the checkout had no commit hook; `nix develop -c true` installed it, so every commit ran the
+  repo checks, the Node tests and treefmt — if wrong, nothing: it only adds checks. Confirmed 2026-12-21.
+- 2026-12-21, final review: the per-task Minor findings the final reviewer triaged "can stay" stay unfixed (font values
+  with a backtick, a non-object mode, temp dirs in tests, narrower Mermaid and tab tests, unescaped renderer defaults,
+  no test of the BPMN page background, the login page's `--name:` check, the installer's block-body callback and
+  weak heading regex) — none changes what a user sees today — costs a later small fix if one bites. Confirmed 2026-12-21.
 
 ## Parking lot
 
 - `docs/features/diagrams-in-one-place/`: replace its planned `lib/theme.mjs` with a generated theme copy and rewrite
-  its R6 and R7 against the theme (D1).
+  its R6 and R7 against the theme (D1). Follow-up (user, 2026-12-21).
+- `scripts/theme-copies.mjs`: refuse unknown keys under `fonts` and `bpmnColours`, as unknown roles already are, so a
+  sixth BPMN colour can't quietly become a legal process-file colour name (final review). Follow-up (user, 2026-12-21).
+- `scripts/check-repo.mjs`: split a multi-line `readTheme` error into one problem per line (final review). Follow-up (user,
+  2026-12-21).
 
 ## Deviations
 
+### The contrast check leaves out the change marks on the selected row's tint
+
+Status: open
+
+Then what: the executor's final whole-branch review (opus) found that the diagrams page's selected file row
+(`render.mjs`, `.cmap .tree .file.on`, background `--accent-soft`) shows the change marks and counts in `add`, `mod`,
+`del` and `move`, but D4 checks only `text`, `muted` and `accent` on `accentSoft`. Today's values pass (lowest: light
+`mod` on `accentSoft` 4.87:1, measured by the reviewer); a later `light.mod = '#9a5a00'` would pass the check and give
+4.49:1 on that row. Why the plan doesn't hold: spec R3 asks every text colour to reach 4.5:1 against the backgrounds
+it sits on, and to fail the checks when a change breaks one; D4's table missed this pair.
+
+Options:
+
+- Recommended: add `error add mod del move` to D4's `accentSoft` class in `scripts/theme-copies.mjs`, one test, and the
+  D4 wording in ADR 0024 if it states the table. Today's values pass, so no colour changes.
+- Keep D4 as approved and note the gap in the Parking lot.
+
+Status: decided 2026-12-21: add them to the check (user picked the recommendation); plan.md D4 reworded and Task 7
+added. Confirmed at Decide 2026-12-21.
+
 ## Walkthrough
 
-| goal | plan task | file:line | test |
-| ---- | --------- | --------- | ---- |
+| goal                                                                                | plan task | file:line                                                                                | test                                                                                                                                                                                      |
+| ----------------------------------------------------------------------------------- | --------- | ---------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| R1 spec, plan and gate pages use the theme in both modes, load nothing from outside | 1, 2, 3   | `plugins/flows/skills/diagrams/scripts/render.mjs:244`, `gate-page.mjs:524` (`ROOT_CSS`) | `render.test.mjs:521` and `:527`, `gate-page.test.mjs:659` and `:665`, the existing "loads nothing from outside" test                                                                     |
+| R2 Mermaid matches the theme per mode                                               | 2         | `render.mjs:327-347` (`vars`, `dropShadow: 'none'`, `darkMode`)                          | `render.test.mjs:537`                                                                                                                                                                     |
+| R3 every pair reaches its ratio; a breaking change fails naming pair and ratio      | 1, 7      | `scripts/theme-copies.mjs:15` (`FLOORS`), `scripts/check-repo.mjs:114-118`               | `scripts/theme-copies.test.mjs:25`, `:29`, `:39`, `:49`                                                                                                                                   |
+| R4 changed in one place; a stale copy fails and says how to update                  | 1         | `scripts/theme-copies.mjs:118` (`staleCopies`), `check-repo.mjs:118`                     | `theme-copies.test.mjs:90` (stale, CRLF not), `:59` (bad files); measured end to end by the final reviewer (one theme edit changed only the three copies, 107 focused tests still passed) |
+| R5 login page uses the theme, all inline, CSP unchanged                             | 1, 5      | `tools/http-runner/src/login_page.rs:25`, `:479`                                         | `tools/http-runner/tests/login_page.rs:162`                                                                                                                                               |
+| R6 Cobalt only where it should catch the eye; marks have their own colours          | 2, 3      | `render.mjs` `.cmap .tab.on`/`.file.on`, `gate-page.mjs:804` (`mk('ahs', '--accent')`)   | `render.test.mjs:559`, `gate-page.test.mjs:678`                                                                                                                                           |
+| R7 BPMN pictures in the theme's light colours, same shapes, names kept              | 1, 4      | `plugins/default/skills/bpmn/scripts/convert.mjs:3`, `:26`; `picture.mjs:134-136`        | `convert.test.mjs:181`, `:311`; `draw.test.mjs` red step; before/after pictures compared in Task 4                                                                                        |
+| R8 installer: frame and pointer blue, headings uncoloured, `NO_COLOR` as today      | 6         | `tools/installer/ui/view.ts:42`, `:173`, `:245`; `install.ts:74`                         | `view.test.ts:121`; `NO_COLOR` has no new test: `paint` (`view.ts:41`) is untouched, as the plan's must-not-change row says                                                               |
+| R9 a new part gets its copy from the same file and check                            | 1         | `scripts/theme-copies.mjs` `expectedCopies`                                              | `theme-copies.test.mjs:72`                                                                                                                                                                |
 
 ## Review
 
+/review-code branch, inline ([audit](../../audits/2026-12-21-review-branch-shared-theme.md)). Verdict: 1 to fix before
+merge. 9 lenses and one verifier; 5 findings (1 fix before merge, 4 worth doing), 4 dropped, 3 settled by recorded
+decisions. Picks 1-4 fixed in 70bbc5e (`hex` → `checkHex`, a table-driven test of every contrast floor, one
+merged `FLOORS` row, `BPMN` → `BPMN_COLOURS`); the fix check passed all four. Finding 5 left (plausible only).
+
 ## Learned
 
+/learn, 2026-12-21, three entries, each written here:
+
+- AGENTS.md **Traps**: on a machine whose only browser is `WEB_MCP_CHROME` (Nix), put it on PATH before `npm test` or a
+  commit, or `draw.test.mjs` "a broken browser" fails (the baseline failure of this run).
+- `docs/solutions/headless-chromium-dark-mode-screenshot-stays-light.md`: `--force-dark-mode` doesn't switch
+  `prefers-color-scheme`; set it with `Emulation.setEmulatedMedia` (cost two builders a retry).
+- Memory `no-git-identity-on-this-machine`: commits here need `git -c user.name/user.email`; git config left alone.
+
 ## Run verdict
+
+Worked as a whole: yes; clean: yes (the baseline's one red Node test, `draw.test.mjs` "a broken browser", was this
+machine's PATH and passes with chromium on PATH; one review fix round each for Task 2, the final review and
+/review-code, none failing its check). By Decide's rules, 2026-12-21.

@@ -3,10 +3,10 @@
 <!-- glance -->
 
 ```
-Plan: Shared theme: plan · 6 tasks · ~650 lines · 25 files
+Plan: Shared theme: plan · 7 tasks · ~665 lines · 27 files
  1  [1 The theme file, its cop…]  [6 The installer's accent …]
  2  [2 The diagrams page uses … ←1]  [3 The gate page uses the … ←1]  [4 BPMN pictures use the t… ←1]
-     [5 The http-runner login p… ←1]
+     [5 The http-runner login p… ←1]  [7 The change marks are co… ←1]
 
 #  does                                                          files  adds                            size
 1  Adds the one theme file, a script that checks its contrast …  12     `tools/theme/theme.json`; `sc…  ~330
@@ -15,6 +15,7 @@ Plan: Shared theme: plan · 6 tasks · ~650 lines · 25 files
 4  Draws BPMN pictures in the theme's light colours, with calm…  4      nothing new                     ~50
 5  Gives the login page the theme in both modes, still all inl…  2      nothing new                     ~45
 6  Makes the installer's frame, pointer and title blue and lea…  3      `ACCENT` in `tools/installer/…  ~25
+7  Makes the contrast check measure `error add mod del move` a…  2      nothing new                     ~15
 ```
 
 <!-- /glance -->
@@ -132,7 +133,8 @@ onAccent accentSoft error add mod del move`, plus `bpmnColours`; each part renam
   review round 1, 2026-12-20).
 - **D4** What does the contrast check cover? → Every role by class, in both modes: backgrounds (`bg surface accentSoft`)
   are what the others are measured on; text roles (`text muted accent error
-add mod del move`) at 4.5:1 on `bg` and `surface`; `text`, `muted` and `accent` at 4.5:1 on `accentSoft`; `onAccent`
+add mod del move`) at 4.5:1 on `bg` and `surface`; `text`, `muted` and `accent` at 4.5:1 on `accentSoft`, the
+  change marks and `error` too since Task 7 (user, 2026-12-21); `onAccent`
   at 4.5:1 on `accent`; graphic roles (`edge accent`) at 3:1 on `bg` and `surface`; `divider` exempt; each BPMN colour's
   text and outline at 4.5:1 on its fill and outline at 3:1 on `bg` (other BPMN tools draw a step's label in its
   outline colour). A role in no class is refused. Dimming by opacity goes
@@ -289,8 +291,7 @@ ${theme.light.accentSoft};` ``
 - [ ] **Step 4: Implement `scripts/theme-copies.mjs`.** WCAG 2 relative-luminance ratio, rounded down to two decimals
       in messages. The D4 classes are constants in the script; `readTheme` refuses a role in no class and a missing
       font. Messages read
-      `<mode>: <fg> on <bg> is <r>:1, needs <min>:1` and `light: bpmnColours.<name> <text|stroke> on <fill|bg> is
-    <r>:1, needs <min>:1`. `expectedCopies(theme)`:
+      `<mode>: <fg> on <bg> is <r>:1, needs <min>:1` and `light: bpmnColours.<name> <text|stroke> on <fill|bg> is <r>:1, needs <min>:1`. `expectedCopies(theme)`:
   - flows copy: `THEME` and `ROOT_CSS`, a template literal: `:root { color-scheme: light dark; --sans: …; --mono: …;
 --bg: …; … }` then `@media (prefers-color-scheme: dark) { :root { … } }`, names kebab-case (`onAccent` →
     `--on-accent`).
@@ -305,8 +306,7 @@ ${theme.light.accentSoft};` ``
 - [ ] **Step 5: Run** `node scripts/theme-copies.mjs`, then `node --test scripts/theme-copies.test.mjs`. Expected: three
       paths printed; all tests PASS.
 - [ ] **Step 6: The repo check.** Beside the flows-uses block (`check-repo.mjs:103-111`) push a `readTheme` error as one
-      problem, each `contrastProblems` line as `tools/theme/theme.json: <problem>` and each stale path as `<path>: stale
-    theme copy: run node scripts/theme-copies.mjs`. Change one value in `tools/http-runner/src/theme.css` and run
+      problem, each `contrastProblems` line as `tools/theme/theme.json: <problem>` and each stale path as `<path>: stale theme copy: run node scripts/theme-copies.mjs`. Change one value in `tools/http-runner/src/theme.css` and run
       `node scripts/check-repo.mjs`. Expected: exit 1 with that line. Undo; it passes.
 - [ ] **Step 7: Records.** Copy `docs/features/shared-theme/adr-0024-draft.md` to
       `docs/adr/0024-one-theme-file-with-a-generated-copy-per-part.md` (check 0024 is still free) and apply
@@ -317,16 +317,10 @@ ${theme.light.accentSoft};` ``
       picture uses; `node scripts/theme-copies.mjs` writes its copies (ADR 0024). AGENTS.md **Traps**: never edit
       `plugins/flows/skills/diagrams/scripts/theme.mjs`, `plugins/default/skills/bpmn/scripts/theme.mjs` or
       `tools/http-runner/src/theme.css`; change `tools/theme/theme.json` and run the script.
-- [ ] **Step 8: Format check.** Run `npx -y prettier@3 --check --no-config --print-width 120 --single-quote
-    tools/theme/theme.json plugins/flows/skills/diagrams/scripts/theme.mjs
-    plugins/default/skills/bpmn/scripts/theme.mjs
-    scripts/theme-copies.mjs scripts/theme-copies.test.mjs`. Expected: all pass; if a copy fails, change the
+- [ ] **Step 8: Format check.** Run `npx -y prettier@3 --check --no-config --print-width 120 --single-quote tools/theme/theme.json plugins/flows/skills/diagrams/scripts/theme.mjs plugins/default/skills/bpmn/scripts/theme.mjs scripts/theme-copies.mjs scripts/theme-copies.test.mjs`. Expected: all pass; if a copy fails, change the
       generator's output, not the copy. Run `npm run scan-skills` (without pipx, run the scanner through uvx):
       no new finding for the two `theme.mjs` copies.
-- [ ] **Step 9: Commit** `git add -- tools/theme scripts/theme-copies.mjs scripts/theme-copies.test.mjs
-    plugins/flows/skills/diagrams/scripts/theme.mjs plugins/default/skills/bpmn/scripts/theme.mjs
-    tools/http-runner/src/theme.css docs/adr/0024-one-theme-file-with-a-generated-copy-per-part.md GLOSSARY.md
-    docs/components/flows.md docs/components/http-runner.md scripts/check-repo.mjs AGENTS.md`, message "Add the theme
+- [ ] **Step 9: Commit** `git add -- tools/theme scripts/theme-copies.mjs scripts/theme-copies.test.mjs plugins/flows/skills/diagrams/scripts/theme.mjs plugins/default/skills/bpmn/scripts/theme.mjs tools/http-runner/src/theme.css docs/adr/0024-one-theme-file-with-a-generated-copy-per-part.md GLOSSARY.md docs/components/flows.md docs/components/http-runner.md scripts/check-repo.mjs AGENTS.md`, message "Add the theme
       file, the script that checks it and writes each part's
       copy, and the repo check that holds them."
 
@@ -375,22 +369,16 @@ dimmed text.
       `fontSize: '16px'` as a constant in `render.mjs`. `css()` starts with `ROOT_CSS` in place of the `:root` and dark
       lines (`:283-284`). Renames: `--panel` → `--surface`, `--line` → `--divider`, `--link` → `--accent`. The selected
       tab and file (`.cmap .tab.on` `:323`, `.cmap .tree .file.on` `:331`) get `background: var(--accent-soft)`; the
-      tab also an `--accent` underline, the file keeps its inset bar (`:332`, now `--accent`). Add `::selection {
-    background: var(--accent-soft) }`. Replace `.outline .same > * { opacity: 0.7 }` with `color: var(--muted)`, and
-      `.overview .node.other { opacity: 0.7 }` (`:314`) with `.overview .node.other :is(span, p) { color: var(--muted)
-    !important; }`: Mermaid colours each label span itself, the way the stroke rules at `:310-313` need
+      tab also an `--accent` underline, the file keeps its inset bar (`:332`, now `--accent`). Add `::selection { background: var(--accent-soft) }`. Replace `.outline .same > * { opacity: 0.7 }` with `color: var(--muted)`, and
+      `.overview .node.other { opacity: 0.7 }` (`:314`) with `.overview .node.other :is(span, p) { color: var(--muted) !important; }`: Mermaid colours each label span itself, the way the stroke rules at `:310-313` need
       `!important`. `mermaidConfig` per mode:
-      `background: bg, primaryColor: surface, primaryTextColor: text, primaryBorderColor: edge, lineColor: edge,
-    secondaryColor: surface, secondaryBorderColor: edge, tertiaryColor: bg, tertiaryBorderColor: edge,
-    edgeLabelBackground: bg, clusterBkg: bg, clusterBorder: edge, noteBkgColor: surface, noteTextColor: text,
-    noteBorderColor: edge, fontFamily: sans, fontSize, darkMode`.
+      `background: bg, primaryColor: surface, primaryTextColor: text, primaryBorderColor: edge, lineColor: edge, secondaryColor: surface, secondaryBorderColor: edge, tertiaryColor: bg, tertiaryBorderColor: edge, edgeLabelBackground: bg, clusterBkg: bg, clusterBorder: edge, noteBkgColor: surface, noteTextColor: text, noteBorderColor: edge, fontFamily: sans, fontSize, darkMode`.
 - [ ] **Step 4: Run** the render tests. Expected: PASS, the old ones included.
 - [ ] **Step 5: Look.** Render `docs/features/shared-theme/plan.md` with `render.mjs` into the scratchpad and screenshot
       it light and dark, wide and 390 px: Cobalt only on links, the selected tab and file, focus; diagrams readable in
       dark; the grey node of a `>` move outside the map still looks dimmed. Run `npm run scan-skills` (uvx without
       pipx).
-- [ ] **Step 6: Commit** `git add -- plugins/flows/skills/diagrams/scripts/render.mjs
-    plugins/flows/skills/diagrams/tests/render.test.mjs`, message "Give the diagrams page and its Mermaid diagrams
+- [ ] **Step 6: Commit** `git add -- plugins/flows/skills/diagrams/scripts/render.mjs plugins/flows/skills/diagrams/tests/render.test.mjs`, message "Give the diagrams page and its Mermaid diagrams
       the theme."
 
 ### Task 3: The gate page uses the theme
@@ -424,12 +412,10 @@ a Cobalt main arrow.
 - [ ] **Step 3: Implement.** The `CSS` head (`gate-page.mjs:521-541`) keeps its layout variables and takes colours and
       fonts from `ROOT_CSS`. Renames: `--node` → `--surface`; `--strong` and `--body` → `--text`; `--dim` and `--faint`
       → `--muted`; `--ok` → `--add`; `--risk` → `--del` for gone marks and `--error` for `.miss` (`:672`); hairlines
-      `--line` → `--divider`, graph lines, box outlines and the stage ticks (`.edge` `:599`, `.node .sh` `:607`, `.ticks
-    i` `:594`) → `--edge`.
+      `--line` → `--divider`, graph lines, box outlines and the stage ticks (`.edge` `:599`, `.node .sh` `:607`, `.ticks i` `:594`) → `--edge`.
       `.edge.is-hot` (`:602`) and `.node.is-key .sh` (`:612`) → `--accent`; the stage player's `now` rules (`:629-630`)
       would turn them back to `--text`, so add `.flow.is-staged .edge.is-hot.now` and
-      `.flow.is-staged .node.is-key.now .sh` with `stroke: var(--accent)`. `::selection { background: var(--accent-soft)
-    }`. Arrowheads (`:811`): `ah` → `--edge`,
+      `.flow.is-staged .node.is-key.now .sh` with `stroke: var(--accent)`. `::selection { background: var(--accent-soft) }`. Arrowheads (`:811`): `ah` → `--edge`,
       `ahf` → `--muted`, `ahs` → `--accent`, `ahn` → `--add`. `.inchat::before` (`:570`) stays `--accent` (D8); fix
       the comment at `:520`. `:focus-visible` → `--accent`. Remove the `opacity: .8` on `.node.is-gone .s`; keep the
       stage player's `.off` opacity, which hides, not dims.
@@ -437,8 +423,7 @@ a Cobalt main arrow.
 - [ ] **Step 5: Look.** Build a gate page from the test fixtures (`tests/fixtures/gate-page/spec.txt`, `plan.txt`, the
       way `rootFor` in `gate-page.test.mjs:20` does); this run's own plan no longer builds once Task 1's `+` files
       exist. Screenshot it light and dark, wide and 390 px, and once with the stage player on stage 2.
-- [ ] **Step 6: Commit** `git add -- plugins/flows/skills/diagrams/scripts/gate-page.mjs
-    plugins/flows/skills/diagrams/tests/gate-page.test.mjs`, message "Give the gate page the theme."
+- [ ] **Step 6: Commit** `git add -- plugins/flows/skills/diagrams/scripts/gate-page.mjs plugins/flows/skills/diagrams/tests/gate-page.test.mjs`, message "Give the gate page the theme."
 
 ### Task 4: BPMN pictures use the theme
 
@@ -460,8 +445,7 @@ a Cobalt main arrow.
 - Consumes: `COLOURS`, `LIGHT` from `./theme.mjs` (Task 1).
 
 - [ ] **Step 1: Change the expectations.** `convert.test.mjs`'s `departments get colours in order` (`:310-340`): fills
-      in order are `COLOURS.blue.fill, COLOURS.orange.fill, COLOURS.green.fill, COLOURS.purple.fill, COLOURS.blue.fill,
-    COLOURS.blue.fill`; `s_b` is `COLOURS.orange`; a step whose `colours` entry is `red` gets `COLOURS.red`.
+      in order are `COLOURS.blue.fill, COLOURS.orange.fill, COLOURS.green.fill, COLOURS.purple.fill, COLOURS.blue.fill, COLOURS.blue.fill`; `s_b` is `COLOURS.orange`; a step whose `colours` entry is `red` gets `COLOURS.red`.
       `convert.test.mjs:180`: `s_toString`'s fill is `COLOURS.red.fill`. `draw.test.mjs:131`: `fill('fix')` equals
       `COLOURS.red.fill`. Both import `COLOURS` from `../scripts/theme.mjs`.
 - [ ] **Step 2: Run** `node --test plugins/default/skills/bpmn/tests/convert.test.mjs`. Expected: FAIL on the fills.
@@ -470,16 +454,12 @@ a Cobalt main arrow.
       `Object.hasOwn(COLOURS, colour)` and `Object.keys(COLOURS)`, `:221` reads `COLOURS[own[step.id]]`. The names a
       process file may use stay `blue, orange, green, purple, red`. `picture.mjs:131-135` is one template literal
       run in the browser, so interpolate: `background:${LIGHT.bg}` at `:133`, and `:135` becomes
-      `const viewer = new BpmnJS(${JSON.stringify({ container: '#c', bpmnRenderer: { defaultFillColor: LIGHT.bg,
-    defaultStrokeColor: LIGHT.muted, defaultLabelColor: LIGHT.text } })});`.
-- [ ] **Step 4: Run** the BPMN tests: `export PATH="$PATH:$(dirname $WEB_MCP_CHROME)"` first, then `node --test
-    plugins/default/skills/bpmn/tests/`. Expected: PASS.
+      `const viewer = new BpmnJS(${JSON.stringify({ container: '#c', bpmnRenderer: { defaultFillColor: LIGHT.bg, defaultStrokeColor: LIGHT.muted, defaultLabelColor: LIGHT.text } })});`.
+- [ ] **Step 4: Run** the BPMN tests: `export PATH="$PATH:$(dirname $WEB_MCP_CHROME)"` first, then `node --test plugins/default/skills/bpmn/tests/`. Expected: PASS.
 - [ ] **Step 5: Look.** Write `draw.test.mjs`'s `ORDER` process (`:22`) to a scratch `.process.json`, draw it with
       `draw.mjs` on this branch and on `main`, and compare the PNGs: same boxes, labels and arrows; calmer colours. Run
       `npm run scan-skills` (uvx without pipx).
-- [ ] **Step 6: Commit** `git add -- plugins/default/skills/bpmn/scripts/convert.mjs
-    plugins/default/skills/bpmn/scripts/picture.mjs plugins/default/skills/bpmn/tests/convert.test.mjs
-    plugins/default/skills/bpmn/tests/draw.test.mjs`, message "Draw BPMN pictures in the theme's colours."
+- [ ] **Step 6: Commit** `git add -- plugins/default/skills/bpmn/scripts/convert.mjs plugins/default/skills/bpmn/scripts/picture.mjs plugins/default/skills/bpmn/tests/convert.test.mjs plugins/default/skills/bpmn/tests/draw.test.mjs`, message "Draw BPMN pictures in the theme's colours."
 
 ### Task 5: The http-runner login page uses the theme
 
@@ -546,7 +526,29 @@ yellow and red stay as they are.
       `type Color` (`:7`), which only `COLORS` used;
       the page dot and title (`:248-249`) and the page heading (`:290`) are uncoloured, the title bold. `paint`
       (`:41`) is untouched.
-- [ ] **Step 4: Run** `node --test tools/installer/ui/view.test.ts tools/installer/ui/ui.test.ts` and `npm run
-    typecheck`. Expected: PASS.
-- [ ] **Step 5: Commit** `git add -- tools/installer/ui/view.ts tools/installer/install.ts
-    tools/installer/ui/view.test.ts`, message "Turn the installer's accent blue to match the theme."
+- [ ] **Step 4: Run** `node --test tools/installer/ui/view.test.ts tools/installer/ui/ui.test.ts` and `npm run typecheck`. Expected: PASS.
+- [ ] **Step 5: Commit** `git add -- tools/installer/ui/view.ts tools/installer/install.ts tools/installer/ui/view.test.ts`, message "Turn the installer's accent blue to match the theme."
+
+### Task 7: The change marks are contrast-checked on the soft tint
+
+**Does:** Makes the contrast check measure `error add mod del move` at 4.5:1 on `accentSoft`, where the diagrams page's
+selected file row shows the change marks.
+**Delivers:** R3
+**Depends on:** Task 1
+**Added:** 2026-12-21, by the user's decision "The contrast check leaves out the change marks on the selected row's tint".
+**Adds:** nothing new
+**Size:** ~15
+
+**Files:**
+
+- Modify: `scripts/theme-copies.mjs`
+- Modify: `scripts/theme-copies.test.mjs`
+
+- [ ] **Step 1: Write the failing test** in `scripts/theme-copies.test.mjs`: `a change mark below 4.5:1 on the soft tint is named`: a `light.mod` that passes on `bg` and `surface` but not on `accentSoft` (for example `#9a5a00`)
+      gives a problem matching `/^light: mod on accentSoft is \d\.\d\d:1, needs 4\.5:1$/`; assert with `some`.
+- [ ] **Step 2: Run** `node --test scripts/theme-copies.test.mjs`. Expected: the new test FAILS.
+- [ ] **Step 3: Implement.** In `FLOORS`, the `accentSoft` class becomes
+      `[['text', 'muted', 'accent', 'error', 'add', 'mod', 'del', 'move'], ['accentSoft'], 4.5]`.
+- [ ] **Step 4: Run** the test file and `node scripts/check-repo.mjs`. Expected: PASS; no colour changes.
+- [ ] **Step 5: Commit** `git add -- scripts/theme-copies.mjs scripts/theme-copies.test.mjs`, message "Check the change
+      marks' contrast on the soft tint too."
