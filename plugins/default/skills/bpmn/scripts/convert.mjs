@@ -1,5 +1,7 @@
 // Checks a process file and turns it into BPMN without positions. SKILL.md describes the format.
 
+import { COLOURS } from './theme.mjs';
+
 const MESSAGE = 'messageEventDefinition';
 const TIMER = 'timerEventDefinition';
 const KINDS = new Map([
@@ -21,14 +23,7 @@ const KINDS = new Map([
   ['timer', { tag: 'intermediateCatchEvent', definition: TIMER }],
 ]);
 const ON_STEP = /^(continuing )?(message|timer) on (\S+)$/;
-const COLOURS = new Map([
-  ['blue', { fill: '#BBDEFB', stroke: '#0D4372' }],
-  ['orange', { fill: '#FFE0B2', stroke: '#6B3C00' }],
-  ['green', { fill: '#C8E6C9', stroke: '#205022' }],
-  ['purple', { fill: '#E1BEE7', stroke: '#5B176D' }],
-  ['red', { fill: '#FFCDD2', stroke: '#831311' }],
-]);
-const DEPARTMENT_COLOURS = ['blue', 'orange', 'green', 'purple'].map((c) => COLOURS.get(c));
+const DEPARTMENT_COLOURS = ['blue', 'orange', 'green', 'purple'].map((c) => COLOURS[c]);
 
 const isTask = (step) => /task$/i.test(step.tag);
 const isObject = (value) => typeof value === 'object' && value !== null && !Array.isArray(value);
@@ -186,8 +181,8 @@ export function convert(text) {
       if (steps.get(id)?.poolIndex !== poolIndex)
         mistakes.push(`${id}: no such step in "${pool.name}" for a note or colour.`);
     for (const [id, colour] of Object.entries(pool.colours ?? {}))
-      if (!COLOURS.has(colour))
-        mistakes.push(`${id}: unknown colour "${colour}"; known are ${[...COLOURS.keys()].join(', ')}.`);
+      if (!Object.hasOwn(COLOURS, colour))
+        mistakes.push(`${id}: unknown colour "${colour}"; known are ${Object.keys(COLOURS).join(', ')}.`);
   });
 
   const messages = [];
@@ -218,7 +213,7 @@ export function convert(text) {
   const colours = new Map();
   for (const step of steps.values()) {
     const own = pools[step.poolIndex].colours ?? {};
-    colours.set(`s_${step.id}`, Object.hasOwn(own, step.id) ? COLOURS.get(own[step.id]) : step.department.colour);
+    colours.set(`s_${step.id}`, Object.hasOwn(own, step.id) ? COLOURS[own[step.id]] : step.department.colour);
   }
 
   const named = (label) => (label ? ` name="${escape(label)}"` : '');
