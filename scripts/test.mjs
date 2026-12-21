@@ -55,7 +55,10 @@ const SUITES = {
   node: ({ root, modules }) => {
     const files = suiteFiles(root).node;
     return {
-      commands: [{ file: process.execPath, args: [...NODE_FLAGS, ...files] }],
+      commands: [
+        { file: process.execPath, args: ['scripts/install-skill-packages.mjs'] },
+        { file: process.execPath, args: [...NODE_FLAGS, ...files] },
+      ],
       fail: modules ?? (files.length ? undefined : 'node: no test files'),
     };
   },

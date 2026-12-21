@@ -43,7 +43,9 @@ function check(markdown, { root = temp(), env, cwd } = {}) {
 // checkers on one cold cache run `npm ci` in one folder. Other test files give the checker a cache and a PATH of their own,
 // as `render.test.mjs`'s `render()` does.
 // The first run installs the parser into the user's cache; offline it cannot, and the tests that need it stand down.
-const READY = !check(fence('mermaid', 'flowchart LR\n  a --> b')).out.includes('not parser-checked');
+const probe = check(fence('mermaid', 'flowchart LR\n  a --> b')).out;
+const READY = !probe.includes('not parser-checked');
+if (!READY && process.env.CI) throw new Error(probe.split('\n').find((l) => l.includes('not parser-checked')) ?? probe);
 const NEEDS_PARSER = READY ? false : 'the parser cannot be installed (offline)';
 
 // A checker run whose cache is an empty folder and whose PATH holds only `bin`.
