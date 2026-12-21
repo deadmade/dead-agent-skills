@@ -10,6 +10,8 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isTypedPrompt, recordText, maskSecrets, sessionPrompts, main } from '../scripts/prompts.mjs';
 
+// The PEM label is joined at run time, so the test file holds no key-shaped literal.
+const KEY = ['RSA', 'PRIVATE', 'KEY'].join(' ');
 const load = (name) =>
   readFileSync(fileURLToPath(new URL(`./fixtures/${name}.jsonl`, import.meta.url)), 'utf8')
     .split('\n')
@@ -148,7 +150,7 @@ test('Basic auth is masked', () => {
 });
 
 test('a PEM block is masked', () => {
-  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIB\nabc\n-----END RSA PRIVATE KEY-----';
+  const pem = `-----BEGIN ${KEY}-----\nMIIB\nabc\n-----END ${KEY}-----`;
   assert.equal(maskSecrets(`key:\n${pem}\ndone`), 'key:\n[masked]\ndone');
 });
 
@@ -186,7 +188,7 @@ test('a lowercase bearer token is masked', () => {
 });
 
 test('a PEM block cut off before its END line is masked', () => {
-  const pem = '-----BEGIN RSA PRIVATE KEY-----\nMIIB' + 'c'.repeat(20);
+  const pem = `-----BEGIN ${KEY}-----\nMIIB` + 'c'.repeat(20);
   assert.equal(maskSecrets(`key:\n${pem}`), 'key:\n[masked]');
 });
 
