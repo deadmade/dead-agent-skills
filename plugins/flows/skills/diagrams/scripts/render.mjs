@@ -342,6 +342,8 @@ const mermaidConfig = () => {
     noteBorderColor: c.edge,
     fontFamily: THEME.fonts.sans,
     fontSize: '16px',
+    // Mermaid's neo look draws every node with a fixed light-grey drop shadow, a glow on the dark surface.
+    dropShadow: 'none',
     darkMode,
   });
   return JSON.stringify({ light: vars(THEME.light, false), dark: vars(THEME.dark, true) });

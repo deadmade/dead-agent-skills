@@ -545,6 +545,7 @@ test('Mermaid gets one variable set per mode', () => {
     assert.equal(v.noteTextColor, c.text);
     for (const k of ['noteBorderColor', 'clusterBorder', 'primaryBorderColor', 'lineColor']) assert.equal(v[k], c.edge);
     assert.equal(v.fontFamily, THEME.fonts.sans);
+    assert.equal(v.dropShadow, 'none');
     assert.equal(v.darkMode, mode === 'dark');
   }
 });
