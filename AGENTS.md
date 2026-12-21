@@ -29,6 +29,8 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 - `tools/installer/`: the optional installer (TypeScript) → `installer.md`
 - `tools/harness-compiler/`: the build, from `plugins/` to `.claude-plugin/` → `harness-compiler.md`
 - `tools/upstream-sync/`: copies vendored content from upstream → `packs.md`
+- `tools/theme/theme.json`: the **Theme** every page and picture uses; `node scripts/theme-copies.mjs` writes its copies
+  (ADR 0024)
 - `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies.
   `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
 - `.github/workflows/`: checks, releases, the weekly sync. Some job names in them are required checks → `ci.md`
@@ -107,6 +109,8 @@ Traps:
   or `treefmt.toml`'s `excludes`.
 - Format only the files you changed: `treefmt <files>`, never a folder. Without Nix: `cargo fmt` for Rust,
   `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` for JS, TS, JSON, Markdown and YAML.
+- Never edit `plugins/flows/skills/diagrams/scripts/theme.mjs`, `plugins/default/skills/bpmn/scripts/theme.mjs` or
+  `tools/http-runner/src/theme.css`: change `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.
 - The commit hook sets `GIT_DIR` and `GIT_INDEX_FILE` for the tests. Code that runs git on a repository of its own must
   drop every `GIT_*` variable, or it commits to this one.
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.

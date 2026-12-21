@@ -24,6 +24,7 @@ import {
   withTree,
 } from './flows-uses.mjs';
 import { layoutProblems } from './test.mjs';
+import { contrastProblems, readTheme, staleCopies } from './theme-copies.mjs';
 
 // Importing proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers never run in this synchronous script and replace
 // the default terminate, so a kill or a timeout would not stop the run.
@@ -109,6 +110,15 @@ if (uses && JSON.stringify(currentDeps('.')) !== JSON.stringify(expectedDeps(use
 const flowsReadme = readFileSync(`${FLOWS}/README.md`, 'utf8').replace(/\r\n/g, '\n');
 if (uses && withTree(flowsReadme, renderTree(uses)) !== flowsReadme)
   problems.push(`${FLOWS}/README.md: uses tree is stale: ${regen}`);
+
+// --- the Theme: its contrast floors and the copy each part reads (scripts/theme-copies.mjs) ---
+try {
+  const theme = readTheme('.');
+  problems.push(...contrastProblems(theme).map((p) => `tools/theme/theme.json: ${p}`));
+  problems.push(...staleCopies('.', theme).map((p) => `${p}: stale theme copy: run node scripts/theme-copies.mjs`));
+} catch (error) {
+  problems.push(`tools/theme/theme.json: ${error.message}`);
+}
 
 // --- one version: package.json and its lock and each Rust crate. release-please raises them, but skips a file it can't
 // read without failing. The marketplace and the plugin manifests take the version when they are generated. ---

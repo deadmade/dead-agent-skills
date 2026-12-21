@@ -1,0 +1,45 @@
+{
+  "fonts": {
+    "sans": "ui-sans-serif, system-ui, -apple-system, \"Segoe UI\", Roboto, \"Helvetica Neue\", sans-serif",
+    "mono": "ui-monospace, \"SF Mono\", \"Cascadia Mono\", \"JetBrains Mono\", Menlo, Consolas, monospace"
+  },
+  "light": {
+    "bg": "#faf9f6",
+    "surface": "#f2f0eb",
+    "divider": "#e2ded6",
+    "edge": "#8f897f",
+    "text": "#262421",
+    "muted": "#5f5a53",
+    "accent": "#2456c7",
+    "onAccent": "#ffffff",
+    "accentSoft": "#e1e9fa",
+    "error": "#a8342a",
+    "add": "#2f6b3a",
+    "mod": "#8a5a00",
+    "del": "#a8342a",
+    "move": "#1f6577"
+  },
+  "dark": {
+    "bg": "#1c1b19",
+    "surface": "#252421",
+    "divider": "#363430",
+    "edge": "#7a756c",
+    "text": "#e9e6e0",
+    "muted": "#aba59b",
+    "accent": "#7aa5f7",
+    "onAccent": "#1c1b19",
+    "accentSoft": "#22293a",
+    "error": "#ee9187",
+    "add": "#8cc79a",
+    "mod": "#e0b25f",
+    "del": "#ee9187",
+    "move": "#7fc3d3"
+  },
+  "bpmnColours": {
+    "blue": { "fill": "#e3ebf5", "stroke": "#4a6a96" },
+    "orange": { "fill": "#f5e9d8", "stroke": "#7d5a26" },
+    "green": { "fill": "#e2eedf", "stroke": "#44703f" },
+    "purple": { "fill": "#ece4f1", "stroke": "#6f5a85" },
+    "red": { "fill": "#f6e2df", "stroke": "#9a4038" }
+  }
+}
