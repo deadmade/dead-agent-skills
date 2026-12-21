@@ -23,6 +23,7 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
   `mcp-azure.md`
 - `plugins/opt-in/mcp/http-runner/` and `tools/http-runner/`: MCP server (Rust) that runs `.http` files →
   `http-runner.md`
+- `plugins/opt-in/mcp/second-brain/`: the remote MCP server of my second brain (OAuth login), no code here
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks through web-mcp's `rows`.
 - `plugins/opt-in/implementation/`: vendored language and database skills (rust-skills, csharp-skills, postgres) →
   `packs.md`

@@ -52,5 +52,11 @@
     "source": "plugins/opt-in/mcp/http-runner",
     "resources": ["skills"],
     "dependencies": []
+  },
+  {
+    "name": "second-brain",
+    "source": "plugins/opt-in/mcp/second-brain",
+    "resources": [],
+    "dependencies": []
   }
 ]

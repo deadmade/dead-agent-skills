@@ -61,6 +61,7 @@ export interface McpServer {
   url?: string;
   headers?: Record<string, string>;
   env?: Record<string, string>;
+  oauth?: { clientId: string; callbackPort: number; scopes?: string }; // a pre-registered OAuth client of the server
 }
 export interface Dependency {
   name: string;

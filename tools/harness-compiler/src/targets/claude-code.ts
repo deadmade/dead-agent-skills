@@ -26,6 +26,7 @@ function mcp(plugin: Plugin) {
           ? { headers: Object.fromEntries(Object.entries(s.headers).map(([k, v]) => [k, substitute(v)])) }
           : {}),
         ...(s.env ? { env: Object.fromEntries(Object.entries(s.env).map(([k, v]) => [k, substitute(v)])) } : {}),
+        ...(s.oauth ? { oauth: s.oauth } : {}),
       },
     ]),
   );

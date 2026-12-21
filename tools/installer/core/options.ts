@@ -35,7 +35,7 @@ export const CATEGORIES: Page[] = [
     id: 'mcp',
     title: 'Integrations',
     blurb: 'MCP servers for the services you work with.',
-    keys: ['mcp-azure', 'http-runner'],
+    keys: ['mcp-azure', 'http-runner', 'second-brain'],
   },
   {
     id: 'tools',

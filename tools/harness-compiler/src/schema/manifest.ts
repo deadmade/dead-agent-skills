@@ -72,7 +72,7 @@ export function parseManifest(value: unknown, name: string): Manifest {
       ([key, raw]): [string, McpServer] => {
         const w = `${where}.mcpServers.${key}`;
         const o = object(raw, w);
-        only(o, ['command', 'args', 'url', 'headers', 'env'], w);
+        only(o, ['command', 'args', 'url', 'headers', 'env', 'oauth'], w);
         if ((o.command === undefined) === (o.url === undefined))
           throw new SchemaError(`${w}: give exactly one of command and url`);
         const record = (v: unknown, f: string) =>
@@ -81,6 +81,19 @@ export function parseManifest(value: unknown, name: string): Manifest {
             : Object.fromEntries(
                 Object.entries(object(v, `${w}.${f}`)).map(([k, s]) => [k, string(s, `${w}.${f}.${k}`)]),
               );
+        const oauth = (v: unknown) => {
+          const a = object(v, `${w}.oauth`);
+          only(a, ['clientId', 'callbackPort', 'scopes'], `${w}.oauth`);
+          if (o.url === undefined) throw new SchemaError(`${w}.oauth: only a url server takes one`);
+          const port = a.callbackPort;
+          if (typeof port !== 'number' || !Number.isInteger(port) || port < 1 || port > 65535)
+            throw new SchemaError(`${w}.oauth.callbackPort: expected a port from 1 to 65535`);
+          return {
+            clientId: string(a.clientId, `${w}.oauth.clientId`),
+            callbackPort: port,
+            ...(a.scopes !== undefined ? { scopes: string(a.scopes, `${w}.oauth.scopes`) } : {}),
+          };
+        };
         return [
           key,
           {
@@ -89,6 +102,7 @@ export function parseManifest(value: unknown, name: string): Manifest {
             ...(o.url ? { url: string(o.url, w) } : {}),
             ...(o.headers ? { headers: record(o.headers, 'headers')! } : {}),
             ...(o.env ? { env: record(o.env, 'env')! } : {}),
+            ...(o.oauth ? { oauth: oauth(o.oauth) } : {}),
           },
         ];
       },

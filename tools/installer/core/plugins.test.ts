@@ -29,7 +29,7 @@ test('opt-ins from the real manifests', () => {
   assert.deepEqual(
     optIns(marketplace, bundle).sort(),
     [
-      ...['csharp-skills', 'flows', 'http-runner', 'mcp-azure', 'postgres', 'rust-skills', 'shop'].map(
+      ...['csharp-skills', 'flows', 'http-runner', 'mcp-azure', 'postgres', 'rust-skills', 'second-brain', 'shop'].map(
         (n) => `${n}@${M}`,
       ),
       `skill-creator@${O}`,
