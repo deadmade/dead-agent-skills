@@ -161,6 +161,7 @@ const cacheDir = () => {
 // One install per run: the diagrams and the outlines share it, and a failed install is not tried twice.
 let folder;
 export const parserFolder = () => (folder ??= installParser());
+// Stryker disable all: a mutant here reinstalls the shared cache while other test runners read it.
 async function installParser() {
   const files = [
     [join(SKILL, 'package.json'), 'package.json'],
@@ -190,6 +191,7 @@ async function installParser() {
   writeFileSync(stampFile, stamp);
   return dir;
 }
+// Stryker restore all
 
 // Runs `script` of the cache folder with `input` as JSON on stdin; resolves with the JSON it prints.
 async function runInCache(script, input) {
