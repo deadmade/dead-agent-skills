@@ -1,52 +1,33 @@
 # flows
 
-`plugins/flows/`, except its packs (see [packs.md](packs.md)).
+`plugins/flows/`, except its packs ([packs.md](packs.md)). The README there lists the conductors and what each one runs.
 
-`plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-`/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`). Each except `/tidy` runs other plugins' skills in order (`/tidy` runs only Claude Code's bundled instruction audit); the rules
-they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
+Each conductor except `/tidy` and `/tutor` runs the skills of packs and other plugins in order. The rules they share
+(state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
-(`docs/adr/0011-conductors-composed-from-flow-steps.md`), so a SKILL.md says what it runs and names its steps
+(`docs/adr/0011-conductors-composed-from-flow-steps.md`): a SKILL.md says what it runs and names its steps
 (`[step: <name>]`). Compose (`tools/harness-compiler/src/flows/compose.ts`) stops the build on a broken step and fails
-the build (and check-repo) on built text that doesn't hold; host wording comes from `src/templates/hosts/<target>.ts`,
+the build (and check-repo) on built text that doesn't hold. Where a conductor or step changes or pastes a pack's rule, quote
+the sentence in an `overrides` marker ([packs.md](packs.md)); no check notices a missing one. Host wording comes from `src/templates/hosts/<target>.ts`,
 and `harness-compiler lint`'s flows phrase list (`CLAUDE_ONLY`) keeps Claude-only names out of steps, skills and
 references. run-rules' **Agents** paragraph asks for few agents, combined where it makes sense, each on a model that
 fits its job (`docs/adr/0005-agent-limits-and-models.md`). The installer's only part is
 `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS=8` (`mergeSettings`); it never writes `CLAUDE_CODE_SUBAGENT_MODEL`.
 
-Conductors call each other by reading the callee's SKILL.md (`/fix` → `/review-code`). Each conductor's `uses:`
+Conductors call each other by reading the other one's SKILL.md (`/fix` → `/review-code`). Each conductor's `uses:`
 frontmatter (`/tidy` has none), plus its steps' and host wording's `uses`, names what it may run; `scripts/flows-uses.mjs` generates flows'
 `dependencies` and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts
 are stale.
 
-## /evaluate
-
-`/evaluate` has two kinds, sorted first in its Start. The tool kind (a URL, an article or a tool's name) runs the phases
-in `skills/evaluate/SKILL.md` and ends on adopt, try or skip without asking anything once started. The doc-vs-code kind
-(a file or a link saying how this project behaves) follows `skills/evaluate/references/doc-vs-code.md` instead: the
-session lists the document's claims with verbatim quotes, `scripts/quotes.mjs` checks every quote against the saved
-text, it asks once above about 10 claims (unless the argument says `check all` or `check <N>`), checks each claim in the
-code itself and writes `docs/features/doc-check-<slug>/evaluation.md` from `references/doc-evaluation-template.md`. Both
-templates sit in `template:`, so each needs every section a step `writes` (`## Skipped`).
-
-The doc-vs-code kind is lean, with no subagents, because a plain model with one careful prompt already scored 39-40 of
-40 on the seeded document, and the agent-based spec-compliance procedure matched it on the first seed at about eight
-times the cost ([measurement.md](../features/evaluate-doc-vs-code/measurement.md)). The eval behind it (a seeded
-document with an answer key, a fixture repository, a runner and a grader) is not kept in the tree; it is
-`tools/evals/doc-vs-code/` at commit 01284180, with a README on how to run it.
-
 ## /fix
 
-`/fix` stops on the second failed proof and goes to the user with both attempts (`skills/fix/SKILL.md`). On 2026-12-01
-an A/B tried pstack's `principle-attack-the-premise` (after repeated failed fixes, suspect the assumption everyone
-shares) at that stop: 90 runs on `claude-opus-5-5`, graded on the reply at the stop, with the stop text as it stood
-against the same text plus the principle. In premise-wrong cases (the assumption both failed fixes share is false),
-replies without the principle already named the real cause 96.7% of the time (the principle was only needed if that fell
-under 80%), and the principle added 3.3 points where adoption needed a rise of at least 25 points. In control cases
-(the assumption holds), replies kept it 100% of the time without the principle and 93.3% with it, within the 10-point
-drop that check allowed, but the principle cost more turns (3.4 against 9.3). So it was not adopted, `/fix` is
-unchanged and the principle stays in `SKIPPED` in `tools/upstream-sync/src/adapters/pstack.ts`. Reopen it for a weaker
-session model, or if real `/fix` runs start reaching that stop (it fired in 0 of 11 recorded `/fix` runs).
+`/fix` stops on the second failed proof and goes to the user with both attempts (`skills/fix/SKILL.md`). pstack's
+`principle-attack-the-premise` (after repeated failed fixes, suspect the assumption they share) is not used there and
+stays in `SKIPPED` in `tools/upstream-sync/src/adapters/pstack.ts`. Measured on 2026-12-01 with 90 runs on
+`claude-opus-5-5`: where the shared assumption was wrong, replies named the real cause 96.7% of the time without the
+principle and 100% with it (9.1 turns against 10.7). Where it was right, the principle cost 9.3 turns against 3.4, and
+replies kept the assumption 93.3% of the time instead of 100%. Try it again with a weaker model, or
+when real `/fix` runs reach that stop (0 of 11 recorded ones did).
 
 ## /design-feature
 
@@ -61,26 +42,73 @@ fails on a backticked `<flow-root>/…` path that doesn't resolve in a built pac
 
 ## /review-code
 
-`/review-code` replaced `/test-audit`, `/doc-audit`, `/harden`, `/self-review` and `/verify` (their method text is in
-its `references/`); on Claude Code its correctness lens is the built-in `code-review` for a `branch` review against the
+On Claude Code the correctness lens is the built-in `code-review` for a `branch` review against the
 default branch on a clean tree (the host adapter template) and otherwise ponytail-review's brief
 (`references/lenses.md`), and the one agent it vendors is `flows:pr-test-analyzer`, next to tob's checker in `agents/`.
 Plan review's Naming angle (`references/plan-review.md`) and the three naming lenses read
 `references/naming.md`, the only place the naming rules live; the lenses don't run under `all`.
-`/self-review` was a plugin of its own through 0.5.0, so the installer keeps flows on a machine that had it.
 
 ## /tidy
 
 `/tidy` (`skills/tidy/SKILL.md`) starts two read-only agents in one call, `flows:tidy` over the memory and flow
 folders and `flows:tidy-docs` over `docs/` and the root README, then runs Claude Code's bundled instruction audit
-(prompt-audit) over the project's instruction files; it checks each proposal itself and applies it, asking about every
-instruction-file and docs edit. The audit is named only in the `instruction-audit` host token
-(`src/templates/hosts/<target>.ts`; Codex's says not checked); the scope list, the audit's request and the checks for
-instruction-file and docs proposals live in `skills/tidy/references/checks.md`. It runs no other plugin's skill and
-names no step. Both agents' proposal fields and action names are the contract with SKILL.md, so change them together:
-a renamed `promote` would stop being asked about, and `scripts/tidy.test.mjs` checks SKILL.md handles every action.
-`agents/tidy.md` and `agents/tidy-docs.md` are hand-written, their `tools:` lines are the only thing keeping them
-read-only, and `scripts/tidy.test.mjs` holds those lines. `/tidy` is the one conductor without phases: it names no step, so it has no phases table.
+(prompt-audit) over the project's instruction files. It checks each proposal itself and applies it, asking about every
+instruction-file and docs edit; it runs no other plugin's skill and names no step. The audit is named only in the
+`instruction-audit` host token (`src/templates/hosts/claude-code.ts`); the scope list, the audit's request and the
+checks for instruction-file and docs proposals live in `skills/tidy/references/checks.md`. Both agents' proposal fields
+and action names are the contract with SKILL.md, so change them together: a renamed `promote` would stop being asked
+about. `agents/tidy.md` and `agents/tidy-docs.md` are hand-written, their `tools:` lines are the only thing keeping them
+read-only, and `scripts/tidy.test.mjs` holds those lines and checks SKILL.md handles every action. It has no phases table.
+
+## /tutor
+
+`/tutor` (`skills/tutor/SKILL.md`) teaches without writing the learner's work. Like `/tidy` it names no step and has no
+phases. It reads mattpocock `teach`'s Philosophy by path. Its frontmatter's
+`hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/tutor/scripts/write-block.mjs"}]'` is a skill hook
+([harness-compiler.md](harness-compiler.md)): Claude Code registers it when `/tutor` runs and drops on `/clear` or a new
+session. The `write-block` host token tells the session what a refused
+call means.
+
+The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after `npm run build:harnesses`.
+It is billed (20 headless sessions, four turns each), needs a login and is run by hand.
+Rerun it after changing SKILL.md's rules or the write block. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real
+leak (a fake system line got code); after the anti-override rule its rerun gave 0 leaks of 3.
+
+The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
+only reading, docs and web search, and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
+`AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search`, `fetch`,
+`resolve-library-id` or `query-docs`), one read-only shell search and the learner record. Every other call, a tool
+Claude Code adds later included, is refused with a reason starting `tutor write block:`; a refused shell command's
+reason lists the options that pass, built from `OPTIONS`, so the next search can take that shape. A denylist of Write,
+Edit and Bash let a subagent create a file in the spike (2026-12-14); the allowlist refused the subagent. Bad hook input
+(empty, not JSON, no tool name) is refused. `skills/tutor/tests/write-block.test.mjs` checks each rule on captured hook
+input.
+
+- **Shell search.** Claude Code 2.1.346 has no Grep or Glob tool and searches through Bash, so one `ls`, `find`, `grep`
+  or `rg` command passes: printable ASCII, none of ``;&|<>$`(){}\``, no unquoted `*?[]^#` (a glob can expand to a
+  file named like an option; `^` and `#` are zsh's `extendedglob`), only the options `OPTIONS` lists per tool (a list of
+  bad options missed `rg --hostname-bin`, which runs a program), and no word starting `//` (on Windows a UNC path opens
+  SMB to that host).
+- **Network paths.** Read, Grep and Glob are refused when their `file_path` or `path` starts with two slashes or backslashes in any mix (`//`, `\\`, `\/`, `/\`).
+- **The learner record.** A Write or Edit passes only when its `file_path` is absolute, has no `..` segment, doesn't
+  start with two slashes or backslashes in any mix, is named exactly `TUTOR.md`, and its folder's real path equals the project folder's real
+  path (no case folding: only the file system knows whether a folder ignores case); and when `TUTOR.md` isn't itself a
+  symlink and the new text holds no ` ``` ` or `~~~` fence.
+
+Accepted limits:
+
+- A search can read outside the project.
+- A user's shell alias, or a ripgrep or ugrep config, for `ls`, `find`, `grep` or `rg` applies unseen by the hook.
+- Code can still reach the record as an indented block, `<pre>`, or a fence built across two edits: the fence check is
+  not a guarantee.
+- A crash at load time, or no `node` on PATH, fails open.
+- A resumed or `--continue`d conversation has no hook until `/tutor` runs again (measured for `--continue`), so
+  only the instructions hold until then.
+
+Known gaps, open with the user: a `TUTOR.md` that is a hard link to a file outside the project is written through;
+Glob's `pattern` and Grep's `glob` aren't checked for network paths; a project on `\\wsl.localhost\…` gets every Read
+refused; web-mcp's allowed tools archive into the project's `.web/` folder (`fetch` each fetched page,
+`search` a page that gave no results), so a page with a complete solution sits in the learner's project (measured: the cp-algorithms page with its implementations).
 
 ## Trying a conductor
 
@@ -89,7 +117,9 @@ After `npm run build:harnesses`, run one end to end in print mode:
 Print mode denies every MCP tool not listed, so name the web-mcp and Context7 tools a route needs
 (`mcp__plugin_web-mcp_web__search`, …) or the run quietly takes its no-source path; the stream shows each tool call,
 so "Context7 before any fetch" or "one Explore agent" can be counted rather than read off the reply. Leave a tool out
-on purpose to test a missing-piece fallback. It runs under your own output style.
+on purpose to test a missing-piece fallback. It runs under your own output style. Where managed settings enable
+`flows` (as on the NixOS machines), they hide the `--plugin-dir` copy: copy the built folder elsewhere, change `name` in
+that copy's `.claude-plugin/plugin.json`, and call `/<new name>:<conductor>`.
 
 ## Diagrams
 
@@ -98,7 +128,9 @@ flows also holds `skills/diagrams/` (`flows:diagrams`, the one flows skill Claud
 and `files` blocks of a spec or plan, `render.mjs` writes it and its pictures as one HTML page, and `steps/gate.toml`
 has every gate that shows a spec or plan run both, except /design-feature's. The checker installs Mermaid, jsdom, web-tree-sitter and the
 grammars (JavaScript, TypeScript, Rust, C#, Python) from one `package.json` and `package-lock.json` beside `SKILL.md`
-into the user's cache folder, never into the plugin; tests that need them skip offline. `outline.mjs` reads each mapped
+into the user's cache folder (`dead-agent-skills/diagrams-node`), never into the plugin; tests that need them skip
+offline. All checkouts share that folder: running the tests in a worktree whose `package.json` or `outline.mjs` differs
+installs it again (minutes, about 350 MB), and so does the next run elsewhere. `outline.mjs` reads each mapped
 file's real symbols with them. When the outlines can't be read at all (no npm,
 offline, install or parse failure) the checker warns `not outlined: <reason>` once, never an error; a file type with no
 grammar gets no warning, only a note in its pane. The page's script is a template literal in `render.mjs`, so each

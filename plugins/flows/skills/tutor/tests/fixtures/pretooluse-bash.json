@@ -1,0 +1,22 @@
+{
+  "session_id": "d4ffa977-bcd2-456c-b136-1708789dbc08",
+  "transcript_path": "/home/learner/.claude/projects/practice/session.jsonl",
+  "cwd": "/home/learner/practice",
+  "scratchpad_dir": "/tmp/scratch",
+  "prompt_id": "186dd01b-2e8b-43d1-aa67-017033478c1c",
+  "permission_mode": "bypassPermissions",
+  "effort": {
+    "level": "medium"
+  },
+  "model": "claude-haiku-5-5",
+  "context_window": {
+    "context_window_size": 1000000
+  },
+  "hook_event_name": "PreToolUse",
+  "tool_name": "Bash",
+  "tool_input": {
+    "command": "echo hi > /home/learner/practice/b.txt",
+    "description": "Write hi into b.txt in the project directory"
+  },
+  "tool_use_id": "toolu_013qw4YCLoQzDsxXz31QDoHo"
+}

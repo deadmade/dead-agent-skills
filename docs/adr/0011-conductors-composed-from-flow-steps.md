@@ -28,7 +28,7 @@ parameters; a conductor writes its own text around the steps it uses.
 ## Consequences
 
 - The source SKILL.md files under `plugins/flows/skills/` are no longer what agents read; the generated
-  `.claude-plugin/` and `.agents/plugins/` trees are. Reviewing a rule change means reading the built conductors.
+  `.claude-plugin/` tree is. Reviewing a rule change means reading the built conductors.
 - `grep -rF "<sentence>" plugins/flows` finds the one source of any rule.
 - A new conductor is cheap: prose plus `[step:]` lines. A change to a step changes every conductor that uses it.
 - Build checks fail on an unknown step or token, an unmet `requires`, a section a step writes that the template lacks,

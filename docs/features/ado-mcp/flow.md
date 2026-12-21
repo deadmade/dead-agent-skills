@@ -12,8 +12,10 @@ MCP server.
 
 ## Artifacts
 
-- Spec: [spec.md](spec.md) (draft, builder check done 2026-10-18)
-- Plan: [plan.md](plan.md) (2026-10-18)
+Files named here without a link are only in git; [the history page](../../history.md) says how to read them.
+
+- Spec: spec.md (draft, builder check done 2026-10-18)
+- Plan: plan.md (2026-10-18)
 - Smoke checklist: [smoke.md](smoke.md) (2026-10-18)
 - ADRs:
 - Glossary: [GLOSSARY.md](../../../GLOSSARY.md), section "Azure DevOps (mcp-azure)"

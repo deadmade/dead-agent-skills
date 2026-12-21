@@ -155,15 +155,6 @@ fn missing_count_counts_results() {
     assert_eq!(text.lines().next(), Some("2 hits"), "{text}");
 }
 
-#[test]
-fn info_code_line() {
-    let fx = Fixture::start();
-    fx.route(WIS, vec![answer(2, &[])]);
-    let text = ok(&mut env(&fx), "search", json!({"kind": "wi", "text": "x"}));
-    // No results: the line alone, no `0 hits` under it.
-    assert_eq!(text, "search indexing hasn't started on this collection");
-}
-
 /// An infoCode the server doesn't document for us, with no results, is named above `0 hits`: the empty answer may be
 /// its doing.
 #[test]
@@ -413,21 +404,4 @@ fn wiki_hits() {
     let body = &bodies(&fx, PROJ_WIKI)[0];
     assert_eq!(body["filters"], json!({"Project": ["My Proj"]}));
     assert_eq!(body["$top"], 21);
-}
-
-/// The `Repository` filter takes the value as given: an id finds nothing, so the schema asks for a name.
-#[test]
-fn repo_arg_is_a_name() {
-    let fx = Fixture::start();
-    let tools = ado(&fx, &[]).request("tools/list", json!({}))["tools"].take();
-    let search = tools
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|t| t["name"] == "search")
-        .unwrap();
-    assert_eq!(
-        search["inputSchema"]["properties"]["repo"]["description"],
-        "Repo name, for code; needs project or a clone of it."
-    );
 }

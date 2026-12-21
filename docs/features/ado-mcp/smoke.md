@@ -10,16 +10,13 @@ Writes run on scratch items only, and each says how to clean it up.
 
 ## 1. Install
 
-1. Run `npx --allow-git=root github:deadmade/dead-claude-skills#semver:*`.
-2. Tick mcp-azure, then enter the collection URL (`https://…/tfs/<Collection>`) and the PAT.
+1. Run the installer command from `README.md`.
+2. Pick mcp-azure; its server comes with the plugin. Enter the collection URL
+   (`https://…/tfs/<Collection>`) and the PAT.
    The PAT prompt must not echo what you type.
 3. Start Claude Code and check that `/mcp` shows the `ado` server as connected.
 
-If the old npm version of mcp-azure was installed before, also note whether Claude Code warned about the removed
-`ado_api_version` setting.
-
-Paste back: the installer's lines that name mcp-azure or ado-mcp, the `/mcp` line for `ado`, and whether the
-`ado_api_version` warning appeared.
+Paste back: the installer's lines that name mcp-azure or ado-mcp, and the `/mcp` line for `ado`.
 
 ## 2. Connection
 
@@ -27,7 +24,7 @@ In a clone of a repo on the server, call `repo_list`. This covers TLS through ES
 `7.1-preview` at once.
 
 - A certificate error means the TLS check through ESET failed.
-- A version error means the server needs 7.0, and the `ado_api_version` option comes back.
+- A version error means the server needs 7.0, which `ado-mcp` cannot send.
 
 Paste back: the number of lines `repo_list` printed, or its error line.
 

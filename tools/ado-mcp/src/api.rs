@@ -635,6 +635,10 @@ mod tests {
         f("P/_apis/pipelines/1/runs", "Build");
         f("_apis/projects", "Project and Team (Read)");
         f("_apis/connectionData", "Project and Team (Read)");
+        f(
+            "_apis/search/workitemsearchresults",
+            "Code, Work Items or Wiki (Read)",
+        );
         f("P/_apis/wiki/wikis/w/pages", "Wiki (Read)");
         f("P/_apis/test/runs", "Test Management (Read)");
         f("P/_apis/test/Runs/5/results", "Test Management (Read)");

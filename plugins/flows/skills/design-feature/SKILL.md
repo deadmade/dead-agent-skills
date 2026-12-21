@@ -159,7 +159,7 @@ change it:
 
 <!-- runs: mattpocock `grilling` + `domain-modeling` · output: sharper spec and Design section, glossary, ADRs -->
 
-Follow `grilling` and `domain-modeling` (both mattpocock-picks; this is what `grill-with-docs` does) on the spec.
+Follow `grilling` and `domain-modeling` (both mattpocock-picks) on the spec.
 The design tree is the spec's open and assumed decisions; facts come from the code and the prior-art report, not
 from the user. Recommended answers are fine here.
 

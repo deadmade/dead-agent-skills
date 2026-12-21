@@ -217,22 +217,6 @@ fn long_page_capped_at_50k() {
 }
 
 #[test]
-fn cap_cut_near_multibyte() {
-    let fx = Fixture::start(PUBLIC);
-    // One unbroken run: the cut lands mid-run, not at a paragraph break.
-    let md = "ü".repeat(120_000);
-    fx.route("/umlaut", vec![Resp::new(200, "text/markdown", md)]);
-    let mut mcp = Mcp::start();
-    let r = fetch(&mut mcp, &fx.url("/umlaut"));
-    assert!(!is_error(&r), "{r}");
-    let t = text(&r);
-    assert!(units(t) <= 50_000, "{}", units(t));
-    let (body, after) = guarded(t);
-    assert!(body.starts_with("üüü"), "{body}");
-    assert!(after.starts_with("\n\n[… truncated: "), "{after}");
-}
-
-#[test]
 fn sentinel_flood_stays_under_the_cap() {
     let fx = Fixture::start(PUBLIC);
     fx.route(
@@ -600,6 +584,39 @@ fn blocked_public_page_is_loaded_in_the_browser() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn browser_retry_waits_for_a_check() {
+    let fx = Fixture::start(PUBLIC);
+    blocked(&fx, "/guarded", 403);
+    let cleared = format!(
+        "<html><body><main><article><h1>Cleared</h1><p>The page after its check. {}</p></article></main></body></html>",
+        "Plenty of words once the check is gone. ".repeat(8)
+    );
+    let (mut mcp, log) = with_browser(&[("guarded.cleared.html", cleared.as_str())]);
+    let r = fetch(&mut mcp, &fx.url("/guarded"));
+    assert!(!is_error(&r), "{r}");
+    let t = text(&r);
+    assert!(guarded(t).0.contains("The page after its check."), "{t}");
+    assert!(!t.contains("Rendered page for"), "{t}");
+    let sent: Vec<serde_json::Value> = common::logged(&log)
+        .iter()
+        .filter_map(|c| serde_json::from_str(c["stdin"].as_str()?).ok())
+        .collect();
+    let waits: Vec<_> = sent[0]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|c| c[0] == "wait")
+        .collect();
+    assert_eq!(waits.len(), 2, "{sent:?}");
+    for w in waits {
+        assert_eq!(w[1], "--fn");
+        assert!(w[2].as_str().unwrap().contains("Just a moment..."), "{w}");
+        assert_eq!((&w[3], &w[4]), (&json!("--timeout"), &json!("7500")));
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn browser_rendering_of_a_blocked_page_is_not_cached() {
     let fx = Fixture::start(PUBLIC);
     blocked(&fx, "/guarded", 403);
@@ -722,6 +739,481 @@ fn json_refusal_is_not_loaded_in_the_browser() {
     assert!(is_error(&r), "{r}");
     assert!(text(&r).contains("HTTP 403"), "{r}");
     assert!(!opened(&log, &url), "{r}");
+}
+
+/// Cloudflare's check page, trimmed: its title, its notice and the script that sets `_cf_chl_opt`.
+const CF_PAGE: &str = "<!DOCTYPE html><html><head><title>Just a moment...</title></head><body><p>Enable JavaScript and cookies to continue</p><script>(function(){window._cf_chl_opt={cvId: '3',cType: 'managed'};})();</script></body></html>";
+
+/// Anubis's check page, trimmed: a 200 with a check title and little text.
+const ANUBIS_PAGE: &str = "<!doctype html><html><head><title>Making sure you're not a bot!</title></head><body><h1>Making sure you're not a bot!</h1><p>Loading...</p><p>You are seeing this because the administrator of this website has set up Anubis.</p></body></html>";
+
+/// The note on a page whose bot check cleared in the browser.
+const CLEARED_NOTE: &str =
+    "\n\n(The page was a bot check; this is the browser's rendering after it cleared.)";
+
+/// The note on a page loaded in the browser first, its host's check having cleared before.
+const PASSED_NOTE: &str =
+    "\n\n(The host's bot check cleared earlier; this is the browser's rendering.)";
+
+/// The page the fake's browser reads once a check has cleared.
+fn cleared_page() -> String {
+    format!(
+        "<html><body><main><article><h1>Cleared</h1><p>The page after its check. {}</p></article></main></body></html>",
+        "Plenty of words once the check is gone. ".repeat(8)
+    )
+}
+
+/// `path` answers `status` with `cf-mitigated: challenge` and Cloudflare's check page.
+fn cf_challenge(fx: &Fixture, path: &str, status: u16) {
+    fx.route(
+        path,
+        vec![
+            Resp::new(status, "text/html; charset=UTF-8", CF_PAGE)
+                .header("cf-mitigated", "challenge")
+                .header("Retry-After", "10"),
+        ],
+    );
+}
+
+/// How many times the fake was asked to `open` `url`.
+fn opens(log: &std::path::Path, url: &str) -> usize {
+    common::logged(log)
+        .iter()
+        .filter(|c| {
+            let stdin = c["stdin"].as_str().unwrap_or_default();
+            stdin.contains("\"open\"") && stdin.contains(url)
+        })
+        .count()
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn cf_challenge_waits_and_returns_the_page() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/guarded", 403);
+    let (mut mcp, log) = with_browser(&[("guarded.cleared.html", &cleared_page())]);
+    let url = fx.url("/guarded");
+    let r = fetch(&mut mcp, &url);
+    assert!(!is_error(&r), "{r}");
+    let (inside, after) = guarded(text(&r));
+    assert!(inside.contains("The page after its check."), "{r}");
+    assert_eq!(after, CLEARED_NOTE);
+    assert!(opened(&log, &url), "{r}");
+    assert_eq!(fx.hits("/guarded"), 1);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn cf_challenge_503_is_not_retried_plainly() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/guarded", 503);
+    let (mut mcp, _log) = with_browser(&[("guarded.cleared.html", &cleared_page())]);
+    let started = std::time::Instant::now();
+    let r = fetch(&mut mcp, &fx.url("/guarded"));
+    assert!(!is_error(&r), "{r}");
+    assert!(
+        guarded(text(&r)).0.contains("The page after its check."),
+        "{r}"
+    );
+    assert_eq!(fx.hits("/guarded"), 1);
+    // Its Retry-After of 10 s was not slept.
+    assert!(
+        started.elapsed() < Duration::from_secs(8),
+        "{:?}",
+        started.elapsed()
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_that_does_not_clear_says_so() {
+    let fx = Fixture::start(PUBLIC);
+    for path in ["/wait-fail", "/wait-slow"] {
+        cf_challenge(&fx, path, 403);
+    }
+    let check = "<html><body><p>Enable JavaScript and cookies to continue</p></body></html>";
+    let (mut mcp, _log) = with_browser(&[
+        ("wait-fail.html", check),
+        ("wait-fail.title", "Just a moment..."),
+        ("wait-slow.html", check),
+        ("wait-slow.title", "Just a moment..."),
+    ]);
+    for path in ["/wait-fail", "/wait-slow"] {
+        let started = std::time::Instant::now();
+        let r = fetch(&mut mcp, &fx.url(path));
+        assert!(is_error(&r), "{r}");
+        let t = text(&r);
+        assert!(
+            t.contains(&format!("{PUBLIC}'s bot check didn't clear")),
+            "{t}"
+        );
+        assert!(!t.contains("Enable JavaScript"), "{t}");
+        assert!(
+            started.elapsed() < Duration::from_secs(18),
+            "{path}: {:?}",
+            started.elapsed()
+        );
+    }
+    assert_eq!(stored_files(&mcp), Vec::<String>::new());
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn long_page_with_a_check_title_reads_in_the_browser() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/guarded", 403);
+    let long = long_html(4_000, &[]);
+    let (mut mcp, _log) = with_browser(&[
+        ("guarded.cleared.html", long.as_str()),
+        ("guarded.title", "Just a moment..."),
+    ]);
+    let r = fetch(&mut mcp, &fx.url("/guarded"));
+    assert!(!is_error(&r), "{r}");
+    assert!(guarded(text(&r)).0.contains("Lorem ipsum"), "{r}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_page_with_200_is_waited_out_and_not_cached() {
+    let fx = Fixture::start(PUBLIC);
+    fx.route("/anubis", vec![Resp::html(ANUBIS_PAGE)]);
+    let (mut mcp, log) = with_browser(&[("anubis.cleared.html", &cleared_page())]);
+    let url = fx.url("/anubis");
+    // The second fetch goes to the browser first: the host passed its check.
+    for (n, note) in [(1, CLEARED_NOTE), (2, PASSED_NOTE)] {
+        let r = fetch(&mut mcp, &url);
+        assert!(!is_error(&r), "{r}");
+        let (inside, after) = guarded(text(&r));
+        assert!(inside.contains("The page after its check."), "{r}");
+        assert!(!inside.contains("Anubis"), "{r}");
+        assert_eq!(after, note);
+        assert_eq!(opens(&log, &url), n, "{r}");
+    }
+    assert_eq!(fx.hits("/anubis"), 1);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn rerender_that_is_still_a_check_is_not_returned() {
+    let fx = Fixture::start(PUBLIC);
+    let shell = "<html><head><title>App</title></head><body><div id=\"root\"><p>Loading the app</p></div></body></html>";
+    fx.route("/wait-fail", vec![Resp::html(shell)]);
+    let (mut mcp, log) = with_browser(&[("wait-fail.title", "Just a moment...")]);
+    let url = fx.url("/wait-fail");
+    let r = fetch(&mut mcp, &url);
+    assert!(!is_error(&r), "{r}");
+    assert!(opened(&log, &url), "{r}");
+    let (inside, after) = guarded(text(&r));
+    assert!(inside.contains("Loading the app"), "{r}");
+    assert!(!inside.contains("Rendered page for"), "{r}");
+    assert_eq!(
+        after,
+        "\n\n(This page looks empty without JavaScript, and the browser fallback's rendering was still a bot check.)"
+    );
+    let stored = stored_files(&mcp);
+    assert!(
+        !stored.iter().any(|f| f.ends_with("rendered.html")),
+        "{stored:?}"
+    );
+    for f in &stored {
+        let body = std::fs::read_to_string(f).unwrap_or_default();
+        assert!(!body.contains("Rendered page for"), "{f}");
+    }
+}
+
+#[test]
+fn private_rerender_that_looks_like_a_check_is_kept() {
+    let fx = Fixture::start("127.0.0.1");
+    let shell = "<html><head><title>App</title></head><body><div id=\"root\"><p>Loading the app</p></div></body></html>";
+    fx.route("/wait-fail", vec![Resp::html(shell)]);
+    let (mut mcp, log) = with_browser(&[("wait-fail.title", "Just a moment...")]);
+    let url = format!("http://localhost:{}/wait-fail", fx.addr.port());
+    let r = fetch(&mut mcp, &url);
+    assert!(!is_error(&r), "{r}");
+    assert!(opened(&log, &url), "{r}");
+    let (inside, after) = guarded(text(&r));
+    assert!(inside.contains("Rendered page for"), "{r}");
+    assert_eq!(after, "");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_that_clears_onto_a_private_address_is_dropped() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/guarded", 403);
+    fx.route("/anubis", vec![Resp::html(ANUBIS_PAGE)]);
+    let cleared = cleared_page();
+    let (mut mcp, _log) = with_browser(&[
+        ("guarded.cleared.html", cleared.as_str()),
+        ("guarded.landed", "http://127.0.0.1/admin-panel"),
+        ("anubis.cleared.html", cleared.as_str()),
+        ("anubis.landed", "http://127.0.0.1/admin-panel"),
+    ]);
+    for path in ["/guarded", "/anubis"] {
+        let r = fetch(&mut mcp, &fx.url(path));
+        assert!(is_error(&r), "{path}: {r}");
+        let t = text(&r);
+        assert!(t.contains("ended on 127.0.0.1,"), "{t}");
+        assert!(!t.contains("admin-panel"), "{t}");
+        assert!(!t.contains("The page after its check."), "{t}");
+    }
+    assert_eq!(stored_files(&mcp), Vec::<String>::new());
+}
+
+/// A server whose `fx` host has passed a check: `/guarded` answered Cloudflare's check and cleared in the browser.
+/// `pages` go in `$FAKE_AB_PAGES` too.
+fn passed_check(fx: &Fixture, pages: &[(&str, &str)]) -> (Mcp, std::path::PathBuf) {
+    cf_challenge(fx, "/guarded", 403);
+    let cleared = cleared_page();
+    let mut all = vec![("guarded.cleared.html", cleared.as_str())];
+    all.extend_from_slice(pages);
+    let (mut mcp, log) = with_browser(&all);
+    let r = fetch(&mut mcp, &fx.url("/guarded"));
+    assert!(!is_error(&r), "{r}");
+    (mcp, log)
+}
+
+/// The lines of the server's `blocks.jsonl`.
+fn block_log(mcp: &Mcp) -> Vec<serde_json::Value> {
+    common::logged(&mcp.search.join("blocks.jsonl"))
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn passed_host_goes_to_the_browser_first() {
+    let fx = Fixture::start(PUBLIC);
+    for path in ["/other", "/paper.pdf", "/pics"] {
+        fx.route(path, vec![Resp::html(long_html(3_000, &[]))]);
+    }
+    let (mut mcp, log) = passed_check(&fx, &[]);
+    let other = fx.url("/other");
+    let r = fetch(&mut mcp, &other);
+    assert!(!is_error(&r), "{r}");
+    assert!(opened(&log, &other), "{r}");
+    assert_eq!(fx.hits("/other"), 0);
+    let (inside, after) = guarded(text(&r));
+    assert!(inside.contains("Rendered page for"), "{r}");
+    assert_eq!(after, PASSED_NOTE);
+    for (path, images) in [("/paper.pdf", false), ("/pics", true)] {
+        let url = fx.url(path);
+        let r = mcp.call("fetch", json!({ "url": url, "images": images }));
+        assert!(!is_error(&r), "{path}: {r}");
+        assert!(!opened(&log, &url), "{path}: {r}");
+        assert_eq!(fx.hits(path), 1, "{path}");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn plain_refusal_rescue_does_not_mark_the_host() {
+    let fx = Fixture::start(PUBLIC);
+    blocked(&fx, "/guarded", 403);
+    fx.route("/next", vec![Resp::html(long_html(3_000, &[]))]);
+    let (mut mcp, log) = with_browser(&[]);
+    let r = fetch(&mut mcp, &fx.url("/guarded"));
+    assert!(!is_error(&r), "{r}");
+    let next = fx.url("/next");
+    let r = fetch(&mut mcp, &next);
+    assert!(!is_error(&r), "{r}");
+    assert_eq!(fx.hits("/next"), 1);
+    assert!(!opened(&log, &next), "{r}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn passed_host_falls_back_when_the_browser_fails() {
+    let fx = Fixture::start(PUBLIC);
+    for path in ["/empty", "/refused"] {
+        fx.route(path, vec![Resp::html(long_html(3_000, &[]))]);
+    }
+    let (mut mcp, log) = passed_check(
+        &fx,
+        &[
+            ("empty.html", "<html><body><p>Hi</p></body></html>"),
+            ("refused.status", "403"),
+        ],
+    );
+    for (i, path) in ["/empty", "/refused"].into_iter().enumerate() {
+        let url = fx.url(path);
+        let r = fetch(&mut mcp, &url);
+        assert!(!is_error(&r), "{path}: {r}");
+        assert!(opened(&log, &url), "{path}: {r}");
+        assert_eq!(fx.hits(path), 1, "{path}");
+        let (inside, after) = guarded(text(&r));
+        assert!(inside.contains("Lorem ipsum"), "{path}: {r}");
+        assert_eq!(after, "", "{path}");
+        // The host was forgotten: its check is met plainly again, and passed again for the next path.
+        let r = fetch(&mut mcp, &fx.url("/guarded"));
+        assert!(!is_error(&r), "{r}");
+        assert_eq!(fx.hits("/guarded"), i + 2, "{path}");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn passed_host_whose_browser_read_fails_names_that_not_the_plain_check() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/missing", 403);
+    let (mut mcp, log) = passed_check(&fx, &[("missing.status", "404")]);
+    let url = fx.url("/missing");
+    let r = fetch(&mut mcp, &url);
+    assert!(is_error(&r), "{r}");
+    assert!(opened(&log, &url), "{r}");
+    assert_eq!(fx.hits("/missing"), 1);
+    let t = text(&r);
+    assert!(t.contains("the browser got HTTP 404 too"), "{t}");
+    assert!(!t.contains("answered with a bot check"), "{t}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn two_fetches_of_one_checked_host_wait_one_at_a_time() {
+    let fx = Fixture::start(PUBLIC);
+    for path in ["/one", "/two"] {
+        cf_challenge(&fx, path, 403);
+    }
+    let cleared = cleared_page();
+    let (mut mcp, log) = with_browser(&[
+        ("one.cleared.html", cleared.as_str()),
+        ("two.cleared.html", cleared.as_str()),
+        ("one.waitms", "1500"),
+        ("two.waitms", "1500"),
+        ("three.waitms", "1500"),
+        ("four.waitms", "1500"),
+    ]);
+    let events = |log: &std::path::Path| -> Vec<(String, u64)> {
+        common::logged(log)
+            .iter()
+            .filter_map(|c| Some((c["event"].as_str()?.to_owned(), c["ms"].as_u64()?)))
+            .collect()
+    };
+    let both = |mcp: &mut Mcp, a: &str, b: &str| {
+        let rs = mcp.calls(vec![
+            ("fetch", json!({ "url": fx.url(a) })),
+            ("fetch", json!({ "url": fx.url(b) })),
+        ]);
+        for r in &rs {
+            assert!(!is_error(r), "{r}");
+        }
+    };
+    both(&mut mcp, "/one", "/two");
+    let checked = events(&log);
+    // Two waits a batch, the batches one after the other.
+    assert_eq!(checked.len(), 8, "{checked:?}");
+    for pair in checked.chunks(2) {
+        assert_eq!(
+            (pair[0].0.as_str(), pair[1].0.as_str()),
+            ("wait-start", "wait-end"),
+            "{checked:?}"
+        );
+    }
+    assert!(checked.windows(2).all(|w| w[0].1 <= w[1].1), "{checked:?}");
+    // Both were sent together, so both made their plain request before either check cleared; neither made a second.
+    assert_eq!((fx.hits("/one"), fx.hits("/two")), (1, 1));
+    // Once the host passed, its browser-first loads don't queue on the check lock: their waits overlap.
+    both(&mut mcp, "/three", "/four");
+    let passed = events(&log).split_off(8);
+    assert_eq!(passed.len(), 8, "{passed:?}");
+    assert_eq!(
+        (passed[0].0.as_str(), passed[1].0.as_str()),
+        ("wait-start", "wait-start"),
+        "{passed:?}"
+    );
+    assert_eq!((fx.hits("/three"), fx.hits("/four")), (0, 0));
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_is_logged_by_host_only() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/guarded-path?q=secretquery", 403);
+    for path in ["/other", "/still"] {
+        fx.route(path, vec![Resp::html(long_html(3_000, &[]))]);
+    }
+    let cleared = cleared_page();
+    let (mut mcp, _log) = with_browser(&[
+        ("guarded-path.cleared.html", cleared.as_str()),
+        (
+            "still.html",
+            "<html><body><p>Enable JavaScript and cookies to continue</p></body></html>",
+        ),
+        ("still.title", "Just a moment..."),
+    ]);
+    for path in ["/guarded-path?q=secretquery", "/other"] {
+        let r = fetch(&mut mcp, &fx.url(path));
+        assert!(!is_error(&r), "{path}: {r}");
+    }
+    let lines = block_log(&mcp);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    let line = &lines[0];
+    assert_eq!(line["outcome"], "check", "{line}");
+    assert_eq!(line["host"], PUBLIC, "{line}");
+    assert_eq!(line["cleared"], true, "{line}");
+    assert!(line["ms"].is_u64(), "{line}");
+    assert_eq!(line["pid"], mcp.pid(), "{line}");
+    assert!(line["at"].is_string(), "{line}");
+    assert!(line.get("engine").is_none(), "{line}");
+    for secret in ["guarded-path", "secretquery", "other"] {
+        assert!(!line.to_string().contains(secret), "{line}");
+    }
+    // A passed host's browser load that is still a check: logged as not cleared, then the plain request.
+    let r = fetch(&mut mcp, &fx.url("/still"));
+    assert!(!is_error(&r), "{r}");
+    assert_eq!(fx.hits("/still"), 1);
+    let lines = block_log(&mcp);
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert_eq!(
+        (
+            &lines[1]["outcome"],
+            &lines[1]["host"],
+            &lines[1]["cleared"]
+        ),
+        (&json!("check"), &json!(PUBLIC), &json!(false)),
+        "{lines:?}"
+    );
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_that_clears_onto_a_missing_page_passes_the_host() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/gone", 403);
+    fx.route("/other", vec![Resp::html(long_html(3_000, &[]))]);
+    let cleared = cleared_page();
+    let (mut mcp, log) = with_browser(&[
+        ("gone.cleared.html", cleared.as_str()),
+        ("gone.status", "404"),
+    ]);
+    let r = fetch(&mut mcp, &fx.url("/gone"));
+    assert!(is_error(&r), "{r}");
+    assert!(text(&r).contains("the browser got HTTP 404 too"), "{r}");
+    let lines = block_log(&mcp);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["cleared"], true, "{lines:?}");
+    // The check cleared, so the host's next page goes to the browser first.
+    let other = fx.url("/other");
+    let r = fetch(&mut mcp, &other);
+    assert!(!is_error(&r), "{r}");
+    assert!(opened(&log, &other), "{r}");
+    assert_eq!(fx.hits("/other"), 0);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_that_clears_onto_a_refusal_does_not_pass_the_host() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/denied", 403);
+    let cleared = cleared_page();
+    let (mut mcp, _log) = with_browser(&[
+        ("denied.cleared.html", cleared.as_str()),
+        ("denied.status", "403"),
+    ]);
+    let r = fetch(&mut mcp, &fx.url("/denied"));
+    assert!(is_error(&r), "{r}");
+    assert!(text(&r).contains("the browser got HTTP 403 too"), "{r}");
+    let lines = block_log(&mcp);
+    assert_eq!(lines.len(), 1, "{lines:?}");
+    assert_eq!(lines[0]["cleared"], false, "{lines:?}");
 }
 
 #[test]

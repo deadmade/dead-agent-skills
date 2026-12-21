@@ -26,7 +26,8 @@ const PHRASES: [RegExp, string][] = [
   [/\bCODEX_HOME\b/, 'CODEX_HOME'],
   [/CLAUDE_CONFIG_DIR/, 'CLAUDE_CONFIG_DIR'],
 ];
-// The files flows' compose reads, whose Claude-only phrases would reach Codex; README.md's uses tree names them.
+// The files flows' compose reads: one harness's phrases here would tie the sources to it (ADR 0023). README.md is left
+// out, because its uses tree names some.
 const FLOWS_TEXT = /^plugins\/flows\/(steps\/|(skills|references)\/.*\.md$)/;
 const NATIVE_FILE = /(^|\/)(\.mcp\.json|\.lsp\.json)$|(^|\/)(claude-[^/]*|codex)\.[^/]+$|\.claude\.[^/]+$/;
 const NATIVE_EVENTS =

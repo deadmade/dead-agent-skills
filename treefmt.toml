@@ -3,8 +3,6 @@ on-unmatched = "debug"
 # Vendored upstream files and the generated hook config: reformatting them would churn every sync.
 excludes = [
   ".claude-plugin/**",
-  ".agents/plugins/**",
-  ".agents/plugins/marketplace.json",
   ".claude-plugin/marketplace.json",
   "plugins/flows/packs/**",
   "plugins/flows/agents/**",
@@ -24,6 +22,8 @@ excludes = [
   ".pre-commit-config.yaml",
   # npm writes it.
   "package-lock.json",
+  # release-please writes it.
+  "CHANGELOG.md",
 ]
 
 [formatter.alejandra]

@@ -1,15 +1,13 @@
 #!/usr/bin/env node
 // Interactive installer for the dead-claude-skills marketplace: the flow. Decisions live in core/, the OS in system/,
 // each thing it applies in steps/.
-import { AGENTS, selectedAgents } from './core/agents.ts';
-import { applyCodex } from './steps/codex.ts';
-import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { SELF_CONFIGURED } from './core/config.ts';
 import { collectConfig } from './steps/config.ts';
-import { missingBinaries, nodeProblem } from './core/binaries.ts';
-import { TOOLS, retiredCopies, shippedToolPath, toolPath, toolsStillOnOldCopy } from './core/tools.ts';
-import { HINTS, TOGGLES, categorize, unavailable } from './core/options.ts';
+import { nodeProblem } from './core/binaries.ts';
+import { shippedToolPath } from './core/tools.ts';
+import { HINTS, TOGGLES, categorize } from './core/options.ts';
 import {
   type Marketplace,
   type PluginJson,
@@ -17,48 +15,27 @@ import {
   BUNDLE,
   OFFICIAL,
   bundleIds,
-  duplicates,
   foreignMarketplaces,
   foreignPlugins,
-  idOf,
   manifestPath,
   nameOf,
-  needsToken,
   optIns,
   outdated,
   planPlugins,
   pluginInstallPath,
   retiredPlugins,
   shippedVersions,
-  withDependencies,
 } from './core/plugins.ts';
 import { LATEST_INSTALLER, MARKETPLACE, installerUrl, newerInstaller, npxArgs } from './core/release.ts';
-import { hasDcgHook, isStripped, isWebBuiltinsOff, restoreHint, webBuiltinsDecision } from './core/settings.ts';
-import {
-  ask,
-  BIN_DIR,
-  CONFIG,
-  FLAGS,
-  PKG,
-  SETTINGS,
-  VERSION,
-  done,
-  failures,
-  green,
-  readJson,
-  red,
-  remove,
-  tryJson,
-} from './context.ts';
+import { isStripped, isWebBuiltinsOff, restoreHint, webBuiltinsDecision } from './core/settings.ts';
+import { CONFIG, FLAGS, PKG, SETTINGS, VERSION, done, failures, green, readJson, red, tryJson } from './context.ts';
 import { installAgentBrowser } from './steps/agent-browser.ts';
-import { cleanHeadroomTrimLeftovers, cleanUvLeftovers } from './steps/leftovers.ts';
-import { HTTP_RUNNER, MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/binaries.ts';
+import { MCP_AZURE, WEB_MCP, saveSelfConfigured } from './steps/binaries.ts';
 import { confirmClean } from './steps/clean.ts';
-import { applyDcg } from './steps/dcg.ts';
 import { addMarketplaces, applyPlugins, listed, removeForeign } from './steps/plugins.ts';
 import { ensureOutputStyle } from './steps/output-style.ts';
 import { applySettings } from './steps/settings.ts';
-import { clearTargets, removeAll } from './system/files.ts';
+import { clearTargets } from './system/files.ts';
 import { trustSystemCerts } from './system/net.ts';
 import { claude, hostNode, onPath, startSync, which } from './system/proc.ts';
 import { confirm, log, note, progress, screen } from './ui/ui.ts';
@@ -66,6 +43,10 @@ import { type Data, changeList, initial, move, paint, render } from './ui/view.t
 
 if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error(`Run this in a terminal: npx ${npxArgs(LATEST_INSTALLER).slice(1).join(' ')}`);
+  process.exit(1);
+}
+if (process.arch !== 'x64' || !['linux', 'win32'].includes(process.platform)) {
+  console.error('dead-agent-skills runs on Linux x64 and Windows x64 only.');
   process.exit(1);
 }
 
@@ -85,39 +66,10 @@ if (npx) {
   process.exit(startSync(npx, [...npxArgs(installerUrl(next)), ...FLAGS], { stdio: 'inherit', env }).status ?? 1);
 }
 
-let agents = selectedAgents(FLAGS);
-if (!agents) {
-  agents = [];
-  for (const host of AGENTS) {
-    if (await ask(`Configure ${host.label}?`, onPath(host.binary))) agents.push(host.id);
-  }
+if (!onPath('claude')) {
+  log('error', "Claude Code isn't on PATH. Install it, then run this again.");
+  process.exit(1);
 }
-if (agents.includes('codex')) {
-  try {
-    await applyCodex();
-  } catch (error) {
-    failures.push(`Codex: ${error instanceof Error ? error.message : String(error)}`);
-  }
-}
-if (!agents.includes('claude-code')) {
-  note('Summary', [...done, ...failures.map((f) => `ERROR: ${f}`)]);
-  process.exit(failures.length ? 1 : 0);
-}
-
-const RULES = join(CONFIG, 'rules', 'dead-claude-skills.md');
-// Earlier installers wrote their own concise style here, then set the built-in Concise; i-have-adhd replaced both.
-const OLD_STYLE = join(CONFIG, 'output-styles', 'concise.md');
-const OLD_STYLE_MARK = 'description: Short, direct answers with no preamble, recap or filler.';
-const HANDOFF: Record<string, string[]> = {
-  'mcp-github': [
-    'Needs a fine-grained PAT: https://github.com/settings/personal-access-tokens/new',
-    'with the repository permissions Claude should have.',
-  ],
-  'mcp-azure': [
-    'Needs the collection URL (e.g. https://tfs.company/tfs/DefaultCollection), a PAT with Code (Read & Write),',
-    'Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki (Read), Test Management (Read).',
-  ],
-};
 
 log('info', `${paint(['bold', 'magenta'], 'dead-agent-skills')} v${VERSION}`);
 
@@ -126,40 +78,24 @@ const marketplaces: { name: string }[] = listed(
   await claude(undefined, 'plugin', 'marketplace', 'list', '--json'),
 );
 await addMarketplaces(marketplaces);
-const plugins: PluginRow[] | { installed?: PluginRow[] } = listed(
+const rows: PluginRow[] = listed(
   'installed plugins',
   await progress('Reading installed plugins', () => claude(undefined, 'plugin', 'list', '--json')),
 );
-const rows = Array.isArray(plugins) ? plugins : (plugins.installed ?? []);
 
 const manifest: Marketplace = readJson(join(PKG, '.claude-plugin', 'marketplace.json'));
 const bundle: PluginJson = readJson(join(PKG, manifestPath(manifest, BUNDLE)!));
 const opts = optIns(manifest, bundle);
 const selfConfigured = (id: string) => SELF_CONFIGURED.includes(nameOf(id));
-const tokenPlugins = opts.filter((id) => {
-  if (selfConfigured(id)) return false;
-  const path = manifestPath(manifest, id);
-  return needsToken((path && tryJson(join(PKG, path))) || {});
-});
-const BUNDLE_ID = `${BUNDLE}@${MARKETPLACE}`;
-const FLOWS = `flows@${MARKETPLACE}`;
-// Each opt-in's dependencies that are opt-ins too; bundle plugins are installed anyway.
-const depsOf = (id: string): string[] => {
-  const path = manifestPath(manifest, id);
-  return ((path && tryJson<PluginJson>(join(PKG, path))?.dependencies) || []).map(idOf).filter((d) => opts.includes(d));
-};
-const deps = Object.fromEntries(opts.map((id) => [id, depsOf(id)] as const).filter(([, d]) => d.length));
 const managed = [...bundleIds(bundle), ...opts];
 
 const installedIds = rows.map((pl) => pl.id);
-// By name, so a plugin that moved marketplaces stays selected; its old copy is removed as a duplicate.
-const has = (id: string) => installedIds.some((i) => nameOf(i) === nameOf(id));
+const has = (id: string) => installedIds.includes(id);
 const settingsNow = tryJson(SETTINGS) ?? {};
 
 // What each option is right now, and what the pages start from.
 const current: Record<string, boolean> = {
   ...Object.fromEntries(opts.map((id) => [id, has(id)])),
-  dcg: hasDcgHook(settingsNow),
   'strip-defaults': isStripped(settingsNow),
   clean: false,
   'web-builtins-off': isWebBuiltinsOff(settingsNow),
@@ -168,48 +104,33 @@ const chosen: Record<string, boolean> = {
   ...current,
   'strip-defaults': FLAGS.includes('--strip-defaults') || current['strip-defaults'],
   clean: FLAGS.includes('--clean'),
-  // flows replaced feature-flow and carries self-review and the packs: a machine that had feature-flow or self-review
-  // keeps them.
-  [FLOWS]: current[FLOWS] || has(`feature-flow@${MARKETPLACE}`) || has(`self-review@${MARKETPLACE}`),
-  // On by default where offered, until web-mcp is installed; then it keeps the user's choice. It does nothing unless
-  // web-mcp is selected and its browser window can open.
-  'web-builtins-off': has(WEB_MCP)
-    ? current['web-builtins-off']
-    : unavailable('web-builtins-off', process.platform, process.arch, VERSION) === undefined,
+  // On by default until web-mcp is installed; then it keeps the user's choice. It does nothing unless
+  // web-mcp's browser window can open.
+  'web-builtins-off': has(WEB_MCP) ? current['web-builtins-off'] : true,
 };
 
-// Options that can't work here stay off the pages, unless they're on already: hiding never removes anything.
-const hidden = [...opts, ...TOGGLES]
-  .map((key) => ({ key, why: unavailable(key, process.platform, process.arch, VERSION) }))
-  .filter((h) => h.why && !current[h.key]);
-const pages = categorize([...opts, ...TOGGLES].filter((k) => !hidden.some((h) => h.key === k)));
+const pages = categorize([...opts, ...TOGGLES]);
 
 const describe = Object.fromEntries(manifest.plugins.map((pl) => [pl.name, pl.description.split(/(?<=\.)\s/)[0]]));
 function option(key: string) {
   const name = nameOf(key);
   const notes = [
-    tokenPlugins.includes(key) && 'token entered in Claude Code',
     selfConfigured(key) && 'asks for the token',
     key.endsWith(`@${OFFICIAL}`) && `from ${OFFICIAL}`,
-    deps[key] && `brings ${deps[key].length} plugins`,
-    ...Object.keys(deps)
-      .filter((p) => deps[p].includes(key))
-      .map((p) => `comes with ${nameOf(p)}`),
   ].filter(Boolean);
   const detail = [HINTS[name] ?? describe[name] ?? '', ...notes].filter(Boolean).join(' · ');
   return { label: name, detail };
 }
 
-// Versions this release ships; what's installed of each option, by name like has().
+// Versions this release ships; what's installed of each option.
 const shipped = shippedVersions(
   manifest.plugins,
   (src) => tryJson(join(PKG, src, '.claude-plugin', 'plugin.json'))?.version,
 );
 const retired = retiredPlugins(installedIds, managed);
-const rowOf = (key: string) => rows.find((r) => nameOf(r.id) === nameOf(key));
+const rowOf = (key: string) => rows.find((r) => r.id === key);
 const data: Data = {
   version: VERSION,
-  platform: `${process.platform}-${process.arch}`,
   pages,
   current,
   versions: Object.fromEntries(
@@ -219,16 +140,13 @@ const data: Data = {
     }),
   ),
   disabled: Object.fromEntries(opts.flatMap((k) => (rowOf(k)?.enabled === false ? [[k, true]] : []))),
-  tokens: tokenPlugins,
-  deps,
   describe: option,
   updates: outdated(rows, shipped),
-  core: `${BUNDLE}, always installed`,
-  hidden,
+  core: `${bundleIds(bundle).map(nameOf).join(' and ')}, always installed`,
   retired,
   // What strip-defaults / clean remove on top of the choices, so the review shows it.
   sweep: [
-    ...new Set([...foreignPlugins(installedIds, managed), ...duplicates(installedIds, managed)]),
+    ...foreignPlugins(installedIds, managed),
     ...foreignMarketplaces(marketplaces.map((m) => m.name)).map((n) => `marketplace ${n}`),
   ],
 };
@@ -254,84 +172,46 @@ const backupDir = on('clean') ? await confirmClean() : undefined;
 const clean = backupDir !== undefined;
 const strip = clean || on('strip-defaults');
 
-const removed = await removeForeign({ strip, installedIds, managed, marketplaces });
+const removedForeign = strip && (await removeForeign({ installedIds, managed, marketplaces }));
 
-const wantedIds = withDependencies([BUNDLE_ID, ...opts.filter(on)], (id) => deps[id], opts);
+const wantedIds = [...bundleIds(bundle), ...opts.filter(on)];
 const { selected, selfValues, selfHandoff } = await collectConfig(wantedIds, installedIds, manifest);
 const plan = planPlugins(
   selected,
-  installedIds.filter((id) => [BUNDLE_ID, ...opts].includes(id)),
-  tokenPlugins,
+  installedIds.filter((id) => managed.includes(id)),
 );
-// Opt-ins that were once bundle dependencies are still marked auto and would be pruned; installing clears that.
-const installedFile = tryJson(join(CONFIG, 'plugins', 'installed_plugins.json'));
-const installedJson: Record<string, { auto?: boolean }[]> = installedFile?.plugins ?? {};
-plan.install.push(...selected.filter((id) => opts.includes(id) && installedJson[id]?.some((e) => e.auto)));
-// The packs flows carries, one folder each beside its .claude-plugin/: none may stay installed as a plugin.
-const packs = readdirSync(join(PKG, manifestPath(manifest, FLOWS)!, '..', '..', 'packs'));
-// headroom-trim's server and data folder go first: on Windows a running server holds files there.
-await cleanHeadroomTrimLeftovers(CONFIG);
 await applyPlugins({
   install: plan.install,
   remove: plan.uninstall,
   retired,
   updates: changeList(state, data).update,
-  removedBefore: removed.dupes.length > 0 || removed.foreign.length > 0,
-  packs,
+  removedBefore: removedForeign,
 });
 if (selected.includes(MCP_AZURE)) await saveSelfConfigured(MCP_AZURE, selfValues[MCP_AZURE]);
 
-// Claude Code's packages carry their binaries (libexec/). One from a release before this one carries none, so its old
-// copy in ~/.claude/bin stays until a rerun finds the shipped one.
-const installsFile = tryJson(join(CONFIG, 'plugins', 'installed_plugins.json'));
-const installs = Object.fromEntries(
-  [WEB_MCP, MCP_AZURE, HTTP_RUNNER].map((id) => [nameOf(id), pluginInstallPath(installsFile, id)]),
-);
-const stillOnOldCopy = toolsStillOnOldCopy(installs, process.platform, existsSync);
-const webMcpDir = installs['web-mcp'];
+// web-mcp's package carries agent-browser (libexec/).
+const webMcpDir = pluginInstallPath(tryJson(join(CONFIG, 'plugins', 'installed_plugins.json')), WEB_MCP);
 const shippedAgentBrowser = webMcpDir && shippedToolPath(webMcpDir, 'agent-browser', process.platform);
 
 // The built-in web tools are denied only once web-mcp's browser window can open.
-const browser = selected.includes(WEB_MCP)
-  ? await installAgentBrowser(shippedAgentBrowser && existsSync(shippedAgentBrowser) ? shippedAgentBrowser : undefined)
-  : { works: false };
+const windowOpens = await installAgentBrowser(
+  shippedAgentBrowser && existsSync(shippedAgentBrowser) ? shippedAgentBrowser : undefined,
+);
 const webBuiltinsOff = webBuiltinsDecision({
-  toggle: selected.includes(WEB_MCP) && on('web-builtins-off'),
+  toggle: on('web-builtins-off'),
   was: current['web-builtins-off'],
   installed: has(WEB_MCP),
-  healthy: browser.works,
+  healthy: windowOpens,
 });
-cleanUvLeftovers(toolPath(BIN_DIR, 'uv', process.platform));
 
 const outputStyleInPlace = ensureOutputStyle(CONFIG);
-const toggles = {
-  dcg: on('dcg'),
-  webBuiltinsOff,
-  outputStyleInPlace,
-};
-await applySettings(toggles, { strip, reset: clean });
+await applySettings({ webBuiltinsOff, outputStyleInPlace }, { strip, reset: clean });
 const autoUpdate = tryJson(join(CONFIG, 'plugins', 'known_marketplaces.json'))?.[MARKETPLACE]?.autoUpdate;
-await applyDcg(current.dcg, on('dcg'));
-for (const plugin of new Set(stillOnOldCopy.map((n) => (TOOLS.tools[n] as { plugin: string }).plugin)))
-  done.push(`${plugin} doesn't carry its binary yet: rerun the installer once the release branch has this version.`);
-const binEntries = existsSync(BIN_DIR) ? readdirSync(BIN_DIR) : [];
-const retiredBins = removeAll(retiredCopies(binEntries, process.platform, stillOnOldCopy).map((n) => join(BIN_DIR, n)));
-if (retiredBins.removed.length)
-  done.push(`deleted old copies the plugins now carry: ${retiredBins.removed.join(', ')}`);
-for (const f of retiredBins.busy) done.push(`${f} is still running: close Claude Code and rerun to delete`);
-for (const f of retiredBins.failed) failures.push(`could not delete the old copy ${f}; delete it yourself`);
 const nodeFailure = nodeProblem(hostNode(process.platform, process.env.SHELL), process.platform);
 if (nodeFailure) failures.push(nodeFailure);
 if (clean) done.push(...clearTargets(CONFIG));
 // The delete took output-styles with it; settings already name the style (a failed first write was reported).
 if (clean && outputStyleInPlace) ensureOutputStyle(CONFIG);
-// Only the file the installer wrote: its frontmatter names it; a style edited by hand under that name stays.
-if (existsSync(OLD_STYLE) && readFileSync(OLD_STYLE, 'utf8').includes(OLD_STYLE_MARK)) remove(OLD_STYLE, OLD_STYLE);
-// The global instructions moved into a dead-skills SessionStart hook; the old file would duplicate them.
-remove(RULES, RULES);
-
-const wanted = selected.map(nameOf);
-const missing = missingBinaries(process.platform, wanted, onPath);
 
 note('Summary', [
   ...(done.length ? done.map((d) => green(`✓ ${d}`)) : [green('✓ nothing to change')]),
@@ -339,19 +219,8 @@ note('Summary', [
   `marketplace autoUpdate (known_marketplaces.json): ${autoUpdate ?? 'not set'}`,
   ...(clean ? [`restore the backup: ${restoreHint(process.platform, backupDir!, CONFIG)}`] : []),
 ]);
-for (const id of [...plan.handoff, ...selfHandoff]) {
-  note(`${nameOf(id)}: run this in Claude Code, it asks for the token`, [
-    `/plugin install ${id}`,
-    ...(HANDOFF[nameOf(id)] ?? []),
-  ]);
-}
-if (missing.length) {
-  const width = Math.max(...missing.map((m) => m.binary.length)) + 2;
-  note(
-    'Missing on PATH (nothing was installed, copy what you need)',
-    missing.map((m) => `${m.binary.padEnd(width)}${m.command}`),
-  );
-}
+for (const id of selfHandoff)
+  note(`${nameOf(id)}: run this in Claude Code, it asks for the token`, [`/plugin install ${id}`]);
 if (failures.length)
   log(
     'error',

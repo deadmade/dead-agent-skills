@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -33,7 +33,7 @@ function fakeUpstream(dir, checker) {
   );
 }
 
-test('the sync leaves the checker agent as committed, with the neutral plugin root', () => {
+test('the sync leaves the checker agent as committed, with the neutral plugin root, and the pack without agents and workflows', () => {
   // The sync writes LF; a Windows checkout of the vendored file has CRLF.
   const committed = readFileSync(join(REPO, CHECKER), 'utf8').replaceAll('\r\n', '\n');
   assert.ok(committed.includes(NEUTRAL), 'the committed checker names the pack through ${PLUGIN_ROOT}');
@@ -53,6 +53,7 @@ test('the sync leaves the checker agent as committed, with the neutral plugin ro
     const synced = readFileSync(join(ctx.ROOT, CHECKER), 'utf8');
     assert.ok(!synced.includes('CLAUDE_PLUGIN_ROOT'), 'plugins/ stays agent-neutral (harness-compiler lint)');
     assert.equal(synced, committed);
+    assert.deepEqual(readdirSync(join(ctx.ROOT, 'plugins/flows/packs/tob-picks')).sort(), ['LICENSE', 'skills']);
   } finally {
     rmSync(root, { recursive: true, force: true });
   }

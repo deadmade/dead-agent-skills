@@ -2,39 +2,119 @@
 
 `.github/workflows/` and the repository's GitHub settings.
 
-CI: `changes.yml` uses `scripts/ci-changes.mjs` to route checks from the complete Git diff (PR merge base or push range,
-including deleted and renamed paths). `test.yml` runs Node/plugin checks and skill scanning when their inputs change;
-its two OS matrix jobs retain their required check names even when their steps skip. A detection failure fails those
-jobs. `crates.yml` tests selected Rust packages together and independently on Linux and Windows, lints them together,
-checks their minimum Rust version and Nix packages. Root Cargo, Nix and npm dependencies, CI changes and unknown paths
-select all checks; docs/ changes select none. Manual runs select everything. `crates-build.yml` builds only selected
-binaries on PRs, but release calls always build the complete matrix because each version ships all binaries. Keep
-routing and its tests current when adding consumers.
+Which checks run is decided by path rules in the workflows, not by a script:
 
-The repo's rulesets live in its GitHub settings (Settings → Rules), not in the repo: main takes squash or rebase PRs
-once `test.yml`'s three jobs pass (admins bypass it, which `npm run release` pushed to main needs), and only admins move
-or delete a `v*` tag. Creating one stays open, since `release.yml` tags each merge with the workflow's token, but
-releases only come from a push to main: `release.yml` has no tag trigger, so a tag pushed any other way publishes
-nothing. Renaming a `test.yml` job or matrix entry changes its check name: update the main ruleset's required checks.
+- `test.yml` has none. Every pull request and every push to main runs all its steps: repo checks, Node tests, typecheck and
+  installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
+  rule skips stays pending and blocks the merge.
+- `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
+  three servers for both. On pull requests (`crates.yml` on main too) they start only when a path under `paths:` changes:
+  the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Both use the newest stable Rust; nothing
+  checks the `rust-version` that `Cargo.toml` declares. Neither is required, so a pull request
+  they skip can merge; one where they fail can too, so look at them before merging. A crate in a new folder needs its
+  path in all three lists.
+- `release.yml` calls `crates-build.yml` with the tag, which always builds all three. A new server goes into its
+  `matrix`.
 
-`sync.yml` opens its PRs with the workflow's own token, which starts no other workflow, so `test.yml` doesn't run on a
-sync PR: each job runs check-repo and, except for the agent-browser pin bump, the skill scan itself, and their PRs are merged
-past the main ruleset's required checks with the admin bypass.
+`title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
+the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
+get their type from `.github/dependabot.yml` (`commit-message`) and `tools/upstream-sync/src/sources.ts` (`title`).
 
-## How a release is built
+The repo's merge settings and rulesets live in its GitHub settings (Settings → General and Rules), not in the repo. Pull
+requests merge by squash only, with the title as the whole commit message. main takes one once `test (ubuntu-latest)`,
+`test (windows-latest)`, `skills` and `typed-title` pass (admins can bypass it), and only admins move or delete a `v*`
+tag. Creating one stays open, since `release.yml` tags a release with the workflow's token; it has no tag trigger, so a
+tag pushed any other way publishes nothing. Renaming one of those jobs or a matrix entry changes its check name: update
+the main ruleset's required checks.
 
-Whichever way a release starts, the merge's run packs the installer (`installer.tgz`), builds web-mcp, ado-mcp and http-runner from the tag
-and publishes the GitHub release npx and the installer download from, then moves the `release` branch to it (never
-back): the tag plus one `Distribution vX.Y.Z` commit holding the native distributions that `publish` built
-(`release-branch`, whose checkout keeps the write token, runs no `npm ci`, so it gets them as the `native` artifact).
-Between the pack and the `native` tar, `scripts/place-binaries.mjs` writes each binary into the `libexec/` of the
-Claude Code package that carries it: our three servers from the run's build (checked against their `.sha256` files),
-agent-browser downloaded at its `tools.json` pin and sha256-checked. A missing file or a mismatch fails the
-release. `installer.tgz` and the Codex packages hold no binaries; a change to the script releases (`paths`) (ADR 0018).
-Tags carry sources only. The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so
-Claude Code's marketplace auto-update brings plugin updates, binaries included, without a rerun; Codex's binaries still
-come from the installer. Removing a plugin from the marketplace is enough to retire it on Claude Code: the installer uninstalls installed
-plugins of ours that the manifest no longer lists. Codex removes only the names in `RETIRED` (`core/codex.ts`), and
-what a plugin left on disk (data folders, uv tools) needs a cleanup in `steps/leftovers.ts`. The release notes start at the release before this one (`--notes-start-tag`,
-from `gh release list`): patch tags sit off main, and without a start tag GitHub's notes started at v0.6.0, the last
-tag on main, and listed everything since.
+GitHub holds the checks of a pull request opened with the workflow's own token, which are the sync ones and the release
+one: click "Approve workflows to run" on it, again after each refresh. Each sync job also runs check-repo and, except
+for the agent-browser pin bump, the skill scan itself before it opens the PR, so a broken sync becomes a
+`Sync <name> failing` issue, not a PR.
+
+## How a release is made
+
+`release.yml` runs release-please on every push to main (ADR 0022).
+
+1. **The number comes from the titles.** Pull requests merge as one commit with a typed title, and release-please reads
+   the types since the last release: `feat` and a breaking change (`!`) raise the middle number while we are on 0.x,
+   `fix`, `perf` and `revert` the last one. The other types release nothing by themselves and don't appear in the notes.
+   For a number of your own, such as 1.0.0, set `release-as` in `release-please-config.json` and take it out after that
+   release. It needs an unreleased change that shows in the notes; without one, the pull request that sets it needs a
+   `feat:` title.
+2. **One release pull request stays open** with the next version, `CHANGELOG.md` and every version line
+   (`release-please-config.json`, `.release-please-manifest.json`). Every merge refreshes it, so its checks, which wait
+   for your click, run on the newest main. The version lines on main name the last release until then.
+3. **Merging it releases.** release-please tags the merge commit and writes the notes into a draft release. The same run
+   builds and publishes it, so `releases/latest` and the `release` branch keep naming the release before it until
+   everything is attached. Merge it only once the Release run of the last merge is finished and the pull request shows its
+   refresh: before that it can release a wrong number, and the notes miss a change. Then merge nothing that changes
+   `.github/workflows/` until the release run is finished.
+
+When a build fails, the draft and its tag stay, and no machine sees them. What to do:
+
+- **A hiccup** (network, runner) in a job after `release-please`, or in that job before the tag exists: "Re-run failed
+  jobs". Never "Re-run all jobs": that run finds no new release and builds nothing.
+- **The workflow was wrong:** repair it on main, then start `release.yml` by hand with the tag
+  (`gh workflow run release.yml -f tag=vX.Y.Z`). It builds that tag again with main's workflow.
+- **The `release-please` job failed although the tag and the draft exist:** don't re-run it, start `release.yml` by hand
+  with the tag. If the release pull request still has the label `autorelease: pending`, change it to
+  `autorelease: tagged` before the next merge (make that label if it is missing), or the next run makes the same release
+  again.
+- **The `release-please` job is refused (403) and there is no tag or draft:** main's workflow files changed after the
+  release pull request was merged, and every later run fails the same way. Make both with your own `gh` login, which
+  needs the `workflow` scope, where `<n>` is that pull request and `notes.md` the text under the newest heading of
+  `CHANGELOG.md`:
+
+  ```sh
+  sha=$(gh pr view <n> --json mergeCommit -q .mergeCommit.oid)
+  gh api 'repos/{owner}/{repo}/git/refs' -f ref=refs/tags/vX.Y.Z -f sha="$sha"
+  gh api 'repos/{owner}/{repo}/releases' -f tag_name=vX.Y.Z -f name=vX.Y.Z -f target_commitish="$sha" -F draft=true -F body=@notes.md
+  ```
+
+  Then `gh pr edit <n> --remove-label 'autorelease: pending' --add-label 'autorelease: tagged'`
+  and start `release.yml` by hand with the tag.
+
+- **The code was wrong:** merge the repair as `fix:`, merge the next release pull request, and delete the old draft.
+
+The run's jobs, all from the tag:
+
+- `binaries` (`crates-build.yml`) makes web-mcp, ado-mcp and http-runner for both platforms.
+- `publish` packs the installer (`installer.tgz`, without binaries), then `scripts/place-binaries.mjs` writes each
+  binary into the `libexec/` of the package that carries it (ADR 0018): our three servers from this run, agent-browser
+  downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a mismatch fails the release.
+  Then it attaches the installer and the servers to the draft and publishes it.
+- `release-branch` moves the `release` branch, never back: the tag plus one `Distribution vX.Y.Z` commit, which adds
+  `.claude-plugin/` as `publish` built it and removes `.github/workflows`, because GitHub refuses the workflow's token a
+  push that brings other workflow files than main's. It holds the write token, so it runs no `npm ci`.
+
+The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so Claude Code's marketplace
+auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin from the marketplace is enough
+to retire it: the installer uninstalls installed plugins of ours that the manifest no longer lists.
+
+## Trying a release's packages locally
+
+A marketplace added as a local folder runs its plugins from that folder, not from Claude Code's copy. To see what a
+machine gets from the `release` branch, serve the packages from git:
+
+1. Build, put the binaries into the packages' `libexec/`, and commit `.claude-plugin/` in a scratch git repository.
+2. Make git read that repository for an `https://` address, because Claude Code takes no `file://` one, and keep your
+   own Claude Code settings out of it:
+
+   ```sh
+   export CLAUDE_CONFIG_DIR=<empty folder> GIT_CONFIG_COUNT=1
+   export GIT_CONFIG_KEY_0=url.file://<repository>.insteadOf GIT_CONFIG_VALUE_0=https://local.invalid/mkt.git
+   ```
+
+3. `claude plugin marketplace add https://local.invalid/mkt.git`, then `claude plugin install <plugin>@<marketplace>`. A
+   machine whose settings already name our marketplace refuses the name from another source: rename it in the scratch
+   `marketplace.json`.
+4. `claude --debug-file <log> mcp list` shows each server's path and, in a folder you trusted in Claude Code, whether it
+   starts. The option goes before `mcp`.
+
+## The skill scan
+
+`npm run scan-skills` runs Cisco's skill-scanner, at the version `package.json` names, through `pipx`. It reads every
+skill under `plugins/`, the built conductors in `.claude-plugin/flows/skills/` (so build first) and
+`tools/installer/assets/`, and fails on a high or critical finding. A finding you judge harmless gets an entry with its
+reason in `.github/skill-scanner.yaml`, limited to its skill and file.

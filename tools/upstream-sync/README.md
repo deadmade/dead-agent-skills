@@ -40,4 +40,4 @@ solely because this tool moved.
 The workspace shares the root npm lockfile and development dependencies. It has no runtime
 npm dependencies or compilation step and is excluded from the installer package.
 
-Upstream changes regenerate both native distributions before validation, since the checks read them. They are gitignored (only the release branch commits them), so apply, preview and sync PRs carry source changes only.
+Upstream changes regenerate the native distribution before validation, since the checks read it. It is gitignored (only the release branch commits it), so apply, preview and sync PRs carry source changes only.

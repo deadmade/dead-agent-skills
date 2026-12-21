@@ -2,15 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import {
-  SELF_CONFIGURED,
-  configPrompts,
-  configValues,
-  selfConfigure,
-  configureArgs,
-  configureSupported,
-  afterPrompts,
-} from './config.ts';
+import { SELF_CONFIGURED, configPrompts, configValues, selfConfigure, configureArgs, afterPrompts } from './config.ts';
 const M = 'dead-claude-skills';
 const json = (path: string) => JSON.parse(readFileSync(resolve(import.meta.dirname, '../../..', path), 'utf8'));
 test('mcp-azure asks for its settings itself, in manifest order', () => {
@@ -56,23 +48,10 @@ test('configValues trims answers, keeps saved values on empty and names what is 
 
 test('selfConfigure prompts until every required key is saved', () => {
   const requiredKeys = ['ado_org_url', 'ado_pat'];
-  const old = { configuredKeys: [], requiredKeys, supported: false };
-  assert.equal(selfConfigure({ ...old, installed: false }), 'handoff');
-  assert.equal(selfConfigure({ ...old, installed: true }), 'skip');
   assert.equal(selfConfigure({ installed: false, configuredKeys: [], requiredKeys }), 'prompt');
   assert.equal(selfConfigure({ installed: false, configuredKeys: requiredKeys, requiredKeys }), 'prompt');
   assert.equal(selfConfigure({ installed: true, configuredKeys: requiredKeys, requiredKeys }), 'skip');
   assert.equal(selfConfigure({ installed: true, configuredKeys: ['ado_org_url'], requiredKeys }), 'prompt');
-});
-
-test('configure needs Claude Code 2.1.285 or newer', () => {
-  assert.equal(configureSupported('2.1.302 (Claude Code)'), true);
-  assert.equal(configureSupported('2.1.285'), true);
-  assert.equal(configureSupported('3.0.0 (Claude Code)'), true);
-  assert.equal(configureSupported('2.1.284 (Claude Code)'), false);
-  assert.equal(configureSupported('1.9.999'), false);
-  assert.equal(configureSupported(''), false);
-  assert.equal(configureSupported(undefined), false);
 });
 
 test('afterPrompts hands off a new plugin without its token and names unset keys of an installed one', () => {

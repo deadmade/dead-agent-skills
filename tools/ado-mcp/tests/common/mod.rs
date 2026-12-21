@@ -261,8 +261,6 @@ pub fn own_remote(fx: &Fixture) -> String {
 /// The ado-mcp binary over stdio, initialized.
 pub struct Mcp {
     pub project: PathBuf,
-    /// The `initialize` result.
-    pub init: Value,
     child: Child,
     stdin: Option<ChildStdin>,
     out: BufReader<ChildStdout>,
@@ -310,13 +308,12 @@ impl Mcp {
         let out = BufReader::new(child.stdout.take().unwrap());
         let mut m = Self {
             project,
-            init: Value::Null,
             child,
             stdin: Some(stdin),
             out,
             next_id: 1,
         };
-        m.init = m.request(
+        m.request(
             "initialize",
             json!({"protocolVersion":"2025-06-18","capabilities":{},
                    "clientInfo":{"name":"t","version":"0"}}),

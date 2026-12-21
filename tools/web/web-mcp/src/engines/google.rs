@@ -13,11 +13,11 @@ pub(super) const READY: &str = r#"!!(
   document.readyState !== 'loading' &&
   document.body &&
   (document.querySelector('#rso a h3, #search a h3') ||
-    /did not match any documents/.test(
-      (document.querySelector('#topstuff, #botstuff, #rcnt') || {}).innerText || '',
-    ) ||
+    /^About 0 results/.test((document.querySelector('#result-stats') || {}).innerText || '') ||
     location.pathname.startsWith('/sorry') ||
-    document.querySelector('#captcha-form, form[action="index"] #recaptcha'))
+    document.querySelector('#captcha-form, form[action="index"] #recaptcha') ||
+    (document.querySelector('body title') || {}).textContent === 'Verifying your request' ||
+    /^403\. That.s an error/.test((document.querySelector('p') || {}).innerText || ''))
 )"#;
 
 pub(super) fn url(query: &str, since: Option<Since>) -> Url {
@@ -80,9 +80,20 @@ pub(super) fn parse(doc: &Document, page: &Url) -> Parsed {
     } else {
         captcha_if(doc, "#captcha-form, form[action=\"index\"] #recaptcha")
             .or_else(|| page.path().starts_with("/sorry").then_some(Block::Captcha))
+            // The Verifying page's `title` sits in the body: the head's is the query's.
+            .or_else(|| {
+                (text(&doc.select("body title")) == "Verifying your request")
+                    .then_some(Block::Interstitial)
+            })
+            // The 403 page spells its apostrophe `’`.
+            .or_else(|| {
+                let first = text(&doc.select("p").first()).replace('’', "'");
+                first
+                    .starts_with("403. That's an error")
+                    .then_some(Block::Refused)
+            })
     };
-    let none =
-        text(&doc.select("#topstuff, #botstuff, #rcnt")).contains("did not match any documents");
+    let none = text(&doc.select("#result-stats")).starts_with("About 0 results");
     verdict(found, block, none)
 }
 
@@ -93,25 +104,21 @@ mod tests {
 
     const CAPTCHA: &str = include_str!("../../tests/fixtures/engines/google-captcha.html");
     const CONSENT: &str = include_str!("../../tests/fixtures/engines/google-consent.html");
+    const INTERSTITIAL: &str =
+        include_str!("../../tests/fixtures/engines/google-interstitial.html");
+    const FORBIDDEN: &str = include_str!("../../tests/fixtures/engines/google-403.html");
+    const NONE: &str = include_str!("../../tests/fixtures/engines/google-none.html");
+    const PAGE: &str = include_str!("../../tests/fixtures/engines/google.html");
 
     fn page() -> url::Url {
         url("https://www.google.com/search?q=x")
-    }
-
-    /// A captured page, read at run time: `google-none.html` isn't in the repository yet.
-    fn fixture(name: &str) -> String {
-        let path = format!(
-            "{}/tests/fixtures/engines/{name}",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        std::fs::read_to_string(path).unwrap()
     }
 
     /// Every organic row links to an opaque `/goto?url=…` redirect on Google's own host; the parser keeps those for
     /// `search::resolve_goto` to read.
     #[test]
     fn google_parses_fixture() {
-        let found = assert_results(Engine::Google.parse(&fixture("google.html"), &page()), None);
+        let found = assert_results(Engine::Google.parse(PAGE, &page()), None);
         assert!(
             found
                 .iter()
@@ -121,12 +128,36 @@ mod tests {
     }
 
     #[test]
-    #[ignore = "needs a no-results page: a nonsense query still got results (web-mcp-google-block/findings.md)"]
     fn google_no_results_is_empty() {
+        assert_eq!(Engine::Google.parse(NONE, &page()), Parsed::Results(vec![]));
+    }
+
+    #[test]
+    fn google_interstitial_is_a_block() {
         assert_eq!(
-            Engine::Google.parse(&fixture("google-none.html"), &page()),
-            Parsed::Results(vec![])
+            Engine::Google.parse(INTERSTITIAL, &page()),
+            Parsed::Blocked(Block::Interstitial)
         );
+    }
+
+    #[test]
+    fn google_403_is_a_block() {
+        assert_eq!(
+            Engine::Google.parse(FORBIDDEN, &page()),
+            Parsed::Blocked(Block::Refused)
+        );
+    }
+
+    /// Rows win over every marker, whether a snippet quotes it or the page holds it.
+    #[test]
+    fn google_rows_win_over_a_quoted_marker() {
+        let html = r#"<div id="result-stats">About 0 results</div><title>Verifying your request</title><p>403. That's an error.</p>
+            <div id="rso"><div class="g"><a href="https://a.org/x"><h3>Verifying your request</h3></a>
+            <div class="VwiC3b">About 0 results, 403. That's an error.</div></div></div>"#;
+        let Parsed::Results(found) = Engine::Google.parse(html, &page()) else {
+            panic!("no rows");
+        };
+        assert_eq!(found.len(), 1);
     }
 
     #[test]

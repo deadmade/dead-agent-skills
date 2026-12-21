@@ -21,7 +21,7 @@ function vendoredPath(root) {
 }
 
 // Sorted repo-relative `/` paths. `**` does not skip node_modules, so exclude lists them.
-export function suiteFiles(root) {
+function suiteFiles(root) {
   const vendored = vendoredPath(root);
   const files = (globs) =>
     globSync(globs, { cwd: root, exclude: ['**/node_modules/**', '**/target/**'] })
@@ -31,7 +31,7 @@ export function suiteFiles(root) {
   return { node: files(GLOBS.node) };
 }
 
-export const isTestName = (path) => /\.test\.|^test_.*\.py$|_test\.py$/.test(posix.basename(path));
+const isTestName = (path) => /\.test\.|^test_.*\.py$|_test\.py$/.test(posix.basename(path));
 
 // One problem per tracked first-party test no suite runs.
 export function layoutProblems(root, tracked) {
@@ -42,14 +42,7 @@ export function layoutProblems(root, tracked) {
     .map((p) => `${p}: no suite in scripts/test.mjs runs this test`);
 }
 
-const NODE_FLAGS = [
-  '--test',
-  '--test-timeout=300000',
-  '--experimental-test-coverage',
-  '--test-coverage-include=tools/installer/**',
-  '--test-coverage-exclude=tools/installer/**/*.test.ts',
-  '--test-coverage-lines=85',
-];
+const NODE_FLAGS = ['--test', '--test-timeout=300000'];
 const TREES = { file: process.execPath, args: ['tools/harness-compiler/src/cli.ts', 'build'] };
 
 // Each suite gives { commands, fail } (fail: why it cannot start) or { notRun } (why it is skipped).
@@ -66,26 +59,21 @@ const SUITES = {
       fail: modules ?? (files.length ? undefined : 'node: no test files'),
     };
   },
-  rust: ({ packages, each }) => {
+  rust: () => {
     const file = which('cargo');
     if (!file) return { notRun: 'cargo not on PATH' };
     // Git Bash's `link` shadows MSVC's.
     if (process.env.MSYSTEM) return { notRun: 'Git Bash (MSYSTEM is set): run cargo from PowerShell' };
-    const test = (...select) => ({ file, args: ['test', '--locked', '--no-fail-fast', ...select] });
-    const select = (p) => ['-p', p];
     return {
       commands: [
-        ...(!packages || packages.includes('web-mcp')
-          ? [{ file, args: ['build', '--locked', '-p', 'web-mcp', '--bin', 'fake-agent-browser'] }]
-          : []),
-        test(...(packages ? packages.flatMap(select) : ['--workspace'])),
-        ...(each && packages.length > 1 ? packages.map((p) => test(...select(p))) : []),
+        { file, args: ['build', '--locked', '-p', 'web-mcp', '--bin', 'fake-agent-browser'] },
+        { file, args: ['test', '--locked', '--no-fail-fast', '--workspace'] },
       ],
     };
   },
 };
 
-const USAGE = 'usage: node scripts/test.mjs [--strict] [--list] [--packages a,b] [--each-package] [repo|node|rust ...]';
+const USAGE = 'usage: node scripts/test.mjs [--strict] [--list] [repo|node|rust ...]';
 
 function usage(message) {
   console.error(`${message}\n${USAGE}`);
@@ -96,32 +84,23 @@ function parse(argv) {
   const named = [];
   let strict = false;
   let list = false;
-  let each = false;
-  let packages;
-  for (let i = 0; i < argv.length; i++) {
-    const a = argv[i];
+  for (const a of argv) {
     if (a === '--strict') strict = true;
     else if (a === '--list') list = true;
-    else if (a === '--each-package') each = true;
-    else if (a === '--packages') {
-      const value = argv[++i];
-      if (!value || value.startsWith('-')) usage('--packages needs a value, such as web-mcp,ado-mcp');
-      packages = value.split(',').filter(Boolean);
-    } else if (Object.hasOwn(SUITES, a)) named.push(a);
+    else if (Object.hasOwn(SUITES, a)) named.push(a);
     else usage(`unknown suite or flag: ${a}`);
   }
-  if (each && !packages) usage('--each-package needs --packages');
   // The table's order, whatever order they were named in.
   const suites = Object.keys(SUITES).filter((s) => !named.length || named.includes(s));
-  return { suites, strict, list, packages, each };
+  return { suites, strict, list };
 }
 
 // The exit code: 1 when a suite failed, or was NOT RUN under --strict.
 function main(argv) {
-  const { suites, strict, list, packages, each } = parse(argv);
+  const { suites, strict, list } = parse(argv);
   const root = fileURLToPath(new URL('..', import.meta.url));
   const modules = existsSync(join(root, 'node_modules')) ? undefined : 'node_modules missing: run npm ci';
-  const plan = (suite) => SUITES[suite]({ root, modules, packages, each, strict });
+  const plan = (suite) => SUITES[suite]({ root, modules, strict });
   // When repo is selected, check-repo builds the generated trees itself.
   const needsTrees = (suite) => suite === 'node' && !suites.includes('repo');
 

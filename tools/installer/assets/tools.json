@@ -21,16 +21,16 @@
       "plugin": "web-mcp",
       "repo": "vercel-labs/agent-browser",
       "tagPrefix": "v",
-      "version": "0.45.0",
+      "version": "0.45.1",
       "raw": true,
       "files": {
         "win32-x64": {
           "file": "agent-browser-win32-x64.exe",
-          "sha256": "191a4a04bed6fbecc0260eb0fe73f1ab3779a9595bb74e414606b4f57a0ff120"
+          "sha256": "a90d64f8b010b0fcba570b4835ccbf8e5b6ca3b0ac9bc325ecb03fa96b19fa29"
         },
         "linux-x64": {
           "file": "agent-browser-linux-musl-x64",
-          "sha256": "2f546d64dcf5faca94b8b98effa78233ffe25de1d7b78c8392ac444e6e9858b3"
+          "sha256": "34c35e3092926ac095dc36a1772980463a1d10012d2a93699bc253869b013a55"
         }
       }
     }

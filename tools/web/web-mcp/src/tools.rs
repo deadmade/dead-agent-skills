@@ -19,15 +19,13 @@ use url::Url;
 
 use crate::Ctx;
 use crate::archive::Item;
-use crate::fetch::{self, GetOpts};
+use crate::fetch::{self, GetOpts, UseBrowser};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::images;
-use crate::{lookup, pace, papers, rows, search};
+use crate::{pace, papers, rows, search};
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 const FETCH_DEADLINE: Duration = Duration::from_secs(30);
-/// The most characters a `fetch` reply's text holds; also its `maxResultSizeChars`.
-const FETCH_CAP: usize = 50_000;
 
 #[derive(Deserialize, JsonSchema)]
 #[schemars(crate = "schemars")]
@@ -38,7 +36,7 @@ pub struct SearchArgs {
     pub papers: Option<bool>,
     /// Passages to return, 1-20 (default 8).
     pub max_passages: Option<u32>,
-    /// Comma-separated engines: google, bing, duckduckgo, brave; with papers: scholar, semanticscholar (the paper APIs always run)
+    /// Comma-separated engines: google, bing, duckduckgo (the default) and brave (only when named); with papers: scholar, semanticscholar (the paper APIs always run)
     pub engines: Option<String>,
     /// Only results from the last day, week, month or year
     pub since: Option<search::Since>,
@@ -64,21 +62,6 @@ pub struct RowsArgs {
     pub item: Option<String>,
     /// Rows per group, 1-200 (default 30).
     pub limit: Option<usize>,
-}
-
-#[derive(Deserialize, JsonSchema)]
-#[schemars(crate = "schemars")]
-pub struct LookupArgs {
-    /// What to look up, and from where. dns: Cloudflare DNS over HTTPS. whois: RDAP. certs: crt.sh. wayback: Internet Archive. ip: Shodan's free IP database. vuln: OSV, EPSS, CISA KEV, NVD
-    pub kind: lookup::Kind,
-    /// A domain name; whois also an IP or AS number; ip an IP address; vuln a CVE/OSV id or name@version.
-    pub target: String,
-    /// dns: a record type such as A, MX or TXT (default A, AAAA, CNAME, MX, NS and TXT).
-    pub record: Option<String>,
-    /// wayback: a timestamp or prefix (2024, 20240102) to read the nearest snapshot; omit to list them.
-    pub at: Option<String>,
-    /// vuln, for name@version: npm, `PyPI`, crates.io, Go, Maven, ...
-    pub ecosystem: Option<String>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -354,7 +337,7 @@ impl Server {
         let mut router = Self::tool_router();
         if let Some(fetch) = router.map.get_mut("fetch") {
             // Claude Code's per-tool cap on result size; whole pages need more than the default.
-            let meta = json!({"anthropic/maxResultSizeChars": FETCH_CAP});
+            let meta = json!({"anthropic/maxResultSizeChars": fetch::FETCH_CAP});
             fetch.attr.meta = serde_json::from_value(meta).ok();
         }
         Self { ctx, router }
@@ -364,7 +347,7 @@ impl Server {
 #[tool_router]
 impl Server {
     #[tool(
-        description = "Search the web through Google, Bing, DuckDuckGo and Brave, read in web-mcp's own browser; returns ranked passages and snippets with sources. With papers: true it searches OpenAlex and arXiv (Crossref for DOIs), Google Scholar and Semantic Scholar instead and recognises DOIs and arXiv ids. Optional engines and since (day, week, month, year) narrow it. For one site, put site:example.com in the query.",
+        description = "Search the web through Google, Bing and DuckDuckGo (Brave when engines names it), read in web-mcp's own browser; returns ranked passages and snippets with sources. With papers: true it searches OpenAlex and arXiv (Crossref for DOIs), Google Scholar and Semantic Scholar instead and recognises DOIs and arXiv ids. Optional engines and since (day, week, month, year) narrow it. For one site, put site:example.com in the query.",
         annotations(read_only_hint = true)
     )]
     async fn search(
@@ -394,7 +377,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Fetch one http(s) page, PDF or JSON document as markdown or text, localhost included. A long page returns its start plus an archive path under .web/ to read the rest. A public site's HTTP 403 or 503 is retried once in the browser, as is a page that looks empty without JavaScript; use the browser tool only to interact with a page or when the content you need is still missing.",
+        description = "Fetch one http(s) page, PDF or JSON document as markdown or text, localhost included. A long page returns its start plus an archive path under .web/ to read the rest. A public site's HTTP 403 or 503 or bot check is loaded once in the browser, which waits up to 15 s for a check to clear; a check page is never returned. A page that looks empty without JavaScript is re-rendered there too; use the browser tool only to interact with a page or when the content you need is still missing.",
         annotations(read_only_hint = true)
     )]
     async fn fetch(&self, Parameters(args): Parameters<FetchArgs>) -> CallToolResult {
@@ -404,12 +387,12 @@ impl Server {
         };
         let images = args.images.unwrap_or(false);
         let opts = GetOpts {
+            use_browser: UseBrowser::OnRefusal,
             images,
             allow_private: true, // the user's own localhost sites are fair game
-            ..GetOpts::default()
         };
         match fetch::get(&self.ctx, &url, FETCH_DEADLINE, opts).await {
-            Ok(f) => fetch::render(&self.ctx, &f, images, FETCH_CAP).await,
+            Ok(f) => fetch::render(&self.ctx, &f, images).await,
             Err(e) => error(guard::strip(&format!("Fetching {url} failed: {e}"))),
         }
     }
@@ -431,15 +414,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Look up one record about a target from public sources, without contacting the target. Records come back as the source sent them and are archived under .web/. When you answer, cite the source URLs and .web paths you used.",
-        annotations(read_only_hint = true)
-    )]
-    async fn lookup(&self, Parameters(args): Parameters<LookupArgs>) -> CallToolResult {
-        lookup::run(&self.ctx, args).await
-    }
-
-    #[tool(
-        description = "Drive a tab of web-mcp's browser window through agent-browser. Each `session` is its own tab; close it when done. Per action: open needs url; snapshot lists the page with @eN refs; click needs ref; fill and type need ref and text; press needs key; scroll takes text = <up|down|left|right> [px]; eval needs js; screenshot, console, network and close need nothing more. A ref is an @eN from the latest snapshot."
+        description = "Drive a tab of web-mcp's browser window through agent-browser. Each `session` is its own tab; close it when done. Per action: open needs url; snapshot lists the page with @eN refs; click needs ref; fill and type need ref and text; press needs key; scroll takes text = <up|down|left|right> [px]; eval needs js; screenshot, console, network and close need nothing more. A ref is an @eN from the latest snapshot. A 'Just a moment...' page is a bot check: wait, snapshot again, don't reload."
     )]
     async fn browser(&self, Parameters(args): Parameters<BrowserArgs>) -> CallToolResult {
         browse(&self.ctx, args).await.unwrap_or_else(|e| e)

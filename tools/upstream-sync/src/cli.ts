@@ -7,7 +7,7 @@ import { failed, formatOutputs, issues, passed } from './github.ts';
 import { execute } from './system/context.ts';
 
 const root = fileURLToPath(new URL('../../../', import.meta.url));
-export function parseCommand(args: string[]): {
+function parseCommand(args: string[]): {
   command: string;
   args: string[];
   json: boolean;
@@ -63,7 +63,6 @@ export function main(args = process.argv.slice(2)): void {
         formatOutputs({
           branch: result.branch,
           title: result.title,
-          'commit-message': result.commitMessage,
           'body-path': join(artifactDirectory(name), 'body.md'),
           paths: result.paths.join('\n'),
           scan: String(result.scan),

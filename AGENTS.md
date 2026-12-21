@@ -1,209 +1,131 @@
 # dead-agent-skills
 
-Personal skills, flows and MCP integrations for Claude Code and Codex. The native marketplaces
-(`.claude-plugin/marketplace.json` and `.agents/plugins/marketplace.json`) sit beside the generated packages they load (`.claude-plugin/<name>/` and `.agents/plugins/<name>/`).
-The marketplaces and packages are gitignored on `main` and committed only on the `release` branch (ADR 0010).
-Authored plugins live under `plugins/`, grouped by install layer. The optional npx installer in `tools/installer/` sets up a machine from them. README.md is the user-facing description;
-keep it, plugin READMEs and plugin/marketplace `description`s true to what the code does.
+Personal skills, flows and MCP servers for Claude Code. The sources are in `plugins/`. A build turns them into
+`.claude-plugin/`, the marketplace and its packages, which is gitignored on `main` and committed only on the `release`
+branch (ADR 0010). The installer in `tools/installer/` sets up a machine from it.
 
-The default branch is `main`. Feature branches and PRs target `main`; releases are cut from `main`.
+Branches and pull requests target `main`. A pull request title needs a type (`fix: …`, `feat!: …`); it decides the next
+version. Keep README.md, the plugin READMEs and the `description`s true to what the code does.
 
 ## Layout
 
-- `plugins/` is grouped by how a plugin gets installed. Two plain plugins sit at the top: `default/` (the bundle, dead-skills, on every machine)
-  and `flows` (the conductors). Below them are `shared/` (what flows pulls in) and `opt-in/` (extras
-  nothing else depends on; `opt-in/mcp/` holds the MCP configs, `opt-in/implementation/` the language and database
-  plugins). `shared`, `opt-in` and its two subfolders are `GROUPS` folders (`scripts/plugin-dirs.mjs`, which nests them):
-  every other folder under them is a plugin and keeps its plugin's name. A plugin sits with whatever pulls it in; web-mcp
-  is also offered on its own but lives in `shared/`. Moving a folder doesn't touch installs (they key on the
-  plugin `name`); renaming a plugin does.
-- `plugins/default/`: the dead-skills bundle. It carries the global rules
-  (`rules.md`, a SessionStart hook) and Context7 (`mcpServers` in `plugin.json`). night-city, mcp-basic and notify were plugins of
-  their own until 0.3.0; the installer retires them.
-- `plugins/flows/`: the conductor skills (`/design-feature`, `/research-feature`, `/implement`, `/fix`, `/upgrade`,
-  `/refactor`, `/review-code`, `/understand`, `/explain`, `/learn`, `/evaluate`, `/tidy`), plus `flows:diagrams`, the only
-  skill in it that loads on its own. Each conductor except `/tidy` runs other plugins' skills in order (`/tidy` runs only Claude Code's bundled instruction audit); the rules the conductors share live
-  once in `plugins/flows/steps/*.toml`, composed into each conductor at build time. Keep Claude-only names out of flows'
-  steps, skills and references (`harness-compiler lint`). Read `docs/components/flows.md` before changing it.
-- `plugins/flows/packs/`: the vendored skill packs the conductors run, read by path; nothing there loads on its own.
-  Don't hand-edit a pack to get past a failing sync. Where a conductor or step changes a pack's rule, it quotes the
-  sentence in an `overrides` marker, and check-repo fails when the sentence is gone. Read `docs/components/packs.md`
-  before changing or syncing a pack.
-- `plugins/shared/web-mcp/` (Rust, `tools/web/web-mcp/`): a stdio MCP server with `search`, `fetch`, `browser`, `rows` and
-  `lookup`, built for Windows and Linux x64 only. Read `docs/components/web-mcp.md` before changing it.
-- `plugins/opt-in/mcp/mcp-azure/` (Rust, `tools/ado-mcp/`): a stdio MCP server for one Azure DevOps Server collection and
-  PAT. A new write tool goes in `WRITES` in `tools.rs`; a new read tool needs `read_only_hint` and a `READS` entry in
-  `tests/mcp.rs`. Read `docs/components/mcp-azure.md` before changing it.
-- `plugins/opt-in/mcp/http-runner/` (Rust, `tools/http-runner/`): a stdio MCP server with two fixed tools that runs VS Code
-  REST Client `.http` files and returns real replies with their secrets masked. Read `docs/components/http-runner.md`
-  before changing it.
-- `plugins/opt-in/mcp/mcp-github/`: an MCP server config only.
-- `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks on Kleinanzeigen and Geizhals through
-  web-mcp's `rows`, on both harnesses. Picking it brings web-mcp.
-- Atlassian (a `plugins/catalog.json` entry with no folder) is Codex-only (`targets: ["codex"]`): its upstream repo ships most
-  skills twice (`skills/` and `skills/v1/`), which the Claude marketplace rejects as duplicate names. Claude Code users
-  connect Atlassian through the official connector. It is the only url-sourced entry, deliberately unpinned. Because it is
-  Codex-only, it never reaches `shippedVersions`, which reads a pinned url entry's version from its `ref` for the Claude
-  marketplace only.
-- `plugins/opt-in/implementation/`: the vendored language and database plugins (rust-skills, csharp-skills, postgres).
-  Their notes are in `docs/components/packs.md`.
-- `tools/`: the installer, the harness compiler, upstream-sync and four Rust packages in one root Cargo workspace:
-  `web-mcp`, `ado-mcp`, `http-runner` and `browser-core`. The root `Cargo.toml` owns all dependency versions,
-  package metadata, Clippy settings and the release profile; members inherit them and select their own features.
-  There is one root `Cargo.lock` and `target/`. Use `-p <package>` to build or test one member. Nothing in the
-  plugins reaches into the crates at runtime. `scripts/cargo-workspace.mjs` (run by check-repo) rejects local
-  dependency versions, nested workspaces and extra lockfiles in CI. Incompatible upstream transitive versions
-  may coexist; direct dependency versions must be declared only in `[workspace.dependencies]`.
-- `tools/web/browser-core/` (Rust library): the agent-browser driver, the one browser window and the search folder's profile slots, split out of
-  `web-mcp`, its only consumer. It names no search or fetch code. Read `docs/components/browser-core.md` before changing it.
-- `tools/installer/`: the optional TypeScript installer. `install.ts` only runs the flow; new logic goes into `core/` (pure
-  decisions) or `system/` (OS access) with a test next to it. No runtime npm dependencies. Node runs the `.ts` files as
-  they are, so code uses only erasable syntax and imports name the `.ts` file. Programs start through `system/proc.ts`, never by
-  bare name. What retired plugins left on a machine (headroom-trim's data folder, serena's and graphify's uv tools, the
-  old uv copy) is cleaned by `steps/leftovers.ts`. Read `docs/components/installer.md` before changing it.
-- `tools/upstream-sync/`: private TypeScript workspace for upstream vendoring, run with `npm run sync -- list`, `preview <source>`
-  or `apply <source>`. Read `docs/components/packs.md` before changing it.
-- `scripts/`: repository validation, releases and flow dependency generation; upstream syncing lives
-  in `tools/upstream-sync/`.
+**Before you change a part, read its page in `docs/components/`** (after the arrow).
+
+- `plugins/default/`: dead-skills, the bundle every machine gets: the global rules (`rules.md`, a SessionStart hook),
+  Context7 and the `bpmn` skill (ADR 0020).
+- `plugins/flows/`: the conductors (`/design-feature`, `/fix`, …) and `flows:diagrams`. The rules they share are in
+  `steps/*.toml` → `flows.md`
+- `plugins/flows/packs/`: vendored skill packs that the conductors read by path → `packs.md`
+- `plugins/shared/web-mcp/` and `tools/web/web-mcp/`: MCP server (Rust) with `search`, `fetch`, `browser` and `rows`.
+  The bundle, flows and shop depend on it → `web-mcp.md`
+- `tools/web/browser-core/`: Rust library, web-mcp's browser window and profiles → `browser-core.md`
+- `plugins/opt-in/mcp/mcp-azure/` and `tools/ado-mcp/`: MCP server (Rust) for one Azure DevOps Server collection →
+  `mcp-azure.md`
+- `plugins/opt-in/mcp/http-runner/` and `tools/http-runner/`: MCP server (Rust) that runs `.http` files →
+  `http-runner.md`
+- `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks through web-mcp's `rows`.
+- `plugins/opt-in/implementation/`: vendored language and database skills (rust-skills, csharp-skills, postgres) →
+  `packs.md`
+- `tools/installer/`: the optional installer (TypeScript) → `installer.md`
+- `tools/harness-compiler/`: the build, from `plugins/` to `.claude-plugin/` → `harness-compiler.md`
+- `tools/upstream-sync/`: copies vendored content from upstream → `packs.md`
+- `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies.
+  `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
+- `.github/workflows/`: checks, releases, the weekly sync. Some job names in them are required checks → `ci.md`
+
+Rules:
+
+- A plugin's folder says how it gets installed: `default/` on every machine, `shared/` pulled in by others, `opt-in/`
+  picked. A new plugin needs an entry in `plugins/catalog.json`: without one it doesn't ship, and no check says so.
+- Moving a plugin's folder doesn't touch installs, but search the repository for its old path (`catalog.json`,
+  `treefmt.toml`, `dependabot.yml`, `upstream-sync`, `lint-allowlist.json`). Renaming a plugin or the marketplace
+  (`dead-claude-skills`) breaks installs: they are keyed on these names. `package.json`'s `repository` owns the GitHub
+  name; README.md repeats it by hand.
+- The Rust crates are one Cargo workspace. Dependency versions go only in the root `Cargo.toml`'s
+  `[workspace.dependencies]`; no check enforces it.
+
+## Neutral sources
+
+Only Claude Code is built for, but `plugins/` names no harness, so that a second one can be added (ADR 0023).
+`harness-compiler lint` checks most of it.
+
+- Write `plugin.json` and `hooks/hooks.json` in the neutral form that `harness-compiler.md` describes, with
+  `${config.<key>}`, `${project.dir}` and `${plugin.root}`. No `.claude-plugin`, `.mcp.json`, native hook file, harness
+  path or install command.
+- Claude-only wording for flows goes into `tools/harness-compiler/src/templates/hosts/`; its sources write a
+  `{{token}}`.
+- One script reads Claude Code's own hook input: `plugins/flows/skills/tutor/scripts/write-block.mjs`.
+- Never edit `.claude-plugin/`. Change the source, run `npm run build:harnesses`, read the result, commit the source.
 
 ## Vendored content: don't edit
 
-`treefmt.toml`'s `excludes` lists every vendored path (`docs/vendor-a-pack.md` is the checklist for adding one).
-`tools/upstream-sync/src/adapters/*.ts` and `sources.ts` copy these paths from upstream (the weekly `sync.yml` opens the PRs),
-and every sync overwrites them. To change one, change its sync script's transform, not the vendored files. A sync skips
-these hand-written exceptions: `plugin.json` for csharp-skills, rust-skills and postgres, and the
-`*-skills` plugins' `evals/`. ponytail and superpowers vendor no manifest at all (a pack is a plain resource folder; the compiler never
-loads one as a plugin). `tob-picks` is CC BY-SA 4.0; THIRD_PARTY.md has every pack's actual license.
-When what's vendored or its license changes, update THIRD_PARTY.md.
+`treefmt.toml`'s `excludes` lists every vendored path, and the weekly `sync.yml` overwrites them. To change one, change
+its adapter in `tools/upstream-sync/src/adapters/`, also when a sync fails. Hand-written, although the rest of their
+folder is not: the `plugin.json` of rust-skills, csharp-skills and postgres, `plugins/flows/agents/tidy.md` and
+`plugins/flows/agents/tidy-docs.md`.
+
+When what is vendored or its license changes, update THIRD_PARTY.md. For a new pack, follow `docs/vendor-a-pack.md`.
 
 ## Dependency updates
 
-Dependabot (`.github/dependabot.yml`, weekly, one grouped PR per entry) keeps GitHub Actions, the root npm packages, the root `Cargo.lock` (workspace dependency versions included), and the diagrams skill's `package-lock.json` current. The root Cargo entry ignores `reqwest` and `azure_core` on purpose: they move only together with `azure_devops_rust_api` (see `docs/components/mcp-azure.md`). These are bumped by hand, because Dependabot can't read them: the Nix inputs (`flake.lock`), the `cisco-ai-skill-scanner` pin in the `scan-skills` script, and the Mermaid and marked versions the diagrams page loads from a CDN (constants in `plugins/flows/skills/diagrams/scripts/render.mjs`). The installer's `assets/tools.json` pins and the vendored packs have their own weekly `sync.yml`.
+Dependabot and the weekly sync open pull requests for most things. Update these by hand:
+
+- the Nix inputs (`flake.lock`)
+- `reqwest` and `azure_core`, only together with `azure_devops_rust_api` (`mcp-azure.md`)
+- `bpmn-auto-layout` of the bpmn skill: an alpha, so look at sample diagrams before and after
+- the Mermaid and marked versions in `plugins/flows/skills/diagrams/scripts/render.mjs`
+- the `cisco-ai-skill-scanner` version in `package.json` and the Claude Code version in `test.yml`
+- the cookie extension in `tools/web/browser-core/src/profile.rs` (address and sha256)
 
 ## Versions and releases
 
-Everything ships as one version, recorded in `package.json` and `package-lock.json`, the root `Cargo.toml` workspace version
-and all four local package entries in `Cargo.lock`. The build stamps this version into the marketplaces and generated
-plugin manifests. README.md's installer command carries no version (it names `latest/`); `newerInstaller` is how a
-stale cached run of it hands over to a newer release.
-`check-repo.mjs` fails on drift. Never bump by hand.
-
-A merge to `main` that touches `plugins/`, `tools/` or shared
-build inputs (the allowlist in `release.yml`) releases a patch on its own: `release.yml` runs `npm run release -- patch --detach`, which commits the
-bump off `main` and tags it. `main`'s `package.json` therefore lags behind the tags, and the next version counts from the
-highest `vX.Y.Z` tag (`nextVersion` in `scripts/release.mjs`; fetch tags before a local release). Changes to CI, root docs,
-audit notes and analysis artifacts alone do not release; Markdown inside plugins still counts as shipped content.
-So `node tools/installer/install.ts` from a checkout downloads the binaries of the release `package.json` names, not
-the latest; an end-to-end run of the Codex step needs a copy with the latest tag's version stamped in.
-
-The `release` branch carries the binaries in the Claude Code packages' `libexec/` (`scripts/place-binaries.mjs` in
-`release.yml`, ADR 0018), and each server's `command` is that binary's path, `${plugin.root}/libexec/<name>`, with no
-extension and no node. A local build has no binaries, so a local folder marketplace, which runs plugins from that
-folder, can't start their servers. Codex still gets its binaries from the installer.
-
-For a release you choose:
-
-    npm run release -- minor      # on main, clean tree; bumps, runs npm test, commits and tags
-    git push --follow-tags origin main
-
-Read `docs/components/ci.md` for how a release is built and published.
+Everything ships as one version. Never change it by hand: release-please does, in its release pull request, and the user
+releases by merging that one (ADR 0022). When a release fails, read `ci.md` before touching anything, and never use
+"Re-run all jobs".
 
 ## Checks
 
-- In a fresh clone, run `npm ci` before committing, because check-repo and the compiler, which the pre-commit hook runs, import `smol-toml`.
-- `npm test` is the one list of what runs (`package.json`'s `test` script; `claude plugin validate`, inside
-  `check-repo.mjs`, is skipped when `claude` isn't on PATH). The installer tests run with a line-coverage floor
-  (`--test-coverage-lines` in that script; raise it, never lower it), and `tools/installer/modules.test.ts`
-  loads every module so none hides from it. `system/` tests use the real OS: Windows-only cases skip elsewhere. Parsers of what other tools write test against captured output in `core/fixtures/`,
-  not shapes we assume. A test for a bug not fixed yet is marked `todo`, so it shows failing without blocking.
-- Run `npm ci` once, then `npm run typecheck`, which is also one list: `tsc --noEmit` over `tools/installer/` (sources and tests,
-  strict), then the harness-compiler's and upstream-sync's own `typecheck`.
-- Rust, from the root: `cargo build --locked -p web-mcp --bin fake-agent-browser`, then
-  `cargo test --workspace --locked`, `cargo clippy --workspace --all-targets --locked -- -D warnings`, and
-  `cargo fmt --all -- --check`. Use `-p web-mcp` or another member instead of `--workspace`
-  for independent checks. The workspace policy is `scripts/cargo-workspace.mjs`, tested by `scripts/cargo-workspace.test.mjs`.
-  CI lints with latest stable Rust and separately checks the selected packages with the workspace's declared `rust-version` (1.97).
-- On Windows, run cargo from PowerShell, not Git Bash: Git Bash's `/usr/bin/link` shadows MSVC's `link.exe`, so
-  linking fails.
-- `flows:diagrams`' checker installs into one user cache folder (`dead-agent-skills/diagrams-node`) shared by every
-  checkout: running its tests in a worktree whose `package.json` or `outline.mjs` differs reinstalls the cache for all
-  of them, so the next run elsewhere reinstalls again (minutes, about 350 MB).
-- On Windows without symlink rights (no Developer Mode), every node test that creates a symlink without a
-  win32 skip fails with `EPERM ... symlink` (glance's symlinked-folder test and several installer tests; the number
-  changes as tests are added, so no count is kept here). That's the machine, not your change: compare with the base
-  commit in a scratch worktree before chasing them.
-- On Windows with `core.autocrlf=true`, `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF (npm links it as
-  the `harness-compiler` bin), so it shows as modified with no content change: `git checkout --` it, don't commit it.
-  In such a checkout `writeDeps with the current dependencies leaves catalog.json and plugin.json byte for byte` fails
-  too (CRLF working copy against LF output; it fails on `main` as well): that's the machine, not your change.
-- The pre-commit hook runs the node tests with `GIT_DIR` and `GIT_INDEX_FILE` set: code that runs git on a repository
-  it creates drops every `GIT_*` variable, or its commits land on the current branch and its `git init` sets
-  `core.bare` in the main checkout.
-- Don't share `CARGO_TARGET_DIR` between worktrees: a test binary keeps the `CARGO_MANIFEST_DIR` of the worktree that
-  built it, and web-mcp's integration tests start whichever server binary was built last.
-- `nix develop` (or direnv) gives the toolchain and installs the pre-commit hooks (treefmt, merge conflicts, JSON,
-  check-repo, installer and scripts tests, end-of-file; vendored paths excluded). Enter it only from the repo root:
-  if it starts in a subfolder, its hook setup treats that folder as the repo and uninstalls the pre-commit hook. The hook config is generated, so a commit touching `plugins/flows/packs/` or
-  `plugins/flows/agents/` needs `nix develop` re-entered once to pick up their excludes.
-  A new worktree has no `.pre-commit-config.yaml` (it is generated and untracked), so its first commit fails until
-  `nix develop` runs in that worktree. treefmt's hook fails on any file it changes: run `treefmt` on the files you
-  changed (never a folder: it reformats files you didn't touch), then `npm run build:harnesses`, then stage.
-- Without nix (plain Windows), format only the files you changed with prettier and `treefmt.toml`'s options:
-  `npx prettier@3 --write --no-config --print-width 120 --single-quote <files>`; the next treefmt run may still
-  differ if nix pins another prettier.
-- `nix fmt` formats everything per `treefmt.toml` (alejandra, prettier for js/ts/json/md/yaml, rustfmt, taplo for TOML).
-  Formatter options live in `treefmt.toml`; flow steps use `#:schema ./step.schema.json` for editor validation.
-  Without the nix shell (no `treefmt` on PATH, as on Windows), run
-  `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` on the files you changed: treefmt's
-  prettier settings; TOML then goes unformatted.
-- Run `npm run build:harnesses` (and `npm test`, which builds) in one process at a time: two at once, subagents
-  included, fail on Windows with `EPERM` renaming `.native-build-*` and can leave `.claude-plugin/` missing until a
-  rebuild.
-- `npm run scan-skills` (needs `pipx`) runs Cisco's skill-scanner, pinned in `package.json`, over every skill under `plugins/`,
-  the composed flows conductors in `.claude-plugin/flows/skills/` and the vendored i-have-adhd skill in
-  `tools/installer/assets/`; it fails on a high or critical finding. A
-  finding judged benign gets a scoped suppression with its reason in `.github/skill-scanner.yaml`. `sync.yml` runs it before opening each sync PR except the `agent-browser` pin bump (`scan: false` in `sources.ts`): it changes a binary, not skills. Those binaries ship on the `release` branch with their licence files, so a bump's review checks the plugin's `LICENSE-*` file still matches upstream.
-- Component checks: the ado-mcp server tests are in its `docs/components/` page.
+- `npm ci` once in a fresh clone or worktree, also before a commit: the hook needs its packages.
+- `npm test` runs the repository checks (with a build), the Node tests and the Rust tests; `node scripts/test.mjs node`
+  runs one of `repo`, `node` and `rust`. It skips the Rust tests without `cargo`, and `claude plugin validate` without
+  `claude`.
+- `npm run typecheck`
+- Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
+- One crate's tests, `cargo test -p <crate>`: for web-mcp and browser-core, first run
+  `cargo build --locked -p web-mcp --bin fake-agent-browser`.
+- After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`).
+- A test for a bug that isn't fixed yet is marked `todo`.
 
-Read `docs/components/ci.md` before changing a workflow, renaming a `test.yml` job or relying on what CI runs.
+Traps:
 
-## Multiple agents
-
-`plugins/` is agent-neutral: no `.claude-plugin`, `.codex-plugin`, `.mcp.json`, native hook files, install instructions
-or harness paths. Each local plugin has a neutral `plugin.json` (description, author, dependencies, `config`, `mcpServers`,
-`lsp`, `instructions`, `hooks`) and, if it has hooks, a neutral `hooks/hooks.json` (events such as `session.started`,
-`tool.completed`; tools such as `file.write`). `mcpServers` strings use neutral tokens: `${config.<key>}`,
-`${project.dir}` and `${plugin.root}` (the installed plugin's folder, Claude Code only; `docs/components/harness-compiler.md`). `plugins/catalog.json` lists the plugins, their source, resources,
-dependencies and targets.
-
-`tools/harness-compiler/` is the one tool that turns these sources into `.agents/plugins/` (Codex) and `.claude-plugin/` plus both marketplaces. Read `docs/components/harness-compiler.md` before changing it or adding a harness.
-Commands: `npm run build:harnesses` (`harness-compiler build`, which exits 1 on a built-text problem after writing),
-`harness-compiler validate` and `lint` (fails when `plugins/` carries harness-specific files or wording outside
-`src/lint-allowlist.json`). Author, build, review the generated output, then commit only the sources.
-Shared handlers must not learn native event or manifest shapes. Required unsupported hooks fail the build; optional ones
-are reported and omitted. Never edit `.claude-plugin/` or `.agents/plugins/` by hand.
-Keep Claude marketplace IDs and the legacy executable alias stable even though the GitHub repository has moved to a
-new slug: `package.json`'s `repository` owns the slug for the installer and the build; `LOOKUP_UA` in
-`tools/web/web-mcp/src/api.rs` and README.md repeat it by hand.
-Flow behavior is shared; each built conductor carries its host's wording through the `{{adapter}}` and other tokens in
-`tools/harness-compiler/src/templates/hosts/`.
-Without subagents the main session does delegated work (searching, exploring) itself; independent checks are skipped and
-recorded as not checked, never replaced by a review in the main session or claimed as passed.
-
-`.agents/plugins/` and `.claude-plugin/` are gitignored build output (ADR 0010): change sources and rebuild rather
-than editing them. Both native marketplaces work directly from the `release` branch (`@release`, `--ref release`),
-without the installer or a build; a `main` checkout has them only after a build. check-repo builds them first, so
-`npm test` and the pre-commit hook always read a fresh tree; run `npm run build:harnesses` yourself before a single
-test file that reads them (the installer's `core/*.test.ts`), before
-`node tools/installer/install.ts`, and after checking out an older commit that still tracked them (git deletes them
-on the way back). Sync PRs and release commits carry sources only.
+- Run one build or `npm test` at a time, subagents included: each replaces `.claude-plugin/`, and two can leave it
+  missing.
+- Build before you run `tools/installer/install.ts` or a single test that reads `.claude-plugin/` (the installer's
+  `core/*.test.ts`), and after checking out an old commit that still tracked the folder: git deletes it on the way back.
+- A local build has no binaries, so its MCP servers don't start (ADR 0018).
+- `nix develop` gives the tools and installs the commit hook. Start it only from the repository root: from a subfolder
+  it uninstalls the hook. Run it once in a new worktree, where a commit fails without it, and after changing `flake.nix`
+  or `treefmt.toml`'s `excludes`.
+- Format only the files you changed: `treefmt <files>`, never a folder. Without Nix: `cargo fmt` for Rust,
+  `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` for JS, TS, JSON, Markdown and YAML.
+- The commit hook sets `GIT_DIR` and `GIT_INDEX_FILE` for the tests. Code that runs git on a repository of its own must
+  drop every `GIT_*` variable, or it commits to this one.
+- Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
+- Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
+- Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
+- Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
+  `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it. `writeDeps … byte for byte` fails there too (CRLF
+  working copy against LF output, also on `main`): the machine, not your change.
 
 ## Docs
 
-- `docs/components/`: how one part works and what changing it can break.
-- `docs/adr/`: decisions hard to reverse or surprising without context. A new one takes the next free number.
-- `docs/solutions/`: solved problems someone may hit again.
-- `docs/features/<slug>/`: a conductor run's working files. Once a run is finished and nothing links to its folder, move
-  what lasts to one of the folders above and delete the folder; git keeps the history.
-- `docs/audits/`: `/review-code` reports.
-- `docs/vendor-a-pack.md`: the checklist for adding a vendored pack.
+- `docs/components/`: how one part works and what a change can break.
+- `docs/adr/`: decisions that are hard to undo or surprising. A new one takes the next free number; no check notices a
+  number used twice.
+- `docs/solutions/`: solved problems that can come back.
+- `docs/features/<slug>/`: a conductor run's working files. When the run is finished and nothing links to its folder,
+  move what lasts to one of the folders above, give the run a line in `docs/history.md` and delete the folder; git keeps
+  it.
+- `docs/history.md`: one line per finished run, the verdicts on tools and the ideas that still apply.
+- `docs/audits/`: where `/review-code` writes its reports. The ones before 0.7.0 are only in git (`docs/history.md`).
+- `docs/vendor-a-pack.md`: the checklist for a new pack.

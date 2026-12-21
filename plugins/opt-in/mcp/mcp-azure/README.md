@@ -80,13 +80,11 @@ auto and bypass modes, and allow rules don't skip it. In `dontAsk` mode writes a
 
 ## Install
 
-On Claude Code the `ado-mcp` binary ships with the plugin, which starts it directly. On Codex the installer downloads
-the binary and registers it with Codex by absolute path.
+The `ado-mcp` binary ships with the plugin, which starts it directly.
 
 The installer, with mcp-azure ticked, asks for the collection URL (e.g. `https://tfs.company/tfs/DefaultCollection`)
 and the PAT (hidden) unless both are saved already, installs the plugin and saves them. Enter keeps a value already
-saved. On a Claude Code older than 2.1.285, or without a PAT, it prints what to set instead: configure the plugin in
-Claude Code.
+saved. Without a PAT, it prints the command to run in Claude Code instead, which asks for it.
 
 By hand:
 
@@ -110,13 +108,3 @@ sensitive setting and is only ever sent to the collection URL.
   Wiki); without it, `search` says Search isn't installed.
 - Builds for Windows and Linux x64 only.
 - TLS trusts the operating system's certificate store (on Windows, the Windows store).
-
-## Upgrading from the npm server
-
-Before `ado-mcp`, mcp-azure ran `@tiberriver256/mcp-server-azure-devops` through `npx`. Now:
-
-- On Claude Code there is nothing to download: `ado-mcp` ships with the plugin. A `binPath` saved by an older installer is ignored.
-- The server is now called `ado`, so old `mcp__plugin_mcp-azure_azure-devops-server__*` allow rules no longer match.
-  Remove them and allow the new reads.
-- The `ado_api_version` and `ado_default_project` settings are gone; saved values are ignored. The collection URL
-  and PAT carry over. Outside an Azure DevOps clone, Claude passes `project`.

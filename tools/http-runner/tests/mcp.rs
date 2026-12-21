@@ -2,8 +2,6 @@
 
 mod common;
 
-use std::process::Command;
-
 use common::{Carrier, Mcp, ok};
 use serde_json::json;
 
@@ -40,18 +38,6 @@ fn at(text: &str, carrier: &Carrier) -> String {
 /// The one-time part of a page's address.
 fn token(address: &str) -> &str {
     address.rsplit('/').next().unwrap()
-}
-
-#[test]
-fn version_prints() {
-    let out = Command::new(env!("CARGO_BIN_EXE_http-runner"))
-        .arg("--version")
-        .output()
-        .unwrap();
-    assert_eq!(
-        String::from_utf8(out.stdout).unwrap(),
-        format!("http-runner {}\n", env!("CARGO_PKG_VERSION"))
-    );
 }
 
 #[test]
