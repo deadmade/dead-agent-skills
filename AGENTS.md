@@ -12,7 +12,7 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 **Before you change a part, read its page in `docs/components/`** (after the arrow).
 
 - `plugins/default/`: dead-skills, the bundle every machine gets: the global rules (`rules.md`, a SessionStart hook),
-  Context7, the second-brain MCP server (OAuth login) and the `bpmn` skill (ADR 0020).
+  Context7 and the `bpmn` skill (ADR 0020).
 - `plugins/flows/`: the conductors (`/design-feature`, `/fix`, …) and `flows:diagrams`. The rules they share are in
   `steps/*.toml` → `flows.md`
 - `plugins/flows/packs/`: vendored skill packs that the conductors read by path → `packs.md`
@@ -23,6 +23,7 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
   `mcp-azure.md`
 - `plugins/opt-in/mcp/http-runner/` and `tools/http-runner/`: MCP server (Rust) that runs `.http` files →
   `http-runner.md`
+- `plugins/opt-in/mcp/second-brain/`: the remote MCP server of my second brain (OAuth login), no code here
 - `plugins/opt-in/shop/`: a text-only skill for buying decisions and price checks through web-mcp's `rows`.
 - `plugins/opt-in/implementation/`: vendored language and database skills (rust-skills, csharp-skills, postgres) →
   `packs.md`

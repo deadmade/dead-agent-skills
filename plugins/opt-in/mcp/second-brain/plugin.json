@@ -1,0 +1,17 @@
+{
+  "description": "second-brain: my notes, tasks, project docs and indexed code from my server at brain.deadmade.de. Needs my login.",
+  "author": {
+    "name": "deadmade",
+    "url": "https://github.com/deadmade"
+  },
+  "mcpServers": {
+    "second-brain": {
+      "url": "https://brain.deadmade.de/mcp",
+      "oauth": {
+        "clientId": "claude-code",
+        "callbackPort": 8976,
+        "scopes": "brain.private offline_access"
+      }
+    }
+  }
+}

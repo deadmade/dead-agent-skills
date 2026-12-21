@@ -25,15 +25,16 @@ Windows and Linux x64 only.
 
 ## Plugins
 
-| Plugin                                                  | What you get                                                                                                                                                                                         |
-| ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [dead-skills](plugins/default/README.md)                | The bundle for every machine: my global rules at session start, Context7, my second brain (needs my login), a skill that draws business processes as BPMN diagrams, and web-mcp.                     |
-| [web-mcp](plugins/shared/web-mcp/README.md)             | Web search, page fetching, a browser, and the repeating items of a page as numbered rows. It uses one browser window of its own and keeps everything it read in the project. Comes with dead-skills. |
-| [flows](plugins/flows/README.md)                        | Conductor skills such as `/design-feature`, `/fix`, `/review-code` and `/learn`. They run other skills in order, most with approval gates, and bring the skill packs they need.                      |
-| [shop](plugins/opt-in/shop/skills/shop/SKILL.md)        | Help with buying decisions, and price checks on Kleinanzeigen and Geizhals through web-mcp.                                                                                                          |
-| rust-skills, csharp-skills, postgres                    | Best-practice skills per language or database, copied from others and kept current by a weekly sync.                                                                                                 |
-| [mcp-azure](plugins/opt-in/mcp/mcp-azure/README.md)     | Pull requests, work items, pipelines, search and wikis of an Azure DevOps Server.                                                                                                                    |
-| [http-runner](plugins/opt-in/mcp/http-runner/README.md) | Runs `.http` files against an API and saves each real reply with its secrets masked.                                                                                                                 |
+| Plugin                                                    | What you get                                                                                                                                                                                         |
+| --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [dead-skills](plugins/default/README.md)                  | The bundle for every machine: my global rules at session start, Context7, a skill that draws business processes as BPMN diagrams, and web-mcp.                                                       |
+| [web-mcp](plugins/shared/web-mcp/README.md)               | Web search, page fetching, a browser, and the repeating items of a page as numbered rows. It uses one browser window of its own and keeps everything it read in the project. Comes with dead-skills. |
+| [flows](plugins/flows/README.md)                          | Conductor skills such as `/design-feature`, `/fix`, `/review-code` and `/learn`. They run other skills in order, most with approval gates, and bring the skill packs they need.                      |
+| [shop](plugins/opt-in/shop/skills/shop/SKILL.md)          | Help with buying decisions, and price checks on Kleinanzeigen and Geizhals through web-mcp.                                                                                                          |
+| rust-skills, csharp-skills, postgres                      | Best-practice skills per language or database, copied from others and kept current by a weekly sync.                                                                                                 |
+| [mcp-azure](plugins/opt-in/mcp/mcp-azure/README.md)       | Pull requests, work items, pipelines, search and wikis of an Azure DevOps Server.                                                                                                                    |
+| [http-runner](plugins/opt-in/mcp/http-runner/README.md)   | Runs `.http` files against an API and saves each real reply with its secrets masked.                                                                                                                 |
+| [second-brain](plugins/opt-in/mcp/second-brain/README.md) | My notes, tasks, project docs and indexed code from my own server. Needs my login.                                                                                                                   |
 
 The installer also offers Anthropic's skill-creator.
 

@@ -4,9 +4,6 @@ The default bundle, on every machine:
 
 - **Global rules**: `rules.md`, added to the context at session start.
 - **Context7**: up-to-date library docs.
-- **second-brain**: my notes, tasks, project docs and indexed code (scope `brain.private`, no news), from my server at
-  `brain.deadmade.de`. It needs my login: `/mcp`, then authenticate. A user-scope server with the same URL wins, and
-  Claude Code drops the plugin's copy.
 - **[bpmn](skills/bpmn/SKILL.md)**: draws a business process as a BPMN diagram. The agent writes a short
   `<name>.process.json`; the skill's script writes `<name>.bpmn` and `<name>.png` beside it, and the agent looks at the
   picture and fixes the process file. The first run downloads its libraries from npm into the user's cache folder

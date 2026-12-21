@@ -44,7 +44,7 @@ An upstream skill vendored into a language plugin's unscanned library, reached o
 _Avoid_: sub-skill
 
 **Bundle**:
-The default plugin `dead-skills`: the global rules, Context7, the second-brain MCP server and the `bpmn` skill, plus web-mcp as its dependency, on every machine.
+The default plugin `dead-skills`: the global rules, Context7 and the `bpmn` skill, plus web-mcp as its dependency, on every machine.
 _Avoid_: default set, core plugin
 
 **Shared plugin**:
