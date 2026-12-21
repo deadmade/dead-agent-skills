@@ -156,8 +156,8 @@ const cacheDir = () => {
 };
 
 // The cache folder holding parse.mjs, outline.mjs and an install of the pinned packages. The install is redone when
-// the hash of the four files differs from the stamp, and never touches the plugin folder. The four files are copied
-// afresh on every run, so a stale or planted copy in the cache is never what runs.
+// the hash of the four files differs from the stamp, and never touches the plugin folder. The four files are compared
+// with the sources each time and replaced when they differ, so a stale or planted copy never runs.
 // One install per run: the diagrams and the outlines share it, and a failed install is not tried twice.
 let folder;
 export const parserFolder = () => (folder ??= installParser());

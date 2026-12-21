@@ -15,16 +15,16 @@ reports are for reading.
 
 - `npm ci` installs StrykerJS (`@stryker-mutator/core` and `tap-runner`, exact versions in `package.json`).
 - `nix develop` gives cargo-mutants; without Nix, `cargo install --locked cargo-mutants`.
-- Disk: cargo-mutants builds in 4 folders under `TMPDIR` (`nix develop` sets it to `/tmp/nix-shell.*`), one per job.
-  The servers' mutation run copies its baseline build into them (one measured 1.8 GB while still building); browser-core's mutation run
-  has no baseline and builds each cold, about 6 GB each, 24 GB together, which once failed with "No space left on
-  device" at 24 GB free. Plan a full Rust mutation run with about 30 GB free; the checkout's `target/` is not copied, so
-  `cargo clean` frees room at the cost of one cold build of the checkout.
+- Disk: cargo-mutants builds in 4 folders under `TMPDIR` (`nix develop` sets it to `/tmp/nix-shell.*`), one per job. The
+  servers' mutation run copies its baseline build into them (one measured 1.8 GB while still building); browser-core's
+  mutation run has no baseline and builds each cold, about 6 GB each, 24 GB together, which once failed with "No space
+  left on device" at 24 GB free. Plan a full Rust mutation run with about 30 GB free; the checkout's `target/` is not
+  copied, so `cargo clean` frees room at the cost of one cold build of the checkout.
 - The first Node mutation run needs the network: the drawing tests download their libraries (410 MB) into the mutation
-  cache, `dead-agent-skills-mutation` under `$XDG_CACHE_HOME` (or `~/.cache`), which also holds npm's own cache for
-  them (`npm`); later runs download nothing. `npm test` installs them first, `mutate:node` doesn't. The download falls
-  in the dry run, which Stryker stops after 5 minutes: a first mutation run here took 106 s, against about 100 s with a full
-  cache. Offline, those tests skip and their mutants come out uncovered or surviving.
+  cache, `dead-agent-skills-mutation` under `$XDG_CACHE_HOME` (or `~/.cache`), which also holds npm's own cache for them
+  (`npm`); later mutation runs download nothing. `npm test` installs them first, `mutate:node` doesn't. The download
+  falls in the dry run, which Stryker stops after 5 minutes: a first mutation run here took 106 s, against about 100 s
+  with a full cache. Offline, those tests skip and their mutants come out uncovered or surviving.
 
 ## Running it
 
@@ -32,20 +32,21 @@ reports are for reading.
   Stryker's default concurrency: one test runner process per CPU, minus one when there are more than 4 (15 on 16 CPUs).
   Every Node mutation run, a quick one too, first runs all of
   `npm test`'s Node test files once unmutated (its dry run, about 100 s).
-- `npm run mutate:rust`: 2,925 mutants with 4 jobs, estimated 4–7 h: an overnight mutation run. It takes no arguments. It runs
-  ado-mcp, http-runner and web-mcp (`reports/mutants/servers`), then `cargo test --locked -p browser-core -p web-mcp`,
-  then browser-core against its own and web-mcp's tests (`reports/mutants/browser-core`). When that `cargo test` fails,
-  browser-core is skipped, its old report removed, and the command says so and exits with the test's status;
-  otherwise it exits with the first non-zero status of the two halves.
-- Quick Node mutation run: `npm run mutate:node -- --mutate <file>`, about 2 min for one file (`tools/upstream-sync/src/text.ts`:
-  217 mutants). It overwrites `reports/mutation/`: copy that folder first if it holds a full mutation run.
-- Quick Rust mutation run: `mkdir -p reports/mutants && cargo mutants -j 4 --file <path>`. It writes `reports/mutants/quick`
-  (from the config), so the full reports stay; cargo-mutants makes only the last folder of its output path, hence the
-  `mkdir`. Building comes first: the baseline took about 2 min, each job's first mutant up to 4 min.
-- A browser-core file fails the quick Rust mutation run's baseline, since nothing builds web-mcp's fake browser in the copy. Use
-  `cargo test --locked -p browser-core -p web-mcp`, and when it passes,
-  `cargo mutants -j 4 -p browser-core --test-package=browser-core,web-mcp --baseline=skip --timeout 300 --file <path>`
-  (also into `reports/mutants/quick`).
+- `npm run mutate:rust`: 2,925 mutants with 4 jobs, estimated 4–7 h: an overnight mutation run. It takes no arguments.
+  It runs ado-mcp, http-runner and web-mcp (`reports/mutants/servers`), then `cargo test --locked -p browser-core -p
+web-mcp`, then browser-core against its own and web-mcp's tests (`reports/mutants/browser-core`). When that `cargo
+test` fails, browser-core is skipped, its old report removed, and the command says so and exits with the test's
+  status; otherwise it exits with the first non-zero status of the two halves.
+- Quick Node mutation run: `npm run mutate:node -- --mutate <file>`, about 2 min for one file
+  (`tools/upstream-sync/src/text.ts`: 217 mutants). It overwrites `reports/mutation/`: copy that folder first if it
+  holds a full mutation run.
+- Quick Rust mutation run: `mkdir -p reports/mutants && cargo mutants -j 4 --file <path>`. It writes
+  `reports/mutants/quick` (from the config), so the full reports stay; cargo-mutants makes only the last folder of its
+  output path, hence the `mkdir`. Building comes first: the baseline took about 2 min, each job's first mutant up to 4
+  min.
+- A browser-core file fails the quick Rust mutation run's baseline, since nothing builds web-mcp's fake browser in the
+  copy. Use `cargo test --locked -p browser-core -p web-mcp`, and when it passes, `cargo mutants -j 4 -p browser-core
+--test-package=browser-core,web-mcp --baseline=skip --timeout 300 --file <path>` (also into `reports/mutants/quick`).
 - `cargo mutants --list --file <path>` shows a file's mutants in a second, without running anything.
 
 ## Reading the results
@@ -72,9 +73,9 @@ reports are for reading.
 
 - Ctrl-C in the terminal stops either command with status 130. `mutate:rust` doesn't go on to its next step:
   cargo-mutants handles Ctrl-C itself and exits on its own, and both scripts trap `INT` and `TERM` to exit.
-- A stopped Node mutation run, or one whose dry run fails, leaves its copy, `.stryker-tmp/sandbox-*` (gitignored): Stryker
-  removes only the copy of a mutation run that completes, and `.stryker-tmp` only when it is empty. Delete them by hand. A
-  signal to the Stryker process alone leaves a test runner, with Chromium under it, running: stop it with
+- A stopped Node mutation run, or one whose dry run fails, leaves its copy, `.stryker-tmp/sandbox-*` (gitignored):
+  Stryker removes only the copy of a mutation run that completes, and `.stryker-tmp` only when it is empty. Delete them
+  by hand. A signal to the Stryker process alone leaves a test runner, with Chromium under it, running: stop it with
   `pkill -f 'stryker|hook.cjs'`, then `rm -rf .stryker-tmp`.
 - The script removes the temporary HOME, a `tmp.*` folder in `$TMPDIR` (or `/tmp`), on Ctrl-C too, under bash and
   dash. A Chromium a test started can write into it after that (seen once after a failed dry run), so a `tmp.*` folder
@@ -114,6 +115,6 @@ reports are for reading.
   and `/.web`. A new large or linked folder goes there.
 - `.cargo/mutants.toml` leaves out `tests/` folders and the `fake_agent_browser` and `with_chrome` code; new test-only
   code in `src/` needs an entry, or its mutants count. No crate depends on `mutants` or uses `#[mutants::skip]`.
-- browser-core's tests need web-mcp's fake browser, which only its own mutation run builds (see above); `--timeout 300` stands
-  in for the baseline's timeout. Both the check and cargo-mutants use `cargo test`, not nextest like `npm test`.
+- browser-core's tests need web-mcp's fake browser, which only its own mutation run builds (see above); `--timeout 300`
+  stands in for the baseline's timeout. Both the check and cargo-mutants use `cargo test`, not nextest like `npm test`.
 - With `RUSTC_WRAPPER=sccache`, a long `TMPDIR` fails the build (`path must be shorter than SUN_LEN`).
