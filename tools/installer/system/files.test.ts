@@ -104,12 +104,13 @@ async function hold(file: string) {
 }
 
 // Runs writeAtomic in a worker: it blocks while retrying, and this thread has to let go of the lock.
-function writeInWorker(...args: Parameters<typeof writeAtomic>) {
+function writeInWorker(onOnline: () => void, ...args: Parameters<typeof writeAtomic>) {
   const mod = new URL('./files.ts', import.meta.url).href;
   const code =
     "const { workerData: w } = require('node:worker_threads'); import(w.mod).then((m) => m.writeAtomic(...w.args));";
   return new Promise<void>((resolve, reject) =>
     new Worker(code, { eval: true, workerData: { mod, args } })
+      .on('online', onOnline)
       .on('error', reject)
       .on('exit', (c) => (c === 0 ? resolve() : reject(new Error(`worker exited ${c}`)))),
   );
@@ -117,13 +118,18 @@ function writeInWorker(...args: Parameters<typeof writeAtomic>) {
 const LOCKS = { skip: process.platform !== 'win32' };
 const later = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
-test('writeAtomic waits out a settings.json another program holds open', LOCKS, async () => {
+test('writeAtomic waits out a settings.json another program holds open', LOCKS, async (t) => {
   const file = join(mkdtempSync(join(tmpdir(), 'dcs-files-')), 'settings.json');
   writeFileSync(file, '{}');
+  const t0 = performance.now();
+  const lap = (phase: string) => t.diagnostic(`lock: ${phase} ${Math.round(performance.now() - t0)} ms`);
   const { release } = await hold(file);
-  const writing = writeInWorker(file, '{"a":1}');
+  lap('hold');
+  const writing = writeInWorker(() => lap('online'), file, '{"a":1}');
   await later(500);
   await release();
+  lap('release');
   await writing;
+  lap('writing');
   assert.equal(readFileSync(file, 'utf8'), '{"a":1}');
 });
