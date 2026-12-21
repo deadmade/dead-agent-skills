@@ -1,0 +1,4 @@
+{"type":"user","uuid":"l01","timestamp":"2025-09-01T10:00:00.000Z","cwd":"C:/Users/dev/app","entrypoint":"cli","message":{"role":"user","content":"Why does the build fail on the lint step?"}}
+{"type":"assistant","uuid":"l02","timestamp":"2025-09-01T10:00:04.000Z","cwd":"C:/Users/dev/app","entrypoint":"cli","message":{"role":"assistant","content":[{"type":"text","text":"Looking at the lint config."},{"type":"tool_use","id":"lt1","name":"Read","input":{"file_path":"C:/Users/dev/app/lint.json"}}]}}
+{"type":"user","uuid":"l03","timestamp":"2025-09-01T10:00:05.000Z","cwd":"C:/Users/dev/app","entrypoint":"cli","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"lt1","content":"{}"}]}}
+{"type":"user","uuid":"l04","timestamp":"2025-09-01T10:02:00.000Z","cwd":"C:/Users/dev/app","entrypoint":"cli","message":{"role":"user","content":"Fix it and run the tests."}}

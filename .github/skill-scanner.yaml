@@ -43,6 +43,10 @@ suppressions:
     skills: [tutor]
     paths: [tests/write-block.test.mjs]
     reason: The tests spawnSync node on the skill's own write-block.mjs, or a symlink to it, with argument arrays and no shell.
+  - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
+    skills: [audit-prompts]
+    paths: [scripts/prompts.mjs]
+    reason: execFileSync of `git rev-parse` and `git worktree list` to find this project's worktrees, with fixed argument arrays and no shell.
   - rule_id: COMMAND_INJECTION_JS_FUNCTION_CONSTRUCTOR
     skills: [diagrams]
     paths: [tests/render.test.mjs]

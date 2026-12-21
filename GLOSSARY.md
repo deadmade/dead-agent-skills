@@ -105,10 +105,22 @@ _Avoid_: deprecated plugin, removed plugin
 
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
-build and research flows; /review-code, /evaluate, /learn and /explain keep their own (an audit file, an
-evaluation page, the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit instead of other skills, and its record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two, an
+evaluation page, the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
+
+**Typed prompt**:
+A message the user typed into a **Session (Claude Code)**, as /audit-prompts counts it: a `user` record of a Claude
+Code transcript that the user wrote, in Claude Code, Claude Desktop or T3 Code, as opposed to the many `user` records
+the harness writes (tool results, skill text, system reminders, task notifications, other agents' messages,
+interruption markers).
+_Avoid_: user message (the transcript calls all of them that), prompt (alone, where agent or skill prompts are also meant)
+
+**Session (Claude Code)**:
+One conversation with the harness, recorded as one transcript file in its projects folder; /audit-prompts counts
+sessions by those files.
+_Avoid_: conversation, chat, transcript (the file that records a session)
 
 **Evaluation page**:
 The one page /evaluate writes, opening with an **Adoption verdict**; with the `prior-art.md` beside it, it is that run's
@@ -225,9 +237,9 @@ _Avoid_: cache, store
 
 **Run**:
 The part of the archive written by one web-mcp server process, one folder per run.
-_Avoid_: session (that word belongs to the browser)
+_Avoid_: session (that word belongs to the browser: **Session (web-mcp)**)
 
-**Session**:
+**Session (web-mcp)**:
 One agent-browser browser, with its own tabs, cookies and history, named by the caller.
 _Avoid_: tab, browser instance
 
