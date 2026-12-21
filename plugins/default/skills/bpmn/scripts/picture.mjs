@@ -4,6 +4,7 @@ import { copyFileSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync
 import { homedir, tmpdir } from 'node:os';
 import { basename, delimiter, dirname, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
+import { LIGHT } from './theme.mjs';
 
 // The longest side of the whole picture, and a close-up's size and its overlap with the next, in pixels.
 const LONGEST = 2000;
@@ -130,9 +131,9 @@ export async function takePictures(xml, viewerFile, base) {
     writeFileSync(
       page,
       `<!doctype html><meta charset="utf-8"><title>nothing</title>
-<style>body{margin:0;background:#fff}#c{width:${width}px;height:${height}px}</style><div id="c"></div>
+<style>body{margin:0;background:${LIGHT.bg}}#c{width:${width}px;height:${height}px}</style><div id="c"></div>
 <script src="${pathToFileURL(viewerFile)}"></script><script>
-const viewer = new BpmnJS({ container: '#c' });
+const viewer = new BpmnJS(${JSON.stringify({ container: '#c', bpmnRenderer: { defaultFillColor: LIGHT.bg, defaultStrokeColor: LIGHT.muted, defaultLabelColor: LIGHT.text } })});
 viewer.importXML(${JSON.stringify(xml).replaceAll('<', '\\u003c')}).then(({ warnings }) => {
   const drawn = viewer.get('elementRegistry').filter((e) => e.parent && !e.labelTarget);
   const arrows = drawn.filter((e) => e.waypoints).length;

@@ -3,7 +3,7 @@ process.env.FORCE_COLOR = '1';
 const { test } = await import('node:test');
 const assert: typeof import('node:assert/strict') = (await import('node:assert/strict')).default;
 const { stripVTControlCharacters: plain } = await import('node:util');
-const { changeList, frame, initial, move, render, wrap } = await import('./view.ts');
+const { ACCENT, changeList, frame, initial, move, render, wrap } = await import('./view.ts');
 
 const M = 'dead-claude-skills';
 const azure = `mcp-azure@${M}`;
@@ -116,6 +116,15 @@ test('start shows kept, pending + and −, toggles and the Apply count', () => {
   assert.match(out, /dead-skills \+ 7, always installed/);
   assert.match(out, /Apply 2 changes/);
   assert.ok(render(s, data, { columns: 80, rows: 30 }).join('\n').includes('\x1b[32m+ mcp-azure'));
+});
+
+test('the frame is blue, not magenta, and page titles are bold with no colour', () => {
+  const start = render(initial(chosen), data, { columns: 80, rows: 30 });
+  assert.equal(ACCENT, 'blue');
+  assert.ok(start[0].startsWith('\x1b[34m╭─'));
+  assert.ok(!start.join('\n').includes('\x1b[35m'));
+  const page = render({ ...initial(chosen), screen: 'category', page: 0 }, data, { columns: 80, rows: 30 }).join('\n');
+  assert.match(page, /\x1b\[1mIntegrations/);
 });
 
 test('idle start reads Nothing to change and so does the review', () => {

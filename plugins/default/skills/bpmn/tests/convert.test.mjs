@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { convert } from '../scripts/convert.mjs';
+import { COLOURS } from '../scripts/theme.mjs';
 
 // Uses every kind. `slow` is listed under Store, but its step `check` is in Office.
 const BASE = {
@@ -177,7 +178,7 @@ test('ids named constructor and toString work like any other', () => {
   assert.equal(name(xml, 's_toString'), 'Two');
   assert.doesNotMatch(xml, / id="(a|b|constructor|toString)"/);
   assert.deepEqual(colours.get('s_constructor'), colours.get('s_a'));
-  assert.equal(colours.get('s_toString').fill, '#FFCDD2');
+  assert.equal(colours.get('s_toString').fill, COLOURS.red.fill);
 });
 
 test('notes', () => {
@@ -326,16 +327,16 @@ test('departments get colours in order', () => {
   assert.deepEqual(mistakes, []);
   const fills = (map, ...ids) => ids.map((id) => map.get(`s_${id}`).fill);
   assert.deepEqual(fills(colours, 'a', 'b', 'c', 'd', 'e', 'late'), [
-    '#BBDEFB',
-    '#FFE0B2',
-    '#C8E6C9',
-    '#E1BEE7',
-    '#BBDEFB',
-    '#BBDEFB',
+    COLOURS.blue.fill,
+    COLOURS.orange.fill,
+    COLOURS.green.fill,
+    COLOURS.purple.fill,
+    COLOURS.blue.fill,
+    COLOURS.blue.fill,
   ]);
-  assert.deepEqual(colours.get('s_b'), { fill: '#FFE0B2', stroke: '#6B3C00' });
+  assert.deepEqual(colours.get('s_b'), COLOURS.orange);
   file.pools[0].colours = { x: 'red' };
   const red = convert(JSON.stringify(file)).colours;
-  assert.deepEqual(red.get('s_x'), { fill: '#FFCDD2', stroke: '#831311' });
+  assert.deepEqual(red.get('s_x'), COLOURS.red);
   for (const [id, colour] of colours) if (id !== 's_x') assert.deepEqual(red.get(id), colour);
 });

@@ -9,6 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { packagesFolder, triesFor } from '../scripts/draw.mjs';
 import { takePictures } from '../scripts/picture.mjs';
+import { COLOURS } from '../scripts/theme.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
 const temp = () => mkdtempSync(join(tmpdir(), 'bpmn-'));
@@ -128,7 +129,7 @@ test('every step has the colour of its department or its own', { skip: NEEDS_PAC
   const fill = (id) => drawn.find((d) => d.bpmnElement.id === `s_${id}`).get('bioc:fill');
   assert.equal(fill('check'), fill('ok'));
   assert.notEqual(fill('check'), fill('pick'));
-  assert.equal(fill('fix'), '#FFCDD2');
+  assert.equal(fill('fix'), COLOURS.red.fill);
 });
 
 test('five organisations: neighbours in the picture differ in colour', { skip: NEEDS_PACKAGES }, async () => {

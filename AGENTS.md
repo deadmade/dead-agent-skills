@@ -29,6 +29,8 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 - `tools/installer/`: the optional installer (TypeScript) → `installer.md`
 - `tools/harness-compiler/`: the build, from `plugins/` to `.claude-plugin/` → `harness-compiler.md`
 - `tools/upstream-sync/`: copies vendored content from upstream → `packs.md`
+- `tools/theme/theme.json`: the **Theme** every page and picture uses; `node scripts/theme-copies.mjs` writes its copies
+  (ADR 0024)
 - `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies.
   `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
 - `.github/workflows/`: checks, releases, the weekly sync. Some job names in them are required checks → `ci.md`
@@ -107,11 +109,16 @@ Traps:
   or `treefmt.toml`'s `excludes`.
 - Format only the files you changed: `treefmt <files>`, never a folder. Without Nix: `cargo fmt` for Rust,
   `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` for JS, TS, JSON, Markdown and YAML.
+- Never edit `plugins/flows/skills/diagrams/scripts/theme.mjs`, `plugins/default/skills/bpmn/scripts/theme.mjs` or
+  `tools/http-runner/src/theme.css`: change `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.
 - The commit hook sets `GIT_DIR` and `GIT_INDEX_FILE` for the tests. Code that runs git on a repository of its own must
   drop every `GIT_*` variable, or it commits to this one.
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
+- A machine whose only browser is `WEB_MCP_CHROME` (Nix): put it on PATH before `npm test` or a commit,
+  `export PATH="$PATH:$(dirname $WEB_MCP_CHROME)"`. Otherwise `draw.test.mjs`'s "a broken browser" fails: it blanks
+  that variable and falls back to a `chromium` on PATH.
 - Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
   `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it.
 

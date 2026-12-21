@@ -176,3 +176,6 @@ wiring row of an unknown kind, and a wiring, files or task path that doesn't exi
 that does). It is used only when spec.md has `## Requirements` and plan.md has `## Design`; an older run keeps the
 diagrams page. It has no symbol or Mermaid check; `/flows:diagrams` still runs both on request. Its input forms live
 once, in `skills/diagrams/references/gate-page.md`.
+
+Both pages take their colours and fonts from their generated theme copy, `skills/diagrams/scripts/theme.mjs`, changed
+only through `tools/theme/theme.json` and `node scripts/theme-copies.mjs` (ADR 0024).

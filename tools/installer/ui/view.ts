@@ -4,7 +4,6 @@ import { HINTS, TOGGLES, type Page } from '../core/options.ts';
 import { nameOf } from '../core/plugins.ts';
 
 type Style = Parameters<typeof styleText>[0];
-type Color = Exclude<Style, readonly unknown[]>;
 type Size = { columns: number; rows: number };
 
 // The installer's choices: the screen it shows, where the cursor is, and what is ticked.
@@ -39,15 +38,13 @@ const width = (s: string) => stripVTControlCharacters(s).length;
 
 // Every colour the installer prints; styleText drops them for NO_COLOR and a pipe.
 export const paint = styleText;
+// The one colour of the frame, pointer and title; a terminal has no exact colours, so it is the terminal's blue.
+export const ACCENT = 'blue';
 const DANGER = ['strip-defaults', 'clean'];
 
 // A rounded box columns - 1 wide (a full-width line makes some terminals wrap). Lines wider than the inside are cut
 // to their plain text plus …; text the user must copy goes through wrap() first.
-export function frame(
-  title: string,
-  lines: string[],
-  { columns, color = 'magenta' }: { columns: number; color?: Style },
-) {
+export function frame(title: string, lines: string[], { columns, color = ACCENT }: { columns: number; color?: Style }) {
   const w = Math.max(columns - 1, 8);
   const inner = w - 4;
   const border = (s: string) => paint(color, s);
@@ -172,16 +169,8 @@ export function move(s: State, key: string, data: Data): State {
   }
 }
 
-const COLORS: Record<string, Color> = {
-  workflow: 'cyan',
-  languages: 'yellow',
-  mcp: 'blue',
-  tools: 'green',
-  danger: 'red',
-  other: 'white',
-};
 const pad = (s: string, n: number) => s + ' '.repeat(Math.max(0, n - width(s)));
-const pointer = (on: boolean) => (on ? paint(['bold', 'magenta'], '❯') : ' ');
+const pointer = (on: boolean) => (on ? paint(['bold', ACCENT], '❯') : ' ');
 // Lines outside the frame obey the same width rule as the frame.
 const fitLine = (l: string, columns: number) =>
   width(l) > columns - 1 ? `${stripVTControlCharacters(l).slice(0, Math.max(columns - 2, 0))}…` : l;
@@ -245,8 +234,7 @@ function startScreen(s: State, data: Data, { columns, rows: height }: Size) {
   const body = [
     `    ${pad('Core', titleW)}  ${data.core}`,
     ...data.pages.map((p, i) => {
-      const c = COLORS[p.id] ?? 'white';
-      return `${pointer(at('page', i))} ${paint(c, '●')} ${paint(['bold', c], pad(p.title, titleW))}  ${pageValue(p, s, data)}`;
+      return `${pointer(at('page', i))} ● ${paint('bold', pad(p.title, titleW))}  ${pageValue(p, s, data)}`;
     }),
   ];
   const apply = count ? paint(['bold', 'green', 'inverse'], ` Apply ${count} changes `) : 'Nothing to change';
@@ -254,7 +242,7 @@ function startScreen(s: State, data: Data, { columns, rows: height }: Size) {
   const focus = 1 + (focused?.kind === 'page' ? focused.i : 0);
   return [
     ...frame(
-      `${paint(['bold', 'magenta'], 'dead-agent-skills')} ${data.version}`,
+      `${paint(['bold', ACCENT], 'dead-agent-skills')} ${data.version}`,
       scroll(body, focus, Math.max(1, height - 4)),
       { columns },
     ),
@@ -287,7 +275,7 @@ function listScreen(s: State, data: Data, { columns, rows: height }: Size) {
   if (head.length + tail.length + 4 > height) tail = [];
   if (head.length + tail.length + 4 > height) head = [];
   const size = Math.max(1, height - head.length - tail.length - 3);
-  const title = paint(['bold', COLORS[page.id] ?? 'white'], page.title);
+  const title = paint('bold', page.title);
   return [
     ...frame(title, [...head, ...scroll(lines, s.cursor, size), ...tail], { columns }),
     '↑↓ move  enter install/remove  esc back',

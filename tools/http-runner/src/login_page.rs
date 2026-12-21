@@ -22,6 +22,7 @@ const MAX_BODY: usize = 64 * 1024;
 /// when the user saved, too short for a retyped login to be taken for that save.
 const SAVED_REPLAY: Duration = Duration::from_secs(2);
 const BAD: Option<&str> = Some("400 Bad Request");
+const THEME_CSS: &str = include_str!("theme.css");
 const CSP: &str = "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 /// A host and the names of the values its requests need; no names: the host only needs confirming.
@@ -475,7 +476,7 @@ fn esc(text: &str) -> String {
 
 fn shell(title: &str, body: &str) -> String {
     format!(
-        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"referrer\" content=\"same-origin\"><meta name=\"description\" content=\"Confirm where http-runner sends your login.\"><title>{title}</title><style>{STYLE}</style><main>{body}</main></html>"
+        "<!doctype html><html lang=\"en\"><meta charset=\"utf-8\"><meta name=\"viewport\" content=\"width=device-width, initial-scale=1\"><meta name=\"referrer\" content=\"same-origin\"><meta name=\"description\" content=\"Confirm where http-runner sends your login.\"><title>{title}</title><style>{THEME_CSS}{STYLE}</style><main>{body}</main></html>"
     )
 }
 
@@ -512,40 +513,27 @@ fn render(hosts: &[HostFields], refused: bool) -> String {
     shell("Confirm login", &body)
 }
 
-const STYLE: &str = r"/* Hallmark · shape: app screen · genre: modern-minimal · theme: Cobalt (deal 1/3, seed local-where-developer-types-f988·3dd1232e·2026-11-09·r0)
- * nav: none · signature: the host named in large type · states: form, form refused, saved
- * axes: light/system-sans/cool · posture: restrained · contrast: pass · v2.0.0 */
-/* Hallmark · pre-emit critique: P4 H4 E4 S4 R4 V3 · weakest: V, one form leaves little to vary; kept to the host in large type, because the page is a guard */
-:root { color-scheme: light dark;
-  --color-paper: oklch(98.6% 0.005 250); --color-panel: oklch(96.2% 0.008 252); --color-ink: oklch(21% 0.028 262);
-  --color-muted: oklch(46% 0.018 258); --color-rule: oklch(86% 0.012 252); --color-error: oklch(50% 0.19 27);
-  --color-accent: oklch(52% 0.19 258); --color-accent-deep: oklch(43% 0.2 262); --color-accent-ink: oklch(98.6% 0.005 250);
-  --font-body: system-ui, sans-serif; --font-mono: ui-monospace, monospace; --radius: 6px; --dur: 120ms; }
-@media (prefers-color-scheme: dark) { :root {
-  --color-paper: oklch(19% 0.02 262); --color-panel: oklch(24% 0.024 262); --color-ink: oklch(93% 0.01 250);
-  --color-muted: oklch(72% 0.02 256); --color-rule: oklch(34% 0.025 260); --color-error: oklch(72% 0.16 27);
-  --color-accent: oklch(72% 0.14 256); --color-accent-deep: oklch(80% 0.12 254); --color-accent-ink: oklch(19% 0.02 262); } }
+const STYLE: &str = r":root { --radius: 6px; --dur: 120ms; }
 *, ::before, ::after { box-sizing: border-box; }
 html, body { overflow-x: clip; }
-html { scrollbar-color: var(--color-muted) var(--color-paper); }
-::selection { background: color-mix(in oklab, var(--color-accent) 25%, transparent); }
-body { margin: 0; caret-color: var(--color-accent); background: var(--color-paper); color: var(--color-ink); font: 1rem/1.55 var(--font-body); }
+html { scrollbar-color: var(--muted) var(--bg); }
+::selection { background: var(--accent-soft); }
+body { margin: 0; caret-color: var(--accent); background: var(--bg); color: var(--text); font: 1rem/1.55 var(--sans); }
 main { max-width: 36rem; margin: 0 auto; padding: 4rem 1rem; }
 h1 { margin: 0 0 0.5rem; font-size: 1.44rem; line-height: 1.15; letter-spacing: -0.02em; text-wrap: balance; overflow-wrap: break-word; min-width: 0; }
-p { margin: 0 0 1.5rem; color: var(--color-muted); max-width: 52ch; }
-.error { color: var(--color-error); }
-fieldset { min-width: 0; margin: 0 0 1rem; padding: 0.5rem 1.25rem 1.25rem; border: 1px solid var(--color-rule); border-radius: var(--radius); background: var(--color-panel); }
+p { margin: 0 0 1.5rem; color: var(--muted); max-width: 52ch; }
+.error { color: var(--error); }
+fieldset { min-width: 0; margin: 0 0 1rem; padding: 0.5rem 1.25rem 1.25rem; border: 1px solid var(--divider); border-radius: var(--radius); background: var(--surface); }
 fieldset p { margin: 0.75rem 0 0; }
 legend { max-width: 100%; padding: 0 0.5rem; font-size: 1.44rem; font-weight: 600; line-height: 1.2; overflow-wrap: anywhere; }
-code { font: 0.875rem var(--font-mono); }
-label { display: block; margin: 1rem 0 0.25rem; font-size: 0.875rem; color: var(--color-muted); }
-input { width: 100%; min-height: 2.75rem; padding: 0 0.75rem; font: inherit; color: var(--color-ink); background: var(--color-paper); border: 1px solid var(--color-rule); border-radius: var(--radius); transition: border-color var(--dur); }
-input:hover { border-color: var(--color-muted); }
-:disabled { opacity: 0.5; cursor: not-allowed; }
-input:user-invalid { border-color: var(--color-error); }
-button { min-height: 2.75rem; padding: 0 1.5rem; font: 600 1rem var(--font-body); color: var(--color-accent-ink); background: var(--color-accent); border: 0; border-radius: var(--radius); cursor: pointer; transition: background-color var(--dur), transform var(--dur); }
-button:hover { background: var(--color-accent-deep); }
+code { font: 0.875rem var(--mono); }
+label { display: block; margin: 1rem 0 0.25rem; font-size: 0.875rem; color: var(--muted); }
+input { width: 100%; min-height: 2.75rem; padding: 0 0.75rem; font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--edge); border-radius: var(--radius); transition: border-color var(--dur); }
+input:hover { border-color: var(--muted); }
+input:user-invalid { border-color: var(--error); }
+button { min-height: 2.75rem; padding: 0 1.5rem; font: 600 1rem var(--sans); color: var(--on-accent); background: var(--accent); border: 0; border-radius: var(--radius); cursor: pointer; transition: background-color var(--dur), transform var(--dur); }
+button:hover { background: color-mix(in srgb, var(--accent) 85%, var(--text)); }
 button:active { transform: translateY(1px); }
-input:focus-visible, button:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 2px; }
+input:focus-visible, button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { input, button { transition: none; } }
 ";
