@@ -87,6 +87,7 @@ test('claude maps plugin.root in a server command and ships no launcher', () => 
         args: ['--token', '${config.token}'],
         env: { P: '${project.dir}' },
       },
+      o: { url: 'https://x/mcp', oauth: { clientId: 'c', callbackPort: 1, scopes: 'a b' } },
     },
   });
   const out = join(root, 'out');
@@ -96,6 +97,11 @@ test('claude maps plugin.root in a server command and ships no launcher', () => 
   assert.equal(server.command, '${CLAUDE_PLUGIN_ROOT}/libexec/x');
   assert.deepEqual(server.args, ['--token', '${user_config.token}']);
   assert.deepEqual(server.env, { P: '${CLAUDE_PROJECT_DIR}' });
+  assert.deepEqual(JSON.parse(readFileSync(cc('d/.mcp.json'), 'utf8')).mcpServers.o.oauth, {
+    clientId: 'c',
+    callbackPort: 1,
+    scopes: 'a b',
+  });
   // The release places the binaries (scripts/place-binaries.mjs); the build writes no libexec/.
   assert.equal(existsSync(cc('d/libexec')), false);
   assert.equal(existsSync(cc('a/libexec')), false);

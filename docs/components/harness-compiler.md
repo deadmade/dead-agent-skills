@@ -33,6 +33,8 @@ Tokens in `mcpServers` strings (`command`, `args`, `env`, `headers`):
 - `${project.dir}`: the project folder, `${CLAUDE_PROJECT_DIR}` on Claude Code.
 - `${plugin.root}`: the installed plugin's folder, `${CLAUDE_PLUGIN_ROOT}` on Claude Code.
 
+A `url` server can name a pre-registered OAuth client, `oauth: { clientId, callbackPort, scopes? }`, which ships as is.
+
 ## Hooks in a skill
 
 A flows skill can carry its own hook: a one-line `hooks: '<JSON array>'` in its SKILL.md frontmatter, single-quoted so

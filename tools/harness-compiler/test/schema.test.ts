@@ -25,6 +25,14 @@ test('manifest accepts the neutral shape and rejects harness leftovers', () => {
   for (const bad of [
     { description: 'd', userConfig: {} },
     { description: 'd', mcpServers: { a: { url: 'https://x', command: 'y' } } },
+    ...[
+      { command: 'y', oauth: { clientId: 'c', callbackPort: 1 } },
+      { url: 'https://x', oauth: { callbackPort: 1 } },
+      { url: 'https://x', oauth: { clientId: 'c', callbackPort: 0 } },
+      { url: 'https://x', oauth: { clientId: 'c', callbackPort: 65536 } },
+      { url: 'https://x', oauth: { clientId: 'c', callbackPort: 1.5 } },
+      { url: 'https://x', oauth: { clientId: 'c', callbackPort: 1, clientSecret: 's' } },
+    ].map((a) => ({ description: 'd', mcpServers: { a } })),
     { description: 'd', themes: [] },
     { description: 'd', extensions: [] },
     { description: '' },
