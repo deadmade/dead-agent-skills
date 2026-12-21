@@ -42,7 +42,7 @@ export function layoutProblems(root, tracked) {
     .map((p) => `${p}: no suite in scripts/test.mjs runs this test`);
 }
 
-const NODE_FLAGS = ['--test', '--test-timeout=300000'];
+const NODE_FLAGS = ['--test', '--test-timeout=300000', '--test-concurrency=6'];
 const TREES = { file: process.execPath, args: ['tools/harness-compiler/src/cli.ts', 'build'] };
 
 // Each suite gives { commands, fail } (fail: why it cannot start) or { notRun } (why it is skipped).
@@ -55,7 +55,10 @@ const SUITES = {
   node: ({ root, modules }) => {
     const files = suiteFiles(root).node;
     return {
-      commands: [{ file: process.execPath, args: [...NODE_FLAGS, ...files] }],
+      commands: [
+        { file: process.execPath, args: ['scripts/install-skill-packages.mjs'] },
+        { file: process.execPath, args: [...NODE_FLAGS, ...files] },
+      ],
       fail: modules ?? (files.length ? undefined : 'node: no test files'),
     };
   },

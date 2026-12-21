@@ -7,6 +7,13 @@ Which checks run is decided by path rules in the workflows, not by a script:
 - `test.yml` has none. Every pull request and every push to main runs all its steps: repo checks, Node tests, typecheck and
   installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
   rule skips stays pending and blocks the merge.
+  What kept the Windows job short: the skill packages and npm's cache are restored from the Actions cache (only main
+  saves it, key `skill-packages-<os>-<hash of the skill package files>`), because the diagrams install alone took
+  74-128 s there (test job 299 to 164 s); and the Node suite runs `--test-concurrency=6` (304 to 299 s). The lock test
+  holds its file with `pwsh` where it is on PATH, which cut that one test from about 10 s to 2 s, not the job.
+  The Node suite starts with `scripts/install-skill-packages.mjs`, which installs the bpmn and diagrams packages one
+  after the other and prints `install <name>  <s> s`; on CI a failed install fails the job with
+  `install <name> failed: …`, locally it reports and goes on, and the tests that need the packages skip.
 - `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
   three servers for both. On pull requests and pushes to main they start only when a path under `paths:` changes:
   the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Both use the newest stable Rust; nothing

@@ -160,7 +160,7 @@ const cacheDir = () => {
 // afresh on every run, so a stale or planted copy in the cache is never what runs.
 // One install per run: the diagrams and the outlines share it, and a failed install is not tried twice.
 let folder;
-const parserFolder = () => (folder ??= installParser());
+export const parserFolder = () => (folder ??= installParser());
 async function installParser() {
   const files = [
     [join(SKILL, 'package.json'), 'package.json'],

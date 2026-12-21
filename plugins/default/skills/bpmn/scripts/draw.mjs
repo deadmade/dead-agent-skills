@@ -35,7 +35,7 @@ export const triesFor = (steps) => (steps > 100 ? 1 : ARRANGEMENTS);
 
 // An npm that can be started without a shell: `npm` on a POSIX PATH, npm-cli.js beside npm.cmd on Windows, where a
 // .cmd cannot be spawned directly. Returns [command, ...leading args], or nothing.
-function findNpm() {
+export function findNpm() {
   const isFile = (f) => statSync(f, { throwIfNoEntry: false })?.isFile() ?? false;
   for (const dir of (process.env.PATH ?? '').split(delimiter)) {
     if (!dir || !isAbsolute(dir)) continue;

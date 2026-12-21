@@ -151,8 +151,7 @@ test('a build reports an unresolved node path', () => {
   assert.match(problems[0], /^\[claude-code\] skills\/f\/SKILL\.md:6: .*missing\.mjs/);
 });
 test('the shipped servers start their libexec binary directly, without node', () => {
-  const out = mkdtempSync(join(tmpdir(), 'compiler-real-'));
-  buildTree(join(import.meta.dirname, '../../..'), out);
+  const out = join(import.meta.dirname, '../../..');
   const read = (path: string) => readFileSync(join(out, path), 'utf8');
   for (const [plugin, binary, server] of [
     ['web-mcp', 'web-mcp', 'web'],
@@ -168,7 +167,11 @@ test('the shipped servers start their libexec binary directly, without node', ()
     d.isDirectory(),
   )) {
     const libexec = join(out, '.claude-plugin', name, 'libexec');
-    assert.equal(existsSync(libexec), false, name);
+    assert.equal(
+      existsSync(libexec),
+      false,
+      `${name}: a libexec folder in the built tree: rebuild with npm run build:harnesses (placed binaries leave one)`,
+    );
     for (const file of [`${name}/.mcp.json`, `${name}/.claude-plugin/plugin.json`])
       if (existsSync(join(out, '.claude-plugin', file)))
         assert.doesNotMatch(read(`.claude-plugin/${file}`), /binPath|agentBrowserPath|binOverride|run-binary/, file);

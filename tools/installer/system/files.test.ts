@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
@@ -83,8 +83,10 @@ test('writeAtomic keeps the mode of the file it rewrites', { skip: process.platf
 // Windows: a PowerShell child holds file open with no sharing, as an editor does with settings.json, until release()
 // (no timer: a busy CI runner stretches those). Resolves once the file is held.
 async function hold(file: string) {
+  // PowerShell 7 starts faster than Windows PowerShell 5.1; not every Windows machine has it.
+  const shell = spawnSync('where', ['pwsh.exe']).status === 0 ? 'pwsh' : 'powershell';
   const ps = spawn(
-    'powershell',
+    shell,
     [
       '-NoProfile',
       '-Command',
