@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: "Waiting for you: pick how the branch ends."
+phase: done
+now: "Done: PR handed over for t3/add-claude-md-lint-plugin."
 ---
 
 # /tidy runs Anthropic's prompt-audit: flow
@@ -249,6 +249,10 @@ fixed 2026-12-18; fix check 13 PASS, one regression from #6 fixed and checked PA
 Latest run after fixes and /learn (commit 0a3c8b9 plus the uncommitted tree): build exit 0 (tidy ~2,948 tokens),
 `npm run typecheck` exit 0, `npm test` 652 pass, 8 fail, the same 8 as the merge-base (pre-existing).
 The executing-plans final whole-branch review is this /review-code run (no separate reviewer).
+Close, 2026-12-21: merged origin/main (Codex dropped in #263, docs shortened in #267) into the branch, the user's pick
+"resolve here": codex.ts and the Codex tests dropped, the anchoring test moved to `lint.test.ts`, our doc lines re-fitted
+to main's text. After the merge: build exit 0, typecheck exit 0, `npm test` 482 pass, 2 fail (symlink `EPERM`), and a
+fresh `/flows:tidy` print-mode run gave the same five proposals.
 
 ## Learned
 
