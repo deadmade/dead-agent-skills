@@ -5,11 +5,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 
-test('without cargo-nextest the rust suite is NOT RUN', () => {
+// `--list rust` with only fake programs of these names on PATH, and the folder holding them.
+function listRust(names) {
   const bin = mkdtempSync(join(tmpdir(), 'nextest-'));
   try {
-    // Only a fake cargo is on PATH.
-    for (const name of ['cargo', 'cargo.cmd']) {
+    for (const name of names.flatMap((n) => [n, `${n}.cmd`])) {
       writeFileSync(join(bin, name), '');
       chmodSync(join(bin, name), 0o755);
     }
@@ -20,11 +20,24 @@ test('without cargo-nextest the rust suite is NOT RUN', () => {
       env,
       encoding: 'utf8',
     });
-    assert.equal(
-      run.stdout.trim(),
-      'rust: NOT RUN cargo-nextest not on PATH: cargo install --locked cargo-nextest (nix develop has it)',
-    );
+    return { out: run.stdout.trim(), bin };
   } finally {
     rmSync(bin, { recursive: true, force: true });
   }
+}
+
+test('without cargo-nextest the rust suite is NOT RUN', () => {
+  assert.equal(
+    listRust(['cargo']).out,
+    'rust: NOT RUN cargo-nextest not on PATH: cargo install --locked cargo-nextest (nix develop has it)',
+  );
+});
+
+test('with cargo-nextest the rust suite runs nextest, then the doctests', () => {
+  const { out, bin } = listRust(['cargo', 'cargo-nextest']);
+  const cargo = join(bin, process.platform === 'win32' ? 'cargo.cmd' : 'cargo');
+  assert.deepEqual(out.split('\n'), [
+    `rust: ${cargo} nextest run --locked --no-fail-fast --workspace`,
+    `rust: ${cargo} test --locked --doc --workspace`,
+  ]);
 });
