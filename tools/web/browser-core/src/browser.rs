@@ -975,7 +975,8 @@ fn resolve_in(name: &str, path: &OsStr, pathext: Option<&str>) -> Option<PathBuf
     std::env::split_paths(path).find_map(|d| find(&d))
 }
 
-/// The fake agent-browser that `cargo build --locked -p web-mcp --bin fake-agent-browser` puts in the profile folder
+/// The fake agent-browser that `cargo nextest run -p web-mcp` (or `cargo build --locked -p web-mcp --bin
+/// fake-agent-browser`) puts in the profile folder
 /// (`target/debug`). Unit tests can't use `CARGO_BIN_EXE`, so they look in each folder above the test binary: cargo
 /// keeps that in `debug/deps/` up to Rust 1.99 and in `debug/build/<package>/<hash>/out/` from 1.100.
 ///
@@ -991,7 +992,7 @@ pub fn fake_agent_browser() -> PathBuf {
         .skip(1)
         .map(|dir| dir.join(&name))
         .find(|bin| bin.is_file())
-        .expect("build the fake first: cargo build --locked -p web-mcp --bin fake-agent-browser")
+        .expect("build the fake first: cargo nextest run -p web-mcp (or cargo build --locked -p web-mcp --bin fake-agent-browser)")
 }
 
 #[cfg(test)]

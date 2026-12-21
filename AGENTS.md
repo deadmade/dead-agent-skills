@@ -89,12 +89,12 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
 
 - `npm ci` once in a fresh clone or worktree, also before a commit: the hook needs its packages.
 - `npm test` runs the repository checks (with a build), the Node tests and the Rust tests; `node scripts/test.mjs node`
-  runs one of `repo`, `node` and `rust`. It skips the Rust tests without `cargo`, and `claude plugin validate` without
-  `claude`.
+  runs one of `repo`, `node` and `rust`. It skips the Rust tests without `cargo` or `cargo-nextest`
+  (`cargo install --locked cargo-nextest` without Nix), and `claude plugin validate` without `claude`.
 - `npm run typecheck`
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
-- One crate's tests, `cargo test -p <crate>`: for web-mcp and browser-core, first run
-  `cargo build --locked -p web-mcp --bin fake-agent-browser`.
+- One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. For browser-core, add
+  `-p web-mcp`: that build makes web-mcp's fake-agent-browser.
 - After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`).
 - A test for a bug that isn't fixed yet is marked `todo`.
 

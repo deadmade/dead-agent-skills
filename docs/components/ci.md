@@ -21,6 +21,9 @@ Which checks run is decided by path rules in the workflows, not by a script:
   `crates-build.yml` saves only when it builds the checked-out commit (`inputs.ref` empty), so a release or a rebuilt
   tag only restores. A release push runs `crates-build.yml` twice, by its push trigger and by `release.yml`'s call; only
   the push run saves.
+- `crates.yml` installs a pinned `cargo-nextest` before the cache step. `scripts/test.mjs rust` runs the workspace
+  tests with `cargo nextest run` and the doctests with `cargo test --doc`; without nextest the suite is NOT RUN, which
+  fails under `--strict`. Nextest builds web-mcp's fake-agent-browser with the tests.
 - `crates.yml` sets `CARGO_PROFILE_DEV_DEBUG: line-tables-only` and the cache `prefix-key: v1-rust`; the new prefix
   keeps the older, larger entries from being restored. `crates-build.yml` sets neither (a debug setting would change its
   release caches' key), and its `v0-rust` entries are the current ones.
