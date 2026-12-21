@@ -39,7 +39,7 @@ import { clearTargets } from './system/files.ts';
 import { trustSystemCerts } from './system/net.ts';
 import { claude, hostNode, onPath, startSync, which } from './system/proc.ts';
 import { confirm, log, note, progress, screen } from './ui/ui.ts';
-import { type Data, changeList, initial, move, paint, render } from './ui/view.ts';
+import { ACCENT, type Data, changeList, initial, move, paint, render } from './ui/view.ts';
 
 if (!process.stdin.isTTY || !process.stdout.isTTY) {
   console.error(`Run this in a terminal: npx ${npxArgs(LATEST_INSTALLER).slice(1).join(' ')}`);
@@ -71,7 +71,7 @@ if (!onPath('claude')) {
   process.exit(1);
 }
 
-log('info', `${paint(['bold', 'magenta'], 'dead-agent-skills')} v${VERSION}`);
+log('info', `${paint(['bold', ACCENT], 'dead-agent-skills')} v${VERSION}`);
 
 const marketplaces: { name: string }[] = listed(
   'marketplaces',
