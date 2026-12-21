@@ -103,7 +103,8 @@ Traps:
 - Run one build or `npm test` at a time, subagents included: each replaces `.claude-plugin/`, and two can leave it
   missing.
 - Build before you run `tools/installer/install.ts` or a single test that reads `.claude-plugin/` (the installer's
-  `core/*.test.ts`), and after checking out an old commit that still tracked the folder: git deletes it on the way back.
+  `core/*.test.ts`, `tools/harness-compiler/test/build.test.ts`: that one needs a fresh build, without placed
+  binaries), and after checking out an old commit that still tracked the folder: git deletes it on the way back.
 - A local build has no binaries, so its MCP servers don't start (ADR 0018).
 - `nix develop` gives the tools and installs the commit hook. Start it only from the repository root: from a subfolder
   it uninstalls the hook. Run it once in a new worktree, where a commit fails without it, and after changing `flake.nix`
