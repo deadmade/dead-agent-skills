@@ -46,7 +46,7 @@ function check(markdown, { root = temp(), env, cwd } = {}) {
 // where the file throws.
 const probe = check(fence('mermaid', 'flowchart LR\n  a --> b')).out;
 const READY = !probe.includes('not parser-checked');
-if (!READY && process.env.CI) throw new Error(probe.split('\n').find((l) => l.includes('not parser-checked')) ?? probe);
+if (!READY && process.env.CI) throw new Error(probe.split('\n').find((l) => l.includes('not parser-checked')));
 const NEEDS_PARSER = READY ? false : 'the parser cannot be installed (offline)';
 
 // A checker run whose cache is an empty folder and whose PATH holds only `bin`.

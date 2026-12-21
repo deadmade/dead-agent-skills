@@ -55,3 +55,14 @@ test('without CI a failed install is reported and exits 0', () => {
   assert.match(r.out, /^install diagrams failed: /m);
   assert.ok(r.seconds < 30, `took ${r.seconds} s`);
 });
+
+test('the node suite installs the skill packages before it starts the tests', () => {
+  const r = spawnSync(process.execPath, ['scripts/test.mjs', '--list', 'node'], {
+    cwd: join(import.meta.dirname, '..'),
+    encoding: 'utf8',
+  });
+  // The first line is the native build, which --list shows when the repo suite isn't selected.
+  const commands = r.stdout.trim().split('\n').slice(1);
+  assert.equal(commands[0], `node: ${process.execPath} scripts/install-skill-packages.mjs`, r.stdout);
+  assert.match(commands[1], / --test /);
+});

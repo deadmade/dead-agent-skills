@@ -34,18 +34,19 @@ jobs:
 
       - run: npm ci
 
-      - id: npm-cache
+      # The paths for restore and save: the skills' cache folder (cacheDir() in bpmn's draw.mjs and
+      # diagrams' check.mjs) and npm's own cache.
+      - id: cache-paths
         shell: bash
-        run: echo "dir=$(npm config get cache)" >> "$GITHUB_OUTPUT"
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then skills='~\AppData\Local\dead-agent-skills'; else skills='~/.cache/dead-agent-skills'; fi
+          { echo 'paths<<EOF'; echo "$skills"; npm config get cache; echo EOF; } >> "$GITHUB_OUTPUT"
 
       # The skill packages (bpmn, diagrams) and npm's own cache, so a run installs from disk.
       - id: skill-packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          # The skills' cache folder: cacheDir() in bpmn's draw.mjs and diagrams' check.mjs.
-          path: |
-            ${{ runner.os == 'Windows' && '~\AppData\Local\dead-agent-skills' || '~/.cache/dead-agent-skills' }}
-            ${{ steps.npm-cache.outputs.dir }}
+          path: ${{ steps.cache-paths.outputs.paths }}
           key: skill-packages-${{ runner.os }}-${{ hashFiles('plugins/default/skills/bpmn/package*.json', 'plugins/flows/skills/diagrams/package*.json', 'plugins/flows/skills/diagrams/scripts/parse.mjs', 'plugins/flows/skills/diagrams/scripts/outline.mjs') }}
 
       # The repo suite builds the native distribution (gitignored) that the later suites and steps read.
@@ -55,9 +56,7 @@ jobs:
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: github.ref == 'refs/heads/main' && steps.skill-packages.outputs.cache-hit != 'true'
         with:
-          path: |
-            ${{ runner.os == 'Windows' && '~\AppData\Local\dead-agent-skills' || '~/.cache/dead-agent-skills' }}
-            ${{ steps.npm-cache.outputs.dir }}
+          path: ${{ steps.cache-paths.outputs.paths }}
           key: ${{ steps.skill-packages.outputs.cache-primary-key }}
 
       - name: Installer and upstream-sync typecheck
