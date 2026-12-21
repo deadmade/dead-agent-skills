@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { parseFilesBlock, planMap as planEntries } from '../scripts/check.mjs';
 import { mapHtml, overviewMermaid } from '../scripts/render.mjs';
+import { ROOT_CSS, THEME } from '../scripts/theme.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const RENDER = join(SKILL, 'scripts', 'render.mjs');
@@ -515,4 +516,47 @@ test('the page loads the Mermaid the checker parses with, and an exact marked', 
   const { mermaid } = JSON.parse(readFileSync(join(SKILL, 'package.json'), 'utf8')).dependencies;
   assert.ok(html.includes(`cdn.jsdelivr.net/npm/mermaid@${mermaid}/`), `page must load mermaid@${mermaid}`);
   assert.match(html, /cdn\.jsdelivr\.net\/npm\/marked@\d+\.\d+\.\d+\//);
+});
+
+test('the page takes its tokens from the theme', () => {
+  const { html } = render('# T\n');
+  assert.ok(html.includes(ROOT_CSS));
+  assert.doesNotMatch(html, /#fbfaf7/);
+});
+
+test('every variable the page uses is defined', () => {
+  const { html } = render('# T\n');
+  const defined = new Set([...ROOT_CSS.matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
+  const used = new Set([...html.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
+  assert.deepEqual(
+    [...used].filter((v) => !defined.has(v)),
+    [],
+  );
+});
+
+test('Mermaid gets one variable set per mode', () => {
+  const { html } = render('# T\n');
+  const themes = JSON.parse(html.match(/const themes = (\{.*\});/)[1]);
+  for (const mode of ['light', 'dark']) {
+    const c = THEME[mode];
+    const v = themes[mode];
+    assert.equal(v.background, c.bg);
+    assert.equal(v.noteBkgColor, c.surface);
+    assert.equal(v.noteTextColor, c.text);
+    for (const k of ['noteBorderColor', 'clusterBorder', 'primaryBorderColor', 'lineColor']) assert.equal(v[k], c.edge);
+    assert.equal(v.fontFamily, THEME.fonts.sans);
+    assert.equal(v.darkMode, mode === 'dark');
+  }
+});
+
+test('dimmed text is a colour, not transparency', () => {
+  const { html } = render('# T\n');
+  assert.doesNotMatch(html, /opacity: 0\.7/);
+  assert.ok(html.includes('.overview .node.other :is(span, p) { color: var(--muted) !important; }'));
+});
+
+test('the selected tab and file are tinted', () => {
+  const { html } = render('# T\n');
+  assert.match(html, /\.cmap \.tab\.on \{[^}]*background: var\(--accent-soft\)/);
+  assert.match(html, /\.cmap \.tree \.file\.on \{[^}]*background: var\(--accent-soft\)/);
 });
