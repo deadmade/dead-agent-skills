@@ -56,6 +56,31 @@ test('a BPMN outline below 4.5:1 on its fill is named', () => {
   );
 });
 
+test('every contrast floor names the pair that breaks it', () => {
+  const cases = [
+    [(t) => (t.dark.muted = '#6a655d'), /^dark: muted on bg is \d\.\d\d:1, needs 4\.5:1$/],
+    [(t) => (t.light.onAccent = '#9fb4e0'), /^light: onAccent on accent is \d\.\d\d:1, needs 4\.5:1$/],
+    [(t) => (t.light.edge = '#b5afa5'), /^light: edge on bg is \d\.\d\d:1, needs 3:1$/],
+    [
+      (t) => (t.bpmnColours.blue.fill = '#506a90'),
+      /^light: bpmnColours\.blue text on fill is \d\.\d\d:1, needs 4\.5:1$/,
+    ],
+    [
+      (t) => (t.bpmnColours.blue.stroke = '#a9b9d3'),
+      /^light: bpmnColours\.blue stroke on bg is \d\.\d\d:1, needs 3:1$/,
+    ],
+  ];
+  for (const [change, named] of cases) {
+    const theme = themeJson();
+    change(theme);
+    const problems = contrastProblems(readTheme(root(theme)));
+    assert.ok(
+      problems.some((p) => named.test(p)),
+      `${named}\n${problems.join('\n')}`,
+    );
+  }
+});
+
 test('bad theme files are refused', () => {
   const refused = (change, message) => {
     const theme = themeJson();
