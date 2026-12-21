@@ -84,7 +84,7 @@ test('writeAtomic keeps the mode of the file it rewrites', { skip: process.platf
 // (no timer: a busy CI runner stretches those). Resolves once the file is held.
 async function hold(file: string) {
   // PowerShell 7 starts faster than Windows PowerShell 5.1; not every Windows machine has it.
-  const shell = spawnSync('where', ['pwsh']).status === 0 ? 'pwsh' : 'powershell';
+  const shell = spawnSync('where', ['pwsh.exe']).status === 0 ? 'pwsh' : 'powershell';
   const ps = spawn(
     shell,
     [
