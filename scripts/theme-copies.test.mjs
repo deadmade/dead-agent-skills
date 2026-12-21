@@ -36,6 +36,16 @@ test('a text colour below 4.5:1 is named with its ratio', () => {
   );
 });
 
+test('a change mark below 4.5:1 on the soft tint is named', () => {
+  const theme = themeJson();
+  theme.light.mod = '#9a5a00';
+  const problems = contrastProblems(readTheme(root(theme)));
+  assert.ok(
+    problems.some((p) => /^light: mod on accentSoft is \d\.\d\d:1, needs 4\.5:1$/.test(p)),
+    problems.join('\n'),
+  );
+});
+
 test('a BPMN outline below 4.5:1 on its fill is named', () => {
   const theme = themeJson();
   theme.bpmnColours.red.stroke = '#e0b0a8';
