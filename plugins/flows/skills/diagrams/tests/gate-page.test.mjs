@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { gatePage, pageData, run } from '../scripts/gate-page.mjs';
+import { ROOT_CSS } from '../scripts/theme.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'gate-page');
@@ -653,4 +654,32 @@ test('a CRLF spec and plan, as Windows editors write them, give the same page da
   const crlf = (text) => text.replaceAll('\n', '\r\n');
   const opts = { gate: 2, root: readRoot(PLAN) };
   assert.deepEqual(pageData(crlf(SPEC), crlf(plan), opts), pageData(SPEC, plan, opts));
+});
+
+test('the gate page takes its tokens from the theme', () => {
+  const html = page(SPEC, PLAN);
+  assert.ok(html.includes(ROOT_CSS), 'the theme copy sits in the page verbatim');
+  assert.doesNotMatch(html, /#f6f6f4|#9a5800/i, 'no colour of the old page is left');
+});
+
+test('every variable the gate page uses is defined', () => {
+  const html = page(SPEC, PLAN);
+  const defined = new Set([...ROOT_CSS.matchAll(/(--[a-z-]+):/g)].map((m) => m[1]));
+  for (const v of ['--ease', '--pad', '--cg', '--sec', '--gut', '--k']) defined.add(v);
+  const used = [...html.matchAll(/var\((--[a-z-]+)/g)].map((m) => m[1]);
+  used.push(...[...html.matchAll(/\bmk\('[a-z]+', '(--[a-z-]+)'/g)].map((m) => m[1]));
+  assert.ok(used.length > 50, "the scan found the page's variables");
+  assert.deepEqual(
+    [...new Set(used)].filter((v) => !defined.has(v)),
+    [],
+  );
+});
+
+test('the main arrow is Cobalt, also while the stage player holds it', () => {
+  const html = page(SPEC, PLAN);
+  const rule = (selector) => html.match(new RegExp(`^${selector.replaceAll('.', '\\.')} \\{([^}]*)\\}`, 'm'))?.[1];
+  assert.match(rule('.edge.is-hot'), /stroke: var\(--accent\)/);
+  assert.match(rule('.flow.is-staged .edge.is-hot.now'), /stroke: var\(--accent\)/);
+  assert.match(rule('.flow.is-staged .node.is-key.now .sh'), /stroke: var\(--accent\)/);
+  assert.ok(html.includes("mk('ahs', '--accent')"));
 });
