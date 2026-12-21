@@ -6,45 +6,12 @@
 // It runs the checker first and, when that finds an error, prints the checker's lines, exits 1 and writes nothing.
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { ROOT_CSS, THEME } from './theme.mjs';
 import { checkMarkdown, extractBlocks, parseDiagrams, parseFilesBlock, planMap, symbolMatches } from './check.mjs';
 
 // Bumped by hand: Dependabot cannot read these.
 const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
 const MARKED_URL = 'https://cdn.jsdelivr.net/npm/marked@18.2.0/lib/marked.esm.js';
-
-// Every tunable look-and-feel value of the page, and the only place that holds a colour or a font. `light` and `dark`
-// become the CSS tokens and, through `mermaid`, the diagrams' theme variables.
-const THEME = {
-  fonts: {
-    sans: 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", sans-serif',
-    mono: 'ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace',
-  },
-  light: {
-    bg: '#fbfaf7',
-    panel: '#f2efe7',
-    text: '#1c1b19',
-    muted: '#5c584f',
-    line: '#d6d1c4',
-    link: '#1d4ed8',
-    add: '#166534',
-    mod: '#92400e',
-    del: '#b42318',
-    move: '#0e7490',
-  },
-  dark: {
-    bg: '#161512',
-    panel: '#211f1b',
-    text: '#ece9e1',
-    muted: '#aaa597',
-    line: '#3b3832',
-    link: '#8ab4ff',
-    add: '#4ade80',
-    mod: '#fbbf24',
-    del: '#f87171',
-    move: '#22d3ee',
-  },
-  mermaid: { fontSize: '16px' },
-};
 
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -173,7 +140,7 @@ export function overviewMermaid(entries, prefix) {
   }
   for (const [path, id] of others) out.push(`  ${id}["${label(path)}"]`);
   out.push(...lines);
-  // Colours come from the page's THEME tokens (CSS, by class): a classDef cannot name a CSS variable.
+  // Colours come from the theme copy's tokens (CSS, by class): a classDef cannot name a CSS variable.
   out.push(
     '  classDef add stroke-width:2px',
     '  classDef mod stroke-width:2px',
@@ -273,15 +240,9 @@ export function mapHtml(entries, outlines, prefix) {
   return `<div class="cmap">${bar}<div class="files">${list(folders(files), ' class="tree"')}${panes.join('')}</div><div class="relations">${overview}</div></div>`;
 }
 
-const tokens = (o) =>
-  Object.entries(o)
-    .map(([k, v]) => `--${k}: ${v};`)
-    .join(' ');
-
-const css =
-  () => `/* Hallmark · document page · system fonts · every colour and font is a token from THEME in render.mjs */
-:root { ${tokens({ sans: THEME.fonts.sans, mono: THEME.fonts.mono })} ${tokens(THEME.light)} color-scheme: light dark; }
-@media (prefers-color-scheme: dark) { :root { ${tokens(THEME.dark)} } }
+const css = () => `/* Hallmark · document page · system fonts · every colour and font is a token from the theme copy */
+${ROOT_CSS}
+::selection { background: var(--accent-soft); }
 html, body { overflow-x: clip; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 1.0625rem/1.65 var(--sans); }
 main { max-width: 72rem; margin: 0 auto; padding: 3rem 1rem 6rem; }
@@ -289,47 +250,47 @@ main { max-width: 72rem; margin: 0 auto; padding: 3rem 1rem 6rem; }
 h1, h2, h3, h4 { font-weight: 650; line-height: 1.25; margin: 2.2em 0 0.6em; }
 h1, h2, h3, h4 { text-wrap: balance; }
 h1 { font-size: 2.1rem; margin-top: 0; }
-h2 { font-size: 1.5rem; padding-top: 0.6em; border-top: 1px solid var(--line); }
+h2 { font-size: 1.5rem; padding-top: 0.6em; border-top: 1px solid var(--divider); }
 h3 { font-size: 1.2rem; }
 h4 { font-size: 1.0625rem; }
-a { color: var(--link); text-underline-offset: 0.15em; }
-:focus-visible { outline: 2px solid var(--link); outline-offset: 2px; }
-code { font: 0.9em var(--mono); background: var(--panel); padding: 0.1em 0.35em; border-radius: 4px; }
-pre { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 0.9rem 1rem; overflow-x: auto; }
+a { color: var(--accent); text-underline-offset: 0.15em; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font: 0.9em var(--mono); background: var(--surface); padding: 0.1em 0.35em; border-radius: 4px; }
+pre { background: var(--surface); border: 1px solid var(--divider); border-radius: 8px; padding: 0.9rem 1rem; overflow-x: auto; }
 pre code { padding: 0; background: none; }
-blockquote { margin-left: 0; padding: 0.2rem 1rem; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); }
+blockquote { margin-left: 0; padding: 0.2rem 1rem; border: 1px solid var(--divider); border-radius: 8px; color: var(--muted); }
 table { display: block; max-width: 100%; overflow-x: auto; border-collapse: collapse; margin: 1.2rem 0; }
-th, td { text-align: left; padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
-th { font-weight: 650; background: var(--panel); }
+th, td { text-align: left; padding: 0.5rem 0.8rem; border-bottom: 1px solid var(--divider); vertical-align: top; }
+th { font-weight: 650; background: var(--surface); }
 figure { margin: 1.6rem 0; }
-.diagram { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; overflow-x: auto; text-align: center; }
+.diagram { border: 1px solid var(--divider); border-radius: 8px; padding: 1rem; overflow-x: auto; text-align: center; }
 .diagram svg { max-width: 100%; height: auto; }
-.diagram-error { border: 1px solid var(--del); color: var(--del); border-radius: 8px; padding: 0.8rem 1rem; text-align: left; }
+.diagram-error { border: 1px solid var(--error); color: var(--error); border-radius: 8px; padding: 0.8rem 1rem; text-align: left; }
 .diagram-error pre { color: var(--text); margin-bottom: 0; }
 .overview .node { cursor: pointer; }
 .overview .node.add :is(rect, path, polygon) { stroke: var(--add) !important; }
 .overview .node.mod :is(rect, path, polygon) { stroke: var(--mod) !important; }
 .overview .node.del :is(rect, path, polygon) { stroke: var(--del) !important; }
 .overview .node.move :is(rect, path, polygon) { stroke: var(--move) !important; }
-.overview .node.other { opacity: 0.7; }
+.overview .node.other :is(span, p) { color: var(--muted) !important; }
 .overview .node small { color: var(--muted); font: 0.8em var(--mono); }
-.cmap { border: 1px solid var(--line); border-radius: 8px; }
+.cmap { border: 1px solid var(--divider); border-radius: 8px; }
 .cmap [hidden] { display: none !important; }
 .cmap button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
-.cmap .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--line); font: 0.875rem/1.5 var(--mono); }
+.cmap .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; padding: 0.5rem 0.75rem; border-bottom: 1px solid var(--divider); font: 0.875rem/1.5 var(--mono); }
 .cmap .totals { display: flex; flex-wrap: wrap; gap: 0 0.75rem; }
 .cmap .tabs { display: flex; gap: 0.25rem; margin-left: auto; font-family: var(--sans); }
-.cmap .tab { border: 1px solid var(--line); border-radius: 6px; padding: 0.1rem 0.7rem; }
-.cmap .tab.on { background: var(--panel); font-weight: 650; }
+.cmap .tab { border: 1px solid var(--divider); border-radius: 6px; padding: 0.1rem 0.7rem; }
+.cmap .tab.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 650; }
 .cmap :is(.files, .relations) { height: min(70vh, 34rem); }
 .cmap .files { display: grid; grid-template-columns: minmax(12rem, 34%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
-.cmap .tree { margin: 0; padding: 0.4rem 0; overflow: auto; border-right: 1px solid var(--line); font: 0.8125rem/1.9 var(--mono); }
+.cmap .tree { margin: 0; padding: 0.4rem 0; overflow: auto; border-right: 1px solid var(--divider); font: 0.8125rem/1.9 var(--mono); }
 .cmap .tree, .cmap .tree ul { list-style: none; }
 .cmap .tree ul { margin: 0; padding-left: 0.9rem; }
 .cmap .tree .dir { display: block; padding: 0 0.6rem; color: var(--muted); white-space: nowrap; }
 .cmap .tree .file { display: flex; gap: 0.4rem; align-items: baseline; width: 100%; padding: 0 0.6rem; text-align: left; white-space: nowrap; outline-offset: -2px; }
-.cmap .tree .file:hover, .cmap .tree .file.on { background: var(--panel); }
-.cmap .tree .file.on { box-shadow: inset 3px 0 0 var(--link); }
+.cmap .tree .file:hover { background: var(--surface); }
+.cmap .tree .file.on { background: var(--accent-soft); box-shadow: inset 3px 0 0 var(--accent); }
 .cmap .tree .name { flex: 1; overflow: hidden; text-overflow: ellipsis; }
 .cmap .tree :is(.n, .tasks) { font-size: 0.75rem; }
 .cmap .tree .tasks { color: var(--muted); font-family: var(--sans); }
@@ -339,7 +300,7 @@ figure { margin: 1.6rem 0; }
 .cmap .pane > .head { font: 650 0.9375rem/1.5 var(--mono); overflow-wrap: anywhere; }
 .cmap .pane > :is(.from, .why, .note, .uses) { color: var(--muted); }
 .cmap .pane > .outline { margin: 0.6rem 0; }
-.cmap .pane > .uses { margin-top: 0.8rem; padding-top: 0.5rem; border-top: 1px dashed var(--line); }
+.cmap .pane > .uses { margin-top: 0.8rem; padding-top: 0.5rem; border-top: 1px dashed var(--divider); }
 .cmap .apart { margin: 0; padding: 0.5rem 1rem; color: var(--muted); font-size: 0.875rem; }
 .cmap :is(.uses, .apart) .file { font-family: var(--mono); text-decoration: underline dotted; text-underline-offset: 0.2em; }
 .cmap .relations { overflow: auto; }
@@ -347,7 +308,7 @@ figure { margin: 1.6rem 0; }
 @media (max-width: 560px) {
   .cmap :is(.files, .relations) { height: auto; }
   .cmap .files { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
-  .cmap .tree { max-height: 12rem; border-right: 0; border-bottom: 1px solid var(--line); }
+  .cmap .tree { max-height: 12rem; border-right: 0; border-bottom: 1px solid var(--divider); }
 }
 .outline { display: grid; grid-template-columns: 3em 1.2em minmax(0, max-content) 1fr; column-gap: 0.5rem; font: 0.875rem/1.75 var(--mono); }
 .outline .row { display: contents; }
@@ -355,7 +316,7 @@ figure { margin: 1.6rem 0; }
 .outline .name { overflow-wrap: anywhere; }
 .outline .row:not(.same) :is(.mark, .name) { font-weight: 700; }
 .outline .why { color: var(--muted); font-family: var(--sans); }
-.outline .same > * { color: var(--muted); opacity: 0.7; }
+.outline .same > * { color: var(--muted); }
 .m-add { color: var(--add); }
 .m-mod { color: var(--mod); }
 .m-del { color: var(--del); }
@@ -363,19 +324,29 @@ figure { margin: 1.6rem 0; }
 `;
 
 const mermaidConfig = () => {
-  const vars = (c) => ({
+  const vars = (c, darkMode) => ({
     background: c.bg,
-    primaryColor: c.panel,
+    primaryColor: c.surface,
     primaryTextColor: c.text,
-    primaryBorderColor: c.muted,
-    lineColor: c.muted,
-    secondaryColor: c.panel,
+    primaryBorderColor: c.edge,
+    lineColor: c.edge,
+    secondaryColor: c.surface,
+    secondaryBorderColor: c.edge,
     tertiaryColor: c.bg,
+    tertiaryBorderColor: c.edge,
     edgeLabelBackground: c.bg,
+    clusterBkg: c.bg,
+    clusterBorder: c.edge,
+    noteBkgColor: c.surface,
+    noteTextColor: c.text,
+    noteBorderColor: c.edge,
     fontFamily: THEME.fonts.sans,
-    fontSize: THEME.mermaid.fontSize,
+    fontSize: '16px',
+    // Mermaid's neo look draws every node with a fixed light-grey drop shadow, a glow on the dark surface.
+    dropShadow: 'none',
+    darkMode,
   });
-  return JSON.stringify({ light: vars(THEME.light), dark: vars(THEME.dark) });
+  return JSON.stringify({ light: vars(THEME.light, false), dark: vars(THEME.dark, true) });
 };
 
 // shortcut: the diagram theme follows the colour scheme at load, not live changes; upgrade if the page gets a toggle.

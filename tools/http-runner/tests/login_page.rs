@@ -159,6 +159,26 @@ async fn shows_host_and_each_field() {
 }
 
 #[tokio::test]
+async fn page_carries_the_theme_inline() {
+    let rig = rig("theme", LONG, &[]);
+    let _asking = rig.start(&[("a.example", &["USER"])], TEN);
+    let (head, page) = exchange(&rig.address(1).await, "GET", &[], "");
+    assert!(page.contains(include_str!("../src/theme.css")), "{page}");
+    assert!(
+        !page.contains("oklch(") && !page.contains("<link") && !page.contains("url("),
+        "{page}"
+    );
+    for used in page.split("var(--").skip(1) {
+        let name = used.split([')', ',']).next().unwrap();
+        assert!(page.contains(&format!("--{name}:")), "--{name} undefined");
+    }
+    assert!(
+        head.contains("\r\nContent-Security-Policy: default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'\r\n"),
+        "{head}"
+    );
+}
+
+#[tokio::test]
 async fn refuses_missing_token() {
     let rig = rig("token", LONG, &[]);
     let _asking = rig.start(&[("a.example", &["USER", "PASS"])], TEN);

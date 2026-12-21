@@ -1,0 +1,247 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calm palettes</title>
+<style>
+:root{color-scheme:light dark;--c-bg:#f4f4f4;--c-text:#222;--c-muted:#5c5c5c;--c-line:#ddd;
+  --sans:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",sans-serif;--mono:ui-monospace,"SF Mono",Menlo,Consolas,"Liberation Mono",monospace}
+@media (prefers-color-scheme:dark){:root{--c-bg:#1b1b1b;--c-text:#e6e6e6;--c-muted:#a6a6a6;--c-line:#333}}
+*{box-sizing:border-box}
+body{margin:0;color:var(--foreground,var(--c-text));font:15px/1.5 var(--sans)}
+main{max-width:1080px;margin:0 auto;padding:8px 0 16px}
+h1{font-size:24px;margin:0 0 6px;letter-spacing:-.01em}
+.intro{color:var(--muted-foreground,var(--c-muted));margin:0 0 28px;max-width:62ch}
+section{margin:0 0 40px;padding-top:24px;border-top:1px solid var(--c-line)}
+section header{display:grid;grid-template-columns:1fr auto;gap:4px 24px;align-items:end;margin-bottom:14px}
+h2{font-size:19px;margin:0}
+.num{display:inline-block;width:26px;height:26px;line-height:26px;text-align:center;border-radius:50%;border:1px solid var(--c-line);font-size:14px;margin-right:6px}
+section header p{grid-column:1;margin:0;color:var(--muted-foreground,var(--c-muted))}
+.sw{grid-column:2;grid-row:1/3;display:grid;gap:4px}
+.sw div{display:flex}
+.sw span{width:18px;height:18px;border:1px solid rgb(127 127 127/.3);margin-left:-1px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+@media (max-width:600px){.pair{grid-template-columns:1fr} section header{grid-template-columns:1fr} .sw{grid-column:1;grid-row:auto}}
+
+.panel{background:var(--bg);color:var(--text);border-radius:10px;padding:18px 20px 20px;border:1px solid var(--line);font:15px/1.55 var(--sans);min-width:0}
+.mode{font:600 11px var(--sans);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);margin-bottom:6px}
+.panel h3{margin:0 0 6px;font-size:18px;letter-spacing:-.01em}
+.panel p{margin:0 0 6px}
+.panel a{color:var(--accent);text-underline-offset:2px}
+.panel code{font:13px var(--mono);background:var(--surface);border:1px solid var(--line);padding:1px 5px;border-radius:4px}
+.muted{color:var(--muted)}
+.add{color:var(--add)}.mod{color:var(--mod)}.del{color:var(--del)}.move{color:var(--move)}
+.panel table{width:100%;border-collapse:collapse;margin:12px 0;font:13px var(--mono);background:var(--surface);border-radius:6px;overflow:hidden}
+.panel td{padding:5px 10px;border-top:1px solid var(--line)}
+.panel tr:first-child td{border-top:0}
+.panel td:first-child{width:24px;font-weight:700;text-align:center}
+.panel td:last-child{text-align:right;font-family:var(--sans)}
+.panel svg{display:block;width:100%;height:auto;margin:10px 0}
+.box rect{fill:var(--surface);stroke:var(--edge);stroke-width:1.2}
+.box.key rect{stroke:var(--accent);stroke-width:2}
+.box.new rect{stroke:var(--add);stroke-dasharray:5 3;stroke-width:1.5}
+.box text,.tt{fill:var(--text);font:600 13px var(--sans);text-anchor:middle;dominant-baseline:middle}
+.tt{font-weight:500;font-size:12px}
+.arrow{fill:none;stroke:var(--edge);stroke-width:1.4}
+.lane{fill:none;stroke:var(--line)}
+.lanelabel{fill:var(--muted);font:600 11px var(--sans);dominant-baseline:middle}
+.task{stroke-width:1.4}
+.dots{display:flex;gap:6px;align-items:center;margin:4px 0 12px}
+.dots span{width:22px;height:16px;border-radius:4px;border:1.5px solid}
+.dots small{margin-left:4px}
+.form{display:flex;gap:8px;margin-bottom:12px}
+.form input{flex:1;min-width:0;height:36px;padding:0 10px;font:14px var(--sans);color:var(--text);background:var(--bg);border:1px solid var(--edge);border-radius:6px}
+.form input:focus{outline:2px solid var(--accent);outline-offset:1px}
+.form button{height:36px;padding:0 16px;font:600 14px var(--sans);color:var(--bg);background:var(--accent);border:0;border-radius:6px}
+.term{margin:0;padding:10px 12px;background:var(--surface);border:1px solid var(--line);border-radius:6px;font:13px/1.6 var(--mono);overflow-x:auto}
+</style>
+<main>
+<h1>Three calm palettes</h1>
+<p class="intro">The same sample in each: a page, a file list, a flow graph, a BPMN lane, a form and terminal lines. Light on the left, dark on the right. Every text colour reaches 4.5:1 and every line or border 3:1, in both modes. Mixing is fine ("Paper, but with Slate's blue").</p>
+<section>
+  <header><h2><span class="num">A</span> Paper</h2><p>Warm off-white and soft charcoal, like a printed page. One quiet blue for links.</p>
+  <div class="sw"><div><span title="bg #faf9f6" style="background:#faf9f6"></span><span title="surface #f2f0eb" style="background:#f2f0eb"></span><span title="line #e2ded6" style="background:#e2ded6"></span><span title="edge #8f897f" style="background:#8f897f"></span><span title="text #262421" style="background:#262421"></span><span title="muted #5f5a53" style="background:#5f5a53"></span><span title="accent #2f5ca8" style="background:#2f5ca8"></span><span title="add #2f6b3a" style="background:#2f6b3a"></span><span title="mod #8a5a00" style="background:#8a5a00"></span><span title="del #a8342a" style="background:#a8342a"></span><span title="move #1f6577" style="background:#1f6577"></span></div><div><span title="bg #1c1b19" style="background:#1c1b19"></span><span title="surface #252421" style="background:#252421"></span><span title="line #363430" style="background:#363430"></span><span title="edge #7a756c" style="background:#7a756c"></span><span title="text #e9e6e0" style="background:#e9e6e0"></span><span title="muted #aba59b" style="background:#aba59b"></span><span title="accent #8fb2ec" style="background:#8fb2ec"></span><span title="add #8cc79a" style="background:#8cc79a"></span><span title="mod #e0b25f" style="background:#e0b25f"></span><span title="del #ee9187" style="background:#ee9187"></span><span title="move #7fc3d3" style="background:#7fc3d3"></span></div></div></header>
+  <div class="pair"><div class="panel" style="--bg:#faf9f6;--surface:#f2f0eb;--line:#e2ded6;--edge:#8f897f;--text:#262421;--muted:#5f5a53;--accent:#2f5ca8;--add:#2f6b3a;--mod:#8a5a00;--del:#a8342a;--move:#1f6577;--d0f:#e3ebf5;--d0s:#4a6a96;--d1f:#f5e9d8;--d1s:#8a6630;--d2f:#e2eedf;--d2s:#4f7a4a;--d3f:#ece4f1;--d3s:#6f5a85">
+  <div class="mode">light</div>
+  <h3>Shared theme: spec</h3>
+  <p>One look for every page. Read the <a href="#">prior-art report</a> or run <code>npm test</code> to check it.</p>
+  <p class="muted">Muted text, for hints and secondary lines.</p>
+  <table><tbody>
+    <tr><td class="add">+</td><td>tools/theme/theme.json</td><td class="muted">new</td></tr>
+    <tr><td class="mod">~</td><td>render.mjs</td><td class="muted">changed</td></tr>
+    <tr><td class="del">−</td><td>old-colours.mjs</td><td class="muted">gone</td></tr>
+    <tr><td class="move">›</td><td>picture.mjs</td><td class="muted">moved</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 330 74" role="img" aria-label="three boxes joined by arrows">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" style="fill:var(--edge)"/></marker></defs>
+  <g class="box"><rect x="1" y="17" width="88" height="40" rx="6"/><text x="45" y="41">Theme</text></g>
+  <g class="box key"><rect x="121" y="17" width="88" height="40" rx="6"/><text x="165" y="41">Check</text></g>
+  <g class="box new"><rect x="241" y="17" width="88" height="40" rx="6"/><text x="285" y="41">Pages</text></g>
+  <path class="arrow" d="M90 37h29" marker-end="url(#ah)"/><path class="arrow" d="M210 37h29" marker-end="url(#ah)"/>
+</svg>
+  <svg viewBox="0 0 330 112" role="img" aria-label="two lanes of a process">
+  <rect x="1" y="1" width="328" height="54" class="lane"/><rect x="1" y="57" width="328" height="54" class="lane"/>
+  <text x="12" y="32" class="lanelabel">Sales</text><text x="12" y="88" class="lanelabel">Stock</text>
+  <rect x="70" y="11" width="92" height="34" rx="7" style="fill:var(--d0f);stroke:var(--d0s)" class="task"/><text x="116" y="32" class="tt">Take order</text>
+  <rect x="210" y="67" width="92" height="34" rx="7" style="fill:var(--d1f);stroke:var(--d1s)" class="task"/><text x="256" y="88" class="tt">Pack it</text>
+  <path class="arrow" d="M162 28h24v56h22" marker-end="url(#ah)"/>
+</svg>
+  <div class="dots"><span style="background:var(--d0f);border-color:var(--d0s)"></span><span style="background:var(--d1f);border-color:var(--d1s)"></span><span style="background:var(--d2f);border-color:var(--d2s)"></span><span style="background:var(--d3f);border-color:var(--d3s)"></span><small class="muted">diagram fills</small></div>
+  <div class="form"><input value="api.example.test" aria-label="host"><button>Send</button></div>
+  <pre class="term"><span class="add">+ mcp-azure</span>  <span class="muted">installed</span>
+<span class="mod">~ flows</span>      <span class="muted">updated</span></pre>
+</div><div class="panel" style="--bg:#1c1b19;--surface:#252421;--line:#363430;--edge:#7a756c;--text:#e9e6e0;--muted:#aba59b;--accent:#8fb2ec;--add:#8cc79a;--mod:#e0b25f;--del:#ee9187;--move:#7fc3d3;--d0f:#26303c;--d0s:#7f9cc4;--d1f:#3a3124;--d1s:#c4a26c;--d2f:#27332a;--d2s:#86b081;--d3f:#322b38;--d3s:#a993bf">
+  <div class="mode">dark</div>
+  <h3>Shared theme: spec</h3>
+  <p>One look for every page. Read the <a href="#">prior-art report</a> or run <code>npm test</code> to check it.</p>
+  <p class="muted">Muted text, for hints and secondary lines.</p>
+  <table><tbody>
+    <tr><td class="add">+</td><td>tools/theme/theme.json</td><td class="muted">new</td></tr>
+    <tr><td class="mod">~</td><td>render.mjs</td><td class="muted">changed</td></tr>
+    <tr><td class="del">−</td><td>old-colours.mjs</td><td class="muted">gone</td></tr>
+    <tr><td class="move">›</td><td>picture.mjs</td><td class="muted">moved</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 330 74" role="img" aria-label="three boxes joined by arrows">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" style="fill:var(--edge)"/></marker></defs>
+  <g class="box"><rect x="1" y="17" width="88" height="40" rx="6"/><text x="45" y="41">Theme</text></g>
+  <g class="box key"><rect x="121" y="17" width="88" height="40" rx="6"/><text x="165" y="41">Check</text></g>
+  <g class="box new"><rect x="241" y="17" width="88" height="40" rx="6"/><text x="285" y="41">Pages</text></g>
+  <path class="arrow" d="M90 37h29" marker-end="url(#ah)"/><path class="arrow" d="M210 37h29" marker-end="url(#ah)"/>
+</svg>
+  <svg viewBox="0 0 330 112" role="img" aria-label="two lanes of a process">
+  <rect x="1" y="1" width="328" height="54" class="lane"/><rect x="1" y="57" width="328" height="54" class="lane"/>
+  <text x="12" y="32" class="lanelabel">Sales</text><text x="12" y="88" class="lanelabel">Stock</text>
+  <rect x="70" y="11" width="92" height="34" rx="7" style="fill:var(--d0f);stroke:var(--d0s)" class="task"/><text x="116" y="32" class="tt">Take order</text>
+  <rect x="210" y="67" width="92" height="34" rx="7" style="fill:var(--d1f);stroke:var(--d1s)" class="task"/><text x="256" y="88" class="tt">Pack it</text>
+  <path class="arrow" d="M162 28h24v56h22" marker-end="url(#ah)"/>
+</svg>
+  <div class="dots"><span style="background:var(--d0f);border-color:var(--d0s)"></span><span style="background:var(--d1f);border-color:var(--d1s)"></span><span style="background:var(--d2f);border-color:var(--d2s)"></span><span style="background:var(--d3f);border-color:var(--d3s)"></span><small class="muted">diagram fills</small></div>
+  <div class="form"><input value="api.example.test" aria-label="host"><button>Send</button></div>
+  <pre class="term"><span class="add">+ mcp-azure</span>  <span class="muted">installed</span>
+<span class="mod">~ flows</span>      <span class="muted">updated</span></pre>
+</div></div>
+</section>
+<section>
+  <header><h2><span class="num">B</span> Slate</h2><p>Cool grey with a hint of blue, crisp and neutral. Closest to most code tools.</p>
+  <div class="sw"><div><span title="bg #f7f8fa" style="background:#f7f8fa"></span><span title="surface #eef1f4" style="background:#eef1f4"></span><span title="line #dce1e7" style="background:#dce1e7"></span><span title="edge #7f8893" style="background:#7f8893"></span><span title="text #1d232b" style="background:#1d232b"></span><span title="muted #56606c" style="background:#56606c"></span><span title="accent #2459b8" style="background:#2459b8"></span><span title="add #226b3e" style="background:#226b3e"></span><span title="mod #8a5600" style="background:#8a5600"></span><span title="del #b0302a" style="background:#b0302a"></span><span title="move #16677a" style="background:#16677a"></span></div><div><span title="bg #16191e" style="background:#16191e"></span><span title="surface #1e232a" style="background:#1e232a"></span><span title="line #2f3640" style="background:#2f3640"></span><span title="edge #717b88" style="background:#717b88"></span><span title="text #e4e8ed" style="background:#e4e8ed"></span><span title="muted #a0aab6" style="background:#a0aab6"></span><span title="accent #89aef2" style="background:#89aef2"></span><span title="add #86cb9c" style="background:#86cb9c"></span><span title="mod #e3b35c" style="background:#e3b35c"></span><span title="del #f08f87" style="background:#f08f87"></span><span title="move #79c4d6" style="background:#79c4d6"></span></div></div></header>
+  <div class="pair"><div class="panel" style="--bg:#f7f8fa;--surface:#eef1f4;--line:#dce1e7;--edge:#7f8893;--text:#1d232b;--muted:#56606c;--accent:#2459b8;--add:#226b3e;--mod:#8a5600;--del:#b0302a;--move:#16677a;--d0f:#e1eaf6;--d0s:#46689a;--d1f:#f6e8d6;--d1s:#8f6328;--d2f:#dfefe4;--d2s:#467d55;--d3f:#e9e5f4;--d3s:#64598f">
+  <div class="mode">light</div>
+  <h3>Shared theme: spec</h3>
+  <p>One look for every page. Read the <a href="#">prior-art report</a> or run <code>npm test</code> to check it.</p>
+  <p class="muted">Muted text, for hints and secondary lines.</p>
+  <table><tbody>
+    <tr><td class="add">+</td><td>tools/theme/theme.json</td><td class="muted">new</td></tr>
+    <tr><td class="mod">~</td><td>render.mjs</td><td class="muted">changed</td></tr>
+    <tr><td class="del">−</td><td>old-colours.mjs</td><td class="muted">gone</td></tr>
+    <tr><td class="move">›</td><td>picture.mjs</td><td class="muted">moved</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 330 74" role="img" aria-label="three boxes joined by arrows">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" style="fill:var(--edge)"/></marker></defs>
+  <g class="box"><rect x="1" y="17" width="88" height="40" rx="6"/><text x="45" y="41">Theme</text></g>
+  <g class="box key"><rect x="121" y="17" width="88" height="40" rx="6"/><text x="165" y="41">Check</text></g>
+  <g class="box new"><rect x="241" y="17" width="88" height="40" rx="6"/><text x="285" y="41">Pages</text></g>
+  <path class="arrow" d="M90 37h29" marker-end="url(#ah)"/><path class="arrow" d="M210 37h29" marker-end="url(#ah)"/>
+</svg>
+  <svg viewBox="0 0 330 112" role="img" aria-label="two lanes of a process">
+  <rect x="1" y="1" width="328" height="54" class="lane"/><rect x="1" y="57" width="328" height="54" class="lane"/>
+  <text x="12" y="32" class="lanelabel">Sales</text><text x="12" y="88" class="lanelabel">Stock</text>
+  <rect x="70" y="11" width="92" height="34" rx="7" style="fill:var(--d0f);stroke:var(--d0s)" class="task"/><text x="116" y="32" class="tt">Take order</text>
+  <rect x="210" y="67" width="92" height="34" rx="7" style="fill:var(--d1f);stroke:var(--d1s)" class="task"/><text x="256" y="88" class="tt">Pack it</text>
+  <path class="arrow" d="M162 28h24v56h22" marker-end="url(#ah)"/>
+</svg>
+  <div class="dots"><span style="background:var(--d0f);border-color:var(--d0s)"></span><span style="background:var(--d1f);border-color:var(--d1s)"></span><span style="background:var(--d2f);border-color:var(--d2s)"></span><span style="background:var(--d3f);border-color:var(--d3s)"></span><small class="muted">diagram fills</small></div>
+  <div class="form"><input value="api.example.test" aria-label="host"><button>Send</button></div>
+  <pre class="term"><span class="add">+ mcp-azure</span>  <span class="muted">installed</span>
+<span class="mod">~ flows</span>      <span class="muted">updated</span></pre>
+</div><div class="panel" style="--bg:#16191e;--surface:#1e232a;--line:#2f3640;--edge:#717b88;--text:#e4e8ed;--muted:#a0aab6;--accent:#89aef2;--add:#86cb9c;--mod:#e3b35c;--del:#f08f87;--move:#79c4d6;--d0f:#222e3d;--d0s:#7d9dcb;--d1f:#382f22;--d1s:#c9a46a;--d2f:#22332a;--d2s:#80b791;--d3f:#2c2a3d;--d3s:#a39ad0">
+  <div class="mode">dark</div>
+  <h3>Shared theme: spec</h3>
+  <p>One look for every page. Read the <a href="#">prior-art report</a> or run <code>npm test</code> to check it.</p>
+  <p class="muted">Muted text, for hints and secondary lines.</p>
+  <table><tbody>
+    <tr><td class="add">+</td><td>tools/theme/theme.json</td><td class="muted">new</td></tr>
+    <tr><td class="mod">~</td><td>render.mjs</td><td class="muted">changed</td></tr>
+    <tr><td class="del">−</td><td>old-colours.mjs</td><td class="muted">gone</td></tr>
+    <tr><td class="move">›</td><td>picture.mjs</td><td class="muted">moved</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 330 74" role="img" aria-label="three boxes joined by arrows">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" style="fill:var(--edge)"/></marker></defs>
+  <g class="box"><rect x="1" y="17" width="88" height="40" rx="6"/><text x="45" y="41">Theme</text></g>
+  <g class="box key"><rect x="121" y="17" width="88" height="40" rx="6"/><text x="165" y="41">Check</text></g>
+  <g class="box new"><rect x="241" y="17" width="88" height="40" rx="6"/><text x="285" y="41">Pages</text></g>
+  <path class="arrow" d="M90 37h29" marker-end="url(#ah)"/><path class="arrow" d="M210 37h29" marker-end="url(#ah)"/>
+</svg>
+  <svg viewBox="0 0 330 112" role="img" aria-label="two lanes of a process">
+  <rect x="1" y="1" width="328" height="54" class="lane"/><rect x="1" y="57" width="328" height="54" class="lane"/>
+  <text x="12" y="32" class="lanelabel">Sales</text><text x="12" y="88" class="lanelabel">Stock</text>
+  <rect x="70" y="11" width="92" height="34" rx="7" style="fill:var(--d0f);stroke:var(--d0s)" class="task"/><text x="116" y="32" class="tt">Take order</text>
+  <rect x="210" y="67" width="92" height="34" rx="7" style="fill:var(--d1f);stroke:var(--d1s)" class="task"/><text x="256" y="88" class="tt">Pack it</text>
+  <path class="arrow" d="M162 28h24v56h22" marker-end="url(#ah)"/>
+</svg>
+  <div class="dots"><span style="background:var(--d0f);border-color:var(--d0s)"></span><span style="background:var(--d1f);border-color:var(--d1s)"></span><span style="background:var(--d2f);border-color:var(--d2s)"></span><span style="background:var(--d3f);border-color:var(--d3s)"></span><small class="muted">diagram fills</small></div>
+  <div class="form"><input value="api.example.test" aria-label="host"><button>Send</button></div>
+  <pre class="term"><span class="add">+ mcp-azure</span>  <span class="muted">installed</span>
+<span class="mod">~ flows</span>      <span class="muted">updated</span></pre>
+</div></div>
+</section>
+<section>
+  <header><h2><span class="num">C</span> Sage</h2><p>Grey with a faint green, soft and low-glare. Calmest of the three, a little more character.</p>
+  <div class="sw"><div><span title="bg #f6f7f4" style="background:#f6f7f4"></span><span title="surface #edf0ea" style="background:#edf0ea"></span><span title="line #d9ded5" style="background:#d9ded5"></span><span title="edge #848c82" style="background:#848c82"></span><span title="text #1e231f" style="background:#1e231f"></span><span title="muted #575f58" style="background:#575f58"></span><span title="accent #2a6650" style="background:#2a6650"></span><span title="add #2b6a35" style="background:#2b6a35"></span><span title="mod #865800" style="background:#865800"></span><span title="del #a8352b" style="background:#a8352b"></span><span title="move #225f8a" style="background:#225f8a"></span></div><div><span title="bg #171a17" style="background:#171a17"></span><span title="surface #1f231f" style="background:#1f231f"></span><span title="line #313831" style="background:#313831"></span><span title="edge #737d73" style="background:#737d73"></span><span title="text #e3e8e2" style="background:#e3e8e2"></span><span title="muted #a0aa9f" style="background:#a0aa9f"></span><span title="accent #82c4a9" style="background:#82c4a9"></span><span title="add #8fca96" style="background:#8fca96"></span><span title="mod #dcb260" style="background:#dcb260"></span><span title="del #ec9086" style="background:#ec9086"></span><span title="move #86b6e0" style="background:#86b6e0"></span></div></div></header>
+  <div class="pair"><div class="panel" style="--bg:#f6f7f4;--surface:#edf0ea;--line:#d9ded5;--edge:#848c82;--text:#1e231f;--muted:#575f58;--accent:#2a6650;--add:#2b6a35;--mod:#865800;--del:#a8352b;--move:#225f8a;--d0f:#e0e9f0;--d0s:#4b6b85;--d1f:#f2e8d6;--d1s:#86642f;--d2f:#dcebdc;--d2s:#4b7a4f;--d3f:#e8e3ee;--d3s:#6a5a80">
+  <div class="mode">light</div>
+  <h3>Shared theme: spec</h3>
+  <p>One look for every page. Read the <a href="#">prior-art report</a> or run <code>npm test</code> to check it.</p>
+  <p class="muted">Muted text, for hints and secondary lines.</p>
+  <table><tbody>
+    <tr><td class="add">+</td><td>tools/theme/theme.json</td><td class="muted">new</td></tr>
+    <tr><td class="mod">~</td><td>render.mjs</td><td class="muted">changed</td></tr>
+    <tr><td class="del">−</td><td>old-colours.mjs</td><td class="muted">gone</td></tr>
+    <tr><td class="move">›</td><td>picture.mjs</td><td class="muted">moved</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 330 74" role="img" aria-label="three boxes joined by arrows">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" style="fill:var(--edge)"/></marker></defs>
+  <g class="box"><rect x="1" y="17" width="88" height="40" rx="6"/><text x="45" y="41">Theme</text></g>
+  <g class="box key"><rect x="121" y="17" width="88" height="40" rx="6"/><text x="165" y="41">Check</text></g>
+  <g class="box new"><rect x="241" y="17" width="88" height="40" rx="6"/><text x="285" y="41">Pages</text></g>
+  <path class="arrow" d="M90 37h29" marker-end="url(#ah)"/><path class="arrow" d="M210 37h29" marker-end="url(#ah)"/>
+</svg>
+  <svg viewBox="0 0 330 112" role="img" aria-label="two lanes of a process">
+  <rect x="1" y="1" width="328" height="54" class="lane"/><rect x="1" y="57" width="328" height="54" class="lane"/>
+  <text x="12" y="32" class="lanelabel">Sales</text><text x="12" y="88" class="lanelabel">Stock</text>
+  <rect x="70" y="11" width="92" height="34" rx="7" style="fill:var(--d0f);stroke:var(--d0s)" class="task"/><text x="116" y="32" class="tt">Take order</text>
+  <rect x="210" y="67" width="92" height="34" rx="7" style="fill:var(--d1f);stroke:var(--d1s)" class="task"/><text x="256" y="88" class="tt">Pack it</text>
+  <path class="arrow" d="M162 28h24v56h22" marker-end="url(#ah)"/>
+</svg>
+  <div class="dots"><span style="background:var(--d0f);border-color:var(--d0s)"></span><span style="background:var(--d1f);border-color:var(--d1s)"></span><span style="background:var(--d2f);border-color:var(--d2s)"></span><span style="background:var(--d3f);border-color:var(--d3s)"></span><small class="muted">diagram fills</small></div>
+  <div class="form"><input value="api.example.test" aria-label="host"><button>Send</button></div>
+  <pre class="term"><span class="add">+ mcp-azure</span>  <span class="muted">installed</span>
+<span class="mod">~ flows</span>      <span class="muted">updated</span></pre>
+</div><div class="panel" style="--bg:#171a17;--surface:#1f231f;--line:#313831;--edge:#737d73;--text:#e3e8e2;--muted:#a0aa9f;--accent:#82c4a9;--add:#8fca96;--mod:#dcb260;--del:#ec9086;--move:#86b6e0;--d0f:#233038;--d0s:#7f9fb8;--d1f:#363022;--d1s:#c2a36c;--d2f:#233325;--d2s:#85b488;--d3f:#2e2a35;--d3s:#a596ba">
+  <div class="mode">dark</div>
+  <h3>Shared theme: spec</h3>
+  <p>One look for every page. Read the <a href="#">prior-art report</a> or run <code>npm test</code> to check it.</p>
+  <p class="muted">Muted text, for hints and secondary lines.</p>
+  <table><tbody>
+    <tr><td class="add">+</td><td>tools/theme/theme.json</td><td class="muted">new</td></tr>
+    <tr><td class="mod">~</td><td>render.mjs</td><td class="muted">changed</td></tr>
+    <tr><td class="del">−</td><td>old-colours.mjs</td><td class="muted">gone</td></tr>
+    <tr><td class="move">›</td><td>picture.mjs</td><td class="muted">moved</td></tr>
+  </tbody></table>
+  <svg viewBox="0 0 330 74" role="img" aria-label="three boxes joined by arrows">
+  <defs><marker id="ah" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 8 4 0 8z" style="fill:var(--edge)"/></marker></defs>
+  <g class="box"><rect x="1" y="17" width="88" height="40" rx="6"/><text x="45" y="41">Theme</text></g>
+  <g class="box key"><rect x="121" y="17" width="88" height="40" rx="6"/><text x="165" y="41">Check</text></g>
+  <g class="box new"><rect x="241" y="17" width="88" height="40" rx="6"/><text x="285" y="41">Pages</text></g>
+  <path class="arrow" d="M90 37h29" marker-end="url(#ah)"/><path class="arrow" d="M210 37h29" marker-end="url(#ah)"/>
+</svg>
+  <svg viewBox="0 0 330 112" role="img" aria-label="two lanes of a process">
+  <rect x="1" y="1" width="328" height="54" class="lane"/><rect x="1" y="57" width="328" height="54" class="lane"/>
+  <text x="12" y="32" class="lanelabel">Sales</text><text x="12" y="88" class="lanelabel">Stock</text>
+  <rect x="70" y="11" width="92" height="34" rx="7" style="fill:var(--d0f);stroke:var(--d0s)" class="task"/><text x="116" y="32" class="tt">Take order</text>
+  <rect x="210" y="67" width="92" height="34" rx="7" style="fill:var(--d1f);stroke:var(--d1s)" class="task"/><text x="256" y="88" class="tt">Pack it</text>
+  <path class="arrow" d="M162 28h24v56h22" marker-end="url(#ah)"/>
+</svg>
+  <div class="dots"><span style="background:var(--d0f);border-color:var(--d0s)"></span><span style="background:var(--d1f);border-color:var(--d1s)"></span><span style="background:var(--d2f);border-color:var(--d2s)"></span><span style="background:var(--d3f);border-color:var(--d3s)"></span><small class="muted">diagram fills</small></div>
+  <div class="form"><input value="api.example.test" aria-label="host"><button>Send</button></div>
+  <pre class="term"><span class="add">+ mcp-azure</span>  <span class="muted">installed</span>
+<span class="mod">~ flows</span>      <span class="muted">updated</span></pre>
+</div></div>
+</section>
+</main></html>

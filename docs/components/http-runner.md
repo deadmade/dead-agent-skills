@@ -12,7 +12,9 @@ take absolute paths. Built for Windows and Linux x64 only (`crates-build.yml`). 
 `libexec/` and starts it from there directly.
 
 The user types each host's login once on a loopback page the server opens (`login_page.rs`); the values live in
-`logins.json` in `HTTP_RUNNER_DIR`, else the per-user data folder, never in the project.
+`logins.json` in `HTTP_RUNNER_DIR`, else the per-user data folder, never in the project. Its colours and fonts come from
+its generated theme copy, `src/theme.css`, changed only through `tools/theme/theme.json` and
+`node scripts/theme-copies.mjs` (ADR 0024).
 
 Tests run the binary over stdio and the library against a fake carrier (`tests/common/mod.rs`), with a fake browser
 (`tests/bin/fake_browser.rs`, a `[[bin]]`). Test-only hooks (debug builds): `HTTP_RUNNER_OPEN` names a program that

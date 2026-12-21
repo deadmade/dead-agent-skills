@@ -1,0 +1,16 @@
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 639ff158..e9ffaec5 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -73,6 +73,11 @@ A pull request title that starts with the kind of change (`feat`, `fix`, `docs`,
+ It decides the next version; the notes list `feat`, `fix`, `perf`, `revert` and breaking ones.
+ _Avoid_: commit prefix, semantic title
+ 
++**Theme**:
++The one set of colours in a light and a dark form, and fonts, that every page and picture the marketplace shows
++people takes its look from; each part reads its own generated copy of it.
++_Avoid_: palette (one part's own colours), skin, Claude Code theme (the terminal's look, which no plugin here ships)
++
+ ## Installer
+ 
+ **Tool**:
