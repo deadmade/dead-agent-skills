@@ -113,7 +113,10 @@ After `npm run build:harnesses`, run one end to end in print mode:
 Print mode denies every MCP tool not listed, so name the web-mcp and Context7 tools a route needs
 (`mcp__plugin_web-mcp_web__search`, …) or the run quietly takes its no-source path; the stream shows each tool call,
 so "Context7 before any fetch" or "one Explore agent" can be counted rather than read off the reply. Leave a tool out
-on purpose to test a missing-piece fallback. It runs under your own output style.
+on purpose to test a missing-piece fallback. It runs under your own output style. Nobody answers in print mode: the
+run ends at the conductor's first gate or pick, which the model asks as plain text, so what follows the ask (an
+**Applied** section, a gate's line) stays pending; check only what comes before it. On Windows, add `PowerShell` to
+`--allowedTools` or the model's first shell calls are denied.
 
 ## Diagrams
 
