@@ -1,8 +1,7 @@
 // The shapes shared by the loader, the schemas and the target emitters.
-export type TargetId = 'claude-code' | 'codex';
-export const TARGET_IDS: readonly TargetId[] = ['claude-code', 'codex'];
+export type TargetId = 'claude-code';
 
-// Neutral hook events. A target maps the ones it supports to native events and drops the rest.
+// Neutral hook events. A target maps each to a native event.
 export const HOOK_EVENTS = [
   'session.started',
   'session.ended',
@@ -37,14 +36,12 @@ export type HookTool = (typeof HOOK_TOOLS)[number];
 
 export interface Hook {
   event: HookEvent;
-  // Exactly one of the four ways to run something.
-  handler?: string; // a handler of the packaged hook runtime
+  // Exactly one of the three ways to run something.
   script?: string; // a node script inside the plugin
   command?: string[]; // an executable on PATH and its arguments
   http?: string; // a local endpoint that receives the payload
   args?: string[]; // extra arguments for `script`
   tools?: HookTool[]; // for tool.starting / tool.completed
-  required: boolean;
   background: boolean;
   timeoutSeconds?: number;
 }
@@ -65,14 +62,9 @@ export interface McpServer {
   headers?: Record<string, string>;
   env?: Record<string, string>;
 }
-export interface LspServer {
-  command: string;
-  extensionToLanguage: Record<string, string>;
-}
 export interface Dependency {
   name: string;
   marketplace?: string;
-  targets?: TargetId[];
 }
 
 export interface Manifest {
@@ -84,35 +76,24 @@ export interface Manifest {
   dependencies: Dependency[];
   config: Record<string, ConfigField>;
   mcpServers: Record<string, McpServer>;
-  lsp: Record<string, LspServer>;
   hooks?: string;
-  instructions?: string; // a Markdown file of standing instructions, inside the plugin
 }
 
 export interface CatalogEntry {
   name: string;
-  description?: string; // only for entries without a plugin directory
-  source: string | { source: 'url'; url: string };
+  source: string;
   resources: string[];
   dependencies: string[];
-  targets: TargetId[];
 }
 
 export interface Plugin {
   name: string;
   description: string;
-  source: CatalogEntry['source'];
-  dir?: string; // absolute path of the plugin directory
+  source: string;
+  dir: string; // absolute path of the plugin directory
   resources: string[];
   dependencies: string[];
-  targets: TargetId[];
-  manifest?: Manifest;
+  manifest: Manifest;
   hooks: Hook[];
   hooksDescription?: string;
-}
-
-export interface Diagnostic {
-  target: TargetId;
-  plugin?: string;
-  message: string;
 }

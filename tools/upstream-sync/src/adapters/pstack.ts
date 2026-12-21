@@ -1,7 +1,7 @@
 // Vendor a curated subset of Cursor's pstack (cursor/plugins/pstack) into plugins/flows/packs/pstack-picks/,
 // rewrite its Cursor-specific instructions for Claude Code (REWRITES below), and refuse
 // to publish if any Cursor-ism survives. Idempotent: same upstream commit, same output.
-import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { description, fail } from '../text.ts';
 import type { SyncContext, AdapterResult } from '../types.ts';
@@ -12,35 +12,31 @@ const SKILLS = [
   'why',
   'teach',
   'recall',
-  'bro',
   'interrogate',
   'blast-radius',
-  'no-comments',
   'architect',
   'arena',
-  'show-me-your-work',
   'unslop',
-  'technical-writing',
   'principle-separate-before-serializing-shared-state',
   'principle-redesign-from-first-principles',
-  'principle-type-system-discipline',
   'principle-boundary-discipline',
-  'principle-model-the-domain',
-  'principle-make-operations-idempotent',
 ];
-const AGENTS = ['comment-sicko'];
 // Upstream skills deliberately not vendored. Anything in neither list is reported as new.
 export const SKIPPED = [
   'automate-me',
+  'bro',
   'create-verification-skill',
   'figure-it-out',
   'maintain-verification-skill',
   'make-bot-ui',
+  'no-comments',
   'poteto-mode',
   'reflect',
   'setup-pstack',
+  'show-me-your-work',
   'swarm',
   'tdd', // ideas in /fix's runnable-check fallback
+  'technical-writing',
   'typescript-best-practices',
   'principle-fix-root-causes',
   'principle-prove-it-works',
@@ -52,13 +48,16 @@ export const SKIPPED = [
   'principle-foundational-thinking',
   'principle-guard-the-context-window',
   'principle-laziness-protocol',
+  'principle-make-operations-idempotent',
   'principle-migrate-callers-then-delete-legacy-apis',
   'principle-minimize-reader-load',
+  'principle-model-the-domain',
   'principle-never-block-on-the-human',
   'principle-outcome-oriented-execution',
   'principle-sequence-verifiable-units',
   'principle-subtract-before-you-add',
   'principle-test-behavior-not-implementation',
+  'principle-type-system-discipline',
   'benchmark-checklist',
   'correct',
   'create-formal-verification-skill',
@@ -119,7 +118,7 @@ export function danglingNames(text: string) {
 
 // Cursor-isms that must not survive the rewrite, checked per line (case-sensitive; "cursor location" in prose is fine).
 export const GUARD =
-  /\.cursor|Cursor|\bTask\b|AskQuestion|generalPurpose|[Rr]eadonly|environment: "|cloud_base_branch|agent-transcripts|mcps\/|todolist|grok-|gpt-5|sol-max|-thinking-|pstack-models|interrogate reviewers|poteto-mode|subagent_type: "Comment Sicko"|^name: Comment Sicko/;
+  /\.cursor|Cursor|\bTask\b|AskQuestion|generalPurpose|[Rr]eadonly|environment: "|cloud_base_branch|agent-transcripts|mcps\/|todolist|grok-|gpt-5|sol-max|-thinking-|pstack-models|interrogate reviewers|poteto-mode/;
 
 // --- Cursor -> Claude Code rewrites -------------------------------------------------------------
 // Applied in order to each whole .md file. Rules match content, never line numbers. Anything they miss is caught by GUARD.
@@ -154,20 +153,14 @@ const REWRITES: [RegExp, string][] = [
   [/`Task`/g, '`Agent`'],
   [/\bTask (subagent|tool)\b/g, 'Agent $1'],
 
-  // --- transcripts (recall, show-me-your-work) ---
+  // --- transcripts (recall) ---
   [
     /Transcripts live at `~\/\.cursor\/projects\/<slug>\/agent-transcripts\/<uuid>\/<uuid>\.jsonl`, where `<slug>` is the workspace path with the leading slash dropped and each "\/" turned into "-" \(so `\/Users\/you\/proj` becomes `Users-you-proj`\)\./g,
     'Transcripts live at `~/.claude/projects/<slug>/<uuid>.jsonl`, where `<slug>` is the workspace path with every "/" (and other non-alphanumeric character) turned into "-" (so `/Users/you/proj` becomes `-Users-you-proj`).',
   ],
-  [
-    /Read this run's transcript under the active workspace's `agent-transcripts\/` directory \(the system prompt names the path\)\. Don't glob across `~\/\.cursor\/projects\/\*\/`\./g,
-    "Read this run's transcript in this workspace's transcript directory, `~/.claude/projects/<slug>/` (the newest `.jsonl`). Don't glob across `~/.claude/projects/*/`.",
-  ],
 ];
-// Sibling-skill note, inserted right after the frontmatter of each SKILL.md and each agent.
+// Sibling-skill note, inserted right after the frontmatter of each SKILL.md.
 const SKILL_NOTE = `\n> **Claude Code port:** skills this file names (for example **how**, **why**, **recall**, **arena**, or a **...** principle skill) are sibling skills in this plugin. They are user-invoked, so the Skill tool can't load them. To use one, read \`\${CLAUDE_SKILL_DIR}/../<name>/SKILL.md\` (principle skills: \`\${CLAUDE_SKILL_DIR}/../principle-<name>/SKILL.md\`) and follow it. Subagents use the Agent tool; valid \`model\` values are ${CLAUDE_MODELS}.\n`;
-const AGENT_NOTE =
-  "\n> **Claude Code port:** to run the **how** or **why** skill, read its `SKILL.md` from the pstack-picks plugin (glob `~/.claude/plugins/**/pstack-picks/**/skills/<name>/SKILL.md`) and follow it. They are user-invoked, so the Skill tool can't load them.\n";
 
 export function rewrite(file: string, text: string) {
   for (const [pattern, replacement] of REWRITES) text = text.replace(pattern, replacement);
@@ -185,13 +178,8 @@ export function rewrite(file: string, text: string) {
       .replace(/[^a-z0-9]+/g, ' ');
     return `${the ?? 'the '}${spaced} ${kind} (from upstream pstack, not vendored here)`;
   });
-  const note = /\/skills\/[^/]+\/SKILL\.md$/.test(file)
-    ? SKILL_NOTE
-    : /\/agents\/[^/]+\.md$/.test(file)
-      ? AGENT_NOTE
-      : '';
   // Function replacement: the note contains `${`, which must not be read as a replacement pattern.
-  if (note) text = text.replace(/^(---\n.*?\n---\n)/s, (fm) => fm + note);
+  if (/\/skills\/[^/]+\/SKILL\.md$/.test(file)) text = text.replace(/^(---\n.*?\n---\n)/s, (fm) => fm + SKILL_NOTE);
   return text;
 }
 
@@ -207,19 +195,15 @@ export function run(ctx: SyncContext): AdapterResult {
   // `--ref <commit|tag|branch>` syncs that revision instead of upstream's default branch (the weekly workflow passes none).
   const ref = ctx.ref;
 
-  const up = sparseClone(
-    UPSTREAM_URL,
-    ['/pstack/LICENSE', ...SKILLS.map((s) => `/pstack/skills/${s}/`), ...AGENTS.map((a) => `/pstack/agents/${a}.md`)],
-    { noCone: true, ref },
-  );
+  const up = sparseClone(UPSTREAM_URL, ['/pstack/LICENSE', ...SKILLS.map((s) => `/pstack/skills/${s}/`)], {
+    noCone: true,
+    ref,
+  });
   const UP = join(up, 'pstack');
 
   for (const s of SKILLS) {
     if (!existsSync(join(UP, 'skills', s, 'SKILL.md')))
       fail(`upstream pstack/skills/${s}/SKILL.md not found (renamed or removed?)`);
-  }
-  for (const a of AGENTS) {
-    if (!existsSync(join(UP, 'agents', `${a}.md`))) fail(`upstream pstack/agents/${a}.md not found`);
   }
 
   // New upstream skills: every directory under pstack/skills that is neither vendored nor skipped.
@@ -236,12 +220,10 @@ export function run(ctx: SyncContext): AdapterResult {
 
   // Build into a staging dir, rewrite, guard, then swap in.
   const STAGE = join(tempDir(), 'stage');
-  mkdirSync(join(STAGE, 'agents'), { recursive: true });
   for (const s of SKILLS) cpSync(join(UP, 'skills', s), join(STAGE, 'skills', s), { recursive: true });
-  for (const a of AGENTS) cpSync(join(UP, 'agents', `${a}.md`), join(STAGE, 'agents', `${a}.md`));
   cpSync(join(UP, 'LICENSE'), join(STAGE, 'LICENSE'));
 
-  const staged = [...files(join(STAGE, 'skills')), ...files(join(STAGE, 'agents'))];
+  const staged = files(join(STAGE, 'skills'));
   for (const f of staged.filter((f) => f.endsWith('.md'))) writeFileSync(f, rewrite(f, readFileSync(f, 'utf8')));
 
   const leftovers = staged.flatMap((f) =>
@@ -263,9 +245,8 @@ export function run(ctx: SyncContext): AdapterResult {
       `a skipped pstack name survived the rewrite; extend rewrite() in tools/upstream-sync/src/adapters/pstack.ts:\n${dangling.join('\n')}`,
     );
 
-  for (const p of ['skills', 'agents', 'LICENSE', 'UPSTREAM'])
-    rmSync(join(PLUGIN, p), { recursive: true, force: true });
-  for (const p of ['skills', 'agents', 'LICENSE']) cpSync(join(STAGE, p), join(PLUGIN, p), { recursive: true });
+  for (const p of ['skills', 'LICENSE', 'UPSTREAM']) rmSync(join(PLUGIN, p), { recursive: true, force: true });
+  for (const p of ['skills', 'LICENSE']) cpSync(join(STAGE, p), join(PLUGIN, p), { recursive: true });
 
   finish('pstack-picks', git('-C', up, 'rev-parse', 'HEAD'), join(PLUGIN, 'UPSTREAM'), PLUGIN);
 

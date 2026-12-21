@@ -1,29 +1,26 @@
 #!/usr/bin/env node
 // harness-compiler build | validate | lint
 import { join } from 'node:path';
-import { build, formatDiagnostic } from './emit/commands.ts';
+import { build } from './emit/commands.ts';
 import { lintPlugins, loadAllowlist } from './lint.ts';
-import { loadPlugins, selectTarget } from './load.ts';
-import { TARGETS } from './targets/index.ts';
+import { loadPlugins } from './load.ts';
 
 const root = join(import.meta.dirname, '../../..');
 const [command = 'build'] = process.argv.slice(2);
 try {
   if (command === 'build') {
     const built = build(root);
-    for (const d of built.diagnostics) console.log(formatDiagnostic(d));
     for (const [conductor, tokens] of Object.entries(built.estimates))
       console.log(`${conductor}: ~${tokens} tokens of rules plus Start`);
     for (const p of built.problems) console.error(`problem: ${p}`);
-    console.log('Updated both native distributions and repository marketplaces.');
-    // The trees are written either way; a built-text problem still fails the run (prepack, release.yml).
+    console.log('Updated the native distribution and its marketplace.');
+    // The tree is written either way; a built-text problem still fails the run (prepack, release.yml).
     if (built.problems.length) process.exitCode = 1;
   } else if (command === 'validate') {
     const plugins = loadPlugins(root);
-    for (const t of TARGETS) selectTarget(plugins, t.id);
     console.log(`${plugins.length} plugins valid.`);
   } else if (command === 'lint') {
-    const sources = loadPlugins(root).flatMap((p) => (typeof p.source === 'string' ? [p.source] : []));
+    const sources = loadPlugins(root).map((p) => p.source);
     const problems = lintPlugins(root, loadAllowlist(join(import.meta.dirname, 'lint-allowlist.json')), sources);
     if (problems.length) {
       console.error(problems.map((p) => `${p.file}${p.line ? ':' + p.line : ''}: ${p.message}`).join('\n'));

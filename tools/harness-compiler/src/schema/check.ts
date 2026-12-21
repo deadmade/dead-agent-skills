@@ -1,6 +1,6 @@
 // Small validation helpers; every failure names the file and the field.
 export class SchemaError extends Error {}
-export const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
 
 export function object(v: unknown, where: string): Record<string, unknown> {
   if (!isObject(v)) throw new SchemaError(`${where}: expected an object`);

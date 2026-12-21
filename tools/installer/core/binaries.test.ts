@@ -1,28 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  missingBinaries,
-  newestChromeForTesting,
-  nodeProblem,
-  versionIn,
-  windowProblem,
-  sha256Of,
-  sha256Matches,
-} from './binaries.ts';
-
-test('missing binaries per OS', () => {
-  const none = () => false;
-  assert.ok(missingBinaries('win32', ['dead-skills'], none).some((r) => r.binary === 'jq' && /winget/.test(r.command)));
-  assert.ok(
-    missingBinaries('linux', ['dead-skills'], none).some((r) => r.binary === 'jq' && /home.packages/.test(r.command)),
-  );
-  assert.deepEqual(missingBinaries('linux', ['flows'], none), []);
-  assert.ok(!missingBinaries('linux', ['web-mcp'], none).some((r) => r.binary === 'agent-browser'));
-  assert.deepEqual(
-    missingBinaries('linux', ['dead-skills'], () => true),
-    [],
-  );
-});
+import { newestChromeForTesting, nodeProblem, windowProblem, sha256Of, sha256Matches } from './binaries.ts';
 
 test('checksum lines', () => {
   const hex = 'AB'.repeat(32);
@@ -35,12 +13,6 @@ test('checksum lines', () => {
   assert.ok(sha256Matches(Buffer.from('abc'), abc));
   assert.ok(!sha256Matches(Buffer.from('abd'), abc));
   assert.ok(!sha256Matches(Buffer.from('abc'), undefined));
-});
-
-test('versionIn reads the version a tool prints', () => {
-  assert.equal(versionIn('agent-browser 0.39.1\n'), '0.39.1');
-  assert.equal(versionIn('nixd 2.6.4 (abc 2026-01-01)'), '2.6.4');
-  assert.equal(versionIn('nope'), undefined);
 });
 
 test('newestChromeForTesting picks the newest version', () => {

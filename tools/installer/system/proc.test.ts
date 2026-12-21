@@ -103,8 +103,8 @@ test('hostNode asks a login shell with a clean environment for node', { skip: WI
   writeFileSync(file, `#!/bin/sh\nexport -p > '${env}'\necho 'motd from .bashrc'\necho /x/node\necho ${PROBED}\n`);
   assert.deepEqual(hostNode('linux', file), { path: '/x/node', timedOut: false, ran: true });
   const names = [...readFileSync(env, 'utf8').matchAll(/^export (\w+)/gm)].map((m) => m[1]);
-  // sh sets PWD, OLDPWD and SHLVL; Node adds NODE_V8_COVERAGE to every child while the suite measures coverage.
-  const allowed = ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TERM', 'PWD', 'OLDPWD', 'SHLVL', 'NODE_V8_COVERAGE'];
+  // sh sets PWD, OLDPWD and SHLVL.
+  const allowed = ['HOME', 'USER', 'LOGNAME', 'SHELL', 'TERM', 'PWD', 'OLDPWD', 'SHLVL'];
   assert.ok(names.length > 0);
   assert.deepEqual(
     names.filter((n) => !allowed.includes(n)),
@@ -152,11 +152,7 @@ test('hostNode runs /bin/sh as a login shell when SHELL is unset', { skip: WIN }
 });
 
 test('Windows command arguments support paths and reject expansion or shell syntax', () => {
-  assert.equal(cmdArg('C:\\Program Files\\Codex'), '"C:\\Program Files\\Codex"');
-  assert.equal(
-    cmdArg('WEB_MCP_AGENT_BROWSER=C:\\My Tools\\browser.exe'),
-    '"WEB_MCP_AGENT_BROWSER=C:\\My Tools\\browser.exe"',
-  );
+  assert.equal(cmdArg('C:\\My Tools\\browser.exe'), '"C:\\My Tools\\browser.exe"');
   assert.equal(cmdArg('--json'), '--json');
   for (const value of ['a&b', '%PATH%', '!value!', 'a"b', 'a|b', 'a\nnext', '^escape'])
     assert.throws(() => cmdArg(value));

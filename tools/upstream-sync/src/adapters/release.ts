@@ -1,42 +1,57 @@
 // Vendor an upstream Claude Code plugin into plugins/flows/packs/<name>/ at upstream's newest stable vX.Y.Z tag, unchanged
 // and without a manifest (a pack is a plain resource folder; the compiler never loads it as a plugin). Upstreams also ship adapters for other hosts;
-// only what Claude Code loads is copied. Idempotent: re-running against the same tag gives no diff.
+// only its skills are copied, without those no conductor reads. Idempotent: re-running against the same tag gives no diff.
 // Invoked through: npm run sync -- apply <name>
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { fail, stableTags } from '../text.ts';
 import type { SyncContext, AdapterResult } from '../types.ts';
 
-// repo: upstream on GitHub. skipped: default component folders upstream has but we leave out. otherHosts: other hosts'
-// hook configs in hooks/, next to the Claude Code ones. entry: a file the plugin can't work without.
-export const PLUGINS: Record<string, { repo: string; skipped: string[]; otherHosts: string[]; entry: string }> = {
+// repo: upstream on GitHub. skippedFolders: default component folders upstream has but we leave out. skippedSkills: its
+// skills no conductor reads. entry: a file the pack can't work without.
+export const PLUGINS: Record<
+  string,
+  { repo: string; skippedFolders: string[]; skippedSkills: string[]; entry: string }
+> = {
   ponytail: {
     repo: 'DietrichGebert/ponytail',
     // shortcut: commands/ holds Gemini's .toml commands at v5.4.0 and is skipped whole; check its contents if upstream adds Claude .md commands.
-    skipped: ['commands'],
-    otherHosts: ['copilot-hooks.json', 'cursor-hooks.json', 'qoder-hooks.json'],
+    skippedFolders: ['commands', 'hooks'],
+    skippedSkills: ['ponytail-gain', 'ponytail-help', 'ponytail-task-to-pr'],
     entry: 'skills/ponytail/SKILL.md',
   },
   superpowers: {
     repo: 'obra/superpowers',
-    skipped: [],
-    otherHosts: ['hooks-cursor.json'],
-    entry: 'skills/using-superpowers/SKILL.md', // hooks/session-start reads it
+    skippedFolders: ['hooks'],
+    skippedSkills: ['diagnosing-superpowers', 'dispatching-parallel-agents', 'receiving-code-review'],
+    entry: 'skills/using-superpowers/SKILL.md',
   },
 };
 
-// plugin.json keys we copy as they are. Any other key is a component we haven't decided on.
-const KEYS = ['$schema', 'name', 'version', 'description', 'author', 'homepage', 'repository', 'license', 'keywords'];
-const COPIED = ['hooks', 'types', 'userConfig'];
+// plugin.json keys we know. Any other key is a component we haven't decided on.
+const KEYS = [
+  '$schema',
+  'name',
+  'version',
+  'description',
+  'author',
+  'homepage',
+  'repository',
+  'license',
+  'keywords',
+  'hooks',
+  'types',
+  'userConfig',
+];
 // Folders and files Claude Code loads from a plugin root by default.
 const DEFAULTS = ['agents', 'bin', 'commands', 'hooks', 'monitors', 'output-styles', 'skills', 'themes', 'workflows'];
 const DEFAULT_FILES = ['.mcp.json', '.lsp.json', 'settings.json'];
 
 // The plugin.json keys and top-level paths that Claude Code would load but this sync neither copies nor skips.
-export function unknownParts(pluginJson: Record<string, unknown>, topLevel: string[], skipped: string[]) {
-  const keys = Object.keys(pluginJson).filter((k) => !KEYS.includes(k) && !COPIED.includes(k));
+export function unknownParts(pluginJson: Record<string, unknown>, topLevel: string[], skippedFolders: string[]) {
+  const keys = Object.keys(pluginJson).filter((k) => !KEYS.includes(k));
   const paths = topLevel.filter(
-    (p) => [...DEFAULTS, ...DEFAULT_FILES].includes(p) && !['hooks', 'skills', ...skipped].includes(p),
+    (p) => [...DEFAULTS, ...DEFAULT_FILES].includes(p) && !['skills', ...skippedFolders].includes(p),
   );
   return [...keys, ...paths];
 }
@@ -89,19 +104,15 @@ export function releaseNotes(
 }
 
 // What the copy needs from the clone `up` and the clone lacks, so nothing is deleted before the sync knows it can finish.
-export function missingParts(up: string, manifest: { hooks?: unknown; types?: string }, entry: string) {
-  const needed = ['hooks', ...hookFiles(manifest.hooks), ...(manifest.types ? [manifest.types] : [])];
-  return [...needed, entry, 'LICENSE'].filter((f) => !existsSync(join(up, f)));
+export function missingParts(up: string, entry: string) {
+  return [entry, 'LICENSE'].filter((f) => !existsSync(join(up, f)));
 }
-
-// The hook config files plugin.json names (a path, or a list of paths and inline objects).
-const hookFiles = (hooks: unknown) => [hooks ?? []].flat().filter((h) => typeof h === 'string');
 
 export function run(ctx: SyncContext): AdapterResult {
   const { ROOT, finish, git, sparseClone } = ctx;
   const name = ctx.argument;
   if (!Object.hasOwn(PLUGINS, name)) fail(`usage: npm run sync -- apply <${Object.keys(PLUGINS).join('|')}>`);
-  const { repo, skipped, otherHosts, entry } = PLUGINS[name];
+  const { repo, skippedFolders, skippedSkills, entry } = PLUGINS[name];
   const tags = stableTags(git('ls-remote', '--tags', `https://github.com/${repo}.git`));
   const latest = tags.at(-1);
   if (!latest) fail(`${repo} has no vX.Y.Z tag`);
@@ -115,7 +126,7 @@ export function run(ctx: SyncContext): AdapterResult {
     fail(e.message);
   }
 
-  const up = sparseClone(`https://github.com/${repo}.git`, ['/.claude-plugin/', '/hooks/', '/skills/', '/LICENSE'], {
+  const up = sparseClone(`https://github.com/${repo}.git`, ['/.claude-plugin/', '/skills/', '/LICENSE'], {
     noCone: true,
     ref: latest.tag,
     depth: 0,
@@ -126,9 +137,9 @@ export function run(ctx: SyncContext): AdapterResult {
   const manifestPath = join(up, '.claude-plugin', 'plugin.json');
   if (!existsSync(manifestPath)) fail('upstream .claude-plugin/plugin.json not found');
   const manifest = JSON.parse(readFileSync(manifestPath, 'utf8'));
-  const missing = missingParts(up, manifest, entry);
+  const missing = missingParts(up, entry);
   if (missing.length) fail(`upstream lacks what the copy needs: ${missing.join(', ')}`);
-  const unknown = unknownParts(manifest, git('-C', up, 'ls-tree', '--name-only', 'HEAD').split('\n'), skipped);
+  const unknown = unknownParts(manifest, git('-C', up, 'ls-tree', '--name-only', 'HEAD').split('\n'), skippedFolders);
   if (unknown.length)
     fail(`upstream has parts this sync doesn't handle: ${unknown.join(', ')}; decide, then update KEYS/PLUGINS`);
 
@@ -153,11 +164,8 @@ export function run(ctx: SyncContext): AdapterResult {
   rmSync(dest, { recursive: true, force: true });
   // A pack is a plain resource folder: no manifest. The upstream manifest only guides what is copied.
   mkdirSync(dest, { recursive: true });
-  cpSync(join(up, 'hooks'), join(dest, 'hooks'), {
-    recursive: true,
-    filter: (src) => !otherHosts.some((f) => src === join(up, 'hooks', f)),
-  });
   for (const skill of git('-C', up, 'ls-tree', '--name-only', 'HEAD', 'skills/').split('\n')) {
+    if (skippedSkills.includes(basename(skill))) continue;
     if (existsSync(join(up, skill, 'SKILL.md'))) cpSync(join(up, skill), join(dest, skill), { recursive: true });
   }
   cpSync(join(up, 'LICENSE'), join(dest, 'LICENSE'));

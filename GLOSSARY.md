@@ -1,11 +1,11 @@
 # dead-agent-skills
 
-Personal native Claude Code and Codex marketplaces and the installer that sets up a machine from it.
+A personal native Claude Code marketplace and the installer that sets up a machine from it.
 
 ## Language
 
 **Harness**:
-The coding-agent application that runs a conversation and hosts plugins, such as Claude Code or Codex.
+The coding-agent application that runs a conversation and hosts plugins, such as Claude Code.
 _Avoid_: model (the model is selected within a harness)
 
 **Plugin definition**:
@@ -20,12 +20,14 @@ _Avoid_: plugin (the feature being integrated), harness (the application being i
 A plugin's distribution in the form a particular harness can install and run.
 _Avoid_: plugin definition (the shared authored description)
 
-**Native extension**:
-A plugin feature available through a particular harness's integration facilities without a shared equivalent.
-_Avoid_: fallback (a substitute for another feature)
+**Process file**:
+The short description of a business process that an agent writes and a BPMN diagram is drawn from. It is the source; the
+diagram is replaced on every redraw.
+_Avoid_: BPMN file (the drawn result), diagram source
 
-**Picks plugin**:
-A vendored plugin that carries a hand-chosen subset of one upstream's skills (`tob-picks`, `mattpocock-picks`).
+**Picks pack**:
+A vendored skill pack inside flows that carries a hand-chosen subset of one upstream's skills (`tob-picks`,
+`mattpocock-picks`). It is not a plugin.
 _Avoid_: bundle, collection
 
 **Language plugin**:
@@ -42,24 +44,19 @@ An upstream skill vendored into a language plugin's unscanned library, reached o
 _Avoid_: sub-skill
 
 **Bundle**:
-The default plugin `dead-skills`: the global rules and Context7, plus web-mcp as its dependency, on every machine.
-_Avoid_: default set
-
-**Default plugin**:
-The bundle, `dead-skills`. Every machine gets it.
-_Avoid_: core plugin
+The default plugin `dead-skills`: the global rules, Context7 and the `bpmn` skill, plus web-mcp as its dependency, on every machine.
+_Avoid_: default set, core plugin
 
 **Shared plugin**:
-A plugin that flows depends on and the bundle doesn't: a building block the conductors run.
+A plugin that other plugins here bring along as a dependency. Today that is only web-mcp, which the **Bundle**, flows and
+shop need.
 _Avoid_: included plugin, building block
 
 **Opt-in**:
-A plugin the installer offers but doesn't install unless picked. Flows and some shared plugins are opt-ins too; the
-plain opt-ins are the ones nothing else depends on.
+A plugin the installer offers but doesn't install unless picked, flows included.
 
 **Database plugin**:
-A plugin for one database engine. It can combine vendored skills with an MCP
-server.
+A plugin with vendored skills for one database engine, such as postgres.
 _Avoid_: DB pack, language plugin
 
 **Release**:
@@ -67,59 +64,45 @@ One tagged `vX.Y.Z` cut of the whole repository: the installer, the marketplace 
 together. Its number is the repo's, not any plugin's.
 _Avoid_: version (alone), plugin release
 
-**Plugin version**:
-The number a vendored pack synced from an upstream release carries: upstream's own. Every other plugin takes the
-repo's version.
-_Avoid_: release version
+**Release pull request**:
+The one open pull request that names the next version and its notes. Merging it makes the **Release**.
+_Avoid_: version bump, release branch (the branch machines install from)
 
-**Repo fact**:
-A value the repository states once and many files need: a path list, a name, a version, a command.
-_Avoid_: setting, config
-
-**Owner file**:
-The one file that holds a repo fact. Tools read it; none restates it, and where a copy must stay, a check fails when it
-differs.
-_Avoid_: source of truth, manifest
+**Typed title**:
+A pull request title that starts with the kind of change (`feat`, `fix`, `docs`, …), with `!` when it breaks something.
+It decides the next version; the notes list `feat`, `fix`, `perf`, `revert` and breaking ones.
+_Avoid_: commit prefix, semantic title
 
 ## Installer
 
 **Tool**:
 A program a plugin runs that its text doesn't hold: one of our release binaries or an upstream binary pinned by hash.
-Each is one entry in the tool manifest. On Claude Code the binaries a plugin starts are
-**Shipped tools**; the installer downloads every binary for Codex.
+Each is one entry in the tool manifest, and a **Shipped tool** of the plugin that runs it.
 _Avoid_: dependency, package (alone)
 
 **Tool manifest**:
 `tools/installer/assets/tools.json`: the one file that says where each tool comes from, its version, the plugin that
-carries it, and its file and sha256 per platform. The installer's engine, the release's placement script
+carries it, and its file and sha256 per platform. The installer, the release's placement script
 (`scripts/place-binaries.mjs`) and the weekly upstream sync read it.
 _Avoid_: pin file, lockfile (it does not lock a tool's own dependencies)
 
 **Shipped tool**:
-A **Tool** that the release distribution carries inside the plugin that runs it, in its `libexec/` folder, for both
-platforms. It arrives and updates with that plugin on Claude Code, so its version always matches the plugin's.
+A **Tool** that a **Release** carries inside the plugin that runs it, in its `libexec/` folder, for both
+platforms. It arrives and updates with that plugin, so its version always matches the plugin's.
 _Avoid_: bundled binary, vendored binary
 
-**Our copy**:
-The copy of a **Tool** that the installer downloads for Codex: the binaries its Codex step registers, in
-`<codex home>/dead-agent-skills/bin`. A **Shipped tool** on Claude Code is never an **Our copy**. A copy elsewhere on PATH is never used, except by
-the Codex step, which looks on PATH first for web-mcp, ado-mcp and http-runner, and for agent-browser only where no
-build is pinned.
-_Avoid_: managed copy, local copy
-
 **Retired plugin**:
-A plugin of ours that the marketplace no longer lists, which machines may still have installed, with what it left
-there (a data folder, uv tools, an old uv copy). The installer uninstalls it and cleans what it left
-(`steps/leftovers.ts`).
+A plugin of ours that the marketplace no longer lists, which machines may still have installed. The installer
+uninstalls it.
 _Avoid_: deprecated plugin, removed plugin
 
 ## Flows
 
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
-build and research flows; /review-code, /audit-prompts, /understand, /evaluate, /learn and /explain keep their own (an
-audit file for the first two, a scratch file, an evaluation page, the chat for the last two). /tidy runs one agent and
-/audit-prompts a script and one agent instead of other skills; /tidy's record is its report in the chat.
+build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two, an
+evaluation page, the chat for the last two). /tidy runs one agent and /audit-prompts a script and one agent instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+**Learner record**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
 **Typed prompt**:
@@ -135,35 +118,24 @@ sessions by those files.
 _Avoid_: conversation, chat, transcript (the file that records a session)
 
 **Evaluation page**:
-The one page /evaluate writes: for a tool it ends in an **Adoption verdict**, with the `prior-art.md` beside it; for a
-document it opens with a **Page verdict** over one **Requirement state** per requirement, with the saved document and
-the requirement list beside it. Either way it is that run's whole record.
+The one page /evaluate writes, opening with an **Adoption verdict**; with the `prior-art.md` beside it, it is that run's
+whole record.
 _Avoid_: report, radar entry
 
 **Adoption verdict**:
 Adopt, try or skip, for one tool in one project.
 _Avoid_: ring, rating, score, run verdict
 
-**Requirement state**:
-Agrees, diverges, doc stale or can't tell: how one requirement of a document compares with the code. Doc stale needs
-evidence newer than the document that the code's behaviour is intended.
-_Avoid_: row state (a **Row** is a line `rows` returns), status, compliance verdict, tob verdict
-
-**Page verdict**:
-The one line that sums up the **Requirement states** of a document's **Evaluation page**: diverges in N of M, can't
-tell, holds with the document out of date, or holds, decided by a fixed rule.
-_Avoid_: adoption verdict, run verdict, score
-
 **Run verdict**:
 Worked as a whole and clean, yes, no or not checked each, for one build or review run: written by the model at Decide
 by fixed rules over Decide's table and the run's record (checks, the review's Verdict, rework), not asked.
-_Avoid_: adoption verdict, page verdict, score, rating, verdict (alone: the review's report and Decide's table each
+_Avoid_: adoption verdict, score, rating, verdict (alone: the review's report and Decide's table each
 have their own)
 
-**Seeded document**:
-A made-up document with planted claims and an answer key, checked against a made-up codebase to measure a doc-vs-code
-pass against a plain model.
-_Avoid_: seeded page, test page, benchmark, eval fixture (the fixture is the code it is checked against)
+**History page**:
+`docs/history.md`: one line per finished run, with the commit that still holds its notes, the **Adoption verdicts** on
+tools and the ideas that still apply.
+_Avoid_: changelog, archive, run log
 
 **Flow step**:
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every
@@ -208,6 +180,28 @@ A phase key a conductor puts on its `phases:` line (its `handoff:` frontmatter) 
 conductor owns it: /design-feature ends at `execute`, and /implement runs `execute` and `finish`.
 _Avoid_: parked phase, done
 
+**Learner record**:
+The one file /tutor writes, `TUTOR.md` in the folder the learner works in: per topic, how well they know it, what
+tripped them up, the highest **Hint ladder** rung they needed and where to pick up. A level rises only on something the
+learner showed.
+_Avoid_: progress file, notes, mission, learning record (mattpocock teach's per-lesson files)
+
+**Hint ladder**:
+The order /tutor escalates in while the learner stays stuck, one rung per stuck turn: a guiding question, a pointer
+to a doc or a line, the name of the missing concept, the approach in plain words. It never reaches code.
+_Avoid_: hint levels, scaffolding
+
+**Write block**:
+/tutor's hook on Claude Code that lets through only reading, searching (one read-only shell search included),
+docs and web searches, questions to the learner and the code-free **Learner record**, and refuses every other tool call (writes,
+other shell commands, subagents), from the moment /tutor starts until the session is cleared, resumed or ended.
+_Avoid_: gate (a gate is the user's approval), sandbox, read-only mode
+
+**Skill hook**:
+A hook declared in one skill's frontmatter, in neutral events and tools, that the harness runs only once that skill
+is invoked; the build writes it as the harness's own hook.
+_Avoid_: plugin hook (runs whenever the plugin is enabled), frontmatter hook
+
 **Plan header**:
 Everything in a plan.md above its first Task heading (glance's block, the Design section, Global Constraints, Review
 Focus, Test seams). superpowers' `task-brief` puts it at the top of the task-brief file the implementer and the task
@@ -237,13 +231,8 @@ _Avoid_: tab, browser instance
 A piece of a page's text, a few hundred tokens long, returned word for word as one ranked search result.
 _Avoid_: chunk, excerpt
 
-**Lookup**:
-One request for one record about a target, such as a domain's DNS records or a CVE, answered by sources rather than
-by search.
-_Avoid_: query, probe
-
 **Source**:
-An outside service web-mcp reads records from directly, such as OSV or crt.sh.
+An outside service web-mcp reads records from directly, such as OpenAlex or arXiv.
 _Avoid_: provider, backend
 
 **Engine**:
@@ -266,21 +255,24 @@ _Avoid_: stealth, webdriver mode
 
 **Typed search**:
 A search that types its query into the search box of the engine's result page already open in its tab and presses
-Enter, instead of loading a result URL.
+Enter, instead of loading a result URL. DuckDuckGo also types on a new tab, from its home page.
 _Avoid_: reuse, follow-up URL
+
+**Bot check**:
+A page a site or engine shows instead of its content to test whether the visitor is a person, such as Cloudflare's
+"Just a moment…", Anubis, Brave's proof-of-work check or Google's "Verifying your request". `fetch` and a search's
+pages wait for one to clear on their own; an engine that shows one rests. web-mcp never clicks, solves or reloads it.
+_Avoid_: captcha (one kind of bot check), challenge (alone), wall
+
+**Rest**:
+The time an engine is skipped after a block (a bot check, or a consent page met again), on every web-mcp on the
+machine. Its length depends on the kind of block; a shorter rest never cuts a longer one short.
+_Avoid_: ban, suspension, cooldown
 
 ## Harness compiler
 
-**Capability diagnostic**:
-A target-specific explanation of an optional feature omitted during package generation. Required unsupported
-features fail the build; matching event names alone do not establish support.
-
-**Rules receipt**:
-A runtime record tying startup rule handling to exact packaged rules/adapter bytes, version and effective instruction
-source. It supports migration checks; installation alone is not hook trust or consent to remove instructions.
-
 **Owned generated output**:
-Both native distributions (`.agents/plugins/` and `.claude-plugin/`) and both root marketplaces. Author sources, rebuild and review the outputs; they are gitignored, and only the release branch commits them.
+The native distribution, `.claude-plugin/` with its marketplace. Author sources, rebuild and review the output; it is gitignored, and only the release branch commits it.
 
 ## Azure DevOps (mcp-azure)
 
@@ -338,7 +330,7 @@ An mcp-azure tool that changes something on the server; Claude Code asks the use
 permission mode but `dontAsk`, which denies it.
 _Avoid_: action, mutation
 
-## shopping-search
+## rows and shop
 
 **Group**:
 A set of sibling elements of one kind that web-mcp's `rows` tool finds on a page, such as the ads in a search result or

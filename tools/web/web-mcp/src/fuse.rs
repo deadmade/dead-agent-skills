@@ -96,7 +96,7 @@ pub fn final_order(bm25: Vec<Hit>, url_rank: &HashMap<String, usize>, k: usize) 
 mod tests {
     use super::*;
     use crate::engines::{Engine, Found};
-    use crate::rank::{Hit, MemIndex, PassageDoc};
+    use crate::rank::{Hit, PassageDoc};
     use std::collections::HashMap;
     use url::Url;
 
@@ -177,29 +177,6 @@ mod tests {
         assert_eq!(fused[0].url.as_str(), "https://x.com/p");
         assert_eq!(fused[0].title, "title of https://x.com/p");
         assert_eq!(fused[1].snippets.len(), 0);
-    }
-
-    #[test]
-    fn mem_index_ranks_only_given_docs() {
-        let idx = MemIndex::new(vec![
-            doc("tokio select cancel", "https://a/"),
-            doc("unrelated cooking", "https://b/"),
-        ])
-        .unwrap();
-        let hits = idx.search("tokio cancel", 10).unwrap();
-        assert_eq!(hits.len(), 1);
-        assert_eq!(hits[0].doc.url, "https://a/");
-    }
-
-    #[test]
-    fn mem_index_collapses_duplicates() {
-        let idx = MemIndex::new(vec![
-            doc("same words", "https://a/"),
-            doc("same words", "https://a/"),
-            doc("same words", "https://b/"),
-        ])
-        .unwrap();
-        assert_eq!(idx.search("same", 10).unwrap().len(), 2);
     }
 
     #[test]

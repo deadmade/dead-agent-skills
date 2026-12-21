@@ -3,8 +3,7 @@
   "hooks": [
     {
       "event": "session.started",
-      "handler": "rules",
-      "required": true,
+      "script": "hooks/rules.mjs",
       "background": false,
       "timeoutSeconds": 10
     }

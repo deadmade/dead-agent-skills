@@ -9,26 +9,20 @@ import type { SyncContext, AdapterResult } from '../types.ts';
 
 const UPSTREAM_URL = 'https://github.com/mattpocock/skills.git';
 const SKILLS = [
-  'engineering/grill-with-docs',
-  'engineering/to-spec',
-  'engineering/to-tickets',
   'engineering/improve-codebase-architecture',
   'engineering/setup-matt-pocock-skills',
   'engineering/domain-modeling',
   'engineering/codebase-design',
-  'productivity/grill-me',
   'productivity/grilling',
-  'productivity/handoff',
   'productivity/teach',
-  'productivity/to-questionnaire',
-  'productivity/wait-what',
 ];
-// Upstream skills deliberately not vendored (overlap with superpowers or not wanted yet).
+// Upstream skills deliberately not vendored (overlap with superpowers, or no conductor reads them).
 // Anything upstream lists that is in neither array is reported as new (returned in result.newSkills).
 const SKIPPED = [
   'engineering/ask-matt',
   'engineering/code-review', // /review-code's correctness lens covers it
   'engineering/diagnosing-bugs',
+  'engineering/grill-with-docs',
   'engineering/implement',
   'engineering/implement-spec', // parallel implementers, no gates
   'engineering/pr', // ideas in /review-code's PR step
@@ -37,9 +31,15 @@ const SKIPPED = [
   'engineering/resolving-merge-conflicts',
   'engineering/retro', // ideas in /learn
   'engineering/tdd', // ideas in /design-feature's Test seams
+  'engineering/to-spec',
+  'engineering/to-tickets',
   'engineering/triage',
   'engineering/wayfinder',
   'engineering/wizard',
+  'productivity/grill-me',
+  'productivity/handoff',
+  'productivity/to-questionnaire',
+  'productivity/wait-what',
   'productivity/writing-for-agents',
 ];
 
@@ -65,7 +65,13 @@ export function run(ctx: SyncContext): AdapterResult {
 
   rmSync(DEST, { recursive: true, force: true });
   mkdirSync(DEST, { recursive: true });
-  for (const s of SKILLS) cpSync(join(up, 'skills', s), join(DEST, basename(s)), { recursive: true });
+  for (const s of SKILLS) {
+    // agents/openai.yaml (Codex metadata) is of no use to Claude Code.
+    cpSync(join(up, 'skills', s), join(DEST, basename(s)), {
+      recursive: true,
+      filter: (src) => basename(src) !== 'agents',
+    });
+  }
   cpSync(join(up, 'LICENSE'), join(PLUGIN, 'LICENSE'));
 
   finish('mattpocock-picks', git('-C', up, 'rev-parse', 'HEAD'), join(PLUGIN, 'UPSTREAM'), PLUGIN);

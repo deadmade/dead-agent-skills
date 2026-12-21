@@ -1,7 +1,5 @@
 mod common;
 
-use std::time::{Duration, Instant};
-
 use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
 use serde_json::{Value, json};
 
@@ -220,36 +218,6 @@ fn view_not_found_and_comments_degrade() {
     assert!(text.contains("\ncomments: unavailable ("), "{text}");
     // Same project as the scope: no second try.
     assert_eq!(requests(&fx, COMMENTS).len(), 1);
-}
-
-#[test]
-fn view_concurrent() {
-    let fx = Fixture::start();
-    // The first call answers at once and measures the rest (process, git, scope); the second waits 600 ms on each of
-    // two calls: 1200 ms one after the other, about 600 together.
-    let slow = Duration::from_millis(600);
-    fx.route(
-        WI123,
-        vec![fixture("wi.json"), fixture("wi.json").delay(slow)],
-    );
-    fx.route(
-        COMMENTS,
-        vec![
-            fixture("wi-comments.json"),
-            fixture("wi-comments.json").delay(slow),
-        ],
-    );
-    let mut mcp = env(&fx);
-    let t = Instant::now();
-    ok(&mut mcp, "wi_view", json!({"id": 123}));
-    let base = t.elapsed();
-    let t = Instant::now();
-    ok(&mut mcp, "wi_view", json!({"id": 123}));
-    let took = t.elapsed();
-    assert!(
-        took < base + Duration::from_millis(1000),
-        "{took:?} against {base:?}"
-    );
 }
 
 /// A comments answer `Notes` can't read: the item still shows, the comments say why, and nothing is retried.
@@ -712,21 +680,4 @@ fn view_dot_project_does_not_climb() {
             .any(|p| p.starts_with("/tfs/Coll/%252E%252E/_apis/wit/workItems/123/comments")),
         "{paths:?}"
     );
-}
-
-/// `wi_view`'s description words the count line as it reads: hyperlinks, not links.
-#[test]
-fn view_description_says_hyperlinks() {
-    let fx = Fixture::start();
-    let tools = ado(&fx, &[]).request("tools/list", json!({}))["tools"].take();
-    let desc = tools
-        .as_array()
-        .unwrap()
-        .iter()
-        .find(|t| t["name"] == "wi_view")
-        .unwrap()["description"]
-        .as_str()
-        .unwrap()
-        .to_owned();
-    assert!(desc.contains("hyperlink and attachment counts"), "{desc}");
 }

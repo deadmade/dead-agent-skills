@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync, existsSync } from 'node:fs';
-import { join } from 'node:path';
+import { mkdtempSync, mkdirSync, readFileSync, readdirSync, writeFileSync, rmSync, existsSync } from 'node:fs';
+import { basename, join, relative } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { apply, artifactDirectory, assertClean, preview, source, sync } from './application.ts';
@@ -52,9 +52,11 @@ test('all registered sources validate the current tree and all adapters are repr
   const all = sources(ROOT);
   assert.equal(new Set(all.map((s) => s.name)).size, 15);
   assert.equal(new Set(all.map((s) => s.adapter)).size, 11);
+  // The pattern of the required title check: a sync title without a type could not be merged.
+  const typed = new RegExp(readFileSync(join(ROOT, '.github/workflows/title.yml'), 'utf8').match(/PATTERN: '(.+)'/)[1]);
   for (const s of all) {
     for (const p of s.paths) assert.ok(existsSync(join(ROOT, p)), p);
-    s.check({ tag: 'v1.2.3' });
+    assert.match(s.title(s.check({ tag: 'v1.2.3' })), typed);
     assert.ok(s.bodyFrom === 'adapter' || s.body);
   }
   assert.throws(() => source(ROOT, '../bad'), /unknown source/);
@@ -214,7 +216,7 @@ test('an agent-browser bump strips the tag prefix and writes its own hashes', (t
       ],
     });
   const result = sync(f.repo, source(f.repo, 'agent-browser'), f.dir, undefined, runner, () => {});
-  assert.equal(result.title, 'Pin agent-browser to 1.2.3');
+  assert.equal(result.title, 'fix(deps): pin agent-browser to 1.2.3');
   assert.equal(result.result.values.tag, '1.2.3');
   const want = manifestFixture();
   want.tools['agent-browser'].version = '1.2.3';
@@ -351,6 +353,8 @@ test('release adapter vendors a local stable tag, carries no manifest and report
   upstream.write('.claude-plugin/plugin.json', JSON.stringify({ name: 'superpowers', version: '1.2.3' }));
   upstream.write('hooks/session-start', 'hook\n');
   upstream.write('skills/using-superpowers/SKILL.md', 'skill\n');
+  // Of the skipped skills, only this one is still upstream.
+  upstream.write('skills/receiving-code-review/SKILL.md', 'skill\n');
   upstream.write('LICENSE', 'MIT');
   upstream.commit();
   upstream.git('tag', 'v1.2.3');
@@ -375,18 +379,109 @@ test('release adapter vendors a local stable tag, carries no manifest and report
     runner,
     () => {},
   );
-  assert.equal(result.title, 'Sync superpowers to v1.2.3');
+  assert.equal(result.title, 'fix(deps): sync superpowers to v1.2.3');
   assert.match(result.body, /Upstream notes/);
   assert.equal(existsSync(join(target.repo, dest, '.claude-plugin')), false, 'a pack carries no manifest');
   assert.equal(existsSync(join(target.repo, dest, 'plugin.json')), false);
-  assert.equal(readFileSync(join(target.repo, dest, 'hooks/session-start'), 'utf8'), 'hook\n');
+  assert.equal(existsSync(join(target.repo, dest, 'hooks')), false);
+  assert.deepEqual(readdirSync(join(target.repo, dest, 'skills')), ['using-superpowers']);
 });
 
-test('native distributions rebuild before validation and stay out of sync paths', (t) => {
+test('a picks sync leaves out the skipped skills and the agents, and reports none of them as new', (t) => {
+  for (const { name, url, at, kept, skipped, more } of [
+    {
+      name: 'mattpocock-picks',
+      url: 'https://github.com/mattpocock/skills.git',
+      at: 'skills/',
+      kept: [
+        'engineering/codebase-design',
+        'engineering/domain-modeling',
+        'engineering/improve-codebase-architecture',
+        'engineering/setup-matt-pocock-skills',
+        'productivity/grilling',
+        'productivity/teach',
+      ],
+      skipped: [
+        'engineering/grill-with-docs',
+        'engineering/to-spec',
+        'engineering/to-tickets',
+        'productivity/grill-me',
+        'productivity/handoff',
+        'productivity/to-questionnaire',
+        'productivity/wait-what',
+      ],
+      more: ['LICENSE', 'skills/productivity/teach/agents/openai.yaml'],
+    },
+    {
+      name: 'pstack-picks',
+      url: 'https://github.com/cursor/plugins.git',
+      at: 'pstack/skills/',
+      kept: [
+        'architect',
+        'arena',
+        'blast-radius',
+        'how',
+        'interrogate',
+        'principle-boundary-discipline',
+        'principle-redesign-from-first-principles',
+        'principle-separate-before-serializing-shared-state',
+        'recall',
+        'teach',
+        'unslop',
+        'why',
+      ],
+      skipped: [
+        'bro',
+        'no-comments',
+        'principle-make-operations-idempotent',
+        'principle-model-the-domain',
+        'principle-type-system-discipline',
+        'show-me-your-work',
+        'technical-writing',
+      ],
+      more: ['pstack/LICENSE', 'pstack/agents/comment-sicko.md'],
+    },
+  ]) {
+    const upstream = fixture(t),
+      target = fixture(t);
+    const all = [...kept, ...skipped];
+    for (const s of all) upstream.write(`${at}${s}/SKILL.md`, '---\nname: x\ndescription: d\n---\nbody\n');
+    for (const path of more) upstream.write(path, 'x\n');
+    upstream.write('.claude-plugin/plugin.json', JSON.stringify({ skills: all.map((s) => `./skills/${s}`) }));
+    upstream.commit();
+    const dest = `plugins/flows/packs/${name}`;
+    target.write('.claude-plugin/marketplace.json', '{}');
+    target.write(`${dest}/UPSTREAM`, 'old\n');
+    target.commit();
+    const { result } = sync(
+      target.repo,
+      source(target.repo, name),
+      join(target.dir, 'temp'),
+      undefined,
+      (program, args, cwd) =>
+        execute(
+          program,
+          args.map((a) => (a === url ? upstream.repo : a)),
+          cwd,
+        ),
+      () => {},
+    );
+    const files = readdirSync(join(target.repo, dest), { recursive: true, withFileTypes: true }).flatMap((e) =>
+      e.isFile() ? [relative(join(target.repo, dest), join(e.parentPath, e.name)).replaceAll('\\', '/')] : [],
+    );
+    assert.deepEqual(
+      files.sort(),
+      ['LICENSE', 'UPSTREAM', ...kept.map((s) => `skills/${basename(s)}/SKILL.md`)].sort(),
+    );
+    assert.deepEqual(result.newSkills, []);
+  }
+});
+
+test('the native distribution rebuilds before validation and stays out of sync paths', (t) => {
   const f = fixture(t);
   f.write('plugins/catalog.json', '[]');
   const spec = source(f.repo, 'rust-skills');
-  for (const path of ['.claude-plugin', '.agents/plugins']) assert.ok(!spec.paths.includes(path), path);
+  assert.ok(!spec.paths.includes('.claude-plugin'));
   const order = [];
   const result = sync(
     f.repo,

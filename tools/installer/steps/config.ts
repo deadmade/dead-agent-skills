@@ -1,12 +1,5 @@
 // Collect settings before installing plugins that need a PAT.
-import {
-  SELF_CONFIGURED,
-  configPrompts,
-  configValues,
-  configureSupported,
-  selfConfigure,
-  afterPrompts,
-} from '../core/config.ts';
+import { SELF_CONFIGURED, configPrompts, configValues, selfConfigure, afterPrompts } from '../core/config.ts';
 import { manifestPath, nameOf, type Marketplace } from '../core/plugins.ts';
 import { PKG, must, tryJson, failures } from '../context.ts';
 import { join } from 'node:path';
@@ -23,21 +16,18 @@ export async function collectConfig(
   const selfConfigured = (id: string) => SELF_CONFIGURED.includes(nameOf(id));
   const selfValues: Record<string, Record<string, string>> = {};
   const selfHandoff: string[] = [];
-  const supported = wantedIds.some(selfConfigured) && configureSupported((await claude(undefined, '--version')).out);
   for (const id of wantedIds.filter(selfConfigured)) {
     const installed = installedIds.includes(id);
-    const shown = installed && supported ? await claude(undefined, 'plugin', 'configure', id, '--json') : undefined;
+    const shown = installed ? await claude(undefined, 'plugin', 'configure', id, '--json') : undefined;
     let configuredKeys: string[] = [];
     try {
       if (shown?.ok) configuredKeys = JSON.parse(shown.out).configured ?? [];
     } catch {
-      /* an older Claude Code: everything is asked again */
+      /* unreadable: everything is asked again */
     }
     const userConfig = tryJson(join(PKG, manifestPath(manifest, id)!))?.userConfig ?? {};
     const requiredKeys = Object.keys(userConfig).filter((k) => userConfig[k].required === true);
-    const step = selfConfigure({ installed, configuredKeys, requiredKeys, supported });
-    if (step === 'handoff') selfHandoff.push(id);
-    if (step !== 'prompt') continue;
+    if (selfConfigure({ installed, configuredKeys, requiredKeys }) === 'skip') continue;
     log('info', `${nameOf(id)} settings:`);
     const prompts = configPrompts(userConfig, configuredKeys);
     const answers: Record<string, string | null> = {};

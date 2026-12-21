@@ -3,7 +3,7 @@ name = "web-mcp"
 version.workspace = true
 edition.workspace = true
 rust-version.workspace = true
-description = "Stdio MCP server for the web-mcp plugin: search, fetch, browser, rows and lookup tools that archive everything in .web/."
+description = "Stdio MCP server for the web-mcp plugin: search, fetch, browser and rows tools that archive everything in .web/."
 license.workspace = true
 publish.workspace = true
 
@@ -45,31 +45,15 @@ base64 = { workspace = true }
 getrandom = { workspace = true }
 llm-guard = { workspace = true }
 tantivy = { workspace = true }
-model2vec-rs = { workspace = true, optional = true }
 
 [dev-dependencies]
 browser-core = { workspace = true, features = ["test-support"] }
-criterion = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
-
-[[bench]]
-name = "extract"
-harness = false
 
 # Test double for agent-browser; only the tests use it, the release ships `web-mcp` alone.
 [[bin]]
 name = "fake-agent-browser"
 path = "tests/bin/fake_agent_browser.rs"
-
-# H4 experiment only (examples/h4.rs); the server never links embeddings.
-[features]
-h4 = ["dep:model2vec-rs"]
-# Lets a release build read WEB_MCP_TEST_PUBLIC_IP (the H5 concurrency driver); never shipped.
-test-hooks = []
-
-[[example]]
-name = "h4"
-required-features = ["h4"]
 
 [lints]
 workspace = true

@@ -1,13 +1,22 @@
 name: Build crates
 
 # Build release archives and checksums for all binaries.
-# release.yml calls this with the release tag. PR and manual runs only build.
+# release.yml calls this with the release tag; the paths below count for pull requests only. PR and manual runs only build.
 on:
   pull_request:
+    paths:
+      - 'tools/web/**'
+      - 'tools/ado-mcp/**'
+      - 'tools/http-runner/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'scripts/test.mjs'
+      - '.github/workflows/crates-build.yml'
   workflow_dispatch:
   workflow_call:
     inputs:
-      # The release tag to build: each binary reports its crate's version, which the installer checks against its own.
+      # The release tag to build; empty builds the checked-out commit.
       ref:
         type: string
         default: ''
@@ -16,18 +25,11 @@ permissions:
   contents: read
 
 jobs:
-  changes:
-    uses: ./.github/workflows/changes.yml
-    with:
-      full: ${{ inputs.ref != '' }}
-
   build:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
-        crate: ${{ fromJSON(needs.changes.outputs.binaries) }}
+        crate: [web-mcp, ado-mcp, http-runner]
         platform:
           - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
           - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, archive: tar.gz }

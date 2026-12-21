@@ -1,31 +1,42 @@
 name: crates
 
-# Check affected packages together and independently; shared inputs select the whole workspace.
+# Format, lint and test the whole Rust workspace when one of these paths changes. No check of this workflow is required,
+# so a pull request it skips can still merge.
 on:
   pull_request:
+    paths:
+      - 'tools/web/**'
+      - 'tools/ado-mcp/**'
+      - 'tools/http-runner/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'scripts/test.mjs'
+      - '.github/workflows/crates.yml'
   push:
     branches: [main]
+    paths:
+      - 'tools/web/**'
+      - 'tools/ado-mcp/**'
+      - 'tools/http-runner/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'scripts/test.mjs'
+      - '.github/workflows/crates.yml'
   workflow_dispatch:
 
 permissions:
   contents: read
-  pull-requests: read
 
 jobs:
-  changes:
-    uses: ./.github/workflows/changes.yml
-
   rust:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
-    env:
-      PACKAGES: ${{ needs.changes.outputs.packages }}
     defaults:
       run:
         shell: bash
@@ -44,64 +55,14 @@ jobs:
           workspaces: .
 
       - name: Formatting
-        run: |
-          packages=$(node -e 'console.log(JSON.parse(process.env.PACKAGES).map(p => "-p " + p).join(" "))')
-          cargo fmt $packages -- --check
+        run: cargo fmt --all -- --check
 
+      # pwsh: Git Bash's `link` shadows MSVC's.
       - name: Clippy
         shell: pwsh
-        run: |
-          $packages = @($env:PACKAGES | ConvertFrom-Json)
-          $selection = @($packages | ForEach-Object { '-p'; $_ })
-          cargo clippy @selection --all-targets --locked -- -D warnings
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
 
       # The rust suite builds the fake first: unit tests reach it by path, not CARGO_BIN_EXE.
       - name: Rust tests
         shell: pwsh
-        run: |
-          $PSNativeCommandUseErrorActionPreference = $true
-          $packages = @($env:PACKAGES | ConvertFrom-Json) -join ','
-          node scripts/test.mjs --strict rust --packages $packages --each-package
-
-  # Validate each independently installed Linux package.
-  nix:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    strategy:
-      fail-fast: false
-      matrix:
-        package: ${{ fromJSON(needs.changes.outputs.binaries) }}
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-
-      - name: Nix package
-        run: |
-          nix build .#${{ matrix.package }} -L
-          ./result/bin/${{ matrix.package }} --version
-
-  msrv:
-    needs: changes
-    if: needs.changes.outputs.rust == 'true'
-    runs-on: ubuntu-latest
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Minimum supported Rust
-        run: |
-          version=$(python3 -c 'import tomllib; print(tomllib.load(open("Cargo.toml", "rb"))["workspace"]["package"]["rust-version"])')
-          rustup toolchain install "$version" --profile minimal
-          rustup override set "$version"
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: .
-          key: msrv
-      - name: Check selected packages
-        env:
-          PACKAGES: ${{ needs.changes.outputs.packages }}
-        run: |
-          packages=$(node -e 'console.log(JSON.parse(process.env.PACKAGES).map(p => "-p " + p).join(" "))')
-          cargo check $packages --all-targets --locked
+        run: node scripts/test.mjs --strict rust

@@ -162,20 +162,6 @@ fn log_full_paged() {
 }
 
 #[test]
-fn view_tree_skips_phase() {
-    let fx = Fixture::start();
-    run_routes(&fx);
-    let text = ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
-    assert_eq!(
-        text,
-        format!(
-            "Build: failed 5m 0s\n  Test: failed 2m 54s\nDeploy stage: failed 1h 0m\n  Deploy: failed 1h 0m\n\
-             issues:\n  error boom\n  {TIMEOUT}"
-        )
-    );
-}
-
-#[test]
 fn tests_summary_and_failures() {
     let fx = Fixture::start();
     run_routes(&fx);
@@ -228,16 +214,6 @@ fn no_test_runs_adds_nothing() {
     let text = ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
     assert_eq!(text, view_base());
     assert_eq!(sent(&fx, TEST_RUNS).len(), 1);
-}
-
-/// A server without the test area answers 404: nothing is added.
-#[test]
-fn test_area_404_adds_nothing() {
-    let fx = Fixture::start();
-    run_routes(&fx);
-    fx.route(TEST_RUNS, vec![Resp::new(404, "text/plain", "gone")]);
-    let text = ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
-    assert_eq!(text, view_base());
 }
 
 /// A retried job counts at its latest attempt only: no results of the first attempt are read. A same-named run of

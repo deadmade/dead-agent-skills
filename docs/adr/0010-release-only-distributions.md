@@ -1,7 +1,9 @@
 # The native distributions are built for releases, not kept on main
 
 Amended by [ADR 0018](0018-plugins-carry-their-binaries.md): the `Distribution vX.Y.Z` commit also holds the binaries
-in the Claude Code packages' `libexec/`, placed after `npm pack`; the Codex packages and `installer.tgz` hold none.
+in the packages' `libexec/`, placed after `npm pack`; `installer.tgz` holds none. Amended by
+[ADR 0023](0023-claude-code-only-with-neutral-sources.md): since 0.7.0 there is one distribution, `.claude-plugin/`; the
+Codex tree described here is no longer built.
 
 `tools/harness-compiler/` generates `.claude-plugin/` (the Claude marketplace and packages) and `.agents/plugins/`
 (the Codex marketplace and packages). Until now both were checked into `main`: about 1,770 files, 15 MB each.
@@ -34,10 +36,9 @@ This supersedes AGENTS.md's "Both native marketplaces must work directly from a 
 
 ## Consequences
 
-- A hand-added marketplace must name the branch: `/plugin marketplace add deadmade/dead-claude-skills@release`,
-  `codex plugin marketplace add deadmade/dead-claude-skills --ref release`. A marketplace added without a ref follows
-  `main` and finds no catalog. Rerunning the installer moves it to `release` (`pinMarketplace`).
+- A hand-added marketplace must name the branch: `/plugin marketplace add deadmade/dead-claude-skills@release`.
+  A marketplace added without a ref follows `main` and finds no catalog. The installer adds ours on `release`; when a
+  settings entry names another source, the add fails and the installer says which entry to delete.
 - A pin to a `vX.Y.Z` tag gets sources only, with no packages.
-- A local Codex marketplace pointed at a checkout works only after `npm run build:harnesses`. Checking out an older
-  commit that still tracked the trees deletes them on the way back to `main`.
+- Checking out an older commit that still tracked the trees deletes them on the way back to `main`.
 - Sync PRs and PR diffs show only source changes. Reviewing the built text means building locally.

@@ -15,7 +15,7 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Worker } from 'node:worker_threads';
-import { backup, clearTargets, removeAll, replaceBin, writeAtomic } from './files.ts';
+import { backup, clearTargets, writeAtomic } from './files.ts';
 
 // A config dir with a skill, settings.json, a symlinked rules dir (home-manager) and a file clean never touches.
 function config() {
@@ -47,34 +47,6 @@ test('clean slate: backup copies the targets, clear deletes them but keeps symli
   assert.ok(out.some((l) => l.startsWith('deleted') && l.endsWith('skills')));
   assert.ok(out.some((l) => l.startsWith('kept') && l.includes('rules')));
 });
-
-test('removeAll deletes the listed files and folders and skips a path that is not there', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dcs-remove-'));
-  const file = join(dir, 'web-mcp');
-  const folder = join(dir, 'ado-mcp.tmp-9');
-  writeFileSync(file, 'x');
-  mkdirSync(join(folder, 'inner'), { recursive: true });
-  const gone = join(dir, 'http-runner');
-  assert.deepEqual(removeAll([file, folder, gone]), { removed: [file, folder], busy: [], failed: [] });
-  assert.ok(!existsSync(file) && !existsSync(folder));
-});
-
-test(
-  'removeAll reports a file it may not delete instead of throwing',
-  { skip: process.platform === 'win32' || process.getuid?.() === 0 },
-  () => {
-    const locked = join(mkdtempSync(join(tmpdir(), 'dcs-remove-')), 'locked');
-    mkdirSync(locked);
-    const file = join(locked, 'web-mcp');
-    writeFileSync(file, 'x');
-    chmodSync(locked, 0o555);
-    try {
-      assert.deepEqual(removeAll([file]), { removed: [], busy: [], failed: [`${file} (EACCES)`] });
-    } finally {
-      chmodSync(locked, 0o755);
-    }
-  },
-);
 
 test(
   'a failed backup throws, so nothing gets deleted',
@@ -108,61 +80,8 @@ test('writeAtomic keeps the mode of the file it rewrites', { skip: process.platf
   assert.notEqual(lstatSync(link).mode & 0o777, 0o444);
 });
 
-test('replaceBin: swaps in the staged binary, sweeps old leftovers, and restores the old one when the swap fails', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dcs-bin-'));
-  const bin = join(dir, 'tool');
-  writeFileSync(bin, 'v1');
-  writeFileSync(`${bin}.old-1`, 'leftover');
-  writeFileSync(`${bin}.tmp`, 'v2');
-  replaceBin(`${bin}.tmp`, bin, true);
-  assert.equal(readFileSync(bin, 'utf8'), 'v2');
-  assert.ok(!existsSync(`${bin}.old-1`) && !existsSync(`${bin}.tmp`));
-  // A staged file that can't be moved in (here: missing) must leave the old binary in place.
-  assert.throws(() => replaceBin(`${bin}.gone`, bin, true));
-  assert.equal(readFileSync(bin, 'utf8'), 'v2');
-  assert.ok(!existsSync(`${bin}.old-${process.pid}`));
-});
-
-test('replaceBin: a first install, the in-place swap (Linux), and a sweep that keeps other files', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dcs-bin-'));
-  const bin = join(dir, 'tool');
-  writeFileSync(`${bin}.tmp`, 'v1');
-  replaceBin(`${bin}.tmp`, bin, true);
-  assert.equal(readFileSync(bin, 'utf8'), 'v1');
-  writeFileSync(join(dir, 'toolbox.old-1'), 'other binary');
-  writeFileSync(`${bin}.tmp-9`, 'staged by someone else');
-  writeFileSync(`${bin}.tmp`, 'v2');
-  replaceBin(`${bin}.tmp`, bin, false);
-  assert.equal(readFileSync(bin, 'utf8'), 'v2');
-  assert.ok(existsSync(join(dir, 'toolbox.old-1')) && existsSync(`${bin}.tmp-9`));
-  assert.throws(() => replaceBin(`${bin}.gone`, bin, false));
-  assert.equal(readFileSync(bin, 'utf8'), 'v2');
-});
-
-test('replaceBin: a failed swap reports its own error, not the cleanup of the staged copy', () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dcs-bin-'));
-  // A non-empty directory can't be renamed onto another non-empty one on Linux or Windows (onto a file, Windows
-  // allows it). Outside Windows a folder without write permission inside it makes the cleanup throw too.
-  const bin = join(dir, 'tool');
-  mkdirSync(bin);
-  writeFileSync(join(bin, 'v1'), 'v1');
-  const staged = join(dir, 'staged');
-  mkdirSync(join(staged, 'locked'), { recursive: true });
-  writeFileSync(join(staged, 'locked', 'x'), '');
-  chmodSync(join(staged, 'locked'), 0o500);
-  try {
-    assert.throws(
-      () => replaceBin(staged, bin, false),
-      (e: NodeJS.ErrnoException) => e.syscall === 'rename',
-    );
-  } finally {
-    if (existsSync(staged)) chmodSync(join(staged, 'locked'), 0o700);
-  }
-  assert.equal(readFileSync(join(bin, 'v1'), 'utf8'), 'v1');
-});
-
-// Windows: a PowerShell child holds file open with no sharing, as Defender does with a fresh exe or an editor with
-// settings.json, until release() (no timer: a busy CI runner stretches those). Resolves once the file is held.
+// Windows: a PowerShell child holds file open with no sharing, as an editor does with settings.json, until release()
+// (no timer: a busy CI runner stretches those). Resolves once the file is held.
 async function hold(file: string) {
   const ps = spawn(
     'powershell',
@@ -184,13 +103,13 @@ async function hold(file: string) {
   return { release: () => (ps.stdin.end('\n'), closed) };
 }
 
-// Runs one of files.ts's functions in a worker: it blocks while retrying, and this thread has to let go of the lock.
-function inWorker(fn: 'writeAtomic' | 'replaceBin', args: unknown[]) {
+// Runs writeAtomic in a worker: it blocks while retrying, and this thread has to let go of the lock.
+function writeInWorker(...args: Parameters<typeof writeAtomic>) {
   const mod = new URL('./files.ts', import.meta.url).href;
   const code =
-    "const { workerData: w } = require('node:worker_threads'); import(w.mod).then((m) => m[w.fn](...w.args));";
+    "const { workerData: w } = require('node:worker_threads'); import(w.mod).then((m) => m.writeAtomic(...w.args));";
   return new Promise<void>((resolve, reject) =>
-    new Worker(code, { eval: true, workerData: { mod, fn, args } })
+    new Worker(code, { eval: true, workerData: { mod, args } })
       .on('error', reject)
       .on('exit', (c) => (c === 0 ? resolve() : reject(new Error(`worker exited ${c}`)))),
   );
@@ -202,22 +121,9 @@ test('writeAtomic waits out a settings.json another program holds open', LOCKS, 
   const file = join(mkdtempSync(join(tmpdir(), 'dcs-files-')), 'settings.json');
   writeFileSync(file, '{}');
   const { release } = await hold(file);
-  const writing = inWorker('writeAtomic', [file, '{"a":1}']);
+  const writing = writeInWorker(file, '{"a":1}');
   await later(500);
   await release();
   await writing;
   assert.equal(readFileSync(file, 'utf8'), '{"a":1}');
-});
-
-test('replaceBin waits out a staged binary that is still being scanned', LOCKS, async () => {
-  const dir = mkdtempSync(join(tmpdir(), 'dcs-files-'));
-  const [bin, staged] = [join(dir, 'tool.exe'), join(dir, 'tool.exe.tmp')];
-  writeFileSync(bin, 'old');
-  writeFileSync(staged, 'new');
-  const { release } = await hold(staged);
-  const swapping = inWorker('replaceBin', [staged, bin, true]);
-  await later(500);
-  await release();
-  await swapping;
-  assert.equal(readFileSync(bin, 'utf8'), 'new');
 });

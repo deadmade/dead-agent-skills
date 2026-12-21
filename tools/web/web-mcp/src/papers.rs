@@ -429,7 +429,7 @@ type Answer = (&'static str, Result<Vec<Paper>, String>);
 
 /// GET through `api::send`: host limits, and a 429 or 5xx retried once after `Retry-After`.
 async fn get_text(ctx: &Ctx, url: &Url) -> Result<String, String> {
-    let got = crate::api::send(ctx, url, None, None, ctx.cfg.papers_deadline, false).await?;
+    let got = crate::api::send(ctx, url, ctx.cfg.papers_deadline).await?;
     if (200..300).contains(&got.status) {
         Ok(got.body)
     } else {
@@ -997,18 +997,6 @@ mod tests {
     }
 
     #[test]
-    fn asked_identifier_is_first_record() {
-        let ps = [
-            paper(Some("10.1/a"), None, "A"),
-            paper(Some("10.1/B"), None, "B"),
-        ];
-        let ask = Ident::Doi("10.1/b".into());
-        let mut v: Vec<_> = ps.to_vec();
-        v.sort_by_key(|p| !is_asked(p, &ask));
-        assert_eq!(v[0].title, "B title");
-    }
-
-    #[test]
     fn classifies_prefixed_ids() {
         let a = |s: &str| Ident::Arxiv(s.into());
         let d = |s: &str| Ident::Doi(s.into());
@@ -1028,16 +1016,5 @@ mod tests {
             classify("arxiv: nonsense"),
             Ident::Phrase("arxiv: nonsense".into())
         );
-    }
-
-    #[tokio::test(start_paused = true)]
-    async fn arxiv_rate_limit_spaces_calls_3s() {
-        let l = crate::limits::HostLimits::default();
-        let base = Url::parse("https://export.arxiv.org/api/query").unwrap();
-        let u = arxiv_url(&base, &Ident::Arxiv("1706.03762".into()), None);
-        let t0 = tokio::time::Instant::now();
-        drop(l.acquire(&u).await);
-        drop(l.acquire(&u).await);
-        assert_eq!(t0.elapsed().as_secs(), 3);
     }
 }

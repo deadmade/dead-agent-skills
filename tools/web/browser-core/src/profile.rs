@@ -339,8 +339,15 @@ impl Profiles {
         (until > now).then_some(until)
     }
 
-    /// Rests `name` until `until`, for every web-mcp process on the machine.
+    /// Rests `name` until `until`, for every web-mcp process on the machine; a rest that runs longer stands.
     pub fn rest(&self, name: &str, until: Timestamp) {
+        // Another process may have rested it for a longer block since this one read its page.
+        if self
+            .resting(name, Timestamp::now())
+            .is_some_and(|running| running >= until)
+        {
+            return;
+        }
         // Best effort: a name that can't rest is only asked again.
         let path = self.dir.join(name).join("rest");
         let _ = write_if_changed(&path, until.to_string().as_bytes(), false);
@@ -692,6 +699,27 @@ mod tests {
     }
 
     #[test]
+    fn rest_keeps_the_later_end() {
+        let dir = tempdir("later");
+        let p = profiles(&dir);
+        let now = Timestamp::now();
+        let (long, short) = (now + Duration::from_hours(2), now + Duration::from_mins(1));
+        p.rest("google", long);
+        p.rest("google", short);
+        assert_eq!(p.resting("google", now), Some(long));
+        p.rest("bing", short);
+        p.rest("bing", long);
+        assert_eq!(p.resting("bing", now), Some(long));
+        // An ended rest is replaced by a shorter one.
+        p.rest("duckduckgo", now - Duration::from_mins(5));
+        p.rest("duckduckgo", short);
+        assert_eq!(p.resting("duckduckgo", now), Some(short));
+        // The file stays one timestamp, which an older web-mcp reads.
+        let file = std::fs::read_to_string(dir.join("google/rest")).unwrap();
+        assert_eq!(file.parse::<Timestamp>().unwrap(), long);
+    }
+
+    #[test]
     fn unreadable_rest_is_not_resting() {
         let dir = tempdir("badrest");
         let p = profiles(&dir);
@@ -781,27 +809,6 @@ mod tests {
                 "args": "--lang=en-US\n--disable-background-timer-throttling\n--disable-renderer-backgrounding\n--disable-blink-features=AutomationControlled\n--disable-infobars",
             })
         );
-    }
-
-    #[test]
-    fn attach_config_is_exact() {
-        let dir = tempdir("attach");
-        let p = profiles(&dir);
-        let path = p.attach_config().unwrap();
-        assert_eq!(path, dir.join("attach.json"));
-        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(&path).unwrap()).unwrap();
-        assert_eq!(v, serde_json::json!({"idleTimeout": "3600s"}));
-    }
-
-    #[tokio::test]
-    async fn with_chrome_is_the_browser() {
-        let dir = seeded("withchrome");
-        let chrome = dir.join("chrome");
-        std::fs::write(&chrome, "").unwrap();
-        let p = profiles(&dir).with_chrome(chrome.clone());
-        let r = p.ready().await.unwrap();
-        assert_eq!(r.chrome, chrome);
-        assert_eq!(p.dir, dir);
     }
 
     /// A dummy executable printing `out` for `--version`, exiting with `code`.

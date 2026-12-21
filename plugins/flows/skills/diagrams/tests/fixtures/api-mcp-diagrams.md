@@ -8,7 +8,7 @@ config:
   layout: elk
 ---
 flowchart LR
-  agent["Agent<br/>Claude Code / Codex"] -- "6 fixed tools (MCP stdio)" --> mcp["api-mcp<br/>NEW"]
+  agent["Agent<br/>Claude Code"] -- "6 fixed tools (MCP stdio)" --> mcp["api-mcp<br/>NEW"]
   mcp -- "sandbox only" --> api["Sandbox API<br/>DHL REST / DPD SOAP"]
   human(["You"]) -- "api-mcp setup" --> page["Setup page<br/>local web server"]
   page --> store[("Keychain + registry<br/>on disk")]

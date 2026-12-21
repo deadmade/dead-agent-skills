@@ -4,9 +4,6 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { ComposeError, checkBuilt, composeFlows, type HostTokens } from '../src/flows/compose.ts';
-import type { TargetId } from '../src/model.ts';
-import { TOKENS as CLAUDE_CODE } from '../src/templates/hosts/claude-code.ts';
-import { TOKENS as CODEX } from '../src/templates/hosts/codex.ts';
 
 const put = (root: string, path: string, value: string) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -98,20 +95,15 @@ test('strips override-marker lines', () => {
   assert.equal(files.get('skills/f/SKILL.md'), 'A\nB\nC\nD\n');
 });
 
-test('resolves tokens per target', () => {
+test('resolves tokens in a skill and its steps', () => {
   const source = {
     'skills/f/SKILL.md': 'Use {{ask-user}}.\n[step: a]\n',
     'steps/a.toml': step('Then {{ask-user}} again.\n'),
   };
   const claude = compose(source, { 'ask-user': { text: 'the AskUserQuestion tool' } });
-  const codex = compose(source, { 'ask-user': { text: 'the host user-question tool' } });
   assert.equal(
     claude.files.get('skills/f/SKILL.md'),
     'Use the AskUserQuestion tool.\nThen the AskUserQuestion tool again.\n',
-  );
-  assert.equal(
-    codex.files.get('skills/f/SKILL.md'),
-    'Use the host user-question tool.\nThen the host user-question tool again.\n',
   );
   refuses({ 'skills/f/SKILL.md': 'A\nUse {{nope}}.\n' }, 'skills/f/SKILL.md', 2, /\{\{nope\}\}/);
   for (const near of ['{{ ask-user }}', '{{ask-user }}', '{{model: fast}}'])
@@ -398,11 +390,11 @@ test('reads CRLF as LF', () => {
 });
 
 // checkBuilt on the composed files written over their sources, as the build writes them into the target tree.
-const checked = (files: Record<string, string>, target: TargetId = 'claude-code', tokens = TOKENS) => {
+const checked = (files: Record<string, string>, tokens = TOKENS) => {
   const dir = plugin(files);
   const composed = composeFlows(dir, tokens);
   for (const [path, text] of composed.files) put(dir, path, text);
-  return checkBuilt(dir, target, composed);
+  return checkBuilt(dir, 'claude-code', composed);
 };
 const CONDUCTOR = '---\nname: c\ndisable-model-invocation: true\n---\n';
 
@@ -459,23 +451,11 @@ test('checkBuilt: built text naming flow-rules is a problem', () => {
   }
 });
 
-test('checkBuilt: Codex text naming a Claude-only phrase outside packs/ and resources/ is a problem', () => {
-  const files = {
-    'skills/c/SKILL.md': 'A\nUse AskUserQuestion.\n',
-    'packs/p/skills/s/SKILL.md': 'Use WebFetch.\n',
-    'resources/g/skills/g/SKILL.md': 'Use Monitor.\n',
-  };
-  const codex = checked(files, 'codex');
-  assert.equal(codex.problems.length, 1);
-  assert.match(codex.problems[0], /skills\/c\/SKILL\.md:2: .*AskUserQuestion/);
-  assert.deepEqual(checked(files, 'claude-code').problems, []);
-});
-
 // A conductor whose frontmatter uses `uses` and whose body reads `body`.
 const usesFlow = (uses: string, body: string) =>
   `---\nname: c\ndisable-model-invocation: true\nuses: ${uses}\n---\n${body}\n`;
 
-test("checkBuilt: a uses name absent from the conductor's SKILL.md and linked references is a problem, per target", () => {
+test("checkBuilt: a uses name absent from the conductor's SKILL.md and linked references is a problem", () => {
   const uses = 'superpowers:writing-plans, ponytail:ponytail-review';
   const ref = { 'skills/c/references/r.md': 'Then ponytail-review.\n' };
   const linked = checked({
@@ -486,12 +466,11 @@ test("checkBuilt: a uses name absent from the conductor's SKILL.md and linked re
   const unlinked = checked({ ...ref, 'skills/c/SKILL.md': usesFlow(uses, 'Run writing-plans.') });
   assert.equal(unlinked.problems.length, 1);
   assert.match(unlinked.problems[0], /^\[claude-code\] skills\/c\/SKILL\.md:\d+: .*ponytail:ponytail-review/);
-  // Each target checks its own uses against its own text: only Claude Code's token uses Monitor without naming it.
+  // A host token's uses count too: this one uses Monitor without naming it.
   const files = { 'skills/c/SKILL.md': usesFlow('superpowers:writing-plans', 'Run writing-plans, then {{watch}}.') };
-  const claude = checked(files, 'claude-code', { watch: { text: 'watch it', uses: { 'claude-code': ['Monitor'] } } });
+  const claude = checked(files, { watch: { text: 'watch it', uses: { 'claude-code': ['Monitor'] } } });
   assert.equal(claude.problems.length, 1);
   assert.match(claude.problems[0], /^\[claude-code\] .*claude-code:Monitor/);
-  assert.deepEqual(checked(files, 'codex', { watch: { text: 'poll it' } }).problems, []);
 });
 
 test('checkBuilt: a short-name use counts only as plugin:name or a pack path, and bare words are never flagged', () => {
@@ -518,8 +497,4 @@ test("checkBuilt: a pack path in a conductor's text that isn't in its uses is a 
   assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0], /skills\/c\/SKILL\.md:6: .*ponytail:ponytail/);
   assert.match(problems[1], /skills\/c\/SKILL\.md:6: .*tob-picks:sharp-edges/);
-});
-
-test('the host maps agree', () => {
-  assert.deepEqual(Object.keys(CLAUDE_CODE).sort(), Object.keys(CODEX).sort());
 });

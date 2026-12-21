@@ -1,6 +1,6 @@
 ---
 name: explain
-description: "Explain a topic so you can read it once and come away with a basic understanding: a concept, a tool or library, or a part of this repo. Finds sources first (the repo through pstack how, and why for a decision you ask about; a library through Context7, anything else through web search), then explains in chat by pstack teach's rules and lists what it read. Explains only; to practise, use /understand. Use for /explain <topic>."
+description: "Explain a topic so you can read it once and come away with a basic understanding: a concept, a tool or library, or a part of this repo. Finds sources first (the repo through pstack how, and why for a decision you ask about; a library through Context7, anything else through web search), then explains in chat by pstack teach's rules and lists what it read. Explains only; to practise, use /tutor. Use for /explain <topic>."
 disable-model-invocation: true
 argument-hint: 'What do you want explained? (a concept, a tool or library, or a part of this repo)'
 uses: dead-skills:context7, pstack-picks:teach, pstack-picks:unslop
@@ -77,7 +77,7 @@ its style paragraph (`pstack-picks:unslop`, at `<flow-root>/packs/pstack-picks/s
 **Reply** rule, with what Ground found. Ground replaces its intro and step 2, so nothing here runs `how` or `why`
 again; on the repo route, its rule to keep `why`'s confidence language intact still holds. A spatial idea gets a
 Mermaid diagram, or an image only where the host has an image-generation tool. Where its Reply rule names threads to
-chase with `how` or `why`, offer instead to explain any part further, or `/understand <topic>` to practise it.
+chase with `how` or `why`, offer instead to explain any part further, or `/tutor <topic>` to practise it.
 <!-- overrides pstack-picks/skills/teach/SKILL.md: "Get your bearings on what the work is and what it touches, then run `how` for how it works and `why` for why it's that way." -->
 <!-- overrides pstack-picks/skills/teach/SKILL.md: "Read the code yourself to get oriented, then run `how` for how it works and `why` for why." -->
 <!-- overrides pstack-picks/skills/teach/SKILL.md: "When the idea is spatial, like layout, overlap, scroll position, or a before and after, reach for the image-generation tool and draw it marker-on-whiteboard style with a few short labels, since image models garble long text." -->

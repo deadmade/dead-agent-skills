@@ -13,7 +13,7 @@ This codebase: <language, the subsystem it touches, the workload: data sizes, te
 known>.
 
 Two kinds of source, both needed:
-- Papers: search with {{web-search}}, with `papers: true` on every web-mcp search and lookup, and use paper-lookup
+- Papers: search with {{web-search}}, with `papers: true` on every web-mcp search, and use paper-lookup
   for citation lookups (who cites a paper). Find 5–10, in this order: surveys or systematic reviews, then the
   primary studies they point to, then replications and negative results.
 - Engineering sources: vendor and database documentation, engineering blogs and postmortems from teams that ran this

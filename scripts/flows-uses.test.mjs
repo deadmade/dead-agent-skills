@@ -4,19 +4,15 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { composeFlows, isConductor } from '../tools/harness-compiler/src/flows/compose.ts';
-import { TOKENS as CLAUDE_CODE } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
-import { TOKENS as CODEX } from '../tools/harness-compiler/src/templates/hosts/codex.ts';
+import { TOKENS } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
 import {
   FLOWS,
   checkOverrides,
   checkPackPaths,
-  checkShapes,
   checkUseNames,
   currentDeps,
   expectedDeps,
   packs,
-  renderTree,
-  withTree,
   writeDeps,
 } from './flows-uses.mjs';
 
@@ -42,16 +38,15 @@ function repo(skillText, files = {}) {
     JSON.stringify([
       { name: 'picks', source: './plugins/picks' },
       { name: 'web', source: './plugins/web' },
-      { name: 'remote', source: { source: 'url', url: 'https://example.invalid/remote.git' } },
     ]),
   );
   return fx;
 }
 
-// checkUseNames on a repo whose conductor uses `uses`, fed the uses composed for Claude Code.
+// checkUseNames on a repo whose conductor uses `uses`, fed the composed uses.
 function fixture(uses, files) {
   const fx = repo(conductor(uses), files);
-  return checkUseNames(fx, composeFlows(join(fx, FLOWS), CLAUDE_CODE).uses);
+  return checkUseNames(fx, composeFlows(join(fx, FLOWS), TOKENS).uses);
 }
 
 test('isConductor reads only frontmatter and trims values across line endings', () => {
@@ -71,9 +66,9 @@ test('every flows skill but diagrams is a conductor, so none starts on its own',
     assert.equal(isConductor(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')), true, name);
 });
 
-test('a valid map has no problems: local skill and agent, MCP tool, url plugin, official, builtin', () => {
+test('a valid map has no problems: local skill and agent, MCP tool, official, builtin', () => {
   const uses =
-    'picks:how, picks:reviewer, web:search, remote:deep, claude-security@claude-plugins-official:deep, claude-code:general-purpose';
+    'picks:how, picks:reviewer, web:search, claude-security@claude-plugins-official:deep, claude-code:general-purpose';
   assert.deepEqual(fixture(uses), []);
 });
 
@@ -121,11 +116,10 @@ test('expectedDeps: every plugin once, sorted, builtins and packs left out', () 
   assert.deepEqual(expectedDeps(all, ['superpowers']), ['m', 'z']);
 });
 
-test("expectedDeps takes Claude Code's composed uses, host text included", () => {
+test('expectedDeps takes the composed uses, host text included', () => {
   const fx = repo(conductor('picks:how', 'Ask how.\n[step: host]\n'));
-  const claude = composeFlows(join(fx, FLOWS), CLAUDE_CODE).uses;
-  assert.deepEqual(expectedDeps(claude, []), ['anthropic-picks', 'picks']);
-  assert.deepEqual(expectedDeps(composeFlows(join(fx, FLOWS), CODEX).uses, []), ['picks']);
+  const { uses } = composeFlows(join(fx, FLOWS), TOKENS);
+  assert.deepEqual(expectedDeps(uses, []), ['anthropic-picks', 'picks']);
 });
 
 test('packs lists the folders under plugins/flows/packs', () => {
@@ -136,39 +130,6 @@ test('packs lists the folders under plugins/flows/packs', () => {
   assert.deepEqual(packs(fx), ['a', 'b']);
 });
 
-test('renderTree draws one block per conductor from every harness, marking what only one host uses', () => {
-  const codex = { fix: { picks: ['how', 'why'], web: ['search'] }, learn: { picks: ['recall'] } };
-  const claude = { ...codex, fix: { 'claude-code': ['Monitor'], picks: ['how', 'why'], web: ['WebSearch', 'search'] } };
-  assert.equal(
-    renderTree({ 'claude-code': claude, codex }),
-    [
-      '```text',
-      'fix',
-      '├ claude-code: Monitor (claude-code)',
-      '├ picks: how, why',
-      '└ web: WebSearch (claude-code), search',
-      '',
-      'learn',
-      '└ picks: recall',
-      '```',
-    ].join('\n'),
-  );
-});
-
-test('withTree replaces only the marked block, and refuses a README without one', () => {
-  const readme = 'top\n<!-- uses:start -->\nold\n<!-- uses:end -->\nbottom\n';
-  assert.equal(withTree(readme, 'NEW'), 'top\n<!-- uses:start -->\n\nNEW\n\n<!-- uses:end -->\nbottom\n');
-  assert.equal(withTree('no markers', 'NEW'), undefined);
-});
-
-test('the real conductors pass, and flows depends on exactly what they use on Claude Code', () => {
-  const uses = composeFlows(join(ROOT, FLOWS), CLAUDE_CODE).uses;
-  assert.deepEqual(checkUseNames(ROOT, uses), []);
-  assert.deepEqual(currentDeps(ROOT), expectedDeps(uses, packs(ROOT)));
-  assert.deepEqual(checkOverrides(ROOT), []);
-  assert.deepEqual(checkPackPaths(ROOT), []);
-});
-
 // #235: the catalog and flows' plugin.json are prettier-formatted (arrays that fit on one line), and a rerun with
 // unchanged dependencies must leave them as they are.
 test('writeDeps with the current dependencies leaves catalog.json and plugin.json byte for byte', () => {
@@ -177,21 +138,6 @@ test('writeDeps with the current dependencies leaves catalog.json and plugin.jso
   for (const f of files) cpSync(join(ROOT, f), join(fx, f), { recursive: true });
   writeDeps(fx, currentDeps(ROOT));
   for (const f of files) assert.equal(readFileSync(join(fx, f), 'utf8'), readFileSync(join(ROOT, f), 'utf8'), f);
-});
-
-test('writeDeps keeps a dependencies line of 120 columns on one line and splits one of 121, as prettier does', () => {
-  const deps = currentDeps(ROOT);
-  // flows' line as the catalog has it, a comma after; each added name adds `, "<name>"`.
-  const now = `    "dependencies": [${deps.map((d) => `"${d}"`).join(', ')}],`.length;
-  const opening = (columns) => {
-    const fx = mkdtempSync(join(tmpdir(), 'wd-'));
-    for (const f of ['plugins/catalog.json', `${FLOWS}/plugin.json`]) cpSync(join(ROOT, f), join(fx, f));
-    writeDeps(fx, [...deps, 'x'.repeat(columns - now - 4)]);
-    const flows = readFileSync(join(fx, 'plugins/catalog.json'), 'utf8').split('"name": "flows"')[1];
-    return flows.match(/^ *"dependencies": \[(?!\]).*$/m)[0];
-  };
-  assert.equal(opening(120).length, 120);
-  assert.equal(opening(121), '    "dependencies": [');
 });
 
 // A repo whose conductor (or `file`) quotes `quote` from a pack file that reads `pack`.
@@ -280,61 +226,3 @@ test('checkPackPaths: a missing path in a steps/*.toml fails', () => {
     'plugins/flows/steps/x.toml:2: <packs>/p/gone.md does not exist',
   ]);
 });
-
-// checkShapes: the shapes glance and the gates rely on must stay in the templates and the conductor text.
-const TEMPLATES = [
-  'plugins/flows/references/flow-template.md',
-  'plugins/flows/skills/research-feature/references/research-template.md',
-  'plugins/flows/references/build-template.md',
-];
-const AUDIT = 'plugins/flows/skills/review-code/references/audit-template.md';
-const STEPS = 'plugins/flows/steps';
-
-// A copy of the real files with `needle` taken out of `file`.
-function without(file, needle) {
-  const fx = mkdtempSync(join(tmpdir(), 'ct-'));
-  for (const f of [...TEMPLATES, AUDIT, STEPS]) {
-    mkdirSync(dirname(join(fx, f)), { recursive: true });
-    cpSync(join(ROOT, f), join(fx, f), { recursive: true });
-  }
-  const text = readFileSync(join(fx, file), 'utf8');
-  assert.ok(text.includes(needle), `${file} has ${needle}`);
-  writeFileSync(join(fx, file), text.split(needle).join('<removed>'));
-  return checkShapes(fx);
-}
-
-test('checkShapes on the real repo returns []', () => {
-  assert.deepEqual(checkShapes(ROOT), []);
-});
-
-for (const t of TEMPLATES) {
-  // A research run builds nothing, so its template has no Deviations and no `Status:`.
-  const research = t.includes('research');
-  for (const [what, needle] of [
-    ['now:', 'now: <'],
-    ['the Gates line shape', '- Gate <n>, <what>:'],
-    ['Picked:', 'Picked:'],
-    ...(research ? [] : [['Status:', 'Status: open']]),
-  ]) {
-    test(`checkShapes names ${t} without ${what}`, () => {
-      const problems = without(t, needle);
-      assert.equal(problems.length, 1, problems.join('\n'));
-      assert.ok(problems[0].startsWith(t), problems[0]);
-    });
-  }
-}
-
-for (const [file, what, needle] of [
-  [`${STEPS}/deviations.toml`, 'the Waiting for you rule', 'Waiting for you'],
-  [`${STEPS}/deviations.toml`, 'Status: decided', 'Status: decided'],
-  [`${STEPS}/gate.toml`, 'the gate line shape', '- Gate <n>, <what>:'],
-  [`${STEPS}/plan-shape.toml`, '**Does:**', '**Does:**'],
-  [`${STEPS}/plan-shape.toml`, '**Depends on:**', '**Depends on:**'],
-  [AUDIT, 'Picks:', 'Picks:'],
-  [AUDIT, 'Fixed', 'Fixed <date>'],
-]) {
-  test(`checkShapes names ${file} without ${what}`, () => {
-    const problems = without(file, needle);
-    assert.ok(problems.length >= 1 && problems.every((p) => p.startsWith(file)), problems.join('\n'));
-  });
-}

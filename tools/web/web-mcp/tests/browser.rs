@@ -413,9 +413,28 @@ fn app_shell_falls_back_to_browser() {
     assert!(a[1].starts_with("web-mcp-fetch-"), "{a:?}");
     assert_eq!(a[a.len() - 2..], ["batch", "--json"]);
     let batch: Value = serde_json::from_str(c[0]["stdin"].as_str().unwrap()).unwrap();
-    assert_eq!(
-        batch,
-        json!([["open", url], ["get", "html", "body"], ["get", "url"]])
+    // The re-render waits for a bot check to clear, in two halves of fetch's 15 s, and reads the title and status.
+    let batch = batch.as_array().unwrap();
+    assert_eq!(batch.len(), 7, "{batch:?}");
+    assert_eq!(batch[0], json!(["open", url]));
+    for wait in &batch[1..3] {
+        assert_eq!(
+            [&wait[0], &wait[1], &wait[3], &wait[4]],
+            ["wait", "--fn", "--timeout", "7500"]
+        );
+        assert!(
+            wait[2].as_str().unwrap().contains("Just a moment..."),
+            "{wait}"
+        );
+    }
+    assert_eq!(batch[3], json!(["get", "title"]));
+    assert_eq!(batch[4], json!(["get", "html", "body"]));
+    assert_eq!(batch[5], json!(["get", "url"]));
+    assert_eq!(batch[6][0], "eval");
+    assert!(
+        batch[6][1].as_str().unwrap().contains("responseStatus"),
+        "{}",
+        batch[6]
     );
     for (call, cmd, cdp) in [(&c[1], "tab close", true), (&c[2], "close", false)] {
         assert_eq!(args(call)[1], a[1]);
@@ -706,20 +725,6 @@ fn fallback_session_names_include_pid() {
     assert_eq!(parts[3], mcp.pid().to_string(), "{session}");
     assert_eq!(parts[4], "g1", "{session}");
     assert!(parts[5].parse::<u32>().is_ok(), "{session}");
-}
-
-#[test]
-fn fallback_batch_has_no_output_limits() {
-    let fx = Fixture::start(PUBLIC);
-    let (mut mcp, log) = start(FAKE);
-    mcp.call("fetch", json!({"url": fx.url("/app-shell.html")}));
-    let c = tab_calls(&mcp, &log);
-    let a = args(&c[0]);
-    assert!(a.contains(&"--json"));
-    assert!(
-        !a.contains(&"--max-output") && !a.contains(&"--content-boundaries"),
-        "{a:?}"
-    );
 }
 
 #[test]
