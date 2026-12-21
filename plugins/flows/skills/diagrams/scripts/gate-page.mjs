@@ -518,7 +518,8 @@ export function pageData(spec, plan, { gate, root }) {
   return data;
 }
 
-// The page's styles: one 12-column grid; colour means something or it is grey (Cobalt the main arrow and what was asked in chat, green new, red gone).
+// The page's styles: one 12-column grid; colour means something or it is grey
+// (Cobalt the main arrow and what was asked in chat, green new, red gone).
 const CSS = `
 ${ROOT_CSS}
 :root {

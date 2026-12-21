@@ -1,9 +1,9 @@
 # One theme file, with a generated copy beside each part that uses it
 
 Every page and picture the marketplace shows people (flows' spec, plan and gate pages, BPMN pictures, http-runner's
-login page) take their look from one **Theme**, `tools/theme/theme.json`. Each plugin is built and installed as its own
-package (`tools/harness-compiler/src/emit/build.ts`), and the last attempt to share files between them was dropped
-because nothing noticed a stale copy (ADR 0015); the Rust login page builds from its own crate, and Mermaid and bpmn-js
+login page) takes their look from one **Theme**, `tools/theme/theme.json`. Each plugin is built and installed as its own
+package (`tools/harness-compiler/src/emit/build.ts`), and an earlier copy (ADR 0015's pack copy) was dropped partly
+because nothing would notice it going stale; the Rust login page builds from its own crate, and Mermaid and bpmn-js
 take hex colours only. So `scripts/theme-copies.mjs` writes a copy in each part's own format beside its code, and the
 repository check fails when a copy is stale or a colour pair falls below its contrast ratio. The copies are generated
 files: change the theme file and run the script, never a copy. The installer takes no copy: a terminal has no exact

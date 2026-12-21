@@ -265,7 +265,7 @@ th { font-weight: 650; background: var(--surface); }
 figure { margin: 1.6rem 0; }
 .diagram { border: 1px solid var(--divider); border-radius: 8px; padding: 1rem; overflow-x: auto; text-align: center; }
 .diagram svg { max-width: 100%; height: auto; }
-.diagram-error { border: 1px solid var(--del); color: var(--del); border-radius: 8px; padding: 0.8rem 1rem; text-align: left; }
+.diagram-error { border: 1px solid var(--error); color: var(--error); border-radius: 8px; padding: 0.8rem 1rem; text-align: left; }
 .diagram-error pre { color: var(--text); margin-bottom: 0; }
 .overview .node { cursor: pointer; }
 .overview .node.add :is(rect, path, polygon) { stroke: var(--add) !important; }
