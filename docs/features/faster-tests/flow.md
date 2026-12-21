@@ -1,8 +1,8 @@
 ---
 flow: feature
-phase: finish
+phase: done
 execution: subagent-driven
-now: 'Waiting for you: pick how the branch ends.'
+now: 'Done: PRs handed over: #276 (faster-tests) and #275 (faster-tests-rust).'
 ---
 
 # Faster, leaner test suite: flow
