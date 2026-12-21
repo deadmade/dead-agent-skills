@@ -59,7 +59,8 @@ What web-mcp uses, and nothing else:
   `check_session` rejects them, and a key with the fetch prefix is named differently from a user's.
 - The crate's unit tests need web-mcp's `fake-agent-browser`, which nextest builds with web-mcp's tests: run
   `cargo nextest run -p browser-core -p web-mcp`, or build it alone with
-  `cargo build --locked -p web-mcp --bin fake-agent-browser`. The fake stays in web-mcp. A crate that runs `Profiles::with_chrome` in its own tests enables `test-support`.
+  `cargo build --locked -p web-mcp --bin fake-agent-browser`. The fake stays in web-mcp. A crate that runs
+  `Profiles::with_chrome` in its own tests enables `test-support`.
 - `helium_gets_a_wrapper` and `browser_order_is_env_then_newest_cft_then_helium_then_chromium` (`profile::tests`) start
   a fake browser they have just written, and can fail once in a full parallel run (probably "text file busy"). Run
   `cargo nextest run -p browser-core` again before looking for a cause.

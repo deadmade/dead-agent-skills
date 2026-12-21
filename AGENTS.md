@@ -76,7 +76,8 @@ Dependabot and the weekly sync open pull requests for most things. Update these 
 - `reqwest` and `azure_core`, only together with `azure_devops_rust_api` (`mcp-azure.md`)
 - `bpmn-auto-layout` of the bpmn skill: an alpha, so look at sample diagrams before and after
 - the Mermaid and marked versions in `plugins/flows/skills/diagrams/scripts/render.mjs`
-- the `cisco-ai-skill-scanner` version in `package.json` and the Claude Code version in `test.yml`
+- the `cisco-ai-skill-scanner` version in `package.json`, the Claude Code version in `test.yml` and the
+  `cargo-nextest` version in `crates.yml`
 - the cookie extension in `tools/web/browser-core/src/profile.rs` (address and sha256)
 
 ## Versions and releases
