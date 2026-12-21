@@ -179,7 +179,7 @@ Pick it in the installer (see the [main README](../../README.md)), which also in
 
 ## Supported agents
 
-The same conductors and flow-state documents work in every supported coding agent, except `/tidy`, which needs Claude Code's memory folder and a tool-limited subagent and stops elsewhere. Each distribution carries all pack
+The same conductors and flow-state documents work in every supported coding agent, except `/tidy`, which needs Claude Code's memory folder and a tool-limited subagent, and `/audit-prompts`, which needs Claude Code's session transcripts; both stop elsewhere. Each distribution carries all pack
 resources; only conductor skills are discovered automatically. A conductor runs only when called by name: the build
 writes each host's form of that policy from the conductor's `disable-model-invocation: true`. The host-specific tool
 mapping is written into each built conductor (`tools/harness-compiler/src/templates/hosts/`), and cross-package lookups are described in

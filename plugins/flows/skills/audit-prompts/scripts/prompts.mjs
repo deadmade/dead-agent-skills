@@ -54,7 +54,7 @@ const MASKS = [
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[masked]'],
   [/(\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1[masked]@'],
   [
-    new RegExp(`(["']?)\\b([\\w-]*(?:${KEY}))\\1(\\s*[:=]\\s*)("[^"]*"|'[^']*'|[^\\s"',;&]+)`, 'gi'),
+    new RegExp(`(["']?)\\b([\\w-]{0,40}(?:${KEY}))\\1(\\s*[:=]\\s*)("[^"]*"|'[^']*'|[^\\s"',;&]+)`, 'gi'),
     '$1$2$1$3[masked]',
   ],
 ];
@@ -102,20 +102,20 @@ export function maskSecrets(text) {
   return MASKS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text);
 }
 
-const cut = (text, max) => maskSecrets(text).slice(0, max);
+const maskedExcerpt = (text, max) => maskSecrets(text).slice(0, max);
 
 export function sessionPrompts(records) {
   const prompts = [];
   let current = null;
   for (const record of records) {
     if (isTypedPrompt(record)) {
-      const text = recordText(record);
-      if (current) current.nextPrompt = cut(text, 200);
+      const masked = maskSecrets(recordText(record));
+      if (current) current.nextPrompt = masked.slice(0, 200);
       current = {
         uuid: record.uuid,
         at: record.timestamp,
-        text: cut(text, 2000),
-        cut: maskSecrets(text).length > 2000,
+        text: masked.slice(0, 2000),
+        cut: masked.length > 2000,
         interrupted: false,
         nextPrompt: null,
         reply: '',
@@ -130,7 +130,7 @@ export function sessionPrompts(records) {
       for (const block of record.message.content) {
         if (block.type === 'tool_use') current.toolCalls++;
         else if (block.type === 'text' && !current.reply && String(block.text ?? '').trim())
-          current.reply = cut(String(block.text), 300);
+          current.reply = maskedExcerpt(String(block.text), 300);
       }
     }
   }
@@ -335,15 +335,17 @@ async function cite([extractFile, findingsFile, outFile], io) {
         notChecked.push(`- \`${say(ref)}\` (${where}): no such prompt or text in the extract.`);
         return [];
       }
-      return [{ id, session: prompt.session, line: `- \`${id}.${field}\`: ${cut(text.replace(/\s+/g, ' '), 200)}` }];
+      return [
+        { id, session: prompt.session, line: `- \`${id}.${field}\`: ${maskedExcerpt(text.replace(/\s+/g, ' '), 200)}` },
+      ];
     });
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const habits = findings.habits.flatMap(({ habit, cites, instead }) => {
     const found = quotes(cites, `habit "${say(habit)}"`);
-    const ids = new Set(found.map((quote) => quote.id)).size;
-    if (!ids) return [];
+    const promptCount = new Set(found.map((quote) => quote.id)).size;
+    if (!promptCount) return [];
     return [
-      `### ${say(habit)} (${count(ids, 'prompt')})`,
+      `### ${say(habit)} (${count(promptCount, 'prompt')})`,
       '',
       ...found.map((q) => q.line),
       '',
@@ -362,17 +364,17 @@ async function cite([extractFile, findingsFile, outFile], io) {
   });
   const repeats = findings.repeats.flatMap(({ instruction, cites, home, inInstructions }) => {
     const found = quotes(cites, `repeat "${say(instruction)}"`);
-    const sessions = new Set(found.map((quote) => quote.session)).size;
-    if (sessions < 2) {
-      notChecked.push(`- Repeat "${say(instruction)}": cited from ${count(sessions, 'session')}, fewer than two.`);
+    const sessionCount = new Set(found.map((quote) => quote.session)).size;
+    if (sessionCount < 2) {
+      notChecked.push(`- Repeat "${say(instruction)}": cited from ${count(sessionCount, 'session')}, fewer than two.`);
       return [];
     }
     const already =
       inInstructions === true
-        ? `Already in the project's instructions, typed anyway in ${count(sessions, 'session')}: the rule isn't being followed.`
+        ? `Already in the project's instructions, typed anyway in ${count(sessionCount, 'session')}: the rule isn't being followed.`
         : "Not in the project's instructions yet.";
     return [
-      `### ${say(instruction)} (${count(sessions, 'session')})`,
+      `### ${say(instruction)} (${count(sessionCount, 'session')})`,
       '',
       ...found.map((q) => q.line),
       '',

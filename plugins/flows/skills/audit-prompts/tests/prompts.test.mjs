@@ -81,6 +81,29 @@ test('nextPrompt, reply and toolCalls follow the prompt', () => {
   assert.equal(second.toolCalls, 1);
 });
 
+test("a subagent's records add no prompt, reply or tool call", () => {
+  const reply = (text, extra = {}) => ({
+    type: 'assistant',
+    message: {
+      role: 'assistant',
+      content: [
+        { type: 'text', text },
+        { type: 'tool_use', id: 't', name: 'Read' },
+      ],
+    },
+    ...extra,
+  });
+  const prompts = sessionPrompts([
+    user('Fix the parser.'),
+    user('Search the parser tests.', { isSidechain: true }),
+    reply('Found three tests.', { isSidechain: true }),
+    reply('Fixing it.'),
+  ]);
+  assert.equal(prompts.length, 1);
+  assert.equal(prompts[0].reply, 'Fixing it.');
+  assert.equal(prompts[0].toolCalls, 1);
+});
+
 test('a ghp token is masked', () => {
   const token = 'ghp_' + 'a'.repeat(36);
   assert.equal(maskSecrets(`use ${token} now`), 'use [masked] now');
@@ -106,6 +129,13 @@ test('a prefix-less PAT assignment is masked', () => {
   assert.equal(out, 'ADO_PAT=[masked]');
 });
 
+test('a long hyphen-joined run is masked quickly', () => {
+  const start = performance.now();
+  maskSecrets('a-'.repeat(50_000));
+  assert.ok(performance.now() - start < 500, `took ${Math.round(performance.now() - start)} ms`);
+  assert.equal(maskSecrets('ADO_PAT=' + 'q'.repeat(52)), 'ADO_PAT=[masked]');
+});
+
 test('URL userinfo is masked', () => {
   assert.equal(
     maskSecrets('clone https://dev:s3cret@example.test/repo.git'),
@@ -127,10 +157,16 @@ test('paths, SHAs and task names are not masked', () => {
   assert.equal(maskSecrets(text), text);
 });
 
-test('a long prompt is cut at 2000 characters', () => {
-  const [prompt] = sessionPrompts([user('x'.repeat(2500))]);
+test('a long prompt is cut at 2000 characters, its next prompt at 200 and its reply at 300', () => {
+  const reply = {
+    type: 'assistant',
+    message: { role: 'assistant', content: [{ type: 'text', text: 'y'.repeat(400) }] },
+  };
+  const [prompt] = sessionPrompts([user('x'.repeat(2500)), reply, user('z'.repeat(250))]);
   assert.equal(prompt.text.length, 2000);
   assert.equal(prompt.cut, true);
+  assert.equal(prompt.nextPrompt.length, 200);
+  assert.equal(prompt.reply.length, 300);
   const [short] = sessionPrompts([user('short')]);
   assert.equal(short.cut, false);
 });
@@ -236,6 +272,7 @@ test("only this project's sessions are read", async () => {
   t.session(t.root, 'mine', prompts('m', t.root, 2));
   const other = join(t.tmp, 'src', 'other-app');
   t.session(other, 'theirs', prompts('o', other, 2));
+  t.session(t.root, 'no-cwd', prompts('x', undefined, 2));
   assert.equal(await t.extract(), 0);
   const extract = t.read();
   assert.equal(extract.sessionCount, 1);
@@ -282,6 +319,16 @@ test('files older than the window are skipped unread', async () => {
   assert.deepEqual(
     t.read().prompts.map((p) => p.uuid),
     ['f1', 'f2', 'f3'],
+  );
+});
+
+test("a recent file's records older than the window are dropped", async () => {
+  const t = setup();
+  t.session(t.root, 'long-running', [typed('old', 'old prompt', ago(40), t.root), ...prompts('r', t.root, 2)]);
+  assert.equal(await t.extract(), 0);
+  assert.deepEqual(
+    t.read().prompts.map((p) => p.uuid),
+    ['r1', 'r2', 'r3'],
   );
 });
 
@@ -332,11 +379,13 @@ test('schema-odd records do not stop the run', async () => {
   assert.deepEqual(kept.map((prompt) => prompt.uuid).sort(), ['e', 'm1', 'm2', 'm3', 't']);
 });
 
-test('a window that is not a finite number of days exits 2', async () => {
+test('a window that is not a positive finite number of days exits 2', async () => {
   const t = setup();
   t.session(t.root, 'mine', prompts('m', t.root, 2));
   assert.equal(await t.extract('Infinity'), 2);
   assert.equal(await t.extract('1e9'), 2);
+  assert.equal(await t.extract('0'), 2);
+  assert.equal(await t.extract('-1'), 2);
   assert.match(t.lines.at(-1), /^Usage/);
 });
 
@@ -403,11 +452,14 @@ test('a prompt copied into a resumed session counts once', async () => {
   assert.equal(extract.sessionCount, 2);
 });
 
-test('no transcripts folder exits 3', async () => {
+test('no transcripts folder exits 3, and CLAUDE_CONFIG_DIR names it', async () => {
   const t = setup();
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
   t.io.home = join(t.tmp, 'empty-home');
   assert.equal(await t.extract(), 3);
   assert.equal(t.lines.length, 1);
+  t.io.env.CLAUDE_CONFIG_DIR = join(t.home, '.claude');
+  assert.equal(await t.extract(), 0);
 });
 
 test('no session in the window exits 3', async () => {
@@ -532,6 +584,18 @@ test('cite moves an unknown id to Not checked', async () => {
   assert.match(section(text, 'Habits'), /Vague asks \(1 prompt/);
   assert.ok(!section(text, 'Habits').includes('s9p9'));
   assert.ok(section(text, 'Not checked').includes('s9p9.text'));
+});
+
+test('cite drops a habit whose cites name no prompt text', async () => {
+  const { code, text } = await runCite({
+    habits: [{ habit: 'Vague asks', cites: ['s9p9.text', 's1p2.session'], instead: 'Name the file.' }],
+    rewrites: [],
+    repeats: [],
+  });
+  assert.equal(code, 0);
+  assert.ok(!section(text, 'Habits').includes('###'));
+  assert.ok(section(text, 'Not checked').includes('s9p9.text'));
+  assert.ok(section(text, 'Not checked').includes('s1p2.session'));
 });
 
 test('cite moves a repeat from one session to Not checked', async () => {
