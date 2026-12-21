@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { ComposeError, checkBuilt, composeFlows, type HostTokens } from '../src/flows/compose.ts';
+import { TOKENS as CLAUDE_CODE } from '../src/templates/hosts/claude-code.ts';
 
 const put = (root: string, path: string, value: string) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
@@ -497,4 +498,11 @@ test("checkBuilt: a pack path in a conductor's text that isn't in its uses is a 
   assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0], /skills\/c\/SKILL\.md:6: .*ponytail:ponytail/);
   assert.match(problems[1], /skills\/c\/SKILL\.md:6: .*tob-picks:sharp-edges/);
+});
+
+test('instruction-audit names the bundled audit and the files it reads', () => {
+  const claude = CLAUDE_CODE['instruction-audit'];
+  assert.deepEqual(claude.uses, { 'claude-code': ['claude-api'] });
+  for (const name of ['claude-api', 'prompt-audit', 'shared/prompt-audit.md', 'references/checks.md'])
+    assert.ok(claude.text.includes(name), name);
 });

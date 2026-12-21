@@ -50,11 +50,15 @@ Plan review's Naming angle (`references/plan-review.md`) and the three naming le
 
 ## /tidy
 
-`/tidy` (`skills/tidy/SKILL.md`) starts the read-only `flows:tidy` agent over the memory and flow folders, checks each
-proposal itself and applies it; it runs no other plugin's skill and names no step. The agent's proposal fields and action
-names are the contract between the two files, so change them together: a renamed `promote` would stop being asked about.
-`agents/tidy.md` is hand-written, its `tools:` line is the only thing keeping it read-only, and `scripts/tidy.test.mjs`
-holds that line. It has no phases table.
+`/tidy` (`skills/tidy/SKILL.md`) starts two read-only agents in one call, `flows:tidy` over the memory and flow
+folders and `flows:tidy-docs` over `docs/` and the root README, then runs Claude Code's bundled instruction audit
+(prompt-audit) over the project's instruction files. It checks each proposal itself and applies it, asking about every
+instruction-file and docs edit; it runs no other plugin's skill and names no step. The audit is named only in the
+`instruction-audit` host token (`src/templates/hosts/claude-code.ts`); the scope list, the audit's request and the
+checks for instruction-file and docs proposals live in `skills/tidy/references/checks.md`. Both agents' proposal fields
+and action names are the contract with SKILL.md, so change them together: a renamed `promote` would stop being asked
+about. `agents/tidy.md` and `agents/tidy-docs.md` are hand-written, their `tools:` lines are the only thing keeping them
+read-only, and `scripts/tidy.test.mjs` holds those lines and checks SKILL.md handles every action. It has no phases table.
 
 ## /tutor
 
