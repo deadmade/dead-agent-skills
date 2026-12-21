@@ -8,6 +8,7 @@
   "scripts": {
     "test": "node scripts/test.mjs",
     "mutate:node": "case \"$XDG_CACHE_HOME\" in /*) ;; *) XDG_CACHE_HOME=$HOME/.cache ;; esac; export XDG_CACHE_HOME=$XDG_CACHE_HOME/dead-agent-skills-mutation; T=$(mktemp -d) && trap 'rm -rf \"$T\"' EXIT && export HOME=$T CLAUDE_CONFIG_DIR=$T/.claude GIT_CEILING_DIRECTORIES=$PWD/.stryker-tmp && unset ANTHROPIC_API_KEY ANTHROPIC_AUTH_TOKEN CLAUDE_CODE_OAUTH_TOKEN && stryker run",
+    "mutate:rust": "mkdir -p reports/mutants && cargo mutants -j 4 -p ado-mcp -p http-runner -p web-mcp -o reports/mutants/servers; s=$?; cargo test --locked -p browser-core -p web-mcp; t=$?; if [ $t -ne 0 ]; then echo \"mutate:rust: browser-core skipped, its or web-mcp's tests fail (cargo test exited $t); the servers' mutation run exited $s\" >&2; rm -rf reports/mutants/browser-core; exit $t; fi; cargo mutants -j 4 -p browser-core --test-package=browser-core,web-mcp --baseline=skip --timeout 300 -o reports/mutants/browser-core; b=$?; [ $s -ne 0 ] && exit $s; exit $b",
     "typecheck": "tsc --noEmit && npm run typecheck --workspace=@dead-claude-skills/harness-compiler && npm run typecheck --workspace=@dead-claude-skills/upstream-sync",
     "prepack": "node tools/harness-compiler/src/cli.ts build && tsc",
     "build:harnesses": "node tools/harness-compiler/src/cli.ts build",
