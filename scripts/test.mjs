@@ -64,10 +64,14 @@ const SUITES = {
     if (!file) return { notRun: 'cargo not on PATH' };
     // Git Bash's `link` shadows MSVC's.
     if (process.env.MSYSTEM) return { notRun: 'Git Bash (MSYSTEM is set): run cargo from PowerShell' };
+    if (!which('cargo-nextest')) {
+      return { notRun: 'cargo-nextest not on PATH: cargo install --locked cargo-nextest (nix develop has it)' };
+    }
+    // nextest runs no doctests.
     return {
       commands: [
-        { file, args: ['build', '--locked', '-p', 'web-mcp', '--bin', 'fake-agent-browser'] },
-        { file, args: ['test', '--locked', '--no-fail-fast', '--workspace'] },
+        { file, args: ['nextest', 'run', '--locked', '--no-fail-fast', '--workspace'] },
+        { file, args: ['test', '--locked', '--doc', '--workspace'] },
       ],
     };
   },

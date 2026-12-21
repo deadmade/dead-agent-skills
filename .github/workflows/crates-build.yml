@@ -1,7 +1,9 @@
 name: Build crates
 
 # Build release archives and checksums for all binaries.
-# release.yml calls this with the release tag; the paths below count for pull requests only. PR and manual runs only build.
+# release.yml calls this with the release tag; the paths below count for pull requests and pushes to main. Runs on main
+# that build their own commit (pushes, the twice-weekly schedule, a manual run) refresh the Rust caches; other runs only
+# build and never save.
 on:
   pull_request:
     paths:
@@ -13,6 +15,19 @@ on:
       - '.cargo/**'
       - 'scripts/test.mjs'
       - '.github/workflows/crates-build.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'tools/web/**'
+      - 'tools/ado-mcp/**'
+      - 'tools/http-runner/**'
+      - 'Cargo.toml'
+      - 'Cargo.lock'
+      - '.cargo/**'
+      - 'scripts/test.mjs'
+      - '.github/workflows/crates-build.yml'
+  schedule:
+    - cron: '0 4 * * 1,5'
   workflow_dispatch:
   workflow_call:
     inputs:
@@ -56,6 +71,9 @@ jobs:
         with:
           workspaces: .
           key: ${{ matrix.crate }}-${{ matrix.platform.target }}
+          cache-on-failure: true
+          # Only a build of main's own commit saves; a release or a rebuilt tag (inputs.ref set) only restores.
+          save-if: ${{ github.ref == 'refs/heads/main' && inputs.ref == '' }}
 
       - name: Build
         shell: pwsh

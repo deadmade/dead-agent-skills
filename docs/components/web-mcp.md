@@ -237,7 +237,8 @@ under `<search dir>/botcheck/<timestamp>/`, printing the checks each page flags.
 ## Tests and variables
 
 Tests drive a fake agent-browser (`tests/bin/fake_agent_browser.rs`, a `[[bin]]`;
-`cargo build --locked -p web-mcp --bin fake-agent-browser` before the unit tests), which changes with any agent-browser
+`cargo nextest run -p web-mcp` builds it with the tests; to build it alone,
+`cargo build --locked -p web-mcp --bin fake-agent-browser`), which changes with any agent-browser
 answer web-mcp reads and doesn't model every upstream quirk
 (`docs/solutions/click-and-press-reach-nothing-in-a-hidden-tab.md`). Test-only hooks: the fake's `$FAKE_AB_PAGES` folder
 serves a result page for an engine host and, for any other host, `<last path segment of the URL>.html`;
