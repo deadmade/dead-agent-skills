@@ -8,11 +8,11 @@ Which checks run is decided by path rules in the workflows, not by a script:
   installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
   rule skips stays pending and blocks the merge.
 - `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
-  three servers for both. On pull requests (`crates.yml` on main too) they start only when a path under `paths:` changes:
+  three servers for both. On pull requests and pushes to main they start only when a path under `paths:` changes:
   the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Both use the newest stable Rust; nothing
   checks the `rust-version` that `Cargo.toml` declares. Neither is required, so a pull request
   they skip can merge; one where they fail can too, so look at them before merging. A crate in a new folder needs its
-  path in all three lists.
+  path in all four lists.
 - `release.yml` calls `crates-build.yml` with the tag, which always builds all three. A new server goes into its
   `matrix`.
 - Rust caches are saved from main only. `crates.yml` and `crates-build.yml` also run on main every Monday and Friday, so

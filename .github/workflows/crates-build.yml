@@ -2,7 +2,8 @@ name: Build crates
 
 # Build release archives and checksums for all binaries.
 # release.yml calls this with the release tag; the paths below count for pull requests and pushes to main. Runs on main
-# (pushes and the twice-weekly schedule) refresh the Rust caches; other runs only build and never save.
+# that build their own commit (pushes, the twice-weekly schedule, a manual run) refresh the Rust caches; other runs only
+# build and never save.
 on:
   pull_request:
     paths:
