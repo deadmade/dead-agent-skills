@@ -32,5 +32,6 @@ SKILL.md with the Read tool, and follow it. When a skill names another skill, re
 | fetch-and-send-data | Implement API calls and async request lifecycles in Blazor components. | `${CLAUDE_PLUGIN_ROOT}/library/fetch-and-send-data/SKILL.md` |
 | plan-ui-change | Plan complex Blazor UI features by decomposing them into focused components. | `${CLAUDE_PLUGIN_ROOT}/library/plan-ui-change/SKILL.md` |
 | support-prerendering | Make interactive Blazor components work correctly with prerendering. | `${CLAUDE_PLUGIN_ROOT}/library/support-prerendering/SKILL.md` |
+| syncfusion-blazor-toolkit-install | Install, upgrade, or troubleshoot setup of the open-source Syncfusion Blazor Toolkit (v2.0.1+) in a web-hosted Blazor app: package identity, service registration, SfThemeRoot/CSS-isolation theming,… | `${CLAUDE_PLUGIN_ROOT}/library/syncfusion-blazor-toolkit-install/SKILL.md` |
 | use-igniteui-blazor | Add, configure, or review Ignite UI for Blazor Lite component support in Blazor applications. | `${CLAUDE_PLUGIN_ROOT}/library/use-igniteui-blazor/SKILL.md` |
 | use-js-interop | Add, review, or fix JavaScript interop in Blazor components. | `${CLAUDE_PLUGIN_ROOT}/library/use-js-interop/SKILL.md` |
