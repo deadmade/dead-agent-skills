@@ -65,10 +65,13 @@ before that, the original command and task, with the setup when the branch is mi
 2. Every one of them is `fixed` or `check`: give the rule of a `fixed` line. For a `check` line, open the artifact or the
    diff and run the check yourself in the worker's checkout. The worker's recommendation, or its word that a check
    passed, is never what your answer rests on.
-3. The whole question goes on the list when one of these holds: a line says `user`, is missing or is there twice; you
-   can't tell which line a part of it falls under; a check fails or can't run; the question has no question line; its kind doesn't fit what it asks.
+3. The whole question goes on the list when one of these holds: a line is missing, is there twice, or says anything but `fixed` or `check`
+   with a rule; you can't tell which line a part of it falls under; a check fails or can't run; the worker refused your answer to it;
+   the question has no question line; its kind doesn't fit what it asks.
 4. Write the answer into the record, then send it, marked `Supervisor (<stop>, …): <answer>` with every stop it covers.
-   An answer the user gave is sent as `User: <the user's own words>`.
+   An answer the user gave is sent as `User: <the user's own words>`. The worker never saw your plain version, so a line
+   of its own follows: `Asked as: <what you asked, and the choice they picked, in the worker's terms>`. What the worker
+   asked and the user didn't answer stays on the list.
 
 ## The list
 
@@ -114,7 +117,7 @@ An open question of the worker comes first (**A stop**). Then, by what ended:
 
 - **Research:** the user approves the report. Then `research-feature/next` says whether the same worker goes on with
   `/design-feature <report>` or the task ends here, without a pull request.
-- **A design at `phase: execute`:** send `/implement <slug>` to the same worker.
+- **A design that waits for `/implement`:** send `/implement <slug>` to the same worker.
 - **A build whose `now:` says the pull request is handed over:**
   1. `git fetch origin`, then check that `git log origin/<default branch>..<branch>` holds only this task's commits. Any
      other commit: put it on the list and push nothing.

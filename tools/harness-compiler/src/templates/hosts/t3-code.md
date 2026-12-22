@@ -17,7 +17,7 @@
 - **Woken by a completed task:** it may still be a stop. Read `task_status`, then the run's flow.md, and take the first
   that fits:
   1. `waiting_for_children`: end your turn.
-  2. A design at `phase: execute`, or a run at `phase: done`: it has finished (**Finish**).
+  2. Its `now:` is `Waiting for you: /implement <slug>`, or the run is at `phase: done`: it has finished (**Finish**).
   3. Its last message asks something, or `now:` starts with `Waiting for you`: a stop. Answer with `t3_thread_send`,
      which returns a new task id for the record.
   4. Otherwise send one "go on". The second time, the task is blocked (**Blocked**).
