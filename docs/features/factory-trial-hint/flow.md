@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for factory-trial-hint.'
 ---
 
 # Factory trial hint: flow
@@ -33,6 +33,7 @@ built flows package in the supervisor's checkout, read-only.
 - Gate 2, plan approved: 2026-12-22, by the supervisor (design-feature/gate-2), execution: subagent-driven
 - Gate 3, review-code: report: 2026-12-22, by the supervisor on the user's delegation for this question ("you can answer that!"), not the user's own yes; no picks
 - Gate 4, Decide: 2026-12-22, by the supervisor (decide/decisions, decide/parking-lot); the commit and the shortened `Supervised:` line by the supervisor on the user's delegation for this question ("you can answer that!"), not the user's own yes
+- Gate 5, pull request text and closing commit: 2026-12-22, by the supervisor (close/pr-text, close/closing-commit)
 
 ## Skipped
 
