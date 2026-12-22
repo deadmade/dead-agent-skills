@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for factory-trial-hint.'
 ---
 
 # Factory trial hint: flow
@@ -36,6 +36,7 @@ built flows package in the supervisor's checkout, read-only.
 - Gate 5, pull request text and closing commit: 2026-12-22, by the supervisor (close/pr-text, close/closing-commit)
 - Gate 6, review-code: report after Task 2: 2026-12-22, by the supervisor (review-code/findings); picks 1, 2, 3
 - Gate 7, Decide: 2026-12-22, by the supervisor (decide/decisions, decide/parking-lot, decide/commits)
+- Gate 8, new pull request text and closing commit: 2026-12-22, by the supervisor (close/pr-text, close/closing-commit)
 
 ## Skipped
 
