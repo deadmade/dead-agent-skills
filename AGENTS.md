@@ -139,4 +139,6 @@ Traps:
   it.
 - `docs/history.md`: one line per finished run, the verdicts on tools and the ideas that still apply.
 - `docs/audits/`: where `/review-code` and `/audit-prompts` write their reports. The ones before 0.7.0 are only in git (`docs/history.md`).
+- `docs/stop-table.md`: which questions /factory's supervisor may answer itself in this repository. Only the user changes a
+  line.
 - `docs/vendor-a-pack.md`: the checklist for a new pack.

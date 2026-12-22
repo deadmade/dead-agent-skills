@@ -162,7 +162,18 @@ one place:
 A new stop in a conductor needs a line in the starting table. Without one it is the user's, and no check notices. A
 project's own table doesn't follow the starting copy: it is the user's file.
 
-The tests read the text and the table. What agents do with them, and T3's channel, is only tested by hand.
+The tests read the text and the table. What agents do with them, and T3's channel, is only tested by hand. Last watched
+run: 2026-12-22 on T3 0.1.14, a Fable supervisor over two Opus workers, one ready ticket and one tiny design that went on
+to its build.
+
+- **Worked:** no worker before the yes to the table; both workers at once, on branches from the fetched `origin/main`; the
+  same worker for the design and its build; a pull request per task with `## Answers`; a worker refused
+  `Supervisor (design-feature/gate-1): approved` and asked again; an answer the user overturned, after the pull request was
+  open, reopened its gate, and the fix was a normal push.
+- **Changed because of it:** the list asks in plain words, "you decide" is no answer, and the `Supervised:` line holds no
+  path (with paths, every run stopped at `decide/commits`).
+- **Untested:** a T3 restart while a worker waits, a research run's ending, tasks that share a file, a new table line, the
+  third repeat of a stop, a fourth task over the limit, a red check on the pull request.
 
 Known gap: `/audit-prompts` counts a supervisor's messages to its workers as typed prompts.
 
