@@ -15,7 +15,7 @@ function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'compiler-'));
   put(root, 'package.json', { version: '1.2.3', repository: 'fixture/owner' });
   put(root, 'plugins/catalog.json', [
-    { name: 'a', source: 'plugins/a', resources: ['skills', 'agents'], dependencies: [] },
+    { name: 'a', source: 'plugins/a', resources: ['skills', 'agents', 'rules.md'], dependencies: [] },
     { name: 'b', source: 'plugins/b', resources: [], dependencies: ['a'] },
   ]);
   put(root, 'plugins/a/plugin.json', {
@@ -39,8 +39,17 @@ function fixture() {
   );
   put(root, 'plugins/a/skills/c/SKILL.md', `${CONDUCTOR}Read \${CLAUDE_PLUGIN_ROOT}/x.\n`);
   put(root, 'plugins/a/skills/c/references/deep.md', 'Read ${PLUGIN_ROOT}/x.\n');
-  put(root, 'plugins/a/agents/h.md', '---\nname: h\ndescription: d\n---\nRead ${CLAUDE_PLUGIN_ROOT}/x.\n');
-  put(root, 'plugins/a/agents/plain.md', '---\nname: plain\ndescription: d\n---\nRead the diff.\n');
+  put(
+    root,
+    'plugins/a/agents/h.md',
+    '---\nname: h\ndescription: d\nmodel: inherit\ncolor: cyan\n---\nRead ${CLAUDE_PLUGIN_ROOT}/x.\n',
+  );
+  put(
+    root,
+    'plugins/a/agents/plain.md',
+    '---\nname: plain\ndescription: d\ntools: Read, Grep, Glob, Write\nmodel: opus\n---\nRead the diff.\nmodel: opus\n',
+  );
+  put(root, 'plugins/a/rules.md', '# Rules\n\nBe brief.\n');
   put(root, 'plugins/a/hooks/hooks.json', {
     hooks: [
       { event: 'session.started', script: 'hooks/p.mjs' },
@@ -50,7 +59,7 @@ function fixture() {
   put(root, 'plugins/a/hooks/p.mjs', '');
   put(root, 'plugins/b/plugin.json', {
     description: 'B',
-    config: { token: { type: 'string', title: 'Token', sensitive: true } },
+    config: { token: { type: 'string', title: 'Token', description: 'A PAT.', sensitive: true } },
     mcpServers: {
       s: { command: '${plugin.root}/libexec/x', env: { TOKEN: '${config.token}', DIR: '${project.dir}' } },
     },
@@ -133,6 +142,43 @@ test("the Codex package's Markdown names the plugin folder without a variable", 
   assert.doesNotMatch(read('a/agents/plain.md'), /flow-root/);
   for (const file of readdirSync(plugins, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')))
     assert.doesNotMatch(read(file), /PLUGIN_ROOT\}/, file);
+});
+test('the same package installs in Antigravity', () => {
+  const root = fixture();
+  const out = join(root, 'out');
+  buildTree(root, out);
+  const read = (path: string) => readFileSync(join(out, '.agents/plugins', path), 'utf8');
+  for (const [name, description] of [
+    ['a', 'Plugin A.'],
+    ['b', 'B'],
+  ])
+    assert.deepEqual(JSON.parse(read(`${name}/.antigravity-plugin/plugin.json`)), {
+      name,
+      version: '1.2.3',
+      description,
+    });
+  assert.deepEqual(JSON.parse(read('a/mcp_config.json')), { mcpServers: { s: { serverUrl: 'https://x/mcp' } } });
+  assert.deepEqual(JSON.parse(read('b/mcp_config.json')), {
+    mcpServers: {
+      s: {
+        command: './libexec/x',
+        cwd: '${PLUGIN_ROOT}',
+        env: { TOKEN: '${TOKEN}' },
+        variables: [{ name: 'TOKEN', title: 'Token', description: 'A PAT.' }],
+      },
+    },
+  });
+  assert.equal(read('a/rules/AGENTS.md'), read('a/rules.md'));
+  assert.equal(
+    read('a/agents/plain.md'),
+    '---\nname: plain\ndescription: d\ntools:\n  - read_file\n  - run_command\n  - write_file\n---\nRead the diff.\nmodel: opus\n',
+  );
+  assert.match(read('a/agents/h.md'), /^---\nname: h\ndescription: d\nmodel: inherit\ncolor: cyan\n---\n/);
+});
+test('an agent that names a tool Antigravity has no name for fails the build', () => {
+  const root = fixture();
+  put(root, 'plugins/a/agents/odd.md', '---\nname: odd\ndescription: d\ntools: Read, WebSearch\n---\nSearch.\n');
+  assert.throws(() => buildTree(root, join(root, 'out')), /odd.*WebSearch/);
 });
 test('a header or variable that Codex would not get fails the build', () => {
   for (const [server, what] of [
