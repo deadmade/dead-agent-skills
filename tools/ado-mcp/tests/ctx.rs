@@ -3,8 +3,9 @@ mod common;
 use std::path::Path;
 use std::time::Duration;
 
-use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
+use common::{Fixture, Mcp, Resp, ado, ado_with_roots, clone_of, fixture, own_remote};
 use serde_json::{Value, json};
+use url::Url;
 
 const PROJ_ID: &str = "b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455";
 const ME_ID: &str = "7c1e4d52-93ab-4f06-b1d8-5a2f6e0c9d13";
@@ -20,6 +21,10 @@ const NO_PROJECT: &str = "no project: pass project (project_list names them), or
 
 fn in_clone(fx: &Fixture, dir: &Path) -> Mcp {
     ado(fx, &[("ADO_PROJECT_DIR", dir.to_str().unwrap())])
+}
+
+fn file_url(dir: &Path) -> String {
+    Url::from_file_path(dir).unwrap().into()
 }
 
 fn scripted(fx: &Fixture) {
@@ -89,6 +94,42 @@ fn resolves_from_remote() {
     assert_eq!(text, "no active PR for branch main");
     let q = only(&fx, PRS).path;
     assert!(q.contains("sourceRefName=refs%2Fheads%2Fmain"), "{q}");
+}
+
+#[test]
+fn the_folder_codex_names_decides_the_project() {
+    let fx = Fixture::start();
+    scripted(&fx);
+    let clone = file_url(&clone_of(&own_remote(&fx)));
+    // `ado` sets `ADO_PROJECT_DIR` to an empty folder.
+    let mut mcp = ado(&fx, &[]);
+    let r = mcp.request(
+        "tools/call",
+        json!({"name": "pr_list", "arguments": {},
+               "_meta": {"codex/sandbox-state": {"sandboxCwd": clone}}}),
+    );
+    assert_ne!(r["isError"], true, "{r}");
+    only(&fx, INFO);
+    // Codex sends the folder only to a server that names this capability.
+    let experimental = &mcp.init["capabilities"]["experimental"];
+    assert!(
+        experimental["codex/sandbox-state"].is_object(),
+        "{}",
+        mcp.init
+    );
+}
+
+#[test]
+fn the_clients_workspace_decides_it_too() {
+    let fx = Fixture::start();
+    fx.route(INFO, vec![fixture("vsts-info.json")]);
+    fx.route(PRS, vec![no_prs()]);
+    let clone = file_url(&clone_of(&own_remote(&fx)));
+    let mut mcp = ado_with_roots(&fx, json!([{"uri": clone}]));
+    // `pr_view` without an id also reads the clone's branch.
+    let reply = mcp.call("pr_view", json!({}));
+    assert_eq!(reply, (true, "no active PR for branch main".into()));
+    only(&fx, INFO);
 }
 
 #[test]

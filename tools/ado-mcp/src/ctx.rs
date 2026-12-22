@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::future::Future;
+use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard, PoisonError};
 
 use serde::Deserialize;
@@ -11,6 +12,16 @@ use serde::Deserialize;
 use crate::api::{Api, ApiError, V71_P1};
 use crate::config::Config;
 use crate::remote::{current_branch, https_remote, is_azure_remote, origin_url};
+
+tokio::task_local! {
+    /// The project folder the harness named for this call.
+    static CALL_FOLDER: Option<PathBuf>;
+}
+
+/// Runs `f` so that `Ctx::project_dir` answers `dir`. A task `f` spawns doesn't inherit it.
+pub(crate) async fn with_call_folder<F: Future>(dir: Option<PathBuf>, f: F) -> F::Output {
+    CALL_FOLDER.scope(dir, f).await
+}
 
 /// Where a tool works. The ids are what API paths use: names can hold spaces and non-ASCII characters.
 #[derive(Clone)]
@@ -106,6 +117,14 @@ impl Ctx {
         self.cache.lock().unwrap_or_else(PoisonError::into_inner)
     }
 
+    /// The folder whose clone names the project: the call's, else `ADO_PROJECT_DIR`, else the working directory.
+    fn project_dir(&self) -> PathBuf {
+        let named = CALL_FOLDER.try_with(Clone::clone).ok().flatten();
+        named
+            .or_else(|| self.cfg.project_dir.clone())
+            .unwrap_or_else(|| ".".into())
+    }
+
     /// The project (and repo) a tool works in. Explicit arguments win, then the clone's `origin`. `branch` is the
     /// argument, else the clone's current branch.
     ///
@@ -130,7 +149,7 @@ impl Ctx {
         };
         scope.branch = given(branch)
             .map(str::to_owned)
-            .or_else(|| current_branch(&self.cfg.project_dir));
+            .or_else(|| current_branch(&self.project_dir()));
         Ok(scope)
     }
 
@@ -204,7 +223,7 @@ impl Ctx {
     /// The clone's `origin`.
     async fn ambient(&self) -> Result<Scope, ApiError> {
         // A clone of something else (GitHub, say) names no project.
-        if let Some(remote) = origin_url(&self.cfg.project_dir).filter(|r| is_azure_remote(r)) {
+        if let Some(remote) = origin_url(&self.project_dir()).filter(|r| is_azure_remote(r)) {
             // Nothing is sent when the remote is another server or collection.
             let https = https_remote(&remote, &self.cfg.org_url).map_err(ApiError::local)?;
             let key = format!("remote:{https}");

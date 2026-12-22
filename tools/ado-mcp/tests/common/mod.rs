@@ -265,6 +265,10 @@ pub struct Mcp {
     stdin: Option<ChildStdin>,
     out: BufReader<ChildStdout>,
     next_id: u64,
+    /// The server's answer to `initialize`.
+    pub init: Value,
+    /// The answer to the server's `roots/list`.
+    roots: Option<Value>,
 }
 
 /// A server for the fixture `fx` as the collection `/tfs/Coll/`, with `extra_env` on top, in a fresh temp project dir.
@@ -280,10 +284,21 @@ pub fn ado(fx: &Fixture, extra_env: &[(&str, &str)]) -> Mcp {
     Mcp::start_with(project.clone(), &envs)
 }
 
+/// As [`ado`], but in an empty working directory without `ADO_PROJECT_DIR`; the client's workspace is `roots`.
+pub fn ado_with_roots(fx: &Fixture, roots: Value) -> Mcp {
+    let org = fx.url("/tfs/Coll/");
+    let envs = [("ADO_ORG_URL", org.as_str()), ("ADO_PAT", "test-pat")];
+    Mcp::launch(tempdir(), &envs, Some(roots))
+}
+
 #[allow(clippy::needless_pass_by_value)] // callers build the JSON inline with `json!`
 impl Mcp {
     /// With exactly `envs` as the ADO variables (the parent's are removed), in `project`.
     pub fn start_with(project: PathBuf, envs: &[(&str, &str)]) -> Self {
+        Self::launch(project, envs, None)
+    }
+
+    fn launch(project: PathBuf, envs: &[(&str, &str)], roots: Option<Value>) -> Self {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_ado-mcp"));
         for k in [
             "ADO_ORG_URL",
@@ -301,6 +316,7 @@ impl Mcp {
             cmd.env_remove(k);
         }
         cmd.envs(envs.iter().copied())
+            .current_dir(&project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
         let mut child = cmd.spawn().unwrap();
@@ -312,10 +328,13 @@ impl Mcp {
             stdin: Some(stdin),
             out,
             next_id: 1,
+            init: Value::Null,
+            roots,
         };
-        m.request(
+        let capabilities = m.roots.as_ref().map_or(json!({}), |_| json!({"roots": {}}));
+        m.init = m.request(
             "initialize",
-            json!({"protocolVersion":"2025-06-18","capabilities":{},
+            json!({"protocolVersion":"2025-06-18","capabilities":capabilities,
                    "clientInfo":{"name":"t","version":"0"}}),
         );
         m.send(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
@@ -343,6 +362,11 @@ impl Mcp {
             let mut line = String::new();
             assert!(self.out.read_line(&mut line).unwrap() > 0, "server exited");
             let v: Value = serde_json::from_str(&line).unwrap();
+            // The server's own request: its id says nothing about ours.
+            if v["method"] == "roots/list" {
+                self.send(&json!({"jsonrpc":"2.0","id":v["id"],"result":{"roots":self.roots}}));
+                continue;
+            }
             if v["id"].as_u64() == Some(id) {
                 return v;
             }

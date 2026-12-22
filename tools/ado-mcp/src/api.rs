@@ -567,15 +567,13 @@ fn status_error(status: u16, ct: &str, body: &str, path: &str) -> ApiError {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     fn api() -> Api {
         let cfg = Config {
             org_url: Url::parse("https://ado.example/tfs/Coll/").unwrap(),
             pat: "secret-pat".into(),
-            project_dir: PathBuf::new(),
+            project_dir: None,
         };
         Api::new(&cfg).unwrap()
     }
