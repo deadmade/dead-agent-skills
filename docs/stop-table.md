@@ -59,7 +59,7 @@ user changes a line.
 | implement/input                  | user   |                                                                                                                                               |
 | implement/gap                    | user   |                                                                                                                                               |
 | implement/gate-1                 | check  | the ticket or plan is the one the user named, unchanged, and its files fit it; a plan's method is subagent-driven                             |
-| implement/method                 | user   |                                                                                                                                               |
+| implement/missing-method         | user   |                                                                                                                                               |
 | fix/no-reproduction              | user   |                                                                                                                                               |
 | fix/gate-1                       | check  | a failing run shows the cause, the fix is the smallest one, and the options don't differ in what users see                                    |
 | fix/test-substitute              | user   |                                                                                                                                               |

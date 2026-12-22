@@ -221,6 +221,11 @@ A project's list of **Stops** and what the **Supervisor** does at each: give a f
 or ask the user. The user approves every line; a stop it doesn't name is the user's.
 _Avoid_: rubric, policy, permission rules (the harness's own)
 
+**Batch record**:
+The **Supervisor**'s own file for one /factory call, in the git common directory and never committed: the tasks in the
+user's words, the workers, the **Stop table**'s path and every answer with what it rests on.
+_Avoid_: record (alone; a run's record is its flow.md), log, ledger (superpowers' progress file)
+
 **Question line**:
 The first line of every question a **Conductor** asks: its step, its kind (Your call, Approval, Problem or Wrap-up) and
 what a yes does.

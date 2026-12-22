@@ -11,18 +11,21 @@ const SKILL = 'skills/factory/SKILL.md';
 const TABLE = 'skills/factory/references/stop-table.md';
 const { files } = composeFlows(FLOWS, TOKENS);
 const read = (file) => readFileSync(join(FLOWS, file), 'utf8');
-const RUNS = ['research-feature', 'design-feature', 'implement', 'fix', 'refactor', 'upgrade'];
+const WORKER_COMMANDS = ['research-feature', 'design-feature', 'implement', 'fix', 'refactor', 'upgrade'];
 const KINDS = ['Your call', 'Approval', 'Problem', 'Wrap-up'];
 
-for (const name of [...RUNS, 'review-code'])
+for (const name of [...WORKER_COMMANDS, 'review-code'])
   test(`/${name} opens its questions with the question line and knows whose answer passes`, () => {
     const text = files.get(`skills/${name}/SKILL.md`).replace(/\s+/g, ' ');
     for (const kind of KINDS) assert.ok(text.includes(`**${kind}**`), kind);
     for (const rule of [
       '· yes = ',
       'Only the user approves.',
-      'Supervised: record',
+      'Supervised: batch record',
       'An answer without a mark',
+      "never as the user's yes",
+      'as **Whose answer** allows',
+      'A gate the supervisor passed gets `, by the supervisor (<stop>, …)`',
       'that line says `fixed` or `check`',
     ])
       assert.ok(text.includes(rule), rule);
@@ -51,7 +54,7 @@ test('every line of the starting stop table can be read one way only', () => {
     assert.ok(['fixed', 'check', 'user'].includes(answer), stop);
     if (answer !== 'user') assert.ok(rule, `${stop} has no rule`);
   }
-  for (const name of RUNS)
+  for (const name of WORKER_COMMANDS)
     assert.ok(
       stops.some((stop) => stop.startsWith(`${name}/`)),
       name,
@@ -68,6 +71,10 @@ test('the starting stop table leaves these stops to the user', () => {
     'deviations/interface',
     'close/conflict',
     'factory/rules',
+    'factory/overlap',
+    'execute/irreversible-or-security',
+    'upgrade/gate-1',
+    'implement/missing-method',
   ])
     assert.equal(answers[stop], 'user', stop);
 });
@@ -79,7 +86,19 @@ test('/factory is started by the user and names what its workers rely on', () =>
   assert.ok(source.includes('](references/stop-table.md)'));
   const text = files.get(SKILL).replace(/\s+/g, ' ');
   for (const part of [
-    ...RUNS.map((name) => `/${name}`),
+    ...WORKER_COMMANDS.map((name) => `| \`/${name}\``),
+    "holds only this task's commits",
+    'The body ends with `## Answers`',
+    'then update its title and body',
+    "this checkout's table path",
+    'ends without a merge',
+    'already partly built',
+    '`git merge-base origin/<default branch> HEAD`',
+    '--path-format=absolute',
+    '..refs/heads/<branch>`',
+    'git push -u origin refs/heads/<branch>:refs/heads/<branch>',
+    '--title "$(cat <title file>)"',
+    'respond once, when all of them have an answer',
     'docs/stop-table.md',
     'User:',
     'Supervisor (',
@@ -102,7 +121,7 @@ test("flows' sources name no T3 Code tool", () => {
       if (/\.(md|toml)$/.test(file))
         assert.doesNotMatch(
           read(join(folder, file)),
-          /\bT3\b|\bt3_|delegate_task|pull_request_create/,
+          /\bT3\b|\bt3_|delegate_task|task_cancel|task_status|(?:watch_)?pull_request(?:_create)?\b|orchestrator_capabilities/,
           `${folder}/${file}`,
         );
 });

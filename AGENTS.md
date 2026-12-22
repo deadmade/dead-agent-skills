@@ -98,7 +98,8 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
 - One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. For browser-core, add
   `-p web-mcp`: that build makes web-mcp's fake-agent-browser.
-- After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`).
+- After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`). `nix develop` doesn't have it:
+  `nix shell nixpkgs#pipx -c npm run scan-skills`.
 - A test for a bug that isn't fixed yet is marked `todo`.
 
 Traps:
