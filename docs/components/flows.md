@@ -2,7 +2,7 @@
 
 `plugins/flows/`, except its packs ([packs.md](packs.md)). The README there lists the conductors and what each one runs.
 
-Each conductor except `/tidy`, `/tutor` and `/audit-prompts` runs the skills of packs and other plugins in order. The rules they share
+Each conductor except `/tidy`, `/tutor`, `/audit-prompts` and `/factory` runs the skills of packs and other plugins in order. The rules they share
 (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
 once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
 (`docs/adr/0011-conductors-composed-from-flow-steps.md`): a SKILL.md says what it runs and names its steps
@@ -15,7 +15,7 @@ fits its job (`docs/adr/0005-agent-limits-and-models.md`). The installer's only 
 `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS=8` (`mergeSettings`); it never writes `CLAUDE_CODE_SUBAGENT_MODEL`.
 
 Conductors call each other by reading the other one's SKILL.md (`/fix` → `/review-code`). Each conductor's `uses:`
-frontmatter (`/tidy` and `/audit-prompts` have none), plus its steps' and host wording's `uses`, names what it may run; `scripts/flows-uses.mjs` generates flows'
+frontmatter (`/tidy`, `/audit-prompts` and `/factory` have none), plus its steps' and host wording's `uses`, names what it may run; `scripts/flows-uses.mjs` generates flows'
 `dependencies` and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts
 are stale.
 
@@ -138,6 +138,30 @@ entry in `tools/harness-compiler/src/lint-allowlist.json`. On a machine without 
 exits 3 with one line and the command stops without a report. The test fixtures in `skills/audit-prompts/tests/fixtures/` are
 records captured from three kinds of build (current, without origin fields, tagging only notifications), cut to the
 fields `prompts.mjs` reads and with invented text, ids and paths; token-shaped test strings are built at run time.
+
+## /factory
+
+`/factory` (`skills/factory/SKILL.md`) is the supervisor: it starts one worker per task, and each worker runs an
+ordinary conductor. It names no step and has no phases, so its whole text counts against the budget. Why its answers
+never count as the user's is ADR 0025 (`docs/adr/0025-a-supervisor-answers-in-its-own-name.md`). Each concern sits in
+one place:
+
+- **Who may answer a stop:** the project's `docs/stop-table.md` in the supervisor's checkout. The plugin ships only the
+  starting copy, `skills/factory/references/stop-table.md`. /factory applies the table, and the worker checks it again
+  (run-rules' **Whose answer**) before it goes on.
+- **Whose answer it was:** run-rules' **Whose answer** and the gate step's record line. A run without a `Supervised:`
+  line in its flow.md is never affected.
+- **How T3 Code starts a worker, passes its questions on and opens the pull request:**
+  `tools/harness-compiler/src/templates/hosts/t3-code.md`, inserted by the `run-workers` token. No flows source names a
+  T3 tool; `scripts/factory.test.mjs` checks that.
+- **Pushing and the pull request:** only /factory does it. Conductors and workers hand it over.
+
+A new stop in a conductor needs a line in the starting table. Without one it is the user's, and no check notices. A
+project's own table doesn't follow the starting copy: it is the user's file.
+
+The tests read the text and the table. What agents do with them, and T3's channel, is only tested by hand.
+
+Known gap: `/audit-prompts` counts a supervisor's messages to its workers as typed prompts.
 
 ## Trying a conductor
 

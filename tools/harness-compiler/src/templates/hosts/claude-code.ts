@@ -2,10 +2,13 @@
 import { readFileSync } from 'node:fs';
 import type { HostTokens } from '../../flows/compose.ts';
 
-const adapter = readFileSync(new URL('./claude-code.md', import.meta.url), 'utf8')
-  .replaceAll('\r\n', '\n')
-  .replace(/^# .*\n+/, '')
-  .trimEnd();
+const template = (name: string) =>
+  readFileSync(new URL(name, import.meta.url), 'utf8')
+    .replaceAll('\r\n', '\n')
+    .replace(/^# .*\n+/, '')
+    .trimEnd();
+
+const adapter = template('./claude-code.md');
 
 // Claude Code bundles Anthropic's prompt-audit inside its claude-api skill; /tidy's step 2 runs it through this text.
 const instructionAudit = [
@@ -28,6 +31,8 @@ const instructionAudit = [
 export const TOKENS: HostTokens = {
   'instruction-audit': { text: instructionAudit, uses: { 'claude-code': ['claude-api'] } },
   'ask-user': { text: 'the AskUserQuestion tool', uses: { 'claude-code': ['AskUserQuestion'] } },
+  // /factory's workers run on T3 Code, which is no build target: only its wording ships.
+  'run-workers': { text: template('./t3-code.md') },
   explore: { text: 'read-only Explore agents', uses: { 'claude-code': ['Explore'] } },
   'web-search': {
     text: '`web-mcp:search`, else WebSearch',

@@ -56,7 +56,8 @@ Only Claude Code is built for, but `plugins/` names no harness, so that a second
   `${config.<key>}`, `${project.dir}` and `${plugin.root}`. No `.claude-plugin`, `.mcp.json`, native hook file, harness
   path or install command.
 - Claude-only wording for flows goes into `tools/harness-compiler/src/templates/hosts/`; its sources write a
-  `{{token}}`.
+  `{{token}}`. T3 Code's wording for /factory is there too (`t3-code.md`, a token in `claude-code.ts`); T3 Code is no
+  build target.
 - One script reads Claude Code's own hook input: `plugins/flows/skills/tutor/scripts/write-block.mjs`.
 - Never edit `.claude-plugin/`. Change the source, run `npm run build:harnesses`, read the result, commit the source.
 

@@ -12,6 +12,9 @@ writes the packages (event and tool names, manifest, MCP, marketplace), `transfo
 (`rules.ts` holds the per-file edits for vendored text), `templates/hosts/` holds the wording flows' tokens get, and
 `lint.ts` keeps harness names out of `plugins/`.
 
+`templates/hosts/t3-code.md` is T3 Code's wording for /factory. T3 Code is no build target: the text reaches the skill
+through the `run-workers` token in `claude-code.ts`.
+
 Claude Code is the only harness (ADR 0023, which also names the last commit that built for a second one). Adding one
 takes at least a new `Target` in `targets/`, listed in `TARGETS`, its wording in `templates/hosts/`, `build.ts` picking
 the wording per target, and `transforms/` deciding per target: `text.ts` writes Claude Code's root variable, `rules.ts`
