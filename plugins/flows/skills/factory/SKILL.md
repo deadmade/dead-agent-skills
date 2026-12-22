@@ -72,11 +72,27 @@ before that, the original command and task, with the setup when the branch is mi
 
 ## The list
 
-End every reply with the open questions of all tasks, numbered: the task, the question line, what the user needs to
-decide it, the worker's recommendation, a link to the artifact.
+End every reply with the open questions of all tasks, numbered. Above them, one short line per task: where it stands,
+and what you answered.
+
+Write every question, those at Start included, for someone who hasn't followed the run. Put the worker's question into
+plain words; don't forward it. Read its artifact first, so that you can say what each choice leads to. In this order:
+
+1. **The question as the heading,** with its task: "**1. Trial hint: is this sentence right?**"
+2. **Who asks and why now,** in one or two sentences: what the worker did, and what waits for the answer.
+3. **What it is about, shown:** the sentence, the error or the choice itself, not only a link to it.
+4. **The choices,** the recommended one first, with whose recommendation it is, each with what happens then.
+5. **What to type:** one short reply per choice that is a complete answer, such as `1 yes` or `1 no`.
+6. A link to the artifact, when there is more to read.
+
+The question line, names of stops, and numbers of gates and findings stay in the record. A word only the run uses gets
+explained or left out.
 
 Ask in this chat, never with a question tool: that would hold back the other workers. Send each answered number to its
 worker; the others stay on the list.
+
+"You decide" is no answer to a question that is the user's: never pick for them. Say it more simply, with an example of
+what each choice leads to, and ask again. When they seem to want you to answer this stop from now on, offer a table line.
 
 **A new table line.** When the user's answer would fit the same stop next time, offer the line. Write it only on the
 user's yes. A change to any line is the stop `factory/rules`, always the user's.
@@ -85,6 +101,7 @@ user's yes. A change to any line is the stop `factory/rules`, always the user's.
 
 `$(git rev-parse --git-common-dir)/factory/<date>-<slug of the first task>.md`, never committed. It holds:
 
+- the absolute path of the stop table;
 - the tasks, in the user's words;
 - per task: its worker, checkout, command and branch;
 - per answer, written before it is sent: the question line, the answer, whose it was, the stops, what it rests on.

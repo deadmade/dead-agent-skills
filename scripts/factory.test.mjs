@@ -18,7 +18,7 @@ for (const name of [...RUNS, 'review-code'])
   test(`/${name} opens its questions with the question line and knows whose answer passes`, () => {
     const text = files.get(`skills/${name}/SKILL.md`).replace(/\s+/g, ' ');
     for (const kind of KINDS) assert.ok(text.includes(`**${kind}**`), kind);
-    for (const rule of ['· yes = ', 'Only the user approves.', 'Supervised: table', 'An answer without a mark'])
+    for (const rule of ['· yes = ', 'Only the user approves.', 'Supervised: record', 'An answer without a mark'])
       assert.ok(text.includes(rule), rule);
   });
 
@@ -79,6 +79,8 @@ test('/factory is started by the user and names what its workers rely on', () =>
     'Supervisor (',
     'never merge',
     'never force-push',
+    '"You decide" is no answer',
+    'the absolute path of the stop table;',
     'delegate_task',
   ])
     assert.ok(text.includes(part), part);

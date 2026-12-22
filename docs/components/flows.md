@@ -150,7 +150,10 @@ one place:
   starting copy, `skills/factory/references/stop-table.md`. /factory applies the table, and the worker checks it again
   (run-rules' **Whose answer**) before it goes on.
 - **Whose answer it was:** run-rules' **Whose answer** and the gate step's record line. A run without a `Supervised:`
-  line in its flow.md is never affected.
+  line in its flow.md is never affected. That line names only the record, because flow.md gets committed; the record
+  holds the table's path.
+- **How the user is asked:** /factory's **The list**. It rewrites a worker's question in plain words and keeps the
+  question line for the record.
 - **How T3 Code starts a worker, passes its questions on and opens the pull request:**
   `tools/harness-compiler/src/templates/hosts/t3-code.md`, inserted by the `run-workers` token. No flows source names a
   T3 tool; `scripts/factory.test.mjs` checks that.
