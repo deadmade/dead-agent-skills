@@ -12,7 +12,7 @@ has a table, `/factory` uses it without showing it to you, so on a first run you
 
 ## Goals
 
-- G1 A first-time user knows, before any worker starts, that they should read the stop table, where it is and why.
+- G1 A first-time user knows, before they run `/factory`, that they should read the stop table, where it is and why.
 
 ## Non-goals
 
@@ -27,7 +27,7 @@ has a table, `/factory` uses it without showing it to you, so on a first run you
 - **R1** The document `docs/factory-trial-hint.md` holds a title and the hint, and nothing else.
   - Given the document, when you open it, then you see the title "Factory trial hint" and exactly one sentence below it.
   - Given that sentence, when you read it, then it says: "Read your project's stop table (`docs/stop-table.md`) before
-    `/factory` starts any workers: it decides which questions `/factory` answers without asking you."
+    you run `/factory`: it decides which questions `/factory` answers without asking you."
 
 ### P1
 

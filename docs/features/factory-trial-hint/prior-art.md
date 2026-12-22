@@ -35,8 +35,8 @@ hints, and no source on how first-run hints fail.
 
 ## Wording
 
-- Too little and too much text both confuse; clig.dev leans towards less.
-  [Saying (just) enough](https://clig.dev/#saying-just-enough)
+- Too little and too much text both confuse ([Saying (just) enough](https://clig.dev/#saying-just-enough)); clig.dev
+  leans towards less ([Output](https://clig.dev/#output)).
 - Second person, active voice, the condition before the instruction.
   [Google style, Highlights](https://developers.google.com/style/highlights)
 - Say what the reader should accomplish rather than which control to use, when practical.
