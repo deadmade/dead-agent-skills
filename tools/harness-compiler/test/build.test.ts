@@ -4,23 +4,31 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { test } from 'node:test';
 import { buildTree } from '../src/emit/build.ts';
+import { build } from '../src/emit/commands.ts';
 
 const put = (root: string, path: string, value: string | object) => {
   mkdirSync(dirname(join(root, path)), { recursive: true });
   writeFileSync(join(root, path), typeof value === 'string' ? value : JSON.stringify(value));
 };
+const CONDUCTOR = '---\nname: f\ndescription: d\ndisable-model-invocation: true\n---\n';
 function fixture() {
   const root = mkdtempSync(join(tmpdir(), 'compiler-'));
   put(root, 'package.json', { version: '1.2.3', repository: 'fixture/owner' });
   put(root, 'plugins/catalog.json', [
-    { name: 'a', source: 'plugins/a', resources: ['skills'], dependencies: [] },
+    { name: 'a', source: 'plugins/a', resources: ['skills', 'agents'], dependencies: [] },
     { name: 'b', source: 'plugins/b', resources: [], dependencies: ['a'] },
   ]);
   put(root, 'plugins/a/plugin.json', {
     description: 'Plugin A.',
     author: { name: 'me' },
     dependencies: [{ name: 'official', marketplace: 'claude-plugins-official' }],
-    mcpServers: { s: { url: 'https://x/mcp', headers: { Authorization: 'Bearer ${config.token}' } } },
+    mcpServers: {
+      s: {
+        url: 'https://x/mcp',
+        headers: { Authorization: 'Bearer ${config.token}' },
+        oauth: { clientId: 'c', callbackPort: 1 },
+      },
+    },
     config: { token: { type: 'string', title: 'Token', sensitive: true } },
     hooks: 'hooks/hooks.json',
   });
@@ -29,6 +37,10 @@ function fixture() {
     'plugins/a/skills/s/SKILL.md',
     '---\nname: s\ndescription: d\n---\nUse AskUserQuestion; see ${CLAUDE_PLUGIN_ROOT}/x.',
   );
+  put(root, 'plugins/a/skills/c/SKILL.md', `${CONDUCTOR}Read \${CLAUDE_PLUGIN_ROOT}/x.\n`);
+  put(root, 'plugins/a/skills/c/references/deep.md', 'Read ${PLUGIN_ROOT}/x.\n');
+  put(root, 'plugins/a/agents/h.md', '---\nname: h\ndescription: d\n---\nRead ${CLAUDE_PLUGIN_ROOT}/x.\n');
+  put(root, 'plugins/a/agents/plain.md', '---\nname: plain\ndescription: d\n---\nRead the diff.\n');
   put(root, 'plugins/a/hooks/hooks.json', {
     hooks: [
       { event: 'session.started', script: 'hooks/p.mjs' },
@@ -36,7 +48,13 @@ function fixture() {
     ],
   });
   put(root, 'plugins/a/hooks/p.mjs', '');
-  put(root, 'plugins/b/plugin.json', { description: 'B' });
+  put(root, 'plugins/b/plugin.json', {
+    description: 'B',
+    config: { token: { type: 'string', title: 'Token', sensitive: true } },
+    mcpServers: {
+      s: { command: '${plugin.root}/libexec/x', env: { TOKEN: '${config.token}', DIR: '${project.dir}' } },
+    },
+  });
   return root;
 }
 test('the neutral sources compile to the native distribution and its marketplace', () => {
@@ -54,6 +72,87 @@ test('the neutral sources compile to the native distribution and its marketplace
   assert.deepEqual(cc('b/.claude-plugin/plugin.json').dependencies, ['a']);
   assert.match(readFileSync(join(out, '.claude-plugin/a/skills/s/SKILL.md'), 'utf8'), /AskUserQuestion/);
   assert.equal(cc('marketplace.json').plugins[0].source, './.claude-plugin/a');
+});
+test('the same sources compile to a package Codex installs', () => {
+  const root = fixture();
+  const out = join(root, 'out');
+  buildTree(root, out);
+  const plugins = join(out, '.agents/plugins');
+  const read = (path: string) => readFileSync(join(plugins, path), 'utf8');
+  assert.deepEqual(JSON.parse(read('a/.codex-plugin/plugin.json')), {
+    name: 'a',
+    version: '1.2.3',
+    description: 'Plugin A.',
+    skills: './skills/',
+    hooks: './hooks/hooks.json',
+    mcpServers: { s: { url: 'https://x/mcp' } },
+  });
+  assert.deepEqual(JSON.parse(read('a/hooks/hooks.json')), {
+    hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node "${PLUGIN_ROOT}/hooks/p.mjs"' }] }] },
+  });
+  assert.deepEqual(JSON.parse(read('b/.codex-plugin/plugin.json')), {
+    name: 'b',
+    version: '1.2.3',
+    description: 'B',
+    mcpServers: { s: { command: './libexec/x', cwd: '.', env_vars: ['TOKEN'] } },
+  });
+  // With an Agent Plugins file at the top, Codex sends only the first 8,000 bytes of a skill.
+  for (const file of ['a/plugin.json', 'a/mcp.json', 'b/plugin.json', 'b/mcp.json'])
+    assert.equal(existsSync(join(plugins, file)), false, file);
+  assert.equal(read('a/skills/c/agents/openai.yaml'), 'policy:\n  allow_implicit_invocation: false\n');
+  assert.equal(existsSync(join(plugins, 'a/skills/s/agents')), false);
+  const entry = (name: string) => ({
+    name,
+    source: { source: 'local', path: `./.agents/plugins/${name}` },
+    policy: { installation: 'AVAILABLE', authentication: 'ON_USE' },
+    category: 'Productivity',
+  });
+  assert.deepEqual(JSON.parse(read('marketplace.json')), {
+    name: 'dead-agent-skills',
+    interface: { displayName: 'dead-agent-skills' },
+    plugins: [entry('a'), entry('b')],
+  });
+});
+test("the Codex package's Markdown names the plugin folder without a variable", () => {
+  const root = fixture();
+  const out = join(root, 'out');
+  buildTree(root, out);
+  const plugins = join(out, '.agents/plugins');
+  const read = (path: string) => readFileSync(join(plugins, path), 'utf8');
+  assert.match(read('a/skills/s/SKILL.md'), /see \.\.\/\.\.\/x\.$/);
+  assert.equal(read('a/skills/c/references/deep.md'), 'Read ../../../x.\n');
+  const agent = read('a/agents/h.md');
+  assert.match(agent, /^Read <flow-root>\/x\.$/m);
+  assert.ok(
+    agent
+      .split('\n')
+      .includes(
+        '`<flow-root>` is the flows plugin folder: two levels above the skill that sent you; in Antigravity `~/.gemini/config/plugins/flows`.',
+      ),
+  );
+  assert.doesNotMatch(read('a/agents/plain.md'), /flow-root/);
+  for (const file of readdirSync(plugins, { recursive: true, encoding: 'utf8' }).filter((f) => f.endsWith('.md')))
+    assert.doesNotMatch(read(file), /PLUGIN_ROOT\}/, file);
+});
+test('a header or variable that Codex would not get fails the build', () => {
+  for (const [server, what] of [
+    [{ url: 'https://x/mcp', headers: { Accept: 'text/plain' } }, /b: .*Accept/],
+    [{ command: 'x', env: { MODE: 'fast' } }, /b: .*MODE/],
+  ] as const) {
+    const root = fixture();
+    put(root, 'plugins/b/plugin.json', { description: 'B', mcpServers: { s: server } });
+    assert.throws(() => buildTree(root, join(root, 'out')), what);
+  }
+});
+test("a build leaves the repository's own .agents files alone", () => {
+  const root = fixture();
+  put(root, '.agents/agents/mine.md', 'mine');
+  put(root, '.agents/plugins/gone/old.md', 'old');
+  build(root);
+  assert.equal(readFileSync(join(root, '.agents/agents/mine.md'), 'utf8'), 'mine');
+  assert.ok(existsSync(join(root, '.agents/plugins/marketplace.json')));
+  assert.equal(existsSync(join(root, '.agents/plugins/gone')), false);
+  assert.ok(existsSync(join(root, '.claude-plugin/marketplace.json')));
 });
 test("a pack's skills and a skill named build ship, a hook's fixtures and build output don't", () => {
   const root = fixture();
@@ -125,7 +224,6 @@ function flows(conductor: string) {
   put(root, 'plugins/flows/steps/a.toml', "text = '''\nThen {{ask-user}}.\n'''\n");
   return root;
 }
-const CONDUCTOR = '---\nname: f\ndescription: d\ndisable-model-invocation: true\n---\n';
 test('flows compose with the host wording, and an unknown step fails the build', () => {
   const root = flows(`${CONDUCTOR}# f\n\n[step: a]\n`);
   const out = join(root, 'out');
@@ -136,7 +234,7 @@ test('flows compose with the host wording, and an unknown step fails the build',
 });
 test("a conductor's neutral hooks line builds into Claude Code's skill hook", () => {
   const hooks = `hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/f/scripts/w.mjs"}]'`;
-  const hooked = CONDUCTOR.replace(/---\n$/, `${hooks}\n---\n`) + '# f\n';
+  const hooked = CONDUCTOR.replace(/---\n$/, `${hooks}\n---\n`) + '# f\n\nhooks: none here\n';
   const root = flows(hooked);
   put(root, 'plugins/flows/skills/f/scripts/w.mjs', '');
   const out = join(root, 'out');
@@ -146,6 +244,8 @@ test("a conductor's neutral hooks line builds into Claude Code's skill hook", ()
     read('.claude-plugin/flows/skills/f/SKILL.md'),
     /^hooks: \{"PreToolUse":\[\{"matcher":"\*","hooks":\[\{"type":"command","command":"node","args":\["\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/f\/scripts\/w\.mjs"\]\}\]\}\]\}$/m,
   );
+  // Codex has no skill hooks: the line goes, a body line that looks like one stays.
+  assert.equal(read('.agents/plugins/flows/skills/f/SKILL.md'), `${CONDUCTOR}# f\n\nhooks: none here\n`);
   assert.deepEqual(built.problems, []);
   put(root, 'plugins/flows/skills/f/SKILL.md', hooked.replace('w.mjs', 'gone.mjs'));
   assert.throws(() => buildTree(root, join(root, 'again')), /gone\.mjs/);
@@ -153,8 +253,9 @@ test("a conductor's neutral hooks line builds into Claude Code's skill hook", ()
 test('a build reports an unresolved node path', () => {
   const root = flows(`${CONDUCTOR}Run node "<flow-root>/missing.mjs".\n`);
   const { problems } = buildTree(root, join(root, 'built'));
-  assert.equal(problems.length, 1, problems.join('\n'));
+  assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0], /^\[claude-code\] skills\/f\/SKILL\.md:6: .*missing\.mjs/);
+  assert.match(problems[1], /^\[codex-antigravity\] skills\/f\/SKILL\.md:6: .*missing\.mjs/);
 });
 test('the shipped servers start their libexec binary directly, without node', () => {
   const out = join(import.meta.dirname, '../../..');

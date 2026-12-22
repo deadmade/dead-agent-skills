@@ -1,6 +1,6 @@
 // Compiles the neutral sources into one output tree with its marketplace.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { checkBuilt, composeFlows } from '../flows/compose.ts';
 import { loadPlugins } from '../load.ts';
 import { renderSkillHooks } from '../targets/hooks.ts';
@@ -38,13 +38,18 @@ export function buildTree(root: string, output: string): Build {
       const composed = plugin.name === 'flows' ? composeFlows(dir, TOKENS) : undefined;
       for (const [file, text] of composed?.files ?? []) {
         // The resources are copied into dest by now, so a skill hook's script can be checked there.
-        const skill = /^skills\/[^/]+\/SKILL\.md$/.test(file) ? renderSkillHooks(text, target, dest) : text;
+        const skill = /^skills\/[^/]+\/SKILL\.md$/.test(file)
+          ? (target.renderSkillHooks?.(text) ?? renderSkillHooks(text, target, dest))
+          : text;
         writeFileSync(join(dest, file), skill);
       }
       for (const file of readdirSync(dest, { recursive: true, encoding: 'utf8' }))
         if (file.endsWith('.md')) {
           const path = join(dest, file);
-          writeFileSync(path, transformMarkdown(readFileSync(path, 'utf8'), path, dest));
+          writeFileSync(
+            path,
+            transformMarkdown(readFileSync(path, 'utf8'), path, dest, target.pluginRootIn?.(file.split(sep).join('/'))),
+          );
         }
       if (composed) {
         const found = checkBuilt(dest, target.id, composed);

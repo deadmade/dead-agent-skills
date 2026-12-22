@@ -20,10 +20,15 @@ export interface Target {
   marketplaceFile: string;
   marketplacePrefix: string;
   manifestFile: string;
-  // The installed plugin's folder in this target's own variable.
-  pluginRoot: string;
-  events: Record<HookEvent, NativeEvent>;
-  tools: Record<HookTool, string>;
+  // What the shared hook code (hooks.ts) needs; a target that writes its own hooks has none of the three.
+  // pluginRoot is the installed plugin's folder in this target's own variable.
+  pluginRoot?: string;
+  events?: Record<HookEvent, NativeEvent>;
+  tools?: Record<HookTool, string>;
+  // What a shipped Markdown file (a `/` path inside the plugin) writes for the plugin's folder.
+  pluginRootIn?(file: string): string;
+  // Replaces hooks.ts' rendering of a skill's hooks line.
+  renderSkillHooks?(skill: string): string;
   // Files generated for one plugin, after its resources were copied.
   emit(context: EmitContext): void;
   marketplace(plugins: Plugin[], version: string, pluginsPrefix: string): object;

@@ -17,7 +17,7 @@ interface Native {
 export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): Record<string, object[]> {
   const events: Record<string, { matcher?: string; hooks: Native[] }[]> = {};
   for (const hook of hooks) {
-    const mapping = target.events[hook.event];
+    const mapping = target.events![hook.event];
     const common = {
       ...(hook.background ? { async: true } : {}),
       ...(hook.timeoutSeconds ? { timeout: hook.timeoutSeconds } : {}),
@@ -34,7 +34,7 @@ export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): 
       return { type: 'http', url: hook.http!, ...(hook.timeoutSeconds ? { timeout: hook.timeoutSeconds } : {}) };
     };
     let matcher = mapping.matcher;
-    if (hook.tools) matcher = hook.tools.includes('*') ? '*' : hook.tools.map((t) => target.tools[t]).join('|');
+    if (hook.tools) matcher = hook.tools.includes('*') ? '*' : hook.tools.map((t) => target.tools![t]).join('|');
     (events[mapping.event] ??= []).push({ ...(matcher ? { matcher } : {}), hooks: [run()] });
   }
   return events;
@@ -69,6 +69,6 @@ export function renderSkillHooks(text: string, target: Target, dest: string): st
     if (!statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
       throw new SchemaError(`flows: skill hook script ${script} is not in the built plugin`);
   }
-  lines[at] = `hooks: ${JSON.stringify(nativeHooks(hooks, target, target.pluginRoot))}`;
+  lines[at] = `hooks: ${JSON.stringify(nativeHooks(hooks, target, target.pluginRoot!))}`;
   return lines.join('\n');
 }
