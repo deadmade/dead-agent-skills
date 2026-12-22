@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::fmt::{self, Write as _};
+use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -15,7 +16,7 @@ use serde_json::{Map, Value, json};
 use url::Url;
 
 use crate::Ctx;
-use crate::archive::Item;
+use crate::archive::{Archive, Item};
 use crate::engines::{Block, Engine, Found, Parsed};
 use crate::fetch::{self, GetOpts, UseBrowser, slash};
 use crate::fuse::{final_order, fuse, normalise};
@@ -619,7 +620,7 @@ fn typed_ready(ready_js: &str, origin: f64) -> String {
     format!("({js}) && performance.timeOrigin !== {origin}")
 }
 
-/// Archives a page that held no results, for whoever fixes the parser; returns its `.web/` path, or the
+/// Archives a page that held no results, for whoever fixes the parser; returns its path for the reply, or the
 /// `not archived: …` reason as the error.
 pub(crate) async fn keep_page(
     ctx: &Ctx,
@@ -627,7 +628,9 @@ pub(crate) async fn keep_page(
     landed: Url,
     html: String,
 ) -> Result<String, String> {
-    let put = ctx.archive.put(Item::Page {
+    let not_archived = |e| format!("not archived: {e}");
+    let archive = ctx.archives.current().map_err(not_archived)?;
+    let put = archive.put(Item::Page {
         url,
         final_url: landed,
         raw: html.into_bytes(),
@@ -637,17 +640,12 @@ pub(crate) async fn keep_page(
         images: Vec::new(),
         cache: false,
     });
-    match put.await {
-        Ok(a) => Ok(format!(
-            ".web/{}",
-            slash(&a.path.with_file_name("raw.html"))
-        )),
-        Err(e) => Err(format!("not archived: {e}")),
-    }
+    let kept = put.await.map_err(not_archived)?;
+    Ok(archive.shown(&kept.path.with_file_name("raw.html")))
 }
 
 /// Appends each hit as a numbered block.
-fn push_passages(out: &mut String, hits: &[Hit]) {
+fn push_passages(out: &mut String, hits: &[Hit], archive: &Archive) {
     for (i, h) in hits.iter().enumerate() {
         let d = &h.doc;
         let title = d.title.split_whitespace().collect::<Vec<_>>().join(" ");
@@ -657,7 +655,7 @@ fn push_passages(out: &mut String, hits: &[Hit]) {
         let at = if d.path.is_empty() {
             "not archived".to_owned()
         } else {
-            format!(".web/{}", d.path)
+            archive.shown(Path::new(&d.path))
         };
         let _ = write!(
             out,
@@ -673,7 +671,7 @@ fn push_passages(out: &mut String, hits: &[Hit]) {
 /// snippets and pages.
 ///
 /// # Errors
-/// When no engine can run or none answers.
+/// When no engine can run, none answers, or there is no archive to save into.
 #[allow(clippy::too_many_lines)] // one pass: engines, record, fetches, ranking, output
 pub async fn web(
     ctx: &Arc<Ctx>,
@@ -682,6 +680,10 @@ pub async fn web(
     f: &Filter,
     request: &RequestContext<RoleServer>,
 ) -> Result<String, SearchError> {
+    let archive = ctx
+        .archives
+        .current()
+        .map_err(|e| SearchError::Failed(e.to_string()))?;
     let asked = if f.engines.is_empty() {
         WEB.to_vec()
     } else {
@@ -743,8 +745,7 @@ pub async fn web(
         .collect();
     let record = json!({"query": query, "engines": engines, "skipped": skipped_json});
     // A failed archive write must not lose the answer.
-    let searched = ctx
-        .archive
+    let searched = archive
         .put(Item::Search {
             query: query.to_owned(),
             filter: f.describe(false),
@@ -889,7 +890,7 @@ pub async fn web(
 
     // Titles and result URLs come from the engines' pages: they go in the guarded body with the passages.
     let mut body = String::new();
-    push_passages(&mut body, &hits);
+    push_passages(&mut body, &hits, &archive);
     if hits.is_empty() {
         body.push_str("\n\nResults without passages:");
         for r in &fused {

@@ -1,16 +1,21 @@
 use rmcp::handler::server::router::tool::ToolRouter;
+use rmcp::handler::server::tool::ToolCallContext;
 use rmcp::handler::server::wrapper::Parameters;
-use rmcp::model::{CallToolResult, ContentBlock};
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ServerCapabilities, ServerConfig,
+};
 use rmcp::schemars::{self, JsonSchema};
 use rmcp::service::RequestContext;
-use rmcp::{RoleServer, ServerHandler, tool, tool_handler, tool_router};
+use rmcp::{ErrorData, RoleServer, ServerHandler, tool, tool_handler, tool_router};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
 use base64::Engine as _;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use std::path::Path;
+use std::collections::BTreeMap;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -18,7 +23,7 @@ use browser_core::browser;
 use url::Url;
 
 use crate::Ctx;
-use crate::archive::Item;
+use crate::archive::{Item, with_call_folder};
 use crate::fetch::{self, GetOpts, UseBrowser};
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::images;
@@ -26,6 +31,10 @@ use crate::{pace, papers, rows, search};
 
 static SHOTS: AtomicU64 = AtomicU64::new(0);
 const FETCH_DEADLINE: Duration = Duration::from_secs(30);
+/// The `_meta` key Codex sends a call's folder in, once the server names it among its experimental capabilities.
+const CODEX_STATE: &str = "codex/sandbox-state";
+/// The most a call waits for the client's workspace.
+const ROOTS_WAIT: Duration = Duration::from_secs(2);
 
 #[derive(Deserialize, JsonSchema)]
 #[schemars(crate = "schemars")]
@@ -174,8 +183,9 @@ async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallTool
     // Written by agent-browser into web-mcp's own folder, and removed on every path out.
     let shot = if matches!(args.action, Screenshot) {
         let dir = ctx
-            .archive
-            .scratch()
+            .archives
+            .current()
+            .and_then(|a| a.scratch())
             .map_err(|e| error(format!("no scratch folder for the screenshot: {e}")))?;
         let n = SHOTS.fetch_add(1, Ordering::Relaxed);
         Some(Scratch(dir.join(format!("{}-{n}.jpg", std::process::id()))))
@@ -295,17 +305,18 @@ async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallTool
         .map_err(|e| error(format!("agent-browser wrote no screenshot: {e}")))?;
     // Shown downscaled like fetch's images; the archive keeps the original.
     let shown = images::downscale(&jpeg, 1024);
-    let archived = ctx
-        .archive
+    let not_archived = |e| error(format!("could not archive the screenshot: {e}"));
+    let archive = ctx.archives.current().map_err(not_archived)?;
+    let archived = archive
         .put(Item::Screenshot {
             session: args.session,
             jpeg,
         })
         .await
-        .map_err(|e| error(format!("could not archive the screenshot: {e}")))?;
-    let path = fetch::slash(&archived.path);
+        .map_err(not_archived)?;
+    let path = archive.shown(&archived.path);
     let mut content = vec![ContentBlock::text(format!(
-        "{source}\n\nScreenshot archived at .web/{path}"
+        "{source}\n\nScreenshot archived at {path}"
     ))];
     match shown {
         Ok((bytes, mime)) => content.push(ContentBlock::image(
@@ -315,7 +326,7 @@ async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallTool
         // The full-size image could blow the token budget, so it is not sent.
         Err(e) => {
             content[0] = ContentBlock::text(format!(
-                "{source}\n\nScreenshot archived at .web/{path}\n\n(Not shown: it could not be downscaled: {e})"
+                "{source}\n\nScreenshot archived at {path}\n\n(Not shown: it could not be downscaled: {e})"
             ));
         }
     }
@@ -342,6 +353,26 @@ impl Server {
         }
         Self { ctx, router }
     }
+
+    /// The project folder the harness names for this call, if it exists: Codex sends it along; a client with a
+    /// workspace, asked only when `CLAUDE_PROJECT_DIR` is unset, answers it (at each call: Antigravity has none yet at
+    /// startup).
+    #[allow(deprecated)] // MCP deprecates roots, but Antigravity names its workspace no other way
+    async fn call_folder(&self, context: &RequestContext<RoleServer>) -> Option<PathBuf> {
+        let folder = |uri: &str| {
+            let url = Url::parse(uri).ok().filter(|u| u.scheme() == "file")?;
+            url.to_file_path().ok().filter(|dir| dir.is_dir())
+        };
+        let state = context.meta.get(CODEX_STATE);
+        let sent = state.and_then(|s| folder(s["sandboxCwd"].as_str()?));
+        if sent.is_some() || self.ctx.cfg.project.is_some() {
+            return sent;
+        }
+        context.client_capabilities()?.roots?;
+        let roots = context.peer.list_roots();
+        let listed = tokio::time::timeout(ROOTS_WAIT, roots).await.ok()?.ok()?;
+        folder(&listed.roots.first()?.uri)
+    }
 }
 
 #[tool_router]
@@ -361,7 +392,10 @@ impl Server {
             Err(e) => return error(e),
         };
         if papers {
-            let out = papers::search(&self.ctx, &args.query, &filter, &request).await;
+            let out = match papers::search(&self.ctx, &args.query, &filter, &request).await {
+                Ok(out) => out,
+                Err(e) => return error(guard::strip(&e.to_string())),
+            };
             let text = out.to_string();
             return if out.papers.is_empty() && !out.failed.is_empty() {
                 error(text)
@@ -391,9 +425,14 @@ impl Server {
             images,
             allow_private: true, // the user's own localhost sites are fair game
         };
+        let failed = |e: &str| error(guard::strip(&format!("Fetching {url} failed: {e}")));
+        let archive = match self.ctx.archives.current() {
+            Ok(a) => a,
+            Err(e) => return failed(&e.to_string()),
+        };
         match fetch::get(&self.ctx, &url, FETCH_DEADLINE, opts).await {
-            Ok(f) => fetch::render(&self.ctx, &f, images).await,
-            Err(e) => error(guard::strip(&format!("Fetching {url} failed: {e}"))),
+            Ok(f) => fetch::render(&archive, &f, images).await,
+            Err(e) => failed(&e.to_string()),
         }
     }
 
@@ -406,6 +445,9 @@ impl Server {
             Ok(u) if matches!(u.scheme(), "http" | "https") => u,
             _ => return error(format!("{} is not an http(s) URL", args.url)),
         };
+        if let Err(e) = self.ctx.archives.current() {
+            return error(guard::strip(&e.to_string()));
+        }
         let limit = args.limit.unwrap_or(30);
         match rows::run(&self.ctx, &url, args.group, args.item.as_deref(), limit).await {
             Ok(text) => CallToolResult::success(vec![ContentBlock::text(text)]),
@@ -422,5 +464,26 @@ impl Server {
 }
 
 #[allow(clippy::unused_async_trait_impl)]
-#[tool_handler(router = self.router, name = "web-mcp")]
-impl ServerHandler for Server {}
+#[tool_handler(router = self.router)]
+impl ServerHandler for Server {
+    fn get_info(&self) -> ServerConfig {
+        let experimental = BTreeMap::from([(CODEX_STATE.to_owned(), serde_json::Map::new())]);
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_experimental_with(experimental)
+                .enable_tools()
+                .build(),
+        )
+        .with_server_info(Implementation::new("web-mcp", env!("CARGO_PKG_VERSION")))
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let dir = self.call_folder(&context).await;
+        let call = ToolCallContext::new(self, request, context);
+        with_call_folder(dir, self.router.call(call)).await
+    }
+}

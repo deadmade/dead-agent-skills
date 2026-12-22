@@ -15,7 +15,8 @@ pub struct Config {
     pub papers: PaperUrls,
     /// How long each paper source may take before a search answers without it.
     pub papers_deadline: Duration,
-    pub project: PathBuf,
+    /// `CLAUDE_PROJECT_DIR`, which only Claude Code sets.
+    pub project: Option<PathBuf>,
     pub agent_browser: String,
     /// The search folder (profile slots, the cookie extension, engine rests): per user and machine, not per project.
     /// `None` without a home folder: search then fails, the other tools work.
@@ -23,7 +24,7 @@ pub struct Config {
 }
 
 impl Config {
-    /// Reads `CLAUDE_PROJECT_DIR` (unset: the working directory), `WEB_MCP_AGENT_BROWSER` (unset or empty: the
+    /// Reads `CLAUDE_PROJECT_DIR`, `WEB_MCP_AGENT_BROWSER` (unset or empty: the
     /// agent-browser beside this executable, then the one on PATH), `WEB_MCP_SEARCH_DIR` (unset:
     /// `$XDG_DATA_HOME/web-mcp`, `~/.local/share/web-mcp`, or `%LOCALAPPDATA%\web-mcp` on Windows),
     /// `WEB_MCP_{ARXIV,OPENALEX,CROSSREF}_URL`, each with its default, and `WEB_MCP_PAPERS_MS` (8 s; shorter for tests).
@@ -42,7 +43,7 @@ impl Config {
             papers_deadline: var("WEB_MCP_PAPERS_MS")
                 .and_then(|v| v.parse().ok())
                 .map_or(Duration::from_secs(8), Duration::from_millis),
-            project: var("CLAUDE_PROJECT_DIR").map_or_else(|| ".".into(), PathBuf::from),
+            project: var("CLAUDE_PROJECT_DIR").map(PathBuf::from),
             agent_browser: agent_browser(
                 var("WEB_MCP_AGENT_BROWSER"),
                 std::env::current_exe().ok(),
@@ -73,6 +74,27 @@ fn agent_browser(
             is_file(&sibling).then(|| path.to_owned())
         })
         .unwrap_or_else(|| "agent-browser".into())
+}
+
+/// Where a call that names no folder saves, and whether its reply must give whole paths: `env_dir`, else `cwd`, unless
+/// that is a filesystem root or the plugin's own folder (its `libexec/` holds `exe`), else `fallback`, which the agent
+/// doesn't work in.
+#[must_use]
+pub fn default_folder(
+    env_dir: Option<PathBuf>,
+    cwd: PathBuf,
+    exe: Option<&Path>,
+    fallback: Option<&Path>,
+) -> Option<(PathBuf, bool)> {
+    let plugin = exe
+        .and_then(Path::parent)
+        .filter(|dir| dir.ends_with("libexec"))
+        .and_then(Path::parent);
+    let no_project = cwd.parent().is_none() || plugin.is_some_and(|p| cwd.starts_with(p));
+    env_dir
+        .or_else(|| (!no_project).then_some(cwd))
+        .map(|dir| (dir, false))
+        .or_else(|| fallback.map(|dir| (dir.to_owned(), true)))
 }
 
 /// Never a shared folder such as the temp dir: another user could plant the wrapper web-mcp runs there.
@@ -127,6 +149,33 @@ mod tests {
     fn agent_browser_falls_back_to_path() {
         let found = agent_browser(None, Some("/p/libexec/web-mcp".into()), |_| false);
         assert_eq!(found, "agent-browser");
+    }
+
+    #[test]
+    fn default_folder_is_never_the_plugins_own() {
+        let with = |env: Option<&str>, cwd: &str, fallback: Option<&str>| {
+            default_folder(
+                env.map(Into::into),
+                cwd.into(),
+                Some(Path::new("/p/web-mcp/libexec/web-mcp")),
+                fallback.map(Path::new),
+            )
+        };
+        let f = |env, cwd| with(env, cwd, Some("/h/s"));
+        let without_fallback = |env, cwd| with(env, cwd, None);
+        assert_eq!(
+            f(Some("/proj"), "/p/web-mcp"),
+            Some(("/proj".into(), false))
+        );
+        assert_eq!(f(None, "/proj"), Some(("/proj".into(), false)));
+        assert_eq!(f(None, "/p/web-mcp"), Some(("/h/s".into(), true)));
+        assert_eq!(f(None, "/p/web-mcp/libexec"), Some(("/h/s".into(), true)));
+        assert_eq!(f(None, "/"), Some(("/h/s".into(), true)));
+        assert_eq!(without_fallback(None, "/p/web-mcp"), None);
+        assert_eq!(
+            without_fallback(None, "/proj"),
+            Some(("/proj".into(), false))
+        );
     }
 
     #[test]

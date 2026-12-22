@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
+use std::io;
 
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
@@ -677,13 +678,17 @@ async fn engines(
 
 /// Looks `query` up in the paper APIs (and, for a phrase, the browser engines), indexes every abstract and
 /// archives the records.
+///
+/// # Errors
+/// When there is no archive to save into.
 #[allow(clippy::too_many_lines)] // one pass: sources, merge, record, index
 pub async fn search(
     ctx: &Ctx,
     query: &str,
     f: &Filter,
     request: &RequestContext<RoleServer>,
-) -> PapersOutput {
+) -> io::Result<PapersOutput> {
+    let archive = ctx.archives.current()?;
     let ask_for = classify(query);
     let urls = &ctx.cfg.papers;
     let since = f.since;
@@ -772,20 +777,19 @@ pub async fn search(
         })
         .collect();
     // A failed archive write must not lose the answer.
-    let _ = ctx
-        .archive
+    let _ = archive
         .put(Item::Search {
             query: query.to_owned(),
             filter: f.describe(true),
             json: json!({"query": query, "papers": records, "skipped": skipped}).to_string(),
         })
         .await;
-    PapersOutput {
+    Ok(PapersOutput {
         papers,
         failed,
         skipped,
         sources,
-    }
+    })
 }
 
 #[cfg(test)]

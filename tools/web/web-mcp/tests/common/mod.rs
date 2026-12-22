@@ -199,6 +199,8 @@ pub struct Mcp {
     stdin: Option<ChildStdin>,
     out: BufReader<ChildStdout>,
     next_id: u64,
+    /// The answer to the server's `roots/list`; `None` leaves the request unanswered.
+    pub roots: Option<Value>,
 }
 
 impl Mcp {
@@ -211,9 +213,18 @@ impl Mcp {
     /// folder a fresh one; whichever it is gets the cookie extension already unpacked: no test starts a browser or
     /// downloads.
     pub fn start_with(project: PathBuf, envs: &[(&str, String)]) -> Self {
+        Self::launch(project, envs, None)
+    }
+
+    /// Started in the folder `project` without `CLAUDE_PROJECT_DIR`, by a client with these `capabilities`.
+    pub fn start_in(project: PathBuf, envs: &[(&str, String)], capabilities: Value) -> Self {
+        Self::launch(project, envs, Some(capabilities))
+    }
+
+    fn launch(project: PathBuf, envs: &[(&str, String)], other_client: Option<Value>) -> Self {
         let search = envs
             .iter()
-            .find(|(k, _)| *k == "WEB_MCP_SEARCH_DIR")
+            .find(|(k, v)| *k == "WEB_MCP_SEARCH_DIR" && !v.is_empty())
             .map_or_else(tempdir, |(_, v)| PathBuf::from(v));
         let ext = search.join("extensions/idcac-8f70ab94");
         std::fs::create_dir_all(&ext).unwrap();
@@ -250,6 +261,9 @@ impl Mcp {
             .env("WEB_MCP_TEST_PUBLIC_IP", PUBLIC)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
+        if other_client.is_some() {
+            cmd.env_remove("CLAUDE_PROJECT_DIR").current_dir(&project);
+        }
         let mut child = cmd.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let out = BufReader::new(child.stdout.take().unwrap());
@@ -261,10 +275,11 @@ impl Mcp {
             stdin: Some(stdin),
             out,
             next_id: 1,
+            roots: None,
         };
         m.request(
             "initialize",
-            json!({"protocolVersion":"2025-06-18","capabilities":{},
+            json!({"protocolVersion":"2025-06-18","capabilities":other_client.unwrap_or_else(|| json!({})),
                    "clientInfo":{"name":"t","version":"0"}}),
         );
         m.send(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
@@ -282,7 +297,7 @@ impl Mcp {
     }
 
     /// Sends all requests before reading any response, so they run concurrently.
-    fn requests(&mut self, reqs: Vec<(String, Value)>) -> Vec<Value> {
+    pub fn requests(&mut self, reqs: Vec<(String, Value)>) -> Vec<Value> {
         let mut all = self.requests_raw(reqs);
         all.iter_mut().map(|v| v["result"].take()).collect()
     }
@@ -303,6 +318,14 @@ impl Mcp {
             let mut line = String::new();
             assert!(self.out.read_line(&mut line).unwrap() > 0, "server exited");
             let v: Value = serde_json::from_str(&line).unwrap();
+            // The server's own request: its id says nothing about ours.
+            if v["method"] == "roots/list" {
+                if let Some(roots) = &self.roots {
+                    let answer = json!({"jsonrpc":"2.0","id":v["id"],"result":{"roots":roots}});
+                    self.send(&answer);
+                }
+                continue;
+            }
             // A request sent through `send` answers here too.
             if let Some(id) = v["id"].as_u64().filter(|id| ids.contains(id)) {
                 got.insert(id, v);
@@ -313,6 +336,12 @@ impl Mcp {
 
     pub fn call(&mut self, tool: &str, args: Value) -> Value {
         self.calls(vec![(tool, args)]).remove(0)
+    }
+
+    /// A `tools/call` with `params` as given, `_meta` included.
+    pub fn call_params(&mut self, params: Value) -> Value {
+        self.requests(vec![("tools/call".to_owned(), params)])
+            .remove(0)
     }
 
     /// The whole JSON-RPC response, so a protocol error (`error.code`) can be checked.
