@@ -13,5 +13,6 @@ tools/installer/**/*.js
 # release branch by release.yml.
 /.claude-plugin/
 /.agents/plugins/
+/.agents/opencode/
 # The old Rust build folder.
 /crates/

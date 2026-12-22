@@ -175,6 +175,41 @@ test('the same package installs in Antigravity', () => {
   );
   assert.match(read('a/agents/h.md'), /^---\nname: h\ndescription: d\nmodel: inherit\ncolor: cyan\n---\n/);
 });
+test("opencode's settings point at the shipped plugins' skills, rules, servers and flows", () => {
+  const root = fixture();
+  const catalog = JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8'));
+  catalog.push({ name: 'c', source: 'plugins/opt-in/c', resources: ['skills'], dependencies: [] });
+  put(root, 'plugins/catalog.json', catalog);
+  put(root, 'plugins/b/plugin.json', {
+    description: 'B',
+    mcpServers: { local: { command: '${plugin.root}/libexec/x', env: { DIR: '${project.dir}' } } },
+  });
+  put(root, 'plugins/opt-in/c/plugin.json', { description: 'C', mcpServers: { off: { url: 'https://c/mcp' } } });
+  put(root, 'plugins/opt-in/c/skills/s/SKILL.md', CONDUCTOR);
+  put(root, 'plugins/a/skills/q/SKILL.md', CONDUCTOR.replace('description: d', "description: 'It''s: \"quoted\"'"));
+  build(root);
+  const B = '~/.local/share/dead-agent-skills/.agents/plugins';
+  const template = (name: string) => `Load the ${name} skill with the skill tool and follow it for: $ARGUMENTS`;
+  assert.deepEqual(JSON.parse(readFileSync(join(root, '.agents/opencode/opencode.json'), 'utf8')), {
+    $schema: 'https://opencode.ai/config.json',
+    skills: [`${B}/a/skills`],
+    instructions: [`${B}/a/rules.md`],
+    mcp: {
+      servers: {
+        s: { type: 'remote', url: 'https://x/mcp' },
+        local: {
+          type: 'local',
+          command: ['{env:HOME}/.local/share/dead-agent-skills/.agents/plugins/b/libexec/x'],
+          codemode: false,
+        },
+      },
+    },
+    commands: {
+      c: { description: 'd', template: template('c') },
+      q: { description: 'It\'s: "quoted"', template: template('q') },
+    },
+  });
+});
 test('an agent that names a tool Antigravity has no name for fails the build', () => {
   const root = fixture();
   put(root, 'plugins/a/agents/odd.md', '---\nname: odd\ndescription: d\ntools: Read, WebSearch\n---\nSearch.\n');

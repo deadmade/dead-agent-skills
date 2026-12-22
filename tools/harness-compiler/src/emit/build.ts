@@ -8,6 +8,7 @@ import { TARGETS } from '../targets/index.ts';
 import { TOKENS } from '../templates/hosts/claude-code.ts';
 import { transformMarkdown } from '../transforms/text.ts';
 import { copy, json } from './fs.ts';
+import { opencodeSettings } from './opencode.ts';
 
 export interface Build {
   // What checkBuilt finds in the built flows, as `[target] file:line: what`.
@@ -60,6 +61,7 @@ export function buildTree(root: string, output: string): Build {
     }
     json(join(output, target.marketplaceFile), target.marketplace(plugins, version, target.marketplacePrefix));
   }
+  json(join(output, '.agents/opencode/opencode.json'), opencodeSettings(plugins, join(output, '.agents/plugins')));
   for (const entry of readdirSync(output, { recursive: true, withFileTypes: true }))
     if (entry.isFile()) {
       const path = join(entry.parentPath, entry.name),
