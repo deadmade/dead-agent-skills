@@ -1,7 +1,7 @@
 ---
 flow: implement
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for factory-trial-note.'
 ---
 
 # Factory trial note: flow
@@ -25,6 +25,8 @@ Supervised: table docs/stop-table.md in the supervisor's checkout, record factor
 - Gate 3, Decide: 2026-12-22, decisions and Parking lot by the supervisor (decide/decisions, decide/parking-lot),
   skipped rows by the user; the commit and the shortened `Supervised:` line: the user left the answer to the supervisor
   ("you can answer that!"), who chose yes
+- Gate 4, Close: push and pull request, its text and the closing commit: 2026-12-22, by the supervisor (close/menu,
+  close/pr-text, close/closing-commit)
 
 ## Skipped
 
