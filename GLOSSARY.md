@@ -108,6 +108,7 @@ A flows skill the user starts by name that runs other skills in order and keeps 
 build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two, an
 evaluation page, the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
+/factory is not one: it runs conductors in **Workers**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
 
 **Typed prompt**:
@@ -201,6 +202,34 @@ The one file /tutor writes, `TUTOR.md` in the folder the learner works in: per t
 tripped them up, the highest **Hint ladder** rung they needed and where to pick up. A level rises only on something the
 learner showed.
 _Avoid_: progress file, notes, mission, learning record (mattpocock teach's per-lesson files)
+
+**Supervisor**:
+The agent that runs /factory. It starts one **Worker** per task, answers the **Stops** the **Stop table** gives it in
+its own name and brings the user the rest. Its answer is never the user's approval.
+_Avoid_: senior, manager, orchestrator, coordinator (superpowers' coordinating session is a worker's own)
+
+**Worker**:
+An agent that runs one task's **Conductors** in a checkout and conversation of its own, started by the **Supervisor**.
+_Avoid_: junior, child, subagent (a worker starts subagents)
+
+**Stop**:
+A place where a **Conductor** waits for an answer. A gate is the stop that asks for approval of an artifact.
+_Avoid_: question (what is asked at a stop), pause
+
+**Stop table**:
+A project's list of **Stops** and what the **Supervisor** does at each: give a fixed answer, answer when a check holds,
+or ask the user. The user approves every line; a stop it doesn't name is the user's.
+_Avoid_: rubric, policy, permission rules (the harness's own)
+
+**Batch record**:
+The **Supervisor**'s own file for one /factory call, in the git common directory and never committed: the tasks in the
+user's words, the workers, the **Stop table**'s path and every answer with what it rests on.
+_Avoid_: record (alone; a run's record is its flow.md), log, ledger (superpowers' progress file)
+
+**Question line**:
+The first line of every question a **Conductor** asks: its step, its kind (Your call, Approval, Problem or Wrap-up) and
+what a yes does.
+_Avoid_: header, label
 
 **Hint ladder**:
 The order /tutor escalates in while the learner stays stuck, one rung per stuck turn: a guiding question, a pointer

@@ -86,7 +86,8 @@ A proposal is strange when it:
 
 ## 5. Ask only about those
 
-If nothing is strange, ask nothing. Otherwise send one message in plain chat that shows each strange proposal in full,
+If nothing is strange, ask nothing. Otherwise send one message in plain chat. Its first line is
+`/tidy, ask · Your call · answer = which of these changes are made`. Show each strange proposal in full,
 numbered, with why it is strange, and wait for a reply: numbers, `all`, `none`, or `stop`. It has four sections in this
 order: memory, flows, docs, instruction files. You number them, in one run across all four. Instruction-file proposals
 go highest confidence first, at most 15, each with its file, location, pattern, confidence and every edit; the rest are

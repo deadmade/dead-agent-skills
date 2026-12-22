@@ -56,7 +56,8 @@ Only Claude Code is built for, but `plugins/` names no harness, so that a second
   `${config.<key>}`, `${project.dir}` and `${plugin.root}`. No `.claude-plugin`, `.mcp.json`, native hook file, harness
   path or install command.
 - Claude-only wording for flows goes into `tools/harness-compiler/src/templates/hosts/`; its sources write a
-  `{{token}}`.
+  `{{token}}`. T3 Code's wording for /factory is there too (`t3-code.md`, a token in `claude-code.ts`); T3 Code is no
+  build target.
 - One script reads Claude Code's own hook input: `plugins/flows/skills/tutor/scripts/write-block.mjs`.
 - Never edit `.claude-plugin/`. Change the source, run `npm run build:harnesses`, read the result, commit the source.
 
@@ -97,7 +98,8 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
 - One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. For browser-core, add
   `-p web-mcp`: that build makes web-mcp's fake-agent-browser.
-- After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`).
+- After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`). `nix develop` doesn't have it:
+  `nix shell nixpkgs#pipx -c npm run scan-skills`.
 - A test for a bug that isn't fixed yet is marked `todo`.
 
 Traps:
@@ -138,4 +140,6 @@ Traps:
   it.
 - `docs/history.md`: one line per finished run, the verdicts on tools and the ideas that still apply.
 - `docs/audits/`: where `/review-code` and `/audit-prompts` write their reports. The ones before 0.7.0 are only in git (`docs/history.md`).
+- `docs/stop-table.md`: which questions /factory's supervisor may answer itself in this repository. Only the user changes a
+  line.
 - `docs/vendor-a-pack.md`: the checklist for a new pack.

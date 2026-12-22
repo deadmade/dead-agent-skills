@@ -139,6 +139,44 @@ exits 3 with one line and the command stops without a report. The test fixtures 
 records captured from three kinds of build (current, without origin fields, tagging only notifications), cut to the
 fields `prompts.mjs` reads and with invented text, ids and paths; token-shaped test strings are built at run time.
 
+## /factory
+
+`/factory` (`skills/factory/SKILL.md`) is the supervisor: it starts one worker per task, and each worker runs an
+ordinary conductor. It is no conductor: it names no step and has no `uses:` and no phases, so its whole text counts
+against the budget. Why its answers never count as the user's is ADR 0025
+(`docs/adr/0025-a-supervisor-answers-in-its-own-name.md`). Each concern sits in one place:
+
+- **Who may answer a stop:** the project's `docs/stop-table.md` in the supervisor's checkout. The plugin ships only the
+  starting copy, `skills/factory/references/stop-table.md`. /factory applies the table, and the worker checks it again
+  (run-rules' **Whose answer**) before it goes on.
+- **Whose answer it was:** run-rules' **Whose answer** and the gate step's record line. A run without a `Supervised:`
+  line in its flow.md is never affected. That line names only the batch record, because flow.md gets committed; the
+  batch record holds the table's path.
+- **How the user is asked:** /factory's **The list**. It rewrites a worker's question in plain words and keeps the
+  question line for the batch record.
+- **How T3 Code starts a worker, passes its questions on and opens the pull request:**
+  `tools/harness-compiler/src/templates/hosts/t3-code.md`, inserted by the `run-workers` token. No flows source names a
+  T3 tool; `scripts/factory.test.mjs` checks that.
+- **Pushing and the pull request:** only /factory does it. Conductors and workers hand it over.
+
+A new stop in a conductor needs a line in the starting table. Without one it is the user's, and no check notices. A
+project's own table doesn't follow the starting copy: it is the user's file.
+
+The tests read the text and the table. What agents do with them, and T3's channel, is only tested by hand. Last watched
+run: 2026-12-22 on T3 0.1.14, a Fable supervisor over two Opus workers, one ready ticket and one tiny design that went on
+to its build.
+
+- **Worked:** no worker before the yes to the table; both workers at once, on branches from the fetched `origin/main`; the
+  same worker for the design and its build; a pull request per task with `## Answers`; a worker refused
+  `Supervisor (design-feature/gate-1): approved` and asked again; an answer the user overturned, after the pull request was
+  open, reopened its gate, and the fix was a normal push.
+- **Changed because of it:** the list asks in plain words, "you decide" is no answer, and the `Supervised:` line holds no
+  path (with paths, every run stopped at `decide/commits`).
+- **Untested:** a T3 restart while a worker waits, a research run's ending, tasks that share a file, a new table line, the
+  third repeat of a stop, a fourth task over the limit, a red check on the pull request.
+
+Known gap: `/audit-prompts` counts a supervisor's messages to its workers as typed prompts.
+
 ## Trying a conductor
 
 After `npm run build:harnesses`, run one end to end in print mode:
