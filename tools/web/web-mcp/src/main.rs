@@ -83,11 +83,23 @@ impl Ctx {
     }
 }
 
-#[tokio::main]
+// The Linux release is a static musl binary, whose allocator stalls parallel parsing (Cargo.toml).
+#[cfg(target_env = "musl")]
+#[global_allocator]
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
+
+// Parsing and extraction run on the blocking pool, so the async workers mostly wait: two are enough.
+#[tokio::main(worker_threads = 2)]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tie_to_process();
     if std::env::args().nth(1).is_some_and(|a| a == "--version") {
-        println!("web-mcp {}", env!("CARGO_PKG_VERSION"));
+        #[expect(
+            clippy::print_stdout,
+            reason = "--version answers before stdout becomes the MCP channel"
+        )]
+        {
+            println!("web-mcp {}", env!("CARGO_PKG_VERSION"));
+        }
         return Ok(());
     }
     let cfg = config::Config::from_env()?;

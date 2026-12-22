@@ -27,6 +27,11 @@ Claude Code overlaps several MCP calls from one message only when the tool has `
 alone and delays those after it (measured on 2.1.301). `browser` goes without on purpose, so calls that steer one tab
 stay in order. Adding the hint would reorder them.
 
+The runtime has two async workers: page parsing (engine results, `rows`), extraction and BM25 run on tokio's blocking
+pool, because the engines of one search share one task (`join_all`). Keep new CPU work there too. The Linux release
+is a static musl binary and uses mimalloc: musl's own allocator made 8 parallel extractions 15-35x slower (measured
+in Alpine, 2026-12).
+
 agent-browser's `--allowed-domains` rejects `--cdp` (its `--help`, 0.43.0), and every web-mcp tab attaches through
 `--cdp`, so a domain or address limit on `browser` has to be written in web-mcp, not passed as that flag.
 

@@ -33,6 +33,10 @@
 //! read (a batch with no `open` and no `click`, on a tab not gone) runs out its `wait`s' `--timeout`, fails them and
 //! removes the mark; `tab new` leaves it. With `<engine>.slowtype` the typing batch sleeps 60 s first; a file
 //! `<state>/typedelay` holding a number makes every typing batch sleep that many ms first.
+#![expect(
+    clippy::print_stdout,
+    reason = "a test double: its stdout is the canned answer"
+)]
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
