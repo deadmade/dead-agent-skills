@@ -33,7 +33,7 @@ pub(crate) const V71_P1: &str = "7.1-preview.1";
 pub(crate) const V71_PREVIEW: &str = "7.1-preview";
 
 const TIMEOUT: Duration = Duration::from_mins(1);
-const PAT_LINE: &str = "Azure DevOps rejected the PAT (expired or wrong); set a new one with /plugin configure mcp-azure";
+const PAT_LINE: &str = "Azure DevOps rejected the PAT (expired or wrong); set a new one in the plugin's settings (Claude Code: /plugin configure mcp-azure) or as ADO_PAT in the environment";
 const OUTSIDE: &str = "refusing to send the PAT to a URL outside the configured collection";
 const USER_AGENT_VALUE: &str = concat!("ado-mcp/", env!("CARGO_PKG_VERSION"));
 
@@ -567,15 +567,13 @@ fn status_error(status: u16, ct: &str, body: &str, path: &str) -> ApiError {
 
 #[cfg(test)]
 mod tests {
-    use std::path::PathBuf;
-
     use super::*;
 
     fn api() -> Api {
         let cfg = Config {
             org_url: Url::parse("https://ado.example/tfs/Coll/").unwrap(),
             pat: "secret-pat".into(),
-            project_dir: PathBuf::new(),
+            project_dir: None,
         };
         Api::new(&cfg).unwrap()
     }

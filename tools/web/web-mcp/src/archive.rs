@@ -5,7 +5,7 @@ use std::collections::HashMap;
 use std::net::IpAddr;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Arc, Mutex as StdMutex};
+use std::sync::{Arc, Mutex as StdMutex, PoisonError};
 use std::{fmt::Write as _, io};
 
 use serde::{Deserialize, Serialize};
@@ -14,6 +14,8 @@ use tokio::fs;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::Mutex;
 use url::{Host, Url};
+
+use crate::fetch::slash;
 
 pub enum Item {
     Search {
@@ -78,9 +80,59 @@ pub struct IndexEntry {
     pub path: String,
 }
 
+tokio::task_local! {
+    /// The project folder the harness named for this call.
+    static CALL_FOLDER: Option<PathBuf>;
+}
+
+/// Runs `f` so that `Archives::current` answers the archive of `dir`. A task `f` spawns doesn't inherit it.
+pub async fn with_call_folder<F: Future>(dir: Option<PathBuf>, f: F) -> F::Output {
+    CALL_FOLDER.scope(dir, f).await
+}
+
+/// One archive per project folder, opened on first use.
+pub struct Archives {
+    /// For calls that name no folder, and whether its replies give whole paths.
+    default: Option<(PathBuf, bool)>,
+    open: StdMutex<HashMap<PathBuf, Archive>>,
+}
+
+impl Archives {
+    #[must_use]
+    pub fn new(default: Option<(PathBuf, bool)>) -> Self {
+        Self {
+            default,
+            open: StdMutex::default(),
+        }
+    }
+
+    /// The archive of the call's folder, else of the default one.
+    ///
+    /// # Errors
+    /// When no project folder is known, or its `.web` can't be created.
+    pub fn current(&self) -> io::Result<Archive> {
+        let named = CALL_FOLDER.try_with(Clone::clone).ok().flatten();
+        let (dir, full_paths) = named
+            .map(|dir| (dir, false))
+            .or_else(|| self.default.clone())
+            .ok_or_else(|| io::Error::other("no project folder is known to save into"))?;
+        let dir = std::path::absolute(dir)?;
+        let mut open = self.open.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some(archive) = open.get(&dir) {
+            return Ok(archive.clone());
+        }
+        let archive = Archive::open(&dir, full_paths, &jiff::ZonedDateTime::now())
+            .map_err(|e| io::Error::other(format!("can't save into {}: {e}", dir.display())))?;
+        open.insert(dir, archive.clone());
+        Ok(archive)
+    }
+}
+
 struct Inner {
     /// Absolute `.web` folder.
     web: PathBuf,
+    /// Whether replies give whole paths, because the agent doesn't work in this folder.
+    full_paths: bool,
     run: PathBuf,
     index: Mutex<fs::File>,
     cache: StdMutex<HashMap<String, Archived>>,
@@ -93,7 +145,7 @@ pub struct Archive(Arc<Inner>);
 impl Archive {
     /// # Errors
     /// When the folders or files under `.web` can't be created.
-    pub fn open(project: &Path, now: &jiff::ZonedDateTime) -> io::Result<Self> {
+    pub fn open(project: &Path, full_paths: bool, now: &jiff::ZonedDateTime) -> io::Result<Self> {
         let web = std::path::absolute(project)?.join(".web");
         match std::fs::symlink_metadata(&web) {
             Ok(m) if !m.is_dir() => {
@@ -126,6 +178,7 @@ impl Archive {
             .open(run.join("index.jsonl"))?;
         Ok(Self(Arc::new(Inner {
             web,
+            full_paths,
             run,
             index: Mutex::new(fs::File::from_std(index)),
             cache: StdMutex::default(),
@@ -149,6 +202,16 @@ impl Archive {
     #[must_use]
     pub fn web(&self) -> &Path {
         &self.0.web
+    }
+
+    /// How a reply names `rel`, a path relative to `.web`.
+    #[must_use]
+    pub fn shown(&self, rel: &Path) -> String {
+        if self.0.full_paths {
+            self.0.web.join(rel).to_string_lossy().into_owned()
+        } else {
+            format!(".web/{}", slash(rel))
+        }
     }
 
     /// A private scratch folder in this run's folder (made on demand), for files other programs write.
@@ -476,7 +539,7 @@ mod tests {
     }
 
     fn open(dir: &Path) -> Archive {
-        Archive::open(dir, &jiff::ZonedDateTime::now()).unwrap()
+        Archive::open(dir, false, &jiff::ZonedDateTime::now()).unwrap()
     }
 
     fn page(url: &str, rendered: Option<&str>) -> Item {
@@ -589,6 +652,7 @@ mod tests {
         assert_eq!(a.cached(&url), Some(got));
         let b = Archive::open(
             &d,
+            false,
             &jiff::ZonedDateTime::now()
                 .checked_add(jiff::Span::new().seconds(5))
                 .unwrap(),
@@ -707,7 +771,7 @@ mod tests {
         let outside = tempdir().join("victim");
         std::fs::create_dir_all(d.join(".web")).unwrap();
         std::os::unix::fs::symlink(&outside, d.join(".web/.gitignore")).unwrap();
-        Archive::open(&d, &jiff::ZonedDateTime::now()).unwrap();
+        Archive::open(&d, false, &jiff::ZonedDateTime::now()).unwrap();
         assert!(!outside.exists());
     }
 
@@ -771,7 +835,7 @@ mod tests {
         let d = tempdir();
         let target = tempdir();
         std::os::unix::fs::symlink(&target, d.join(".web")).unwrap();
-        assert!(Archive::open(&d, &jiff::ZonedDateTime::now()).is_err());
+        assert!(Archive::open(&d, false, &jiff::ZonedDateTime::now()).is_err());
         assert!(std::fs::read_dir(&target).unwrap().next().is_none());
     }
 
@@ -779,8 +843,8 @@ mod tests {
     fn existing_run_dir_name_is_refused() {
         let d = tempdir();
         let now = jiff::ZonedDateTime::now();
-        Archive::open(&d, &now).unwrap();
-        assert!(Archive::open(&d, &now).is_err());
+        Archive::open(&d, false, &now).unwrap();
+        assert!(Archive::open(&d, false, &now).is_err());
     }
 
     fn walk(p: &Path, out: &mut Vec<PathBuf>) {

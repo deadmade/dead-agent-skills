@@ -44,6 +44,14 @@ Which checks run is decided by path rules in the workflows, not by a script:
   workflow changes (its `plan` job); `crates.yml` already compiles and tests every Rust change there. Every other run
   builds both platforms.
 
+`harnesses.yml` tries the built packages in the newest Codex, opencode and Antigravity every Tuesday, or when started by
+hand; no pull request runs it. It calls `npm run check:harnesses -- --strict` (`scripts/check-harnesses.mjs`): each
+harness gets the packages in a throwaway home and runs one prompt against a fake model in the script, without an
+account. A change on their side shows as a failed run; how a real model follows a flow doesn't show. Locally the command
+skips a harness that isn't on PATH, and `node scripts/check-harnesses.mjs codex` tries one, once `target/debug/` and
+`.agents/` are built. When Antigravity no longer saves the page in the home folder, README.md, `web-mcp.md` and
+`mcp-azure.md` are out of date.
+
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
 get their type from `.github/dependabot.yml` (`commit-message`) and `tools/upstream-sync/src/sources.ts` (`title`).
@@ -109,12 +117,13 @@ The run's jobs, all from the tag:
 
 - `binaries` (`crates-build.yml`) makes web-mcp, ado-mcp and http-runner for both platforms.
 - `publish` packs the installer (`installer.tgz`, without binaries), then `scripts/place-binaries.mjs` writes each
-  binary into the `libexec/` of the package that carries it (ADR 0018): our three servers from this run, agent-browser
-  downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a mismatch fails the release.
-  Then it attaches the installer and the servers to the draft and publishes it.
+  binary into the `libexec/` of the plugin that carries it, in both packages (ADR 0018, 0027): our three servers from
+  this run, agent-browser downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a
+  mismatch fails the release. Then it attaches the installer and the servers to the draft and publishes it.
 - `release-branch` moves the `release` branch, never back: the tag plus one `Distribution vX.Y.Z` commit, which adds
-  `.claude-plugin/` as `publish` built it and removes `.github/workflows`, because GitHub refuses the workflow's token a
-  push that brings other workflow files than main's. It holds the write token, so it runs no `npm ci`.
+  `.claude-plugin/` and `.agents/` as `publish` built them and removes `.github/workflows`, because GitHub refuses the
+  workflow's token a push that brings other workflow files than main's. It holds the write token, so it runs no
+  `npm ci`.
 
 The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so Claude Code's marketplace
 auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin from the marketplace is enough

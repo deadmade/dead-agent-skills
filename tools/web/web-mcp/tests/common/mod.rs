@@ -211,9 +211,18 @@ impl Mcp {
     /// folder a fresh one; whichever it is gets the cookie extension already unpacked: no test starts a browser or
     /// downloads.
     pub fn start_with(project: PathBuf, envs: &[(&str, String)]) -> Self {
+        Self::launch(project, envs, true)
+    }
+
+    /// Started in the folder `project` without `CLAUDE_PROJECT_DIR`.
+    pub fn start_in(project: PathBuf, envs: &[(&str, String)]) -> Self {
+        Self::launch(project, envs, false)
+    }
+
+    fn launch(project: PathBuf, envs: &[(&str, String)], claude_code: bool) -> Self {
         let search = envs
             .iter()
-            .find(|(k, _)| *k == "WEB_MCP_SEARCH_DIR")
+            .find(|(k, v)| *k == "WEB_MCP_SEARCH_DIR" && !v.is_empty())
             .map_or_else(tempdir, |(_, v)| PathBuf::from(v));
         let ext = search.join("extensions/idcac-8f70ab94");
         std::fs::create_dir_all(&ext).unwrap();
@@ -250,6 +259,9 @@ impl Mcp {
             .env("WEB_MCP_TEST_PUBLIC_IP", PUBLIC)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
+        if !claude_code {
+            cmd.env_remove("CLAUDE_PROJECT_DIR").current_dir(&project);
+        }
         let mut child = cmd.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let out = BufReader::new(child.stdout.take().unwrap());
@@ -282,7 +294,7 @@ impl Mcp {
     }
 
     /// Sends all requests before reading any response, so they run concurrently.
-    fn requests(&mut self, reqs: Vec<(String, Value)>) -> Vec<Value> {
+    pub fn requests(&mut self, reqs: Vec<(String, Value)>) -> Vec<Value> {
         let mut all = self.requests_raw(reqs);
         all.iter_mut().map(|v| v["result"].take()).collect()
     }
@@ -313,6 +325,12 @@ impl Mcp {
 
     pub fn call(&mut self, tool: &str, args: Value) -> Value {
         self.calls(vec![(tool, args)]).remove(0)
+    }
+
+    /// A `tools/call` with `params` as given, `_meta` included.
+    pub fn call_params(&mut self, params: Value) -> Value {
+        self.requests(vec![("tools/call".to_owned(), params)])
+            .remove(0)
     }
 
     /// The whole JSON-RPC response, so a protocol error (`error.code`) can be checked.

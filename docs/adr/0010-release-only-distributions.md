@@ -3,7 +3,9 @@
 Amended by [ADR 0018](0018-plugins-carry-their-binaries.md): the `Distribution vX.Y.Z` commit also holds the binaries
 in the packages' `libexec/`, placed after `npm pack`; `installer.tgz` holds none. Amended by
 [ADR 0023](0023-claude-code-only-with-neutral-sources.md): since 0.7.0 there is one distribution, `.claude-plugin/`; the
-Codex tree described here is no longer built.
+Codex tree described here is no longer built. Amended by
+[ADR 0027](0027-a-second-package-for-other-harnesses.md): there are two distributions again, `.claude-plugin/` and
+`.agents/`, and `installer.tgz` holds only the first.
 
 `tools/harness-compiler/` generates `.claude-plugin/` (the Claude marketplace and packages) and `.agents/plugins/`
 (the Codex marketplace and packages). Until now both were checked into `main`: about 1,770 files, 15 MB each.

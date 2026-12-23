@@ -9,8 +9,10 @@ target/
 node_modules/
 .superpowers/
 tools/installer/**/*.js
-# The native distribution: built by `npm run build:harnesses` (and check-repo, prepack), committed only on the
+# The packages: built by `npm run build:harnesses` (and check-repo, prepack), committed only on the
 # release branch by release.yml.
 /.claude-plugin/
+/.agents/plugins/
+/.agents/opencode/
 # The old Rust build folder.
 /crates/

@@ -5,8 +5,9 @@ server is `ado-mcp`, a stdio MCP server (Rust, `tools/ado-mcp/`) that talks to o
 personal access token. It calls the REST API through Microsoft's `azure_devops_rust_api` crate, with a few calls sent
 by hand where the crate falls short.
 
-Inside a clone, the tools read the git remote (`origin`), so they need no project or repo; pass `project` (and `repo`
-for the `pr_*` tools, `repo_file` and code `search`) to override it. `search` is the exception: with neither
+Inside a clone, the tools read the git remote (`origin`), so they need no project or repo (in Antigravity, which
+doesn't say where you work, they always do); pass `project` (and `repo` for the `pr_*` tools, `repo_file` and code
+`search`) to override it. `search` is the exception: with neither
 `project` nor `repo`, it searches the whole collection. When the clone names no project of this collection, pass `project`
 (`project_list` names them); `wi_view` takes the work item's own and `wi_update` needs none. Output is plain text,
 one line per item, id first; lists show 20 and say how to get more, except `repo_list` and `project_list`, which show
@@ -91,11 +92,14 @@ By hand:
     /plugin install mcp-azure@dead-claude-skills
     /plugin configure mcp-azure
 
+In Codex, Antigravity and opencode, the collection URL and the PAT are set differently: see the
+[main README](../../../../README.md). Commands the agent runs may be able to read the PAT there.
+
 A plugin built from a checkout (`npm run build:harnesses`) has no binaries, so its server doesn't start.
 
 The PAT needs Code (Read & Write), Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki
-(Read) and Test Management (Read). `search` uses the Code, Work Items and Wiki scopes. The PAT is stored as a
-sensitive setting and is only ever sent to the collection URL.
+(Read) and Test Management (Read). `search` uses the Code, Work Items and Wiki scopes. In Claude Code the PAT is
+stored as a sensitive setting. It is only ever sent to the collection URL.
 
 ## Limits
 

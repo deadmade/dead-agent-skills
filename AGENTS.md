@@ -1,8 +1,9 @@
 # dead-agent-skills
 
-Personal skills, flows and MCP servers for Claude Code. The sources are in `plugins/`. A build turns them into
-`.claude-plugin/`, the marketplace and its packages, which is gitignored on `main` and committed only on the `release`
-branch (ADR 0010). The installer in `tools/installer/` sets up a machine from it.
+Personal skills, flows and MCP servers for Claude Code, and for Codex, Antigravity and opencode. The sources are in
+`plugins/`. A build turns them into `.claude-plugin/` (Claude Code's marketplace and packages) and `.agents/` (the other
+three's, ADR 0027), both gitignored on `main` and committed only on the `release` branch (ADR 0010). The installer in
+`tools/installer/` sets up a machine for Claude Code.
 
 Branches and pull requests target `main`. A pull request title needs a type (`fix: …`, `feat!: …`); it decides the next
 version. Keep README.md, the plugin READMEs and the `description`s true to what the code does.
@@ -28,38 +29,42 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 - `plugins/opt-in/implementation/`: vendored language and database skills (rust-skills, csharp-skills, postgres) →
   `packs.md`
 - `tools/installer/`: the optional installer (TypeScript) → `installer.md`
-- `tools/harness-compiler/`: the build, from `plugins/` to `.claude-plugin/` → `harness-compiler.md`
+- `tools/harness-compiler/`: the build, from `plugins/` to `.claude-plugin/` and `.agents/` → `harness-compiler.md`
 - `tools/upstream-sync/`: copies vendored content from upstream → `packs.md`
 - `tools/theme/theme.json`: the **Theme** every page and picture uses; `node scripts/theme-copies.mjs` writes its copies
   (ADR 0024)
-- `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies.
-  `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
-- `.github/workflows/`: checks, releases, the weekly sync. Some job names in them are required checks → `ci.md`
+- `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies, the check in the
+  other harnesses (`check-harnesses.mjs`). `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
+- `.github/workflows/`: checks, releases, the weekly sync and harness check. Some job names in them are required checks
+  → `ci.md`
 
 Rules:
 
 - A plugin's folder says how it gets installed: `default/` on every machine, `shared/` pulled in by others, `opt-in/`
-  picked. A new plugin needs an entry in `plugins/catalog.json`: without one it doesn't ship, and no check says so.
+  picked. A new plugin needs an entry in `plugins/catalog.json`: without one it doesn't ship, and no check says so. An
+  opt-in one also needs its opencode block in README.md.
 - Moving a plugin's folder doesn't touch installs, but search the repository for its old path (`catalog.json`,
   `treefmt.toml`, `dependabot.yml`, `upstream-sync`, `lint-allowlist.json`). Renaming a plugin or the marketplace
-  (`dead-claude-skills`) breaks installs: they are keyed on these names. `package.json`'s `repository` owns the GitHub
-  name; README.md repeats it by hand.
+  (`dead-claude-skills`; `dead-agent-skills` in Codex) breaks installs: they are keyed on these names. `package.json`'s
+  `repository` owns the GitHub name; README.md repeats it by hand.
 - The Rust crates are one Cargo workspace. Dependency versions go only in the root `Cargo.toml`'s
   `[workspace.dependencies]`; no check enforces it.
 
 ## Neutral sources
 
-Only Claude Code is built for, but `plugins/` names no harness, so that a second one can be added (ADR 0023).
-`harness-compiler lint` checks most of it.
+`plugins/` names no harness, because every package is built from it (ADR 0023, 0027). What a harness needs goes into its
+target in `tools/harness-compiler/src/targets/`, opencode's into `src/emit/opencode.ts`. `harness-compiler lint` checks
+most of it.
 
 - Write `plugin.json` and `hooks/hooks.json` in the neutral form that `harness-compiler.md` describes, with
   `${config.<key>}`, `${project.dir}` and `${plugin.root}`. No `.claude-plugin`, `.mcp.json`, native hook file, harness
   path or install command.
 - Claude-only wording for flows goes into `tools/harness-compiler/src/templates/hosts/`; its sources write a
-  `{{token}}`. T3 Code's wording for /factory is there too (`t3-code.md`, a token in `claude-code.ts`); T3 Code is no
-  build target.
+  `{{token}}`. The other harnesses get this wording too. T3 Code's wording for /factory is there as well (`t3-code.md`,
+  a token in `claude-code.ts`); T3 Code is no build target.
 - One script reads Claude Code's own hook input: `plugins/flows/skills/tutor/scripts/write-block.mjs`.
-- Never edit `.claude-plugin/`. Change the source, run `npm run build:harnesses`, read the result, commit the source.
+- Never edit `.claude-plugin/`, `.agents/plugins/` or `.agents/opencode/`. Change the source, run
+  `npm run build:harnesses`, read the result, commit the source.
 
 ## Vendored content: don't edit
 
@@ -95,6 +100,8 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
   runs one of `repo`, `node` and `rust`. It skips the Rust tests without `cargo` or `cargo-nextest`
   (`cargo install --locked cargo-nextest` without Nix), and `claude plugin validate` without `claude`.
 - `npm run typecheck`
+- After changing a target or a server: `npm run check:harnesses` (needs `cargo`) tries the packages in Codex, opencode
+  and Antigravity against a fake model and skips one that isn't on PATH (`ci.md`).
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
   stdout is the MCP channel, so `print!`/`println!` are denied (`print_stdout`); `unsafe` needs an `#[expect]` with its
   reason. Dependencies: `cargo deny check` (`deny.toml`; a new licence in the tree fails it).
@@ -106,8 +113,8 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
 
 Traps:
 
-- Run one build or `npm test` at a time, subagents included: each replaces `.claude-plugin/`, and two can leave it
-  missing.
+- Run one build or `npm test` at a time, subagents included: each replaces `.claude-plugin/` and the packages in
+  `.agents/`, and two can leave them missing.
 - Build before you run `tools/installer/install.ts` or a single test that reads `.claude-plugin/` (the installer's
   `core/*.test.ts`, `tools/harness-compiler/test/build.test.ts`: that one needs a fresh build, without placed
   binaries), and after checking out an old commit that still tracked the folder: git deletes it on the way back.
@@ -115,7 +122,8 @@ Traps:
 - `nix develop` gives the tools and installs the commit hook. Start it only from the repository root: from a subfolder
   it uninstalls the hook. Run it once in a new worktree, where a commit fails without it, and after changing `flake.nix`
   or `treefmt.toml`'s `excludes`.
-- Format only the files you changed: `treefmt <files>`, never a folder. Without Nix: `cargo fmt` for Rust,
+- Format only the files you changed: `treefmt <files>`, never a folder. Without a file it formats the whole repository,
+  so check that a list built by a script isn't empty. Without Nix: `cargo fmt` for Rust,
   `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` for JS, TS, JSON, Markdown and YAML.
 - Never edit `plugins/flows/skills/diagrams/scripts/theme.mjs`, `plugins/default/skills/bpmn/scripts/theme.mjs` or
   `tools/http-runner/src/theme.css`: change `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.

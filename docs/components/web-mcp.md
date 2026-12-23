@@ -35,6 +35,25 @@ in Alpine, 2026-12).
 agent-browser's `--allowed-domains` rejects `--cdp` (its `--help`, 0.43.0), and every web-mcp tab attaches through
 `--cdp`, so a domain or address limit on `browser` has to be written in web-mcp, not passed as that flag.
 
+## Where pages are saved
+
+Each call's `.web/` goes into the first of these folders that is known (`call_folder` in `tools.rs`, `default_folder` in
+`config.rs`):
+
+1. The folder sent with the call. Codex sends it with every call (`_meta["codex/sandbox-state"].sandboxCwd`) because the
+   server names that key among its experimental capabilities. Only a `file://` address of an existing folder counts.
+2. `CLAUDE_PROJECT_DIR`, which only Claude Code sets.
+3. The folder the server started in, unless that is `/` or the plugin's own. opencode starts it in the project.
+4. The search folder, `~/.local/share/web-mcp/` by default. Replies then give the whole path. Without a home folder
+   either, the call fails.
+
+Antigravity always ends at 4 (measured on 1.5.13; the user's decision, ADR 0027): it starts the server in the plugin's
+folder and doesn't say which project it is in. The server doesn't ask: Antigravity speaks MCP 2026-07-28, in which it
+can't.
+
+There is one archive per folder, opened on first use (`Archives` in `archive.rs`). The folder of a call is a task-local
+value, so a task that `fetch` spawns has to be wrapped in `with_call_folder` again.
+
 ## The reply guard
 
 Every reply that carries page text goes through `guard::reply` (`src/guard.rs`; the decision is
@@ -252,8 +271,9 @@ serves a result page for an engine host and, for any other host, `<last path seg
 each paper source's deadline.
 
 Variables: `WEB_MCP_CHROME` picks the browser binary; `WEB_MCP_SEARCH_DIR` picks where profile slots live (no temp
-fallback); `WEB_MCP_AGENT_BROWSER` picks agent-browser, and when it is unset or
-empty web-mcp runs the one beside its own executable, then the one on PATH (`agent_browser` in `config.rs`).
+fallback); `WEB_MCP_AGENT_BROWSER` picks agent-browser, and when it is unset or empty web-mcp runs the one beside its
+own executable, then the one on PATH (`agent_browser` in `config.rs`). In Codex only `WEB_MCP_CHROME` of these reaches
+the server: Codex passes on what the plugin's manifest names (`harness-compiler.md`).
 
 `fetch` runs with `allow_private: true` (`tools.rs`, for the user's own localhost sites), so a conductor that follows
 links from untrusted pages, as /evaluate does, has only a text rule on the URL: a hostname resolving to a private
