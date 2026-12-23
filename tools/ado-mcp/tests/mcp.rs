@@ -77,7 +77,7 @@ const WRITES: [&str; 12] = [
     "wi_create",
     "wi_update",
 ];
-const PAT_LINE: &str = "Azure DevOps rejected the PAT (expired or wrong); set a new one with /plugin configure mcp-azure";
+const PAT_LINE: &str = "Azure DevOps rejected the PAT (expired or wrong); set a new one in the plugin's settings (Claude Code: /plugin configure mcp-azure) or as ADO_PAT in the environment";
 
 #[test]
 fn tools_and_marks() {

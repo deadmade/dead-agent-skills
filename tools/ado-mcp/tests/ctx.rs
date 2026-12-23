@@ -17,7 +17,7 @@ const DEFS: &str = "/tfs/Coll/b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455/_apis/build/d
 const BUILDS: &str = "/tfs/Coll/b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455/_apis/build/builds";
 /// `repo.json`'s project and repo, by name.
 const BY_NAME: &str = "/tfs/Coll/P/_apis/git/repositories/R";
-const NO_PROJECT: &str = "no project: pass project (project_list names them), or open Claude Code in a clone of an Azure DevOps repo";
+const NO_PROJECT: &str = "no project: pass project (project_list names them), or work in a clone of an Azure DevOps repo";
 
 fn in_clone(fx: &Fixture, dir: &Path) -> Mcp {
     ado(fx, &[("ADO_PROJECT_DIR", dir.to_str().unwrap())])
@@ -248,7 +248,7 @@ fn no_default_project_outside_clone() {
         mcp.call("pr_list", json!({"project": "Fallback"})),
         (
             true,
-            "no repo: pass repo, or open Claude Code in a clone of an Azure DevOps repo".into()
+            "no repo: pass repo, or work in a clone of an Azure DevOps repo".into()
         )
     );
     assert_eq!(

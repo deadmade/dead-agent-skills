@@ -52,14 +52,14 @@ if `codex plugin marketplace list` shows a path in `~/.codex/dead-agent-skills/`
 the new release and remove the installer's own servers and files:
 
 ```sh
-codex plugin marketplace add deadmade/dead-agent-skills@release
-codex plugin marketplace upgrade
-codex plugin remove mcp-github@dead-agent-skills
-codex plugin remove atlassian@dead-agent-skills
-for name in dead-skills web-mcp http-runner mcp-azure mcp-github atlassian; do
-  codex mcp remove "dead-agent-skills-$name"
-done
-rm -r ~/.codex/dead-agent-skills
+codex plugin marketplace add deadmade/dead-agent-skills@release && codex plugin marketplace upgrade && {
+  codex plugin remove mcp-github@dead-agent-skills
+  codex plugin remove atlassian@dead-agent-skills
+  for name in dead-skills web-mcp http-runner mcp-azure mcp-github atlassian serena; do
+    codex mcp remove "dead-agent-skills-$name"
+  done
+  rm -r ~/.codex/dead-agent-skills
+}
 ```
 
 - The GitHub and Atlassian plugins no longer exist. To keep their servers, leave `mcp-github` and `atlassian` out of the

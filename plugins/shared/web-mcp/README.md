@@ -1,7 +1,8 @@
 # web-mcp
 
 A stdio MCP server (`web-mcp`, Rust) with four tools, available to Claude as `mcp__plugin_web-mcp_web__*`. Everything
-they pull is archived in `.web/` in the project before Claude sees it.
+they pull is archived in `.web/`, in the project where the harness names one, before Claude sees it. How to install it
+in Codex, Antigravity or opencode is in the [main README](../../../README.md).
 
 - `search { query, papers?, max_passages?, engines?, since? }`: reads Google, Bing and DuckDuckGo result pages in
   web-mcp's own browser, fuses them, fetches the top five results, and returns the best passages word for word (default
@@ -124,7 +125,10 @@ can't start logs no line. Every web-mcp on the machine writes to it, and nothing
 ## The archive
 
 `.web/<date>_<run>/` holds an `index.jsonl` plus the searches, pages, PDFs and screenshots of one server run. `.web/`
-writes its own `.gitignore`. Archived items are never deleted, so it grows; delete it by hand if you like.
+lies in the folder the harness sends with the call (Codex), else in `CLAUDE_PROJECT_DIR`, else in the folder the server
+started in, unless that is `/` or the plugin's own. Without any of these (Antigravity) it lies in the search folder, and
+replies give the whole path. It writes its own `.gitignore`. Archived items are never deleted, so it grows; delete it
+by hand if you like.
 
 ## Install
 
@@ -147,7 +151,7 @@ server doesn't start.
 
 ## Configuration
 
-Environment variables web-mcp reads: `CLAUDE_PROJECT_DIR` (where `.web/` lives, set by the plugin; unset: the server working directory), `WEB_MCP_AGENT_BROWSER` (unset or empty: the agent-browser beside `web-mcp`, then PATH; at least agent-browser 0.43.0, whose `type` takes `--delay` and `--`),
+Environment variables web-mcp reads: `CLAUDE_PROJECT_DIR` (where `.web/` lives, set by the plugin in Claude Code; see "The archive"), `WEB_MCP_AGENT_BROWSER` (unset or empty: the agent-browser beside `web-mcp`, then PATH; at least agent-browser 0.43.0, whose `type` takes `--delay` and `--`),
 `WEB_MCP_SEARCH_DIR` and `WEB_MCP_CHROME` (see above). `WEB_MCP_ARXIV_URL`,
 `WEB_MCP_OPENALEX_URL` and `WEB_MCP_CROSSREF_URL` repoint the paper APIs (for tests); `WEB_MCP_PAPERS_MS` shortens each paper source's deadline (test-only).
 

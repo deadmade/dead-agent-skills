@@ -246,7 +246,7 @@ impl Ctx {
                 .await;
         }
         Err(ApiError::local(
-            "no project: pass project (project_list names them), or open Claude Code in a clone of an Azure DevOps repo",
+            "no project: pass project (project_list names them), or work in a clone of an Azure DevOps repo",
         ))
     }
 

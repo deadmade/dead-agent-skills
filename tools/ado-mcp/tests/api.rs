@@ -9,7 +9,7 @@ use serde_json::json;
 /// `repo_list project=P` asks for the project first (through the crate), then for its repos.
 const ROUTE: &str = "/tfs/Coll/_apis/projects/P";
 const REPOS: &str = "/tfs/Coll/p1/_apis/git/repositories";
-const PAT_LINE: &str = "Azure DevOps rejected the PAT (expired or wrong); set a new one with /plugin configure mcp-azure";
+const PAT_LINE: &str = "Azure DevOps rejected the PAT (expired or wrong); set a new one in the plugin's settings (Claude Code: /plugin configure mcp-azure) or as ADO_PAT in the environment";
 
 fn projects() -> Resp {
     Resp::json(&json!({"id": "p1", "name": "P", "state": "wellFormed",
