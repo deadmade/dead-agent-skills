@@ -119,7 +119,7 @@ function shuffled({ pools, messages }, random) {
   };
 }
 
-async function draw(path) {
+export async function draw(path) {
   if (!path?.endsWith(SUFFIX)) throw new Error(`Not a process file: ${path}. Its name must end in ${SUFFIX}.`);
   const text = readFileSync(path, 'utf8');
   const { xml, colours: stepColours, mistakes, warnings } = convert(text);
