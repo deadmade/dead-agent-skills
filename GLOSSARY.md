@@ -82,7 +82,8 @@ _Avoid_: palette (one part's own colours), skin, Claude Code theme (the terminal
 
 **Tool**:
 A program a plugin runs that its text doesn't hold: one of our release binaries or an upstream binary pinned by hash.
-Each is one entry in the tool manifest, and a **Shipped tool** of the plugin that runs it.
+Each is one entry in the tool manifest, and a **Shipped tool** of the plugin that runs it. In /evaluate, "tool" means any
+product the user asks about.
 _Avoid_: dependency, package (alone)
 
 **Tool manifest**:
@@ -105,8 +106,8 @@ _Avoid_: deprecated plugin, removed plugin
 
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
-build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two, an
-evaluation page, the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two; for
+/evaluate an **Evaluation page** for a tool or an idea about this project, else the chat; the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
 /factory is not one: it runs conductors in **Workers**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
@@ -124,12 +125,23 @@ sessions by those files.
 _Avoid_: conversation, chat, transcript (the file that records a session)
 
 **Evaluation page**:
-The one page /evaluate writes, opening with an **Adoption verdict**; with the `prior-art.md` beside it, it is that run's
-whole record.
+The one page /evaluate writes about a tool, or an idea about this project, opening with the **Answer (evaluate)**; with
+the `prior-art.md` beside it, it is that run's whole record. A claim gets none.
 _Avoid_: report, radar entry
 
+**Answer (evaluate)**:
+The first line of what /evaluate returns: yes, no, yes-if or can't tell; for a text with several claims, how many hold.
+For a tool it gives the **Adoption verdict**.
+_Avoid_: score, rating
+
+**Challenger**:
+The fresh agent that looks for what is wrong with an idea or a close tool before /evaluate answers. It knows neither what
+the user hopes for nor any drafted answer.
+_Avoid_: reviewer, critic, debate
+
 **Adoption verdict**:
-Adopt, try or skip, for one tool in one project.
+Adopt, try or skip, for one tool in one project. The **Answer (evaluate)** says them as "Yes, adopt it", "Not yet, try it
+first" and "No, skip it".
 _Avoid_: ring, rating, score, run verdict
 
 **Run verdict**:
