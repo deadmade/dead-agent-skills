@@ -38,32 +38,28 @@ jobs:
       - name: Claude Code, for plugin validate
         run: npm install -g @anthropic-ai/claude-code@2.1.316
 
-      - run: npm ci
-
-      # The paths for restore and save: the skills' cache folder (cacheDir() in bpmn's draw.mjs and
-      # diagrams' check.mjs) and npm's own cache.
-      - id: cache-paths
+      # npm's own cache, restored before npm ci so that it installs from disk.
+      - id: npm-cache
         shell: bash
-        run: |
-          if [ "$RUNNER_OS" = Windows ]; then skills='~\AppData\Local\dead-agent-skills'; else skills='~/.cache/dead-agent-skills'; fi
-          { echo 'paths<<EOF'; echo "$skills"; npm config get cache; echo EOF; } >> "$GITHUB_OUTPUT"
+        run: echo "path=$(npm config get cache)" >> "$GITHUB_OUTPUT"
 
-      # The skill packages (bpmn, diagrams) and npm's own cache, so a run installs from disk.
-      - id: skill-packages
+      - id: npm-packages
         uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          path: ${{ steps.cache-paths.outputs.paths }}
-          key: skill-packages-${{ runner.os }}-${{ hashFiles('plugins/default/skills/bpmn/package*.json', 'plugins/flows/skills/diagrams/package*.json', 'plugins/flows/skills/diagrams/scripts/parse.mjs', 'plugins/flows/skills/diagrams/scripts/outline.mjs') }}
+          path: ${{ steps.npm-cache.outputs.path }}
+          key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+
+      - run: npm ci
 
       # The repo suite builds the native distribution (gitignored) that the later suites and steps read.
       - name: Repo checks and tests
         run: node scripts/test.mjs --strict repo node
 
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.ref == 'refs/heads/main' && steps.skill-packages.outputs.cache-hit != 'true'
+        if: github.ref == 'refs/heads/main' && steps.npm-packages.outputs.cache-hit != 'true'
         with:
-          path: ${{ steps.cache-paths.outputs.paths }}
-          key: ${{ steps.skill-packages.outputs.cache-primary-key }}
+          path: ${{ steps.npm-cache.outputs.path }}
+          key: ${{ steps.npm-packages.outputs.cache-primary-key }}
 
       - name: Installer and upstream-sync typecheck
         run: npm run typecheck
