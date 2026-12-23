@@ -614,7 +614,11 @@ test('the browser loads nothing from the web', { skip: NO_SCRIPTS }, () => {
   // In a quote, where the checker sees no diagram.
   const html = browserInput('> ~~~ mermaid\n> flowchart LR\n>   a --> b\n> ~~~\n');
   const policy = new JSDOM(html).window.document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
-  assert.equal(policy, "default-src 'none'; script-src file: 'unsafe-inline'; style-src 'unsafe-inline'");
+  assert.equal(
+    policy,
+    "default-src 'none'; script-src file: 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:",
+  );
+  assert.match(html, /draw\(id, one\.text, scheme, 'elk'\)/);
   assert.match(html, /securityLevel: 'strict'/);
   assert.doesNotMatch(html, /securityLevel: '(loose|antiscript|sandbox)'/);
   const themes = JSON.parse(html.match(/const themes = (\{.*\});/)[1]);
@@ -640,7 +644,12 @@ test('every diagram is in the page, in both colour schemes', (t) => {
   const figures = [...document.querySelectorAll('.diagram')];
   assert.equal(figures.length, 4);
   for (const f of figures)
-    for (const scheme of ['light', 'dark']) assert.equal(f.querySelectorAll(`:scope > .${scheme} > svg`).length, 1);
+    for (const scheme of ['light', 'dark']) {
+      const svgs = f.querySelectorAll(`:scope > .${scheme} > svg`);
+      assert.equal(svgs.length, 1);
+      assert.ok(svgs[0].querySelector('style').textContent.includes(THEME[scheme].text), scheme);
+    }
+  assert.equal(document.querySelector('.source'), null);
   const ids = [...document.querySelectorAll('[id]')].map((e) => e.id);
   assert.deepEqual(
     ids.filter((id, n) => ids.indexOf(id) !== n),
@@ -650,9 +659,15 @@ test('every diagram is in the page, in both colour schemes', (t) => {
   const css = [...document.querySelectorAll('style')].map((s) => s.textContent).join('\n');
   assert.doesNotMatch(css, /\d[sld]?vh\b/);
   assert.ok(css.includes('.diagram foreignObject { overflow: visible; }'));
+  // JSDOM applies no colour scheme, so this checks the rules that show one copy.
+  assert.match(
+    css,
+    /\.diagram > \.dark \{ display: none; \}\s*@media \(prefers-color-scheme: dark\) \{\s*\.diagram > \.light \{ display: none; \}\s*\.diagram > \.dark \{ display: block; \}\s*\}/,
+  );
 });
 
-// One document for three tests, so that they share one start of the browser.
+const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
+// One document for six tests, so that they share one start of the browser.
 const MIXED = [
   '# Mixed\n\nText </script> <!-- $& ]]> \u2028 <script>globalThis.ran = 1</script> end.\n',
   fence('files', '+ src/a.ts\n+ src/b.ts\nsrc/a.ts uses src/b.ts'),
@@ -660,6 +675,9 @@ const MIXED = [
   fence('mermaid', 'sequenceDiagram\n  A->>B: </script> <!-- $& ]]> <script>globalThis.ran = 2</script> end'),
   // Mermaid takes a flowchart's label as HTML and drops its scripts; these codes are how it writes such text.
   fence('mermaid', 'flowchart LR\n  a["#lt;/script#gt; #lt;!-- $&"] --> b["B<img src=x onerror=globalThis.ran=3>"]'),
+  fence('mermaid', `flowchart LR\n  long --> b\n${'  style b color:#123456\n'.repeat(2500)}`),
+  fence('mermaid', `flowchart LR\n  a@{ img: "data:image/png;base64,${PIXEL}", label: "pixel", w: 40, h: 40 } --> b`),
+  fence('mermaid', '%%{init: {"arrowMarkerAbsolute": true}}%%\nflowchart LR\n  a --> b'),
 ].join('\n');
 
 test('a click on a drawn overview node opens its file', (t) => {
@@ -710,11 +728,37 @@ test('text that looks like markup or a replacement pattern', (t) => {
   assert.equal(window.ran, undefined);
 });
 
-// Two broken diagrams in one document, so that both tests share one start of the browser.
+test('a diagram over 50,000 characters is drawn', (t) => {
+  const r = draw(t, MIXED);
+  if (!r) return;
+  assert.equal(r.code, 0, r.text);
+  const diagram = open(r.html).document.querySelectorAll('.diagram')[4];
+  for (const scheme of ['light', 'dark']) assert.match(diagram.querySelector(`.${scheme}`).textContent, /long/);
+});
+
+test('a picture embedded in a diagram is drawn', (t) => {
+  const r = draw(t, MIXED);
+  if (!r) return;
+  assert.equal(r.code, 0, r.text);
+  const diagram = open(r.html).document.querySelectorAll('.diagram')[5];
+  for (const scheme of ['light', 'dark'])
+    assert.equal(diagram.querySelector(`.${scheme} image`).getAttribute('href'), `data:image/png;base64,${PIXEL}`);
+});
+
+test('a diagram’s own settings can’t put the drawing page’s address into the page', (t) => {
+  const r = draw(t, MIXED);
+  if (!r) return;
+  assert.equal(r.code, 0, r.text);
+  assert.doesNotMatch(r.html, /file:\/\//);
+});
+
+// Two broken diagrams in one document, one of them twice, so that both tests share one start of the browser.
+const GANTT = fence('mermaid', 'gantt\n  dateFormat YYYY-MM-DD\n  section S\n  T1 :a1, bad-date, 3d');
 const BROKEN = [
   '> ```mermaid\n> flowchart LR\n>   a[open --> b\n> ```\n',
   fence('mermaid', 'flowchart LR\n  a --> b'),
-  fence('mermaid', 'gantt\n  dateFormat YYYY-MM-DD\n  section S\n  T1 :a1, bad-date, 3d'),
+  GANTT,
+  GANTT,
 ].join('\n');
 
 test('a diagram that can’t be drawn is named and no page is written', (t) => {
@@ -722,7 +766,8 @@ test('a diagram that can’t be drawn is named and no page is written', (t) => {
   if (!r) return;
   assert.equal(r.code, 1, r.text);
   assert.equal(r.html, undefined);
-  assert.match(r.text, /^error: block 2: gantt: Mermaid cannot draw it: Invalid date/m);
+  for (const block of [2, 3])
+    assert.match(r.text, new RegExp(`^error: block ${block}: gantt: Mermaid cannot draw it: Invalid date`, 'm'));
 });
 
 test('a broken diagram in a quote', (t) => {

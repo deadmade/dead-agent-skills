@@ -501,11 +501,17 @@ for (const [n, pre] of pres.entries()) {
 const DRAW = `if (!globalThis.mermaid) throw new Error('no Mermaid');
 const themes = ${mermaidConfig()};
 const drawn = pres.map((pre) => ({ text: pre.textContent }));
+// What a diagram's own text can't set: with arrowMarkerAbsolute the page would name this one's temporary file.
+const secure = [...mermaid.mermaidAPI.defaultConfig.secure, 'arrowMarkerAbsolute'];
 // The settings hold for the whole session, so they are set again before each diagram.
 const draw = async (id, text, scheme, layout) => {
   mermaid.initialize({
     startOnLoad: false,
     securityLevel: 'strict',
+    secure,
+    // Over maxTextSize Mermaid draws a box that says so, and reports no error.
+    maxTextSize: Number.MAX_SAFE_INTEGER,
+    maxEdges: Number.MAX_SAFE_INTEGER,
     layout,
     theme: 'base',
     themeVariables: themes[scheme],
@@ -531,7 +537,8 @@ document.body.replaceChildren(json);
 `;
 
 // The page that draws gets nothing from the web and no other local file, such as a picture the document links to.
-const POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-inline'; style-src 'unsafe-inline'">`;
+// Only a picture embedded in a diagram's text is allowed.
+const POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">`;
 
 // JSON for inside a <script>: without `<`, quoted HTML such as </script> cannot end it early.
 const scriptJson = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
@@ -638,7 +645,9 @@ ${script(ending)}</script>
     ...drawn.map((m) => [`${m.name}: overview`, m.mermaid]),
   ];
   const undrawn = diagrams.flatMap(({ text, error }, n) => {
-    const name = names.find((known) => known[1] === text.trim())?.[0] ?? `diagram ${n + 1}`;
+    // Each name once: the same text can stand in the document twice.
+    const at = names.findIndex((known) => known[1] === text.trim());
+    const name = at < 0 ? `diagram ${n + 1}` : names.splice(at, 1)[0][0];
     return error ? [`error: ${name}: ${text.trim().split('\n')[0]}: Mermaid cannot draw it: ${error}`] : [];
   });
   if (undrawn.length) throw new Error(undrawn.join('\n'));
