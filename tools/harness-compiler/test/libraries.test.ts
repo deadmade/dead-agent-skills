@@ -80,6 +80,32 @@ test('the copied modules import only each other', async (t) => {
   assert.equal(typeof layoutProcess, 'function');
 });
 
+test('only imports are rewritten, not other lines that hold a string', (t) => {
+  const { root, lib } = fixture(t, false);
+  const install = (name: string, code: string) => {
+    const folder = join(root, 'node_modules', name);
+    mkdirSync(folder, { recursive: true });
+    const json = {
+      name,
+      version: '1.0.0',
+      license: 'MIT',
+      repository: 'https://example.com',
+      exports: { '.': './a.js' },
+    };
+    writeFileSync(join(folder, 'package.json'), JSON.stringify(json));
+    writeFileSync(join(folder, 'a.js'), code);
+  };
+  writeFileSync(join(root, PLUGIN, 'package.json'), '{ "dependencies": { "bpmn-moddle": "1.0.0" } }');
+  const other = `export const NAME = 'bpmn';\nexport default "bpmn";\nimportant('bpmn');\n`;
+  install('bpmn-moddle', `import 'min-dash';\nimport {\n  a\n} from "saxen";\nexport * from 'moddle';\n${other}`);
+  for (const name of ['min-dash', 'saxen', 'moddle']) install(name, 'export const a = 1;\n');
+  copyLibraries(root);
+  assert.equal(
+    readFileSync(join(lib, 'bpmn-moddle.mjs'), 'utf8'),
+    `import './min-dash.mjs';\nimport {\n  a\n} from "./saxen.mjs";\nexport * from './moddle.mjs';\n${other}`,
+  );
+});
+
 test('a changed library is copied again', (t) => {
   const { root, lib } = fixture(t);
   copyLibraries(root);

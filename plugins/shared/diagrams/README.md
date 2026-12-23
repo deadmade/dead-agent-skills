@@ -22,7 +22,7 @@ Everything here that draws a picture, in two skills:
 ## Remove the old downloads
 
 Before version 0.7.0, drawing downloaded about 400 MB of libraries into a cache folder. Nothing uses them any more. This
-removes them on Linux:
+removes them on Linux and macOS:
 
 ```sh
 rm -rf "${XDG_CACHE_HOME:-$HOME/.cache}/dead-agent-skills"

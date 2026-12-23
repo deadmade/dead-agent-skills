@@ -667,7 +667,7 @@ test('every diagram is in the page, in both colour schemes', (t) => {
 });
 
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-// One document for six tests, so that they share one start of the browser.
+// One document for seven tests, so that they share one start of the browser.
 const MIXED = [
   '# Mixed\n\nText </script> <!-- $& ]]> \u2028 <script>globalThis.ran = 1</script> end.\n',
   fence('files', '+ src/a.ts\n+ src/b.ts\nsrc/a.ts uses src/b.ts'),
@@ -734,6 +734,16 @@ test('a diagram over 50,000 characters is drawn', (t) => {
   assert.equal(r.code, 0, r.text);
   const diagram = open(r.html).document.querySelectorAll('.diagram')[4];
   for (const scheme of ['light', 'dark']) assert.match(diagram.querySelector(`.${scheme}`).textContent, /long/);
+});
+
+test('a flowchart is laid out by elk, not by its fallback', (t) => {
+  const r = draw(t, MIXED);
+  if (!r) return;
+  assert.equal(r.code, 0, r.text);
+  const flowchart = open(r.html).document.querySelectorAll('.diagram')[3];
+  // Dagre's drawing has a `g.edgePaths` without the class `edges`.
+  for (const scheme of ['light', 'dark'])
+    assert.equal(flowchart.querySelectorAll(`.${scheme} .edges.edgePaths`).length, 1, scheme);
 });
 
 test('a picture embedded in a diagram is drawn', (t) => {

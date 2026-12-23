@@ -20,7 +20,7 @@ const LIBRARIES: Record<string, [file: string, as?: string][] | 'module'> = {
   'web-tree-sitter': [['web-tree-sitter.js', 'web-tree-sitter.mjs'], ['web-tree-sitter.wasm']],
 };
 const LICENCE_FILE = /^(licen[cs]e|copying|notice|third_party_notices)/i;
-const IMPORT = /^((?:import|export)\b[^'"\n]*?|\} from )(['"])([^'"]+)\2/gm;
+const IMPORT = /^(import *|(?:(?:import|export)\b[^'"\n]*|\} *)from *)(['"])([^'"]+)\2/gm;
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
 

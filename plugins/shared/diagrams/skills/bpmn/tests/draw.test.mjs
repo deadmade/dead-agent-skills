@@ -157,7 +157,7 @@ test('draws each fixture byte for byte', async () => {
   const fixtures = join(import.meta.dirname, 'fixtures');
   const text = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
   const names = readdirSync(fixtures).flatMap((file) => /^(.+)\.process\.json$/.exec(file)?.[1] ?? []);
-  assert.ok(names.length);
+  assert.equal(names.length, 7);
   for (const name of names) {
     const content = JSON.parse(text(join(fixtures, `${name}.process.json`)));
     // No browser: the pictures are not compared.
@@ -244,8 +244,9 @@ test('not a process file', async () => {
 test('needs no npm and writes no cache', async () => {
   const home = temp();
   const folders = { HOME: home, USERPROFILE: home, XDG_CACHE_HOME: home, LOCALAPPDATA: home };
-  const { code, err, bpmn } = await draw(ORDER, { env: { ...folders, PATH: '', Path: '' } });
+  const { code, out, err, bpmn } = await draw(ORDER, { env: { ...folders, PATH: '', Path: '' } });
   assert.equal(code, 0, err);
+  assert.doesNotMatch(out, /^No picture: (?!No browser was found)/m);
   assert.ok(existsSync(bpmn));
   const left = readdirSync(home, { recursive: true }).map((path) => basename(path));
   assert.ok(!left.includes('package.json') && !left.includes('dead-agent-skills'), left.join('\n'));

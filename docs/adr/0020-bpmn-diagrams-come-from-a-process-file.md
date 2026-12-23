@@ -1,9 +1,9 @@
 # BPMN diagrams come from a process file, placed by one library and routed by another
 
 Agents took long to build BPMN files and got them wrong, because most of such a file is positions. So an agent writes a
-process file, a short JSON format of our own, and a script in the default bundle (replaced by
-[ADR 0028](0028-the-diagrams-plugin-ships-its-libraries.md)) turns it into BPMN. Only agents edit the
-diagrams, so the process file is the source and a redraw replaces the `.bpmn`.
+process file, a short JSON format of our own, and a script in the default bundle (since
+[ADR 0028](0028-the-diagrams-plugin-ships-its-libraries.md) in the diagrams plugin) turns it into BPMN. Only agents edit
+the diagrams, so the process file is the source and a redraw replaces the `.bpmn`.
 
 `bpmn-auto-layout` places the boxes. Its stable 1.3.0 drops all organisations but the first, so we pin 2.0.0-alpha.2.
 Its arrows overlap in processes with many messages, so `libavoid-js` draws every arrow again around the placed boxes.
