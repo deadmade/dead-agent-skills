@@ -52,7 +52,7 @@ design-feature
 └ write-spec: write-spec
 
 evaluate
-├ claude-code: WebFetch, WebSearch
+├ claude-code: AskUserQuestion, WebFetch, WebSearch
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
 └ web-mcp: fetch, search
