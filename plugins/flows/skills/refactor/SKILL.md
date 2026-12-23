@@ -64,7 +64,7 @@ a re-wire: modules or the boundaries between them change). The size picks the pa
 
 [step: seams]
 
-Here the seam lines go under `### Shape`, which stands in for a spec. Offer two or three options, each with its seams,
+The seam lines go under `### Shape`, which stands in for a spec. Offer two or three options, each with its seams,
 the files it changes and a rough effort, one of them always the smallest that would work, and your recommendation.
 The user picks one, recorded as `Picked:` under `### Shape`.
 

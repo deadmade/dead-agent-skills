@@ -9,9 +9,6 @@ template: skills/research-feature/references/research-template.md
 
 # research-feature
 
-Answers a design question with evidence: how to split databases per customer, which queue fits this workload, how
-other systems shard. It ends in a report the user approves, not in code.
-
 [step: phases]
 
 ## Rules for the whole run
@@ -25,7 +22,7 @@ This flow adds:
 - Every claim about what works cites a row of the evidence table, and every row cites a source fetched in this
   session (a paper by DOI or arXiv id, or a page). Never cite from memory.
 - No plan, benchmark, prototype or measurement. When only a measurement in this repo could settle the question, say
-  so as an open question in the report; designing is `/design-feature`'s job, building `/implement`'s.
+  so as an open question in the report.
 
 **A missing piece** (a plugin or a pack file this flow uses):
 
@@ -65,8 +62,8 @@ In one message, start both: the literature agent, one fresh agent in the backgro
 prior-art agent, whose prompt takes the question in place of the feature:
 [step: prior-art]
 
-Without subagents: run the literature prompt yourself too, writing the same file to the same path. The source check
-is skipped and recorded under **Skipped**, and every evidence row's `checked` column reads `not checked`.
+Without subagents, run the literature prompt yourself too, and every evidence row's `checked` column reads
+`not checked`.
 
 Link both reports under **Artifacts**. Here one source check covers both: when both have landed, give the source
 check in prior-art.md both files and say which is which: `prior-art.md` is the report its prompt names, and
@@ -88,21 +85,17 @@ under a `### <decision>` heading, each naming the evidence rows for and against 
 [step: smallest-option]
 
 Then run the vote in [references/claim-vote.md](references/claim-vote.md) on the rows they name, before any grilling.
-The user can skip it by saying so; record that under **Skipped**.
-
-Without subagents: the vote is skipped and recorded under **Skipped**, and every row's `checked` column stays as Phase 2
-left it.
+The user can skip either round of the vote by saying so; record that under **Skipped**.
 
 Follow mattpocock `grilling` on the candidate options, with the evidence as the facts: per option, the rows for and
 against it, whether their setting (data size, workload, team) transfers to this codebase, its cost here, and what
-would make it a bad fit. Recommended answers are fine. Record each settled choice under **Options**.
+would make it a bad fit. Record each settled choice under **Options**.
 
 ## Phase 4: Report
 
 <!-- runs: claim vote round two, then `research.md`, then `/learn` and one commit · output: the report, lessons, the commit -->
 
-First run round two of the vote in [references/claim-vote.md](references/claim-vote.md). Without subagents, or when the
-user skips it, it is recorded under **Skipped**.
+First run round two of the vote in [references/claim-vote.md](references/claim-vote.md).
 
 Write `docs/features/<slug>/research.md` and link it under **Artifacts** as the Report:
 
@@ -122,8 +115,7 @@ Write `docs/features/<slug>/research.md` and link it under **Artifacts** as the 
 
 Then, in this order:
 
-1. **Learn.** Run `/learn` (`<flow-root>/skills/learn/SKILL.md`) on this flow, inline inside this run: it skips its
-   own start, creates no flow.md, and writes its lines under **Learned** and **Parking lot** in this run's flow.md.
+1. **Learn.** Run `/learn` (`<flow-root>/skills/learn/SKILL.md`) on this flow, inline inside this run.
 2. **Parking lot.** Show every line under **Parking lot**, /learn's included, and ask for each: do now, a follow-up,
    or drop. Record the answer on its line.
 3. **Do now.** A "do now" line goes into the `/design-feature` request offered below. A doc edit (an ADR, a glossary
@@ -132,5 +124,4 @@ Then, in this order:
    commit, its message and files: the run folder plus /learn's files and any doc edit from 3. Make it on the user's
    yes, as the run rules say, staged by name, so the report is in HEAD when a build's worktree is cut.
 5. Offer `/design-feature docs/features/<slug>/research.md`, with the "do now" lines in its request and your
-   recommendation: it starts a run of its own that links the report as its prior art and reuses this run's
-   **Grounding**.
+   recommendation.
