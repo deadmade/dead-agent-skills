@@ -37,13 +37,11 @@ Installing flows installs every plugin below except `claude-code`, which names t
 
 ```text
 audit-prompts
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, WebFetch, code-review, security-review
+├ claude-code: AskUserQuestion, WebFetch
 └ web-mcp: fetch
 
 design-feature
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch, code-review, security-review
+├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -53,15 +51,13 @@ design-feature
 └ write-spec: write-spec
 
 evaluate
-├ anthropic-picks: claude-md-improver
-├ claude-code: Explore, WebFetch, WebSearch, code-review, security-review
+├ claude-code: Explore, WebFetch, WebSearch
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
 └ web-mcp: fetch, search
 
 explain
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch, code-review, security-review
+├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch
 ├ dead-skills: context7
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, teach, unslop, why
@@ -70,16 +66,14 @@ explain
 factory
 
 fix
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, WebSearch, code-review, security-review
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, WebSearch
 ├ flows: diagrams
 ├ pstack-picks: blast-radius, how, interrogate, why
 ├ superpowers: finishing-a-development-branch, systematic-debugging, test-driven-development, using-git-worktrees
 └ web-mcp: fetch, search
 
 implement
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, code-review, security-review
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, interrogate, why
@@ -87,16 +81,14 @@ implement
 └ web-mcp: fetch
 
 learn
-├ anthropic-picks: claude-md-improver
-├ claude-code: WebFetch, code-review, security-review
+├ claude-code: WebFetch
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills
 ├ pstack-picks: recall
 ├ superpowers: writing-skills
 └ web-mcp: fetch
 
 refactor
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, code-review, security-review
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -105,8 +97,7 @@ refactor
 └ web-mcp: fetch
 
 research-feature
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch, code-review, security-review
+├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch
 ├ flows: diagrams
 ├ mattpocock-picks: grilling, setup-matt-pocock-skills
 ├ paper-lookup: paper-lookup
@@ -135,8 +126,7 @@ tutor
 └ web-mcp: fetch, search
 
 upgrade
-├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, code-review, security-review
+├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch
 ├ dead-skills: context7
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
@@ -149,7 +139,8 @@ upgrade
 
 State lives in the repo: build flows in `docs/features/<slug>/flow.md`, audits in `docs/audits/`. The shared rules
 are steps (`steps/*.toml`), which the build composes into each conductor that names them
-([compose.ts](../../tools/harness-compiler/src/flows/compose.ts)), so every built SKILL.md carries all its rules.
+([compose.ts](../../tools/harness-compiler/src/flows/compose.ts)). The ones for planning, building, finishing and
+deciding go into stage files in `references/`, which a conductor opens when it gets there.
 
 Calls between conductors (`/fix` → `/review-code`) aren't listed. Each conductor still has a fallback for a
 plugin that isn't there, for installs that skipped one.

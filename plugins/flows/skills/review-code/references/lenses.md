@@ -16,16 +16,19 @@ in the small diff's combined agent each tail governs only its own briefs.
 | naming-pattern | the diff adds or renames names (source, tests, files, config keys, flags)                                                    | {{model:standard}}  |
 | naming-meaning | the diff adds or renames names in source or tests                                                                            | {{model:standard}}  |
 
+{{review-host}}
+
 **Small diff** (at most 3 files and about 50 changed lines): agents cost more than they find. One fresh agent on
 {{model:strongest}} runs every lens that applies, one brief after another, and the report's Lenses line says
 `combined`. Its lenses see each other's findings, so here independence holds between the author and the reviewer, not
-between lenses. Where the adapter's built-in correctness review runs, it runs on its own, outside the combined agent.
+between lenses. Where the built-in correctness review of the host's review wording above runs, it runs on its
+own, outside the combined agent.
 The session that wrote the code runs none of them, because an author re-reading its own diff isn't a review.
 
 ## Briefs
 
-**correctness.** On a host whose adapter names a built-in code review for this lens, run that when the adapter's
-conditions hold (the adapter says how). Otherwise (no built-in, or a tree with uncommitted or untracked files) the
+**correctness.** When the host's review wording above names a built-in code review for this lens, run that when its
+conditions hold (that wording says how). Otherwise (no built-in, or a tree with uncommitted or untracked files) the
 agent follows `<packs>/ponytail/skills/ponytail-review/SKILL.md` sections 1 to 3 with only the **Bug**, **Risk** and
 **Scale** items of section 2, and the report's Lenses line says the neutral brief ran, and why. Either way, add:
 
@@ -53,10 +56,12 @@ passes", with the tests it read; no surviving mutation, no finding. When the cha
 agent can read in full with their tests (more than about 15), split the lens by area (a module or folder each), one
 agent per area with that area's code and tests; under `all`, or past 5 areas, ask first with the agent count.
 
-**docs.** [docs.md](docs.md): the claims and mechanics checks on the docs in scope, plus the host adapter's
-instruction-file review, leading with statements the diff made untrue. Prose findings only for docs the diff changed.
+**docs.** [docs.md](docs.md): the claims and mechanics checks on the docs in scope, plus the
+instruction-file review of the host's review wording above, leading with statements the diff
+made untrue. Prose findings only for docs the diff changed.
 
-**security.** One agent following the adapter's security review, with the diff from Phase 1 in place of a branch diff
+**security.** One agent following the security review of the host's review wording above, with the diff from Phase 1
+in place of a branch diff
 a skill builds itself.
 
 **risk.** pstack `blast-radius` over the change (callers, data, wire formats, configs), plus:
@@ -70,7 +75,7 @@ a skill builds itself.
 (Domain, Pattern, Meaning) on the names the diff adds or renames; naming-domain also gets the glossary (or the file
 `GLOSSARY-MAP.md` points at) and the spec. Each ends with naming.md's **Naming tail** in place of the shared tail.
 Under `pr`, the glossary and the conventions are read from the base, names are searched with `git grep` at the head
-sha (a name from the PR quoted as SKILL.md says), and naming-pattern is skipped, and recorded, when the head couldn't be
+sha (a name from the PR quoted as pr.md says), and naming-pattern is skipped, and recorded, when the head couldn't be
 fetched.
 
 ### Shared tail

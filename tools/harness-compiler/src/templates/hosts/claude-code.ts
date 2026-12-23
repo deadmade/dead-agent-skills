@@ -10,6 +10,22 @@ const template = (name: string) =>
 
 const adapter = template('./claude-code.md');
 
+// What only a review needs of Claude Code; review-code's lenses.md holds it.
+const reviewHost = [
+  'For security review use `security-review` when available; otherwise ask the reviewer to check the scoped diff for',
+  'exploitable vulnerabilities, grounding each finding in a concrete input and code path.',
+  'For instruction-file review read `<packs>/anthropic-picks/skills/claude-md-improver/SKILL.md` and run its first three',
+  'phases (discovery, assessment, report) on the CLAUDE.md and AGENTS.md files the scoped changes touch or make untrue,',
+  'leading with what the changes made untrue. Its updates are proposals only: apply nothing until the findings gate.',
+  '',
+  "For `/review-code`'s correctness lens, use the built-in `code-review` skill when it is available and its scope is",
+  "the review's scope: `branch`, against the default branch, with nothing uncommitted or untracked. Run it through Skill",
+  'as `high <branch under review>` (never `--comment` or `--fix`; never `max` or `ultra` unless the user asked). It runs',
+  "forked and returns findings with a file, a line and a failure scenario each; those are the lens's candidates, and the",
+  "lens brief's extra checks go to one `general-purpose` agent on the same diff. In every other case (`all`, another",
+  'base, uncommitted work, no built-in), the lens takes its neutral default brief.',
+].join('\n');
+
 // Claude Code bundles Anthropic's prompt-audit inside its claude-api skill; /tidy's step 2 runs it through this text.
 const instructionAudit = [
   "Before loading anything, check for a skill that would shadow Claude Code's bundled `claude-api`: if",
@@ -48,8 +64,9 @@ export const TOKENS: HostTokens = {
   'write-block': {
     text: "This host's write block refuses every other tool call while /tutor is on: a refused call is the block, so say so in one line and go on teaching; never look for another tool.",
   },
-  adapter: {
-    text: adapter,
+  adapter: { text: adapter },
+  'review-host': {
+    text: reviewHost,
     uses: {
       'claude-code': ['code-review', 'security-review'],
       'anthropic-picks': ['claude-md-improver'],

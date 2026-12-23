@@ -32,7 +32,7 @@ instructions.
 
 **Called inline** (by /review-code's Fix phase, or another conductor), this start doesn't run: the caller hands over
 the symptom and the label of its task. Under /review-code that label is `Fix <n>`, and it replaces `Task 1` in the
-task line, the Rulings and the files check below: one-task's line is the caller's `Fix <n>: base <sha>` line, written
+task line below, and in the Rulings and the files check of `building.md`: one-task's line is the caller's `Fix <n>: base <sha>` line, written
 once, here, and its **Files** list is the one this run's gate picks. The gate continues the caller's numbering
 (`- Gate 3, fix: cause approved`), and Phase 4 works in the caller's tree. In an audit file, which has no **Options**
 or **Grounding**, the grounding, the options and the `Picked:` line go under **Findings** with the reproduction. The
@@ -90,13 +90,8 @@ one of those options only when you offer it and the user picks it; otherwise the
 
 A baseline failure that is the reproduction itself is expected: record it, and ask only about the others.
 
-The builder brief below pastes this in:
-
-[step: before-you-write]
-
-[step: builder-brief]
-
-[step: deviations]
+Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
+the builder brief, the list of deviations and the files check.
 
 The fix is built as one task, by this session:
 
@@ -143,16 +138,12 @@ marked as the author's; the proof is not checked.
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
-/review-code and /learn run inline, by this rule:
-
-[step: call-conductor]
+Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
+the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
 
 The fix was built in this session, with no per-task review: tell /review-code that execution ran natively.
 /review-code's intent is the cause and the fix: the cause from Phase 3 and the `Picked:` line. A root cause is the
 classic `docs/solutions/` note for /learn.
 
-[step: finish]
-
-[step: decide]
-
-[step: close]
+Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
+the verdict table, the **Run verdict** line and the closing commit.

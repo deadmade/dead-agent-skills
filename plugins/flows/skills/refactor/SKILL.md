@@ -73,11 +73,8 @@ The user picks one, recorded as `Picked:` under `### Shape`.
 the characterization tests: one per thin spot Ground listed, through the public boundary that code already has. The
 first task writes them. The plan is written and checked by these rules, and the builder brief pastes in the first:
 
-[step: before-you-write]
-
-[step: plan-shape]
-
-[step: plan-check]
+Read `<flow-root>/references/planning.md` now, also if you read it earlier in this run. Only it has
+the four lines every task gets, the **Test seams** list and how glance checks the plan.
 
 **A restructuring** then gets plan review: follow [plan-review.md](../../references/plan-review.md), with
 `### Shape` and its pick in place of the spec and no prior-art sections, logged under **Plan review**. Without
@@ -103,13 +100,12 @@ that size's path (`phase: shape`), and this gate reopens.
 
 A red baseline here stops the run as a red suite does in Phase 1: record it, offer `/fix`, and never go on.
 
-[step: builder-brief]
+Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
+the builder brief, the list of deviations and the files check.
 
 For this flow, the brief's **Tests** rule gains a line, pasted with it: the characterization tests the plan's **Test
 seams** list are written first, each passing on the base before any move, although a rename or a move otherwise gets
 no test.
-
-[step: deviations]
 
 This flow adds an eighth class, which the builder brief pastes in with the other seven:
 
@@ -121,22 +117,19 @@ This flow adds an eighth class, which the builder brief pastes in with the other
 
 The plan is built by the method its gate picked, the characterization tests first, then the moves:
 
-[step: execute]
+Read `<flow-root>/references/executing.md` now, also if you read it earlier in this run. Only it has
+how the picked execution skill is run, where it stops and what a BLOCKED task needs.
 
 ## Phase 5: Finish
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
-/review-code and /learn run inline, by this rule:
-
-[step: call-conductor]
+Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
+the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
 
 /review-code's intent is "behaviour unchanged" plus plan.md, and for a restructuring the `Picked:` line under
 `### Shape`. The Walkthrough's goals are the target shape's lines, plus one row for "behaviour unchanged" whose test
 is the suite, green on the base and on the branch.
 
-[step: finish]
-
-[step: decide]
-
-[step: close]
+Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
+the verdict table, the **Run verdict** line and the closing commit.

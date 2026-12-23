@@ -95,13 +95,8 @@ once the ticket or plan is fixed, and otherwise offers to set `phase: done` with
 
 [step: worktree]
 
-The builder brief below pastes this in:
-
-[step: before-you-write]
-
-[step: builder-brief]
-
-[step: deviations]
+Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
+the builder brief, the list of deviations and the files check.
 
 A plan given by path stays as it is during the build: a deviation's decision goes under **Deviations**, never into
 the plan.
@@ -111,24 +106,20 @@ A ticket is built as one task:
 [step: one-task]
 
 A plan is built by the method its gate picked:
-
-[step: execute]
+Read `<flow-root>/references/executing.md` now, also if you read it earlier in this run. Only it has
+how the picked execution skill is run, where it stops and what a BLOCKED task needs.
 
 ## Phase 4: Finish
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
-/review-code and /learn run inline, by this rule:
-
-[step: call-conductor]
+Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
+the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
 
 On the ticket path no per-task review ran: tell /review-code that execution ran natively.
-
-[step: finish]
 
 On a plan given by path that isn't a feature run's own plan.md, the plan stays unchanged: a decision reopened at
 Decide becomes the next numbered line under **Tasks**.
 
-[step: decide]
-
-[step: close]
+Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
+the verdict table, the **Run verdict** line and the closing commit.
