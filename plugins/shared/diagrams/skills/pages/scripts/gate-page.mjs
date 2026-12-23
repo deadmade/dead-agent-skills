@@ -17,7 +17,7 @@ import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { layers, parse } from '../../../scripts/glance.mjs';
 import { MARKER, parseFilesBlock } from './files-block.mjs';
-import { ROOT_CSS } from './theme.mjs';
+import { ROOT_CSS } from '../../../scripts/theme.mjs';
 
 const SPEC = 'spec.md';
 const PLAN = 'plan.md';

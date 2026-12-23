@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { gatePage, pageData, run } from '../scripts/gate-page.mjs';
-import { ROOT_CSS } from '../scripts/theme.mjs';
+import { ROOT_CSS } from '../../../scripts/theme.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'gate-page');
@@ -259,8 +259,8 @@ test('a requirement or goal the page would leave out fails the render and names 
 test('a missing path, a line past its file end or a new path that exists fails with its plan.md line', () => {
   const root = rootFor(PLAN);
   const plan = PLAN.replace('`plugins/flows/steps/state.toml:7`', '`plugins/flows/steps/no-such.toml:7`');
-  mkdirSync(join(root, 'plugins/flows/skills/diagrams/scripts'), { recursive: true });
-  writeFileSync(join(root, 'plugins/flows/skills/diagrams/scripts/gate-page.mjs'), '');
+  mkdirSync(join(root, 'plugins/shared/diagrams/skills/pages/scripts'), { recursive: true });
+  writeFileSync(join(root, 'plugins/shared/diagrams/skills/pages/scripts/gate-page.mjs'), '');
   writeFileSync(join(root, 'plugins/flows/steps/gate.toml'), 'one\ntwo\n');
   assert.throws(
     () => pageData(SPEC, plan, { gate: 1, root }),
@@ -273,7 +273,7 @@ test('a missing path, a line past its file end or a new path that exists fails w
       assert.match(e.message, new RegExp(`${at('| new file')}\\S+/gate-page\\.mjs already exists$`, 'm'));
       assert.match(
         e.message,
-        new RegExp(`${at('+ plugins/flows/skills/diagrams/scripts/gate-page.mjs')}\\S+ already exists$`, 'm'),
+        new RegExp(`${at('+ plugins/shared/diagrams/skills/pages/scripts/gate-page.mjs')}\\S+ already exists$`, 'm'),
       );
       assert.match(e.message, /^plan\.md:\d+: plugins\/flows\/steps\/gate\.toml has no line 18 \(it has 2\)$/m);
       return true;

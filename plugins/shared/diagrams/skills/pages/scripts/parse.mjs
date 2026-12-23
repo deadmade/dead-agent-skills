@@ -1,15 +1,20 @@
 // Reads a JSON array of Mermaid diagrams on stdin; prints a JSON array on stdout, one object per diagram:
-// { ok, type, error?, nodes?, edges?, orphans?, participants? }. check.mjs runs it from a cache folder holding
-// mermaid and jsdom, so the imports below resolve there.
-import { JSDOM } from 'jsdom';
+// { ok, type, error?, nodes?, edges?, orphans?, participants? }. It changes Function.prototype for Mermaid, so check.mjs
+// runs it in a process of its own.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import vm from 'node:vm';
 
-// Mermaid reads a global window and document; and its own logging must not reach the JSON on stdout.
-const { window } = new JSDOM('<!doctype html><body></body>');
-globalThis.window = window;
-globalThis.document = window.document;
+const MERMAID = join(import.meta.dirname, '../../../lib/mermaid.min.js');
+
+// Mermaid reads DOMPurify's functions off a factory that stays bare without a page, and asks window.CSS for the
+// colour of a sequence diagram's box.
+for (const [name, value] of Object.entries({ sanitize: String, addHook() {} }))
+  Object.defineProperty(Function.prototype, name, { value, writable: true, configurable: true });
+vm.runInThisContext(readFileSync(MERMAID, 'utf8'), 'mermaid.min.js');
+globalThis.window = { CSS: { supports: () => true } };
 console.log = console.error;
-
-const { default: mermaid } = await import('mermaid');
+const { mermaid } = globalThis;
 mermaid.initialize({ startOnLoad: false });
 
 // Mermaid's message ends in a source excerpt with a caret line; one line keeps the checker's output to one line.

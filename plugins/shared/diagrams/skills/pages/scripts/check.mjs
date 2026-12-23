@@ -2,26 +2,20 @@
 // Checks the `mermaid` and `files` blocks of a markdown file and prints one line per problem:
 //   node check.mjs <doc.md> [--root <dir>]
 // Exits 1 when any problem is an error. The Mermaid syntax check and the node and participant counts come from
-// Mermaid itself (parse.mjs), the files' real outlines from tree-sitter (outline.mjs); both run from a cache folder,
-// never from the plugin folder.
+// Mermaid itself (parse.mjs), the files' real outlines from tree-sitter (outline.mjs), each in a process of its own.
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from 'node:fs';
-import { homedir } from 'node:os';
-import { delimiter, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
+import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../../../scripts/glance.mjs';
 import { LANGS } from './outline.mjs';
 import { MARKER, parseFilesBlock } from './files-block.mjs';
 export { parseFilesBlock };
 
-const HERE = import.meta.dirname;
-const SKILL = join(HERE, '..');
-const WIN = process.platform === 'win32';
 const MAX_NODES = 8;
 const MAX_PARTICIPANTS = 6;
-const INSTALL_MS = 300_000;
-const PARSE_MS = 60_000;
+// Up to three runs and the drawing of a page have to fit into 90 seconds.
+const PARSE_MS = 20_000;
 
 const OPEN = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
 
@@ -108,19 +102,6 @@ export function planMap(markdown, add = () => {}) {
   return map;
 }
 
-// An npm that can be started without a shell: `npm` on a POSIX PATH, npm-cli.js beside npm.cmd on Windows, where a
-// .cmd cannot be spawned directly. Returns [command, ...leading args], or null.
-export function findNpm() {
-  const isFile = (f) => statSync(f, { throwIfNoEntry: false })?.isFile() ?? false;
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    if (!dir || !isAbsolute(dir)) continue;
-    if (!WIN && isFile(join(dir, 'npm'))) return [join(dir, 'npm')];
-    const cli = join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js');
-    if (WIN && isFile(join(dir, 'npm.cmd')) && isFile(cli)) return [process.execPath, cli];
-  }
-  return null;
-}
-
 const firstLine = (text) =>
   String(text ?? '')
     .split('\n')
@@ -128,16 +109,17 @@ const firstLine = (text) =>
     ?.trim() ?? '';
 
 // Runs a program; resolves with its stdout, or rejects with a one-line reason.
-function run(file, args, { cwd, timeout, input }) {
+function run(file, args, { timeout, input }) {
   return new Promise((resolve, reject) => {
     const child = execFile(
       file,
       args,
-      { cwd, timeout, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' },
+      { timeout, maxBuffer: 16 * 1024 * 1024, encoding: 'utf8' },
       (err, out, errText) => {
         if (!err) return resolve(out);
         if (err.killed) return reject(new Error(`timed out after ${timeout / 1000} s`));
-        const why = firstLine(errText) || err.message;
+        // Node prints the source line that failed before the error itself.
+        const why = errText.match(/^\w*Error\b.*/m)?.[0] || firstLine(errText) || err.message;
         reject(new Error(typeof err.code === 'number' ? `exited ${err.code}: ${why}` : why));
       },
     );
@@ -146,57 +128,12 @@ function run(file, args, { cwd, timeout, input }) {
   });
 }
 
-// An empty or relative value is unset, so the cache can never resolve against the working directory.
-const absolute = (value) => (value && isAbsolute(value) ? value : undefined);
-const cacheDir = () => {
-  const base = WIN
-    ? (absolute(process.env.LOCALAPPDATA) ?? join(homedir(), 'AppData', 'Local'))
-    : (absolute(process.env.XDG_CACHE_HOME) ?? join(homedir(), '.cache'));
-  return join(base, 'dead-agent-skills', 'diagrams-node');
-};
-
-// The cache folder holding parse.mjs, outline.mjs and an install of the pinned packages. The install is redone when
-// the hash of the four files differs from the stamp, and never touches the plugin folder. The four files are copied
-// afresh on every run, so a stale or planted copy in the cache is never what runs.
-// One install per run: the diagrams and the outlines share it, and a failed install is not tried twice.
-let folder;
-export const parserFolder = () => (folder ??= installParser());
-async function installParser() {
-  const files = [
-    [join(SKILL, 'package.json'), 'package.json'],
-    [join(SKILL, 'package-lock.json'), 'package-lock.json'],
-    [join(HERE, 'parse.mjs'), 'parse.mjs'],
-    [join(HERE, 'outline.mjs'), 'outline.mjs'],
-  ];
-  const hash = createHash('sha256');
-  for (const [from, name] of files) hash.update(`${name}\0`).update(readFileSync(from));
-  const stamp = hash.digest('hex');
-  const dir = cacheDir();
-  const stampFile = join(dir, 'stamp');
-  mkdirSync(dir, { recursive: true });
-  for (const [from, name] of files) copyFileSync(from, join(dir, name));
-  const current = existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp;
-  if (current && existsSync(join(dir, 'node_modules'))) return dir;
-  const npm = findNpm();
-  if (!npm) throw new Error('npm was not found on PATH');
-  try {
-    await run(npm[0], [...npm.slice(1), 'ci', '--ignore-scripts', '--no-audit', '--no-fund'], {
-      cwd: dir,
-      timeout: INSTALL_MS,
-    });
-  } catch (e) {
-    throw new Error(`npm ci ${e.message}`);
-  }
-  writeFileSync(stampFile, stamp);
-  return dir;
-}
-
-// Runs `script` of the cache folder with `input` as JSON on stdin; resolves with the JSON it prints.
-async function runInCache(script, input) {
-  const dir = await parserFolder();
+// Runs the `script` beside this file with `input` as JSON on stdin; resolves with the JSON it prints.
+async function runScript(script, input) {
   let out;
   try {
-    out = await run(process.execPath, [script], { cwd: dir, timeout: PARSE_MS, input: JSON.stringify(input) });
+    const file = join(import.meta.dirname, script);
+    out = await run(process.execPath, [file], { timeout: PARSE_MS, input: JSON.stringify(input) });
   } catch (e) {
     throw new Error(`${script} ${e.message}`);
   }
@@ -209,7 +146,7 @@ async function runInCache(script, input) {
 
 // One result per diagram text, from parse.mjs.
 export async function parseDiagrams(texts) {
-  const results = await runInCache('parse.mjs', texts);
+  const results = await runScript('parse.mjs', texts);
   if (!Array.isArray(results) || results.length !== texts.length || results.some((r) => typeof r?.ok !== 'boolean'))
     throw new Error('parse.mjs printed JSON of the wrong shape');
   return results;
@@ -220,7 +157,7 @@ export async function parseDiagrams(texts) {
 export async function outlineFiles(paths, root) {
   // join, as checkMarkdown's `here` does, so a path written with a leading / stays under the root.
   const files = paths.map((p) => join(resolve(root), p));
-  const results = await runInCache('outline.mjs', files);
+  const results = await runScript('outline.mjs', files);
   if (!results || files.some((f) => results[f] !== null && !Array.isArray(results[f])))
     throw new Error('outline.mjs printed JSON of the wrong shape');
   return new Map(paths.map((p, i) => [p, results[files[i]]]));

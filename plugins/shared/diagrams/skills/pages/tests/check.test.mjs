@@ -1,17 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import {
-  chmodSync,
-  copyFileSync,
-  cpSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readdirSync,
-  readFileSync,
-  writeFileSync,
-} from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -22,45 +12,21 @@ const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = join(SKILL, 'scripts', 'check.mjs');
 const FIXTURE = readFileSync(join(SKILL, 'tests', 'fixtures', 'api-mcp-diagrams.md'), 'utf8');
 const OUTLINED = join(SKILL, 'tests', 'fixtures', 'outline');
-const WIN = process.platform === 'win32';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'diagrams-'));
 const fence = (kind, body) => `\`\`\`${kind}\n${body}\n\`\`\`\n`;
 
 // Runs the checker on `markdown` in a temp folder (also its --root unless `root` is given); returns exit code and text.
-function check(markdown, { root = temp(), env, cwd } = {}) {
+function check(markdown, { root = temp(), env, cwd, script = CHECK } = {}) {
   const file = join(temp(), 'doc.md');
   writeFileSync(file, markdown);
-  const r = spawnSync(process.execPath, [CHECK, file, '--root', root], {
+  const r = spawnSync(process.execPath, [script, file, '--root', root], {
     encoding: 'utf8',
     cwd,
     env: env ?? process.env,
   });
   return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? ''), root };
 }
-
-// This is the one test file that runs the checker on the user's cache. `node --test` runs test files at once, and two
-// checkers on one cold cache run `npm ci` in one folder. Other test files give the checker a cache and a PATH of their own,
-// as `render.test.mjs`'s `render()` does.
-// The first run installs the parser into the user's cache; offline it cannot, and the tests that need it stand down, but never in CI,
-// where the file throws.
-const probe = check(fence('mermaid', 'flowchart LR\n  a --> b')).out;
-const READY = !probe.includes('not parser-checked');
-if (!READY && process.env.CI) throw new Error(probe.split('\n').find((l) => l.includes('not parser-checked')));
-const NEEDS_PARSER = READY ? false : 'the parser cannot be installed (offline)';
-
-// A checker run whose cache is an empty folder and whose PATH holds only `bin`.
-function isolated(markdown, bin, root) {
-  const cache = temp();
-  return check(markdown, {
-    root,
-    env: { PATH: bin, HOME: cache, USERPROFILE: cache, XDG_CACHE_HOME: cache, LOCALAPPDATA: cache },
-  });
-}
-const fake = (dir, name, script) => {
-  writeFileSync(join(dir, name), script);
-  chmodSync(join(dir, name), 0o755);
-};
 
 const put = (root, ...paths) =>
   paths.forEach((p) => {
@@ -84,39 +50,39 @@ test('a document with no blocks exits 0', () => {
   assert.equal(r.out.trim(), '');
 });
 
-test('passes the four api-mcp diagrams', { skip: NEEDS_PARSER }, () => {
+test('passes the four api-mcp diagrams', () => {
   const r = check(FIXTURE);
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /^error/m);
 });
 
-test('fails a flowchart node named call', { skip: NEEDS_PARSER }, () => {
+test('fails a flowchart node named call', () => {
   const r = check(fence('mermaid', 'flowchart LR\n  call --> b'));
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /error.*block 1.*Parse error/);
 });
 
-test('fails a syntax error', { skip: NEEDS_PARSER }, () => {
+test('fails a syntax error', () => {
   const r = check(`${fence('mermaid', 'flowchart LR\n  a --> b')}\n${fence('mermaid', 'flowchart LR\n  a --> -->')}`);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /block 2.*Parse error/);
   assert.doesNotMatch(r.out, /block 1/);
 });
 
-test('fails a ninth node', { skip: NEEDS_PARSER }, () => {
+test('fails a ninth node', () => {
   const r = check(fence('mermaid', chain(9)));
   assert.equal(r.code, 1);
   assert.match(r.out, /block 1.*9 nodes/);
   assert.equal(check(fence('mermaid', chain(8))).code, 0);
 });
 
-test('fails a node with no edge', { skip: NEEDS_PARSER }, () => {
+test('fails a node with no edge', () => {
   const r = check(fence('mermaid', 'flowchart LR\n  a --> b\n  lone["Lonely<br/>node"]'));
   assert.equal(r.code, 1);
   assert.match(r.out, /block 1.*lone/);
 });
 
-test('fails seven participants in a sequence', { skip: NEEDS_PARSER }, () => {
+test('fails seven participants in a sequence', () => {
   const body = ['sequenceDiagram', ...[...'ABCDEFG'].map((n) => `  participant ${n}`), '  A->>B: hi'].join('\n');
   const r = check(fence('mermaid', body));
   assert.equal(r.code, 1);
@@ -124,7 +90,7 @@ test('fails seven participants in a sequence', { skip: NEEDS_PARSER }, () => {
   assert.equal(check(fence('mermaid', body.replace('  participant G\n', ''))).code, 0);
 });
 
-test('parse-checks other diagram types', { skip: NEEDS_PARSER }, () => {
+test('parse-checks other diagram types', () => {
   const slices = Array.from({ length: 12 }, (_, i) => `  "slice ${i}" : ${i + 1}`).join('\n');
   for (const body of [
     `pie title Many\n${slices}`,
@@ -137,103 +103,44 @@ test('parse-checks other diagram types', { skip: NEEDS_PARSER }, () => {
   assert.match(broken.out, /block 1/);
 });
 
-test('a parser that cannot be installed is a warning', { skip: WIN }, () => {
-  const doc = fence('mermaid', 'flowchart LR\n  a --> b');
-  const failing = temp();
-  fake(failing, 'npm', '#!/bin/sh\necho "no network" >&2\nexit 1\n');
-  for (const bin of [failing, temp()]) {
-    const r = isolated(doc, bin);
-    assert.equal(r.code, 0, r.out);
-    assert.match(r.out, /warning.*not parser-checked: /);
-  }
-});
-
-test('a helper that prints text that is not JSON is a warning too', { skip: WIN }, () => {
-  // An npm that "installs" stand-ins for the two packages; the stand-in jsdom prints text on stdout when it loads.
-  // It is a node script, because the isolated PATH holds no mkdir or cat.
-  const modules = {
-    jsdom: "process.stdout.write('hello'); export class JSDOM { constructor() { this.window = { document: {} }; } }",
-    mermaid: 'export default { initialize() {}, mermaidAPI: { getDiagramFromText: async () => ({ type: "pie" }) } };',
-  };
-  const bin = temp();
-  fake(
-    bin,
-    'npm',
-    `#!${process.execPath}
-const { mkdirSync, writeFileSync } = require('node:fs');
-for (const [name, code] of Object.entries(${JSON.stringify(modules)})) {
-  mkdirSync('node_modules/' + name, { recursive: true });
-  writeFileSync('node_modules/' + name + '/package.json', JSON.stringify({ name, type: 'module', main: 'index.js' }));
-  writeFileSync('node_modules/' + name + '/index.js', code);
-}
-`,
+test('gives each saved verdict', async () => {
+  const saved = JSON.parse(readFileSync(join(SKILL, 'tests', 'syntax.json'), 'utf8'));
+  const results = await parseDiagrams(saved.map((s) => s.text));
+  // The message is Mermaid's and may be reworded by an update; the line it names may not change.
+  const verdicts = results.map(({ error, ...rest }) =>
+    rest.ok ? rest : { ...rest, line: Number(error.match(/line\D*?(\d+)/i)?.[1] ?? 0) || null },
   );
-  const r = isolated(fence('mermaid', 'flowchart LR\n  a --> b'), bin);
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /warning.*not parser-checked: .*not JSON/);
+  assert.deepEqual(
+    verdicts,
+    saved.map((s) => s.result),
+  );
 });
 
-test('a relative cache folder setting is ignored', () => {
+// The sample document plus a file whose outline is read, so a run needs both Mermaid and the grammars.
+const BOTH = `${FIXTURE}\n${fence('files', '~ sample.ts\n    ~ load')}`;
+
+test('needs no npm and writes no cache', () => {
   const home = temp();
-  const cwd = temp();
-  const env = { PATH: temp(), HOME: home, USERPROFILE: home, XDG_CACHE_HOME: 'rel-cache', LOCALAPPDATA: 'rel-cache' };
-  check(fence('mermaid', 'flowchart LR\n  a --> b'), { env, cwd });
-  assert.equal(existsSync(join(cwd, 'rel-cache')), false);
-  const fallback = WIN ? join(home, 'AppData', 'Local') : join(home, '.cache');
-  assert.equal(existsSync(join(fallback, 'dead-agent-skills', 'diagrams-node')), true);
+  const env = { PATH: '', HOME: home, USERPROFILE: home, XDG_CACHE_HOME: home, LOCALAPPDATA: home };
+  const r = check(BOTH, { root: OUTLINED, env });
+  assert.equal(r.code, 0, r.out);
+  assert.doesNotMatch(r.out, /not parser-checked|not outlined/);
+  assert.deepEqual(readdirSync(home), []);
 });
 
-test('works from another working directory', { skip: NEEDS_PARSER }, () => {
+test('a library that is missing is a warning, with the reason', () => {
+  const plugin = temp();
+  cpSync(join(SKILL, '..', '..', 'scripts'), join(plugin, 'scripts'), { recursive: true });
+  cpSync(join(SKILL, 'scripts'), join(plugin, 'skills', 'pages', 'scripts'), { recursive: true });
+  const r = check(BOTH, { root: OUTLINED, script: join(plugin, 'skills', 'pages', 'scripts', 'check.mjs') });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^warning: not parser-checked: .*mermaid\.min\.js/m);
+  assert.match(r.out, /^warning: not outlined: .*web-tree-sitter\.mjs/m);
+});
+
+test('works from another working directory', () => {
   const r = check(FIXTURE, { cwd: temp() });
   assert.equal(r.code, 0, r.out);
-});
-
-test('leaves no node_modules in the skill folder', () => {
-  // The checker runs from a copy of the skill, on a cold cache with a stand-in npm, so a node_modules installed in the
-  // real skill folder cannot fail the test and the test cannot pass when nothing was installed.
-  const root = temp();
-  const copy = join(root, 'skills', 'diagrams');
-  cpSync(join(SKILL, 'scripts'), join(copy, 'scripts'), { recursive: true });
-  for (const f of ['package.json', 'package-lock.json']) copyFileSync(join(SKILL, f), join(copy, f));
-  mkdirSync(join(root, 'scripts'), { recursive: true }); // check.mjs imports glance.mjs from <flow-root>/scripts
-  copyFileSync(join(SKILL, '..', '..', 'scripts', 'glance.mjs'), join(root, 'scripts', 'glance.mjs'));
-  const modules = {
-    jsdom: 'export class JSDOM { constructor() { this.window = { document: {} }; } }',
-    mermaid: 'export default { initialize() {}, mermaidAPI: { getDiagramFromText: async () => ({ type: "pie" }) } };',
-  };
-  const script = `#!${process.execPath}
-const { mkdirSync, writeFileSync } = require('node:fs');
-for (const [name, code] of Object.entries(${JSON.stringify(modules)})) {
-  mkdirSync('node_modules/' + name, { recursive: true });
-  writeFileSync('node_modules/' + name + '/package.json', JSON.stringify({ name, type: 'module', main: 'index.js' }));
-  writeFileSync('node_modules/' + name + '/index.js', code);
-}
-`;
-  const bin = temp();
-  fake(bin, 'npm', script); // POSIX: findNpm runs `npm`
-  mkdirSync(join(bin, 'node_modules', 'npm', 'bin'), { recursive: true }); // Windows: findNpm runs npm-cli.js beside npm.cmd
-  writeFileSync(join(bin, 'npm.cmd'), '');
-  writeFileSync(join(bin, 'node_modules', 'npm', 'bin', 'npm-cli.js'), script);
-  const doc = join(temp(), 'doc.md');
-  writeFileSync(doc, fence('mermaid', 'flowchart LR\n  a --> b'));
-  const cache = temp();
-  const before = readdirSync(copy).sort();
-  const r = spawnSync(process.execPath, [join(copy, 'scripts', 'check.mjs'), doc, '--root', temp()], {
-    encoding: 'utf8',
-    env: {
-      PATH: bin,
-      HOME: cache,
-      USERPROFILE: cache,
-      XDG_CACHE_HOME: cache,
-      LOCALAPPDATA: cache,
-      SystemRoot: process.env.SystemRoot,
-    },
-  });
-  const out = (r.stdout ?? '') + (r.stderr ?? '');
-  assert.equal(r.status, 0, out);
-  assert.deepEqual(readdirSync(copy).sort(), before);
-  assert.doesNotMatch(out, /not parser-checked/);
-  assert.equal(existsSync(join(cache, 'dead-agent-skills', 'diagrams-node', 'node_modules', 'mermaid')), true);
 });
 
 test('files block: a missing ~ path is a warning for a hand-written block', () => {
@@ -290,8 +197,8 @@ test('files block: a + path that exists, a malformed line and a backslash path a
   assert.match(slash.out, /block 1.*src\\win\.txt/);
 });
 
-const RENDER = 'plugins/flows/skills/diagrams/scripts/render.mjs';
-const OUTLINE = 'plugins/flows/skills/diagrams/scripts/outline.mjs';
+const RENDER = 'plugins/shared/diagrams/skills/pages/scripts/render.mjs';
+const OUTLINE = 'plugins/shared/diagrams/skills/pages/scripts/outline.mjs';
 
 test('parseFilesBlock reads why, symbols, a symbol move and uses', () => {
   const block = [
@@ -299,7 +206,7 @@ test('parseFilesBlock reads why, symbols, a symbol move and uses', () => {
     '    + overviewMermaid  builds the flowchart text',
     '    ~ listHtml  becomes the file cards',
     '    - planMapHtml',
-    '    > treeHtml -> plugins/flows/skills/diagrams/scripts/cards.mjs',
+    '    > treeHtml -> plugins/shared/diagrams/skills/pages/scripts/cards.mjs',
     `+ ${OUTLINE}  tree-sitter outlines`,
     `${RENDER} uses ${OUTLINE}`,
   ].join('\n');
@@ -312,7 +219,7 @@ test('parseFilesBlock reads why, symbols, a symbol move and uses', () => {
         { marker: '+', name: 'overviewMermaid', why: 'builds the flowchart text' },
         { marker: '~', name: 'listHtml', why: 'becomes the file cards' },
         { marker: '-', name: 'planMapHtml' },
-        { marker: '>', name: 'treeHtml', to: 'plugins/flows/skills/diagrams/scripts/cards.mjs' },
+        { marker: '>', name: 'treeHtml', to: 'plugins/shared/diagrams/skills/pages/scripts/cards.mjs' },
       ],
       uses: [OUTLINE],
     },
@@ -444,7 +351,7 @@ test('a Files bullet wrapped onto an indented line is still one entry', () => {
 
 const outline = (rows) => rows.map(([name, kind, line]) => ({ name, kind, line }));
 
-test('outlineFiles lists the declarations of a TS, JS, Rust, C# and Python file', { skip: NEEDS_PARSER }, async () => {
+test('outlineFiles lists the declarations of a TS, JS, Rust, C# and Python file', async () => {
   const outlines = await outlineFiles(['sample.ts', 'sample.mjs', 'sample.rs', 'Sample.cs', 'sample.py'], OUTLINED);
   assert.deepEqual(
     outlines,
@@ -504,7 +411,7 @@ test('outlineFiles lists the declarations of a TS, JS, Rust, C# and Python file'
   );
 });
 
-test('a C# file-scoped namespace names the declarations after it', { skip: NEEDS_PARSER }, async () => {
+test('a C# file-scoped namespace names the declarations after it', async () => {
   assert.deepEqual(
     await outlineFiles(['Scoped.cs'], OUTLINED),
     new Map([
@@ -520,7 +427,7 @@ test('a C# file-scoped namespace names the declarations after it', { skip: NEEDS
   );
 });
 
-test('a ~ ../ path outside the root gets no outline', { skip: NEEDS_PARSER }, () => {
+test('a ~ ../ path outside the root gets no outline', () => {
   const dir = temp();
   writeFileSync(join(dir, 'outside.ts'), 'export function secret() {}\n');
   mkdirSync(join(dir, 'root'));
@@ -529,11 +436,11 @@ test('a ~ ../ path outside the root gets no outline', { skip: NEEDS_PARSER }, ()
   assert.equal(r.out.trim(), '');
 });
 
-test('a .md file has no outline (null)', { skip: NEEDS_PARSER }, async () => {
+test('a .md file has no outline (null)', async () => {
   assert.deepEqual(await outlineFiles(['README.md'], temp()), new Map([['README.md', null]]));
 });
 
-test('a ~, - and > symbol missing from the outline is a warning', { skip: NEEDS_PARSER }, () => {
+test('a ~, - and > symbol missing from the outline is a warning', () => {
   const block =
     '~ sample.ts\n    ~ load\n    ~ missing\n- sample.py\n    - Store.gone\n> sample.rs -> moved.rs\n    ~ absent';
   const r = check(fence('files', block), { root: OUTLINED });
@@ -544,20 +451,20 @@ test('a ~, - and > symbol missing from the outline is a warning', { skip: NEEDS_
   assert.doesNotMatch(r.out, /load/);
 });
 
-test('a + symbol already in the outline is a warning', { skip: NEEDS_PARSER }, () => {
+test('a + symbol already in the outline is a warning', () => {
   const r = check(fence('files', '~ sample.ts\n    + get\n    + fresh'), { root: OUTLINED });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /warning: block 1: \+ sample\.ts: get already exists/);
   assert.doesNotMatch(r.out, /fresh/);
 });
 
-test('an overloaded name marks every match', { skip: NEEDS_PARSER }, () => {
+test('an overloaded name marks every match', () => {
   const r = check(fence('files', '~ Sample.cs\n    ~ Run\n    ~ Demo.Runner.Run\n    + Run'), { root: OUTLINED });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), 'warning: block 1: + Sample.cs: Run already exists');
 });
 
-test('a symbol an earlier task adds is not reported missing in a later task', { skip: NEEDS_PARSER }, () => {
+test('a symbol an earlier task adds is not reported missing in a later task', () => {
   const md = plan(
     [1, 'none', '- Modify: `sample.ts`', '', fence('files', '~ sample.ts\n    + fresh')],
     [2, 'Task 1', '- Modify: `sample.ts`', '', fence('files', '~ sample.ts\n    ~ fresh\n    ~ other')],
@@ -567,23 +474,7 @@ test('a symbol an earlier task adds is not reported missing in a later task', { 
   assert.equal(r.out.trim(), 'warning: Task 2: t2: ~ sample.ts: other not found');
 });
 
-test('no npm gives "not outlined" and exit 0', { skip: WIN }, () => {
-  const root = temp();
-  put(root, 'a.ts');
-  const r = isolated(fence('files', '~ a.ts\n    ~ f'), temp(), root);
-  assert.equal(r.code, 0, r.out);
-  assert.match(r.out, /warning: not outlined: npm was not found/);
-});
-
-test('check.mjs on a doc with only a .md files block installs nothing', () => {
-  const root = temp();
-  put(root, 'notes.md');
-  const r = isolated(fence('files', '~ notes.md\n    ~ Intro'), temp(), root);
-  assert.equal(r.code, 0, r.out);
-  assert.equal(r.out.trim(), '');
-});
-
-test('parseDiagrams accepts generated overviews of 3 and 13 files', { skip: NEEDS_PARSER }, async () => {
+test('parseDiagrams accepts generated overviews of 3 and 13 files', async () => {
   const small = parseFilesBlock(
     '~ a/x.ts  why\n    + f\n    > g -> lib/"q".ts\n> a/old.ts -> b/new.ts\n- <c>.md\na/x.ts uses b/new.ts',
   );

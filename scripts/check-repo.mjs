@@ -120,6 +120,12 @@ const flowsReadme = readFileSync(`${FLOWS}/README.md`, 'utf8').replace(/\r\n/g, 
 if (uses && withTree(flowsReadme, renderTree(uses)) !== flowsReadme)
   problems.push(`${FLOWS}/README.md: uses tree is stale: ${regen}`);
 
+// --- the diagrams plugin's copy of the plan parser: no plugin can import another's file ---
+const GLANCE = `${FLOWS}/scripts/glance.mjs`;
+const GLANCE_COPY = 'plugins/shared/diagrams/scripts/glance.mjs';
+const [glance, glanceCopy] = [GLANCE, GLANCE_COPY].map((f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
+if (glance !== glanceCopy) problems.push(`${GLANCE_COPY} differs from ${GLANCE}: cp the second over the first`);
+
 // --- the Theme: its contrast floors and the copy each part reads (scripts/theme-copies.mjs) ---
 try {
   const theme = readTheme('.');

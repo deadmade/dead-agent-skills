@@ -60,9 +60,9 @@ test('isConductor reads only frontmatter and trims values across line endings', 
   assert.equal(isConductor('---\nname: plain\n---\ndisable-model-invocation: true\n'), false);
 });
 
-test('every flows skill but diagrams is a conductor, so none starts on its own', () => {
+test('every flows skill is a conductor, so none starts on its own', () => {
   const dir = join(ROOT, FLOWS, 'skills');
-  for (const name of readdirSync(dir).filter((n) => n !== 'diagrams'))
+  for (const name of readdirSync(dir))
     assert.equal(isConductor(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')), true, name);
 });
 

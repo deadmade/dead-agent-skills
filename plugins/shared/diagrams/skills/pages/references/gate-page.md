@@ -1,10 +1,10 @@
 # The gate page
 
 A /design-feature gate shows a `docs/features/<slug>/spec.md` that has a `## Requirements` section and whose plan.md
-beside it has a `## Design` section. It gets the gate page instead of the pictures in
-`<flow-root>/skills/diagrams/SKILL.md`: one read-only page built from the two documents, the flow graph first.
-Nothing is downloaded or installed, and no other program starts. The page is for /design-feature's Gate 1 and Gate
-2, before anything is built. Any other run, an older /design-feature run included, keeps the pictures.
+beside it has a `## Design` section. It gets the gate page instead of the document page of `<skill-dir>/SKILL.md`: one
+read-only page built from the two documents, the flow graph first. Nothing is downloaded or installed, and no other
+program starts. The gate page is for /design-feature's Gate 1 and Gate 2, before anything is built. Any other run, an
+older /design-feature run included, keeps the document page.
 
 1. Build it from the repository root into the session's scratchpad (a temporary folder outside the repository when
    there is none), with the gate's number. Gate `1` shows the spec and the Design section. Gate `2` shows the plan's
@@ -13,7 +13,7 @@ Nothing is downloaded or installed, and no other program starts. The page is for
    the files with their task ids (a file the Design section's `files` fence doesn't list is marked). Goal ids are
    checked at Gate 1 only.
 
-   `node "<flow-root>/skills/diagrams/scripts/gate-page.mjs" <1|2> "<spec.md>" "<plan.md>" "<scratchpad>/gate-<n>.html"`
+   `node "<skill-dir>/scripts/gate-page.mjs" <1|2> "<spec.md>" "<plan.md>" "<scratchpad>/gate-<n>.html"`
 
 2. When it exits 1, it has written nothing and printed one line per problem, each with its `spec.md:` or `plan.md:`
    line. A problem is any of these:
@@ -28,11 +28,11 @@ Nothing is downloaded or installed, and no other program starts. The page is for
    Fix the document and build again. A document you may not edit is never changed: show the failing lines beside
    the summary instead of a page. Once the run is at `execute`, `finish` or `done`, an "already exists" or "does not
    exist" line is the build's own work, not a problem in the document: never edit the approved spec.md or Design
-   section to clear it. Show the documents as text beside the summary, or draw the pictures in
-   `<flow-root>/skills/diagrams/SKILL.md` instead. When it exits 3, a document could not be read or the page could
-   not be written: the line names the file, and the fix is the path, not the document. Show a page only after exit 0.
+   section to clear it. Show the documents as text beside the summary, or as the document page of
+   `<skill-dir>/SKILL.md` instead. When it exits 3, a document could not be read or the page could not be written: the
+   line names the file, and the fix is the path, not the document. Show a page only after exit 0.
 
-3. Show the page as step 4 of **Steps** in `<flow-root>/skills/diagrams/SKILL.md` says.
+3. Show the page as step 4 of **Steps** in `<skill-dir>/SKILL.md` says.
 
 The page reads these parts, so write them in these forms:
 
@@ -46,7 +46,7 @@ The page reads these parts, so write them in these forms:
     `upstream <repo>@<sha>` and is not checked. `req` lists the requirement ids the row serves; the page doesn't
     read it.
   - `### Flow`: the flow graph, as the `flow` fence below.
-  - `### Files`: a `files` fence, as in **The two kinds of picture** in `<flow-root>/skills/diagrams/SKILL.md`.
+  - `### Files`: a `files` fence, as in **The two kinds of picture** in `<skill-dir>/SKILL.md`.
   - `### Decisions`: `- **D1** <question> → <answer>`. A decision with no `→` is still open: it is asked in chat, and
     the page only counts it. An open question holds no `→`, since the first one starts the answer.
 - At Gate 2, each task that delivers a requirement also has `**Delivers:** R1, …`.

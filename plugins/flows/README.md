@@ -21,11 +21,12 @@ Claude proposes and recommends; you decide.
 | `/learn [flow]`                                  | keep what the work taught                                       | no questions: the few lessons that matter, written to AGENTS.md/CLAUDE.md, `domain-modeling`, a `docs/solutions/` note or memory; ADRs, checks and skill fixes to the Parking lot                                                                                                                                                                                                                                                                                                                                                                                                                                               | done                                                  |
 | `/factory <tasks>`                               | run several tasks at once, one pull request each                | on T3 Code only: starts a worker per task that runs /research-feature, /design-feature, /implement, /fix, /refactor or /upgrade in its own checkout (three at once), looks each stop up in the project's `docs/stop-table.md`, answers what the table allows and lists the rest for you; no argument resumes                                                                                                                                                                                                                                                                                                                    | an open pull request per task, or a report; you merge |
 | `/audit-prompts [days]`                          | see how your prompts could get it right sooner                  | a script picks your typed prompts out of this project's transcripts and masks secrets, one fresh agent grades them against Anthropic's best practices and cites them by id, a script turns the citations into quotes and counts; you pick which repeated instructions become rules                                                                                                                                                                                                                                                                                                                                              | a report in docs/audits/, rules you picked written    |
-| `/flows:diagrams <file.md>`                      | check a spec or plan's pictures and show it as one page         | `check.mjs` parses each Mermaid diagram with Mermaid itself, checks file maps against the repo and each mapped file's symbols against its tree-sitter outline; `render.mjs` writes the text and pictures as one HTML page, each file map a Files/Relations panel; every gate that shows a spec or plan runs both, except a /design-feature gate whose spec.md has Requirements and whose plan.md has a Design section: `gate-page.mjs` builds its read-only gate page in-process from the two (no npm, no child process, no CDN)                                                                                                | a page, or its path                                   |
 | `/flows:tidy`                                    | recheck memory notes, flow folders, instruction files and docs  | two read-only agents and the instruction audit propose; the main session checks each proposal and drops what fails. It edits memory notes, `flow.md`, instruction files and docs, writes findings under `docs/` and runs `git rm` on finished flow folders. It asks first about what looks strange: closing a flow, promoting a finding to `docs/`, `user` or `feedback` notes, a note's `name` or `description`, rules about behaviour, new text without evidence from git or a tracked file, and every edit to an instruction file (CLAUDE.md, AGENTS.md, `.claude/` rules, skills, commands, agents, output styles) or a doc | changes applied and reported, uncommitted             |
 
 `branch` (the default) audits what changed against the base, plus the tests and docs that should have changed with
 it; `all` audits the whole repo, vendored content skipped.
+
+`/diagrams:pages <file.md>`, of the diagrams plugin, shows a document as a page.
 
 ## What each conductor uses
 
@@ -43,7 +44,7 @@ audit-prompts
 
 design-feature
 ├ claude-code: AskUserQuestion, WebFetch, WebSearch
-├ flows: diagrams
+├ diagrams: pages
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
 ├ pstack-picks: architect, arena, blast-radius, how, principle-boundary-discipline, principle-redesign-from-first-principles, why
@@ -68,14 +69,14 @@ factory
 
 fix
 ├ claude-code: AskUserQuestion, Monitor, WebFetch, WebSearch
-├ flows: diagrams
+├ diagrams: pages
 ├ pstack-picks: blast-radius, how, interrogate, why
 ├ superpowers: finishing-a-development-branch, systematic-debugging, test-driven-development, using-git-worktrees
 └ web-mcp: fetch, search
 
 implement
 ├ claude-code: AskUserQuestion, Monitor, WebFetch
-├ flows: diagrams
+├ diagrams: pages
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, interrogate, why
 ├ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees
@@ -90,7 +91,7 @@ learn
 
 refactor
 ├ claude-code: AskUserQuestion, Monitor, WebFetch
-├ flows: diagrams
+├ diagrams: pages
 ├ mattpocock-picks: codebase-design, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
 ├ pstack-picks: blast-radius, how, interrogate, principle-boundary-discipline, principle-redesign-from-first-principles, why
@@ -99,7 +100,7 @@ refactor
 
 research-feature
 ├ claude-code: AskUserQuestion, WebFetch, WebSearch
-├ flows: diagrams
+├ diagrams: pages
 ├ mattpocock-picks: grilling, setup-matt-pocock-skills
 ├ paper-lookup: paper-lookup
 ├ pstack-picks: how, why
@@ -108,7 +109,7 @@ research-feature
 review-code
 ├ anthropic-picks: claude-md-improver
 ├ claude-code: AskUserQuestion, Monitor, WebFetch, code-review, security-review
-├ flows: diagrams
+├ diagrams: pages
 ├ mattpocock-picks: domain-modeling, grilling, improve-codebase-architecture
 ├ ponytail: ponytail-audit, ponytail-review
 ├ pstack-picks: blast-radius, principle-boundary-discipline
@@ -129,7 +130,7 @@ tutor
 upgrade
 ├ claude-code: AskUserQuestion, Monitor, WebFetch
 ├ dead-skills: context7
-├ flows: diagrams
+├ diagrams: pages
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: blast-radius, how, interrogate, why
 ├ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, test-driven-development, using-git-worktrees, writing-plans

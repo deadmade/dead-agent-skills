@@ -9,7 +9,7 @@
     "name": "flows",
     "source": "plugins/flows",
     "resources": ["skills", "references", "scripts", "packs", "agents", "hooks"],
-    "dependencies": ["dead-skills", "web-mcp"]
+    "dependencies": ["dead-skills", "diagrams", "web-mcp"]
   },
   {
     "name": "rust-skills",
@@ -38,7 +38,7 @@
   {
     "name": "diagrams",
     "source": "plugins/shared/diagrams",
-    "resources": ["skills/bpmn", "scripts", "lib", "licences.txt"],
+    "resources": ["skills", "scripts", "lib", "licences.txt"],
     "dependencies": []
   },
   {

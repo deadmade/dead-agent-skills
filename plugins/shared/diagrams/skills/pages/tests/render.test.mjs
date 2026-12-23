@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { JSDOM } from 'jsdom';
 import { parseFilesBlock, planMap as planEntries } from '../scripts/check.mjs';
 import { mapHtml, overviewMermaid } from '../scripts/render.mjs';
-import { ROOT_CSS, THEME } from '../scripts/theme.mjs';
+import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const RENDER = join(SKILL, 'scripts', 'render.mjs');
@@ -17,7 +17,7 @@ const temp = () => mkdtempSync(join(tmpdir(), 'diagrams-render-'));
 const fence = (kind, body) => `\`\`\`${kind}\n${body}\n\`\`\`\n`;
 
 // Runs the renderer on `markdown` with a temp folder as the working directory (the checker's root).
-// The folder is also the checker's cache and its whole PATH, so the checker finds no npm and never touches the user's cache.
+// The folder is also the home and the whole PATH, so a run sees nothing of this machine.
 function render(markdown, args = (doc, out) => [doc, out]) {
   const dir = temp();
   const doc = join(dir, 'doc.md');
@@ -509,13 +509,6 @@ test('Mermaid runs at the strict security level', () => {
   const { html } = render('# T\n');
   assert.match(html, /securityLevel: 'strict'/);
   assert.doesNotMatch(html, /securityLevel: '(loose|antiscript|sandbox)'/);
-});
-
-test('the page loads the Mermaid the checker parses with, and an exact marked', () => {
-  const { html } = render('# T\n');
-  const { mermaid } = JSON.parse(readFileSync(join(SKILL, 'package.json'), 'utf8')).dependencies;
-  assert.ok(html.includes(`cdn.jsdelivr.net/npm/mermaid@${mermaid}/`), `page must load mermaid@${mermaid}`);
-  assert.match(html, /cdn\.jsdelivr\.net\/npm\/marked@\d+\.\d+\.\d+\//);
 });
 
 test('the page takes its tokens from the theme', () => {

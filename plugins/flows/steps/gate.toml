@@ -1,5 +1,5 @@
 #:schema ./step.schema.json
-uses = ["flows:diagrams"]
+uses = ["diagrams:pages"]
 repeat = true
 
 text = '''
@@ -13,6 +13,6 @@ text = '''
 - Only a plan gate offers an execution method, and on that gate's own line: subagent-driven (offered only when
   subagents are available) or native = `executing-plans`, with your recommendation. The user approves the plan **and**
   picks the method in the same answer. Every other gate asks for approval alone.
-- Before a gate shows a spec or a plan, read `<flow-root>/skills/diagrams/SKILL.md` and follow it; the gate shows the
-  page it produces beside the usual summary.
+- Before a gate shows a spec or a plan, load `pages` (`diagrams:pages`) and follow it; the gate shows its page beside
+  the usual summary.
 '''

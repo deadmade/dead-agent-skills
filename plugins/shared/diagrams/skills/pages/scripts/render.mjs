@@ -6,7 +6,7 @@
 // It runs the checker first and, when that finds an error, prints the checker's lines, exits 1 and writes nothing.
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { ROOT_CSS, THEME } from './theme.mjs';
+import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
 import { checkMarkdown, extractBlocks, parseDiagrams, parseFilesBlock, planMap, symbolMatches } from './check.mjs';
 
 // Bumped by hand: Dependabot cannot read these.

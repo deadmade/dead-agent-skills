@@ -1,23 +1,23 @@
 // Reads a JSON array of absolute file paths on stdin; prints a JSON object on stdout, path -> the file's declarations
-// as [{ name, kind, line }], or null when its extension has no grammar. check.mjs runs it from a cache folder holding
-// web-tree-sitter and the grammars, and imports LANGS without loading web-tree-sitter.
+// as [{ name, kind, line }], or null when its extension has no grammar. check.mjs runs it, and imports LANGS without
+// loading web-tree-sitter.
 import { readFileSync, realpathSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-// Extension -> grammar, as a path under node_modules.
+// Extension -> grammar, a file in the plugin's lib/.
 export const LANGS = {
-  '.js': 'tree-sitter-javascript/tree-sitter-javascript.wasm',
-  '.mjs': 'tree-sitter-javascript/tree-sitter-javascript.wasm',
-  '.cjs': 'tree-sitter-javascript/tree-sitter-javascript.wasm',
-  '.jsx': 'tree-sitter-javascript/tree-sitter-javascript.wasm',
-  '.ts': 'tree-sitter-typescript/tree-sitter-typescript.wasm',
-  '.mts': 'tree-sitter-typescript/tree-sitter-typescript.wasm',
-  '.cts': 'tree-sitter-typescript/tree-sitter-typescript.wasm',
-  '.tsx': 'tree-sitter-typescript/tree-sitter-tsx.wasm',
-  '.rs': 'tree-sitter-rust/tree-sitter-rust.wasm',
-  '.cs': 'tree-sitter-c-sharp/tree-sitter-c_sharp.wasm',
-  '.py': 'tree-sitter-python/tree-sitter-python.wasm',
+  '.js': 'tree-sitter-javascript.wasm',
+  '.mjs': 'tree-sitter-javascript.wasm',
+  '.cjs': 'tree-sitter-javascript.wasm',
+  '.jsx': 'tree-sitter-javascript.wasm',
+  '.ts': 'tree-sitter-typescript.wasm',
+  '.mts': 'tree-sitter-typescript.wasm',
+  '.cts': 'tree-sitter-typescript.wasm',
+  '.tsx': 'tree-sitter-tsx.wasm',
+  '.rs': 'tree-sitter-rust.wasm',
+  '.cs': 'tree-sitter-c_sharp.wasm',
+  '.py': 'tree-sitter-python.wasm',
 };
 
 // Node type -> kind, for every grammar above.
@@ -93,7 +93,7 @@ function walk(node, parent, out) {
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const { Parser, Language } = await import('web-tree-sitter');
+  const { Parser, Language } = await import('../../../lib/web-tree-sitter.mjs');
   await Parser.init();
   const parser = new Parser();
   const languages = new Map();
@@ -106,7 +106,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
       outlines[path] = null;
       continue;
     }
-    if (!languages.has(wasm)) languages.set(wasm, await Language.load(join(import.meta.dirname, 'node_modules', wasm)));
+    if (!languages.has(wasm)) languages.set(wasm, await Language.load(join(import.meta.dirname, '../../../lib', wasm)));
     parser.setLanguage(languages.get(wasm));
     outlines[path] = [];
     walk(parser.parse(readFileSync(path, 'utf8')).rootNode, undefined, outlines[path]);
