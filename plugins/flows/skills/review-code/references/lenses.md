@@ -46,7 +46,7 @@ stdlib, yagni, merge, split), and its section 3 rule that a `shortcut:` comment 
 finding (Decide lists it), plus:
 
 - when a plan exists, each task's `**Adds:**` against the diff: new files, types, exported functions, flags, config
-  keys or dependencies no `Adds:` names, and diffs more than twice a task's `**Size:**`;
+  keys or dependencies no `Adds:` names;
 - the spec, when there is one: requirements missing or wrong, and code the spec didn't ask for.
 
 **tests.** Agent `flows:pr-test-analyzer` on the diff and its tests, plus the tests rule (one test per behaviour,

@@ -1,34 +1,33 @@
 #:schema ./step.schema.json
 requires = ["before-you-write", "deviations"]
 
+# "If a task asks you to pass a new signal …" is ours, after an earlier version of pstack's
+# `principle-laziness-protocol`; upstream has since dropped it. The copy of ponytail's text is frozen: it leaves out the
+# line on one small test or an assert-based self-check, which **Tests** replaces.
 text = '''
 ### Builder brief
 
-Paste the text below into every builder brief: each implementer and task-review prompt, and each fix brief (the fix
-loop, a fix wave, a fix made after review). The final review's single fix subagent gets it with the union of the
-plan's **Files** lists as its list, and so does whoever fixes a failing check in the plan's sections after the last
-task (a fix subagent, or the main session in native execution). When the main session writes the code itself, it
-follows the same text.
+Paste the text below into every implementer, task-review and fix prompt (the fix loop, a fix wave, a fix made after
+review). The final review's single fix subagent gets it with the union of the plan's **Files** lists as its list, and so
+does whoever fixes a failing check in the plan's sections after the last task (a fix subagent, or the main session in
+native execution). When the main session writes the code itself, it follows the same text.
 <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "dispatching a fix subagent if a check fails" -->
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "fix any failure like a failing step before building the package." -->
 
 - **The brief clause**, verbatim: the deviation classes (the numbered list that opens **Deviations**), that a deviation
-  is reported as `NEEDS_CONTEXT` and not decided, the task's **Files** list, the plan's **Global Constraints** (the seam
-  lines included) unless the brief hands over a task-brief file that holds the plan's `## Global Constraints` heading
-  (task-brief ends the header early at a heading such as `Phase 2` or `Group …`, so check the file), and this line,
-  ours, after pstack's `principle-laziness-protocol` (an earlier version; upstream has since dropped it): "If a task
-  asks you to pass a new signal through types, schemas, pipelines, or similar layers, stop and look for a more direct
-  path." A task that seems to need one value threaded through many modules is a deviation.
-  The task reviewer reports a deviation it finds as one, not as a quality note. The task reviewer's prompt also gets the
-  task's `**Adds:**` and `**Size:**` lines, when it has them: anything new in the diff that `Adds:` doesn't name is a
-  deviation.
+  is reported as `NEEDS_CONTEXT` and not decided, the task's **Files** list, and the plan's **Global Constraints** (the
+  seam lines included) unless the brief hands over a task-brief file that holds the plan's `## Global Constraints`
+  heading: check the file, since task-brief can stop before it. Then these lines: "Private names aren't deviations.
+  Report a cleanup or idea outside the task as one line and don't do it. If a task asks you to pass a new signal through
+  types, schemas, pipelines, or similar layers, stop and look for a more direct path." A task that seems to need one
+  value threaded through many modules is a deviation.
+  The coordinating session writes a reported cleanup or idea under **Parking lot**. The task reviewer reports a
+  deviation it finds as one, not as a quality note.
   <!-- overrides superpowers/skills/subagent-driven-development/scripts/task-brief: "Its Global Constraints bind this task." -->
   <!-- overrides superpowers/skills/subagent-driven-development/implementer-prompt.md: "It opens with the plan header, whose Global Constraints bind you;" -->
 - **Before you write**, as its step gives it.
-- **The smallest complete change**, **Never cut** and **Tests**, verbatim as below. The copy is frozen: it leaves out
-  ponytail's line on one small test or an assert-based self-check, which **Tests** replaces.
-- The stack's skill from `<flow-root>/references/stack-packs.md`, by name, for the builder to load with the host's
-  skill tool; never a whole library.
+- **The smallest complete change**, **Never cut** and **Tests**, verbatim as below.
+- The stack's skill, by name, as `<flow-root>/references/stack-packs.md` says.
 
 **The smallest complete change.** Take the first option that fully works:
 <!-- overrides ponytail/skills/ponytail/SKILL.md: "The smallest complete change Take the first option that fully works:" -->

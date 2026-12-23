@@ -22,8 +22,7 @@ filled in.
 
 ## Tasks
 
-<!-- One line per task: `Fix <n>: base <sha>`, untracked at start: <files or none>, then `files clean` or
-`deviation` (see Deviations). -->
+<!-- One line per task: `Fix <n>: base <id>`, then `files clean` or `deviation` (see Deviations). -->
 
 ## Rulings
 

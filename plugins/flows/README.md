@@ -66,7 +66,7 @@ explain
 factory
 
 fix
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch, WebSearch
+├ claude-code: AskUserQuestion, Monitor, WebFetch, WebSearch
 ├ flows: diagrams
 ├ pstack-picks: blast-radius, how, interrogate, why
 ├ superpowers: finishing-a-development-branch, systematic-debugging, test-driven-development, using-git-worktrees

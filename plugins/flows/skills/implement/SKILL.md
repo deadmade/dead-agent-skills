@@ -18,30 +18,25 @@ Build what you are given, as given. Planning is /design-feature's.
 
 [step: run-rules]
 
-**A missing piece** (a plugin or a pack file this flow uses):
+**A missing piece:**
 
 [step: missing-piece]
 
 ## Start or resume
 
-`flow: implement`, template: [build-template.md](../../references/build-template.md). A /design-feature run keeps its
-own flow.md and template.
+`flow: implement`, template: [build-template.md](../../references/build-template.md).
 
 **A /design-feature run's slug** (its flow.md says `flow: feature`; a plan path inside such a run's folder counts as
 its slug): find its flow.md as the rules below say (in the same places, the copy worked on last) and continue inside
-that run, writing to that flow.md. `flow:` stays `feature`, so the run stays one record; the `flow:` rules below (a
-conductor only resumes its own flow, another `flow:` stops) don't apply to it.
+that run, writing to that flow.md. `flow:` stays `feature`, and the `flow:` rules below don't apply to it.
 
 - Gate 2 is open, or `phase:` is still before `execute`: stop and offer `/design-feature <slug>`.
 - `phase:` is `done`: say so and stop.
-- `phase:` is `finish`: resume it as **Resume** below says, then go straight to Phase 4 with the run's plan.md: no
-  Read, no Confirm, no Execute, no new gate.
-- Otherwise resume it as **Resume** below says, then go straight to Phase 3 with the run's plan.md: no Read, no
-  Confirm, no new gate. The method is Gate 2's `execution:`; ask only when it is missing, and record it on that line.
-  That plan.md is the run's own, so Decide's added task and the split of a BLOCKED task go into it. Write
-  `phase: execute`, then `finish`.
+- `phase:` is `finish`: resume it as **Resume** below says, then straight to Phase 4 with the run's plan.md.
+- Otherwise resume it the same way, then straight to Phase 3 with the run's plan.md: no new gate. The method is Gate 2's
+  `execution:`; ask only when it is missing, and record it on that line.
 
-On the `finish` and execute paths, the run's `now:` says that `/implement <slug>` resumes it; a bare /implement doesn't.
+Once resumed here, the run's `now:` says that `/implement <slug>` resumes it; a bare /implement doesn't.
 
 [step: state]
 
@@ -55,37 +50,32 @@ Read the input and everything it links, then ground it in the code:
 
 [step: ground-code]
 
-Write the grounding under **Grounding** in flow.md: where the work lands (`file:line`).
-
 **A ticket** goes ahead only when it says what behaviour changes, how you'd know it's done, and leaves no design
 decision open (the approach, where it lives, a new interface), and when it is one task's work. Write its **Files**
-list from the grounding under **Grounding**, where the gate and one-task's files check find it. A gap or a ticket too
-big for one task: stop, name it, and offer `/design-feature`.
+list under **Grounding**. A gap or a ticket too big for one task: stop, name it, and offer `/design-feature`.
 
 **A plan** goes ahead when glance accepts it and every task has **Does**, **Depends on**, **Adds**, **Size** and a
-**Files** list of plain paths (the files check compares paths, so a `path:123-145` entry is a gap). It is a plan the
-run was given, so glance runs on it only with `--check` (the `--check` paragraph below), never in its writing mode:
+**Files** list of plain paths. It is a plan the run was given:
 
 [step: plan-check]
 
-A missing field, a `path:lines` **Files** entry, or a path or name the grounding shows is stale: stop and name each
-one, so the user can fix the plan and run /implement again.
+A failure of that check, a missing field, a `path:123-145` **Files** entry, or a path or name the grounding shows is stale: stop and
+name each; the user fixes the plan.
 
 Anything else (a spec, open questions): say it isn't a ticket or a plan and offer `/design-feature`.
 
-Each stop in this phase leaves the run at `phase: read`: the stop message says that `/implement <slug>` continues it
-once the ticket or plan is fixed, and otherwise offers to set `phase: done` with a note.
+Each stop in this phase leaves the run at `phase: read` and says that `/implement <slug>` continues it once the input is
+fixed; otherwise offer to set `phase: done` with a note.
 
 ## Phase 2: Confirm
 
 <!-- runs: the gate · output: the approved ticket or plan -->
 
 - **A ticket** becomes one task: the gate shows the ticket, its **Files** list and its acceptance criteria, as
-  `- Gate 1, ticket approved: <date>`. No plan.md is written and no execution method is asked.
+  `- Gate 1, ticket approved: <date>`.
 - **A plan:** the gate shows glance's block, the plan's **Global Constraints** and **Test seams** (or that it has
-  none), and each task's **Files** list (the deviation contract). A change the user asks for stops the run: name it,
-  so the user can change the plan and run /implement again; offer `/design-feature` only when the user wants the design
-  reopened.
+  none), and each task's **Files** list. A change the user asks for stops the run: name it; the user edits the plan and
+  runs /implement again, or goes to `/design-feature` to reopen the design.
 
 [step: gate]
 
@@ -107,16 +97,12 @@ A ticket is built as one task:
 
 ### A plan
 
-A plan is built by the method its gate picked:
-
 **On the plan path only:** Read `<flow-root>/references/executing.md` now, also if you read it earlier in this run.
 Only it has how the picked execution skill is run, where it stops and what a BLOCKED task needs.
 
 ## Phase 4: Finish
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
-
-On the ticket path no per-task review ran: tell /review-code that execution ran natively.
 
 Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
 the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
