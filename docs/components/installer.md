@@ -26,8 +26,10 @@ of another program's output is tested on captured output in `core/fixtures/`, no
 
 Rewrites of `settings.json` keep a regular file's mode (`writeAtomic` in `system/files.ts`).
 
-Every run updates our installed plugins that are older than what this release ships (`outdated` in `core/plugins.ts`),
-except the ones picked for removal. A clean slate keeps dcg's hook in `settings.json`, because nothing else here would
+Every run refreshes our marketplace (`addMarketplaces` in `steps/plugins.ts`), because `claude plugin marketplace add`
+leaves an existing copy as it is; a refresh that fails is reported and the run goes on. It
+then updates our installed plugins that are older than what this release ships (`outdated` in `core/plugins.ts`), except
+the ones picked for removal. A clean slate keeps dcg's hook in `settings.json`, because nothing else here would
 put it back.
 
 The default output style is i-have-adhd. `steps/output-style.ts` writes the vendored `assets/i-have-adhd/i-have-adhd.md`
