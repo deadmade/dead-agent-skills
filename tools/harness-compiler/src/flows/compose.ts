@@ -373,7 +373,10 @@ function parseUses(items: string[], file: string, line: number): Uses {
   return uses;
 }
 
-const BUDGET = 4500;
+// Characters per composed file, since Claude Code brings back about 20,000 after a compaction.
+const LIMIT = 19000;
+// design-feature's SKILL.md was longer than LIMIT when it began; it may not grow.
+const LIMITS: Record<string, number> = { 'skills/design-feature/SKILL.md': 19545 };
 const NODE = /\bnode\s+["`]?([^\s"`]+\.[cm]?js)\b/g;
 const LINK = /\]\(([^)\s#]*references\/[^)\s#]+)/g;
 // A backticked span, and a `<flow-root>/…` path inside one; the path ends at whitespace, a backtick, a quote or a bracket.
@@ -381,7 +384,7 @@ const CODE_SPAN = /`[^`\n]+`/g;
 const FLOW_ROOT_PATH = /<flow-root>\/[^\s`'"()[\]]+/g;
 const PACK = /(?:<packs>|<flow-root>\/packs)\/([^\s/`'"()[\]]+)\/skills\/([^\s/`'"()[\]]+)/g;
 
-// Checks 5 to 8 on the composed files as built; every finding is a problem.
+// Checks 5 to 8 and the length limit on the composed files as built; every finding is a problem.
 export function checkBuilt(dest: string, target: TargetId, composed: Composed): Checked {
   const checked: Checked = { problems: [], lengths: {} };
   for (const rel of composed.files.keys()) {
@@ -418,15 +421,11 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
           if (!existsSync(placed(path) ?? '')) problem(`${path} does not resolve in the built tree`);
         }
     });
+    const limit = LIMITS[rel] ?? LIMIT;
+    if (text.length > limit)
+      checked.problems.push(`[${target}] ${rel}: ${text.length} characters, over the limit of ${limit}`);
     if (!/^skills\/[^/]+\/SKILL\.md$/.test(rel) || !isConductor(text)) continue;
     checked.lengths[flow!] = text.length;
-    const phase = text.search(/^## Phase/m);
-    const start = phase < 0 ? text : text.slice(0, phase);
-    const tokens = Math.ceil(Buffer.byteLength(start) / 4);
-    if (tokens > BUDGET)
-      checked.problems.push(
-        `[${target}] ${rel}:${start.split('\n').length}: rules plus Start are ~${tokens} tokens, over the ${BUDGET} budget`,
-      );
 
     // Check 7: the conductor's uses against its SKILL.md, the references it links and the stage files it opens.
     const uses = composed.uses[flow!];

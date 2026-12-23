@@ -500,20 +500,32 @@ const checked = (files: Record<string, string>, tokens = TOKENS) => {
 };
 const CONDUCTOR = '---\nname: c\ndisable-model-invocation: true\n---\n';
 
-test("checkBuilt: a conductor's rules plus Start over 4,500 estimated tokens is a problem", () => {
-  // The phase after Start doesn't count for the budget, and is not ASCII: a length counts characters, not bytes.
-  const skill = (bytes: number) =>
-    `${CONDUCTOR}${'x'.repeat(bytes - CONDUCTOR.length - 1)}\n## Phase 1: Read\n\n${'ü'.repeat(40000)}\n`;
-  const over = checked({ 'skills/c/SKILL.md': skill(4501 * 4) });
-  assert.equal(over.problems.length, 1);
-  assert.match(over.problems[0], /skills\/c\/SKILL\.md:\d+: .*4501.*4500/);
-  assert.deepEqual(over.lengths, { c: 4501 * 4 + 40019 });
-  const under = checked({ 'skills/c/SKILL.md': skill(4500 * 4) });
-  assert.deepEqual(under, { problems: [], lengths: { c: 4500 * 4 + 40019 } });
+test('checkBuilt: a composed file over 19,000 characters is a problem', () => {
+  const big = (n: number) => 'x'.repeat(n - 1) + '\n';
+  for (const file of ['skills/c/SKILL.md', 'skills/w/SKILL.md', 'references/r.md']) {
+    const text = file === 'skills/c/SKILL.md' ? CONDUCTOR + big(19001 - CONDUCTOR.length) : big(19001);
+    const { problems } = checked({ [file]: text });
+    assert.equal(problems.length, 1, file);
+    assert.match(problems[0], new RegExp(`${file.replace('.', '\\.')}: 19001 characters, over the limit of 19000`));
+  }
 });
 
-test('checkBuilt: a 20,000-byte non-conductor skill with no ## Phase heading is clean', () => {
-  const big = checked({ 'skills/w/SKILL.md': `---\nname: w\n---\n${'x'.repeat(20000)}\n` });
+test('checkBuilt: 19,000 characters are fine, and an umlaut counts as one', () => {
+  const skill = `${CONDUCTOR}${'ü'.repeat(19000 - CONDUCTOR.length)}`;
+  assert.deepEqual(checked({ 'skills/c/SKILL.md': skill }), { problems: [], lengths: { c: 19000 } });
+});
+
+test("checkBuilt: design-feature's SKILL.md has its own ceiling of 19,545 characters", () => {
+  const skill = (n: number) => `${'x'.repeat(n - 1)}\n`;
+  assert.deepEqual(checked({ 'skills/design-feature/SKILL.md': skill(19545) }).problems, []);
+  const over = checked({ 'skills/design-feature/SKILL.md': skill(19546) }).problems;
+  assert.equal(over.length, 1);
+  assert.match(over[0], /skills\/design-feature\/SKILL\.md: 19546 characters, over the limit of 19545/);
+  assert.equal(checked({ 'skills/other/SKILL.md': skill(19546) }).problems.length, 1);
+});
+
+test('checkBuilt: an 18,000-byte non-conductor skill with no ## Phase heading is clean', () => {
+  const big = checked({ 'skills/w/SKILL.md': `---\nname: w\n---\n${'x'.repeat(18000)}\n` });
   assert.deepEqual(big, { problems: [], lengths: {} });
 });
 
