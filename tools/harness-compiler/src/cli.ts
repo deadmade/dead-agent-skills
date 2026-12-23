@@ -10,8 +10,7 @@ const [command = 'build'] = process.argv.slice(2);
 try {
   if (command === 'build') {
     const built = build(root);
-    for (const [conductor, tokens] of Object.entries(built.estimates))
-      console.log(`${conductor}: ~${tokens} tokens of rules plus Start`);
+    for (const [conductor, length] of Object.entries(built.lengths)) console.log(`${conductor}: ${length} characters`);
     for (const p of built.problems) console.error(`problem: ${p}`);
     console.log('Updated the native distribution and its marketplace.');
     // The tree is written either way; a built-text problem still fails the run (prepack, release.yml).

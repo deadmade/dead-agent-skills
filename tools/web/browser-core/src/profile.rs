@@ -275,6 +275,10 @@ impl Profiles {
                 .map_err(|e| format!("could not read {}: {e}", dir.display()))?
                 .uid();
             // SAFETY: geteuid has no preconditions and cannot fail.
+            #[expect(
+                unsafe_code,
+                reason = "geteuid, the only way to read the effective uid"
+            )]
             let me = unsafe { libc::geteuid() };
             if owner != me {
                 return Err(format!(
@@ -576,6 +580,7 @@ mod tests {
 
     #[cfg(unix)]
     #[tokio::test]
+    #[expect(unsafe_code, reason = "geteuid, to skip as root")]
     async fn foreign_search_dir_is_refused() {
         // SAFETY: geteuid has no preconditions and cannot fail.
         if unsafe { libc::geteuid() } == 0 {

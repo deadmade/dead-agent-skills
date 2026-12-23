@@ -8,14 +8,13 @@ requires = ["decide"]
 text = '''
 ### Close
 
-Follow superpowers `finishing-a-development-branch` from its Step 2: the last run is its Step 1. Show its options as
-it lists them, with your recommendation. It's the user's choice.
+Follow superpowers `finishing-a-development-branch` from its Step 2: the last run is its Step 1. Recommend one of its
+options.
 <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "Run the project's full test suite" -->
 
-Nothing writes flow.md between Decide's commits and the closing commit: Close's stops (this menu, a merge conflict, the
-PR gate, the push, finishing's stop before removing a worktree that holds never-committed files) leave `now:` as Decide
-set it. That last stop comes after a local merge or a confirmed discard; after a merge, the closing commit is made on
-the base branch whatever the answer.
+Between Decide's commits and the closing commit nothing writes flow.md: no stop changes `now:`, the push and finishing's
+own stops included. After a local merge, the closing commit is made on the base branch, in its copy of flow.md,
+whatever the user answers about never-committed files.
 <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "Act only on the choice they pick." -->
 
 **A merge conflict** (its `git pull` or `git merge` stops on one): stop, and resolve nothing on your own. List the
@@ -23,30 +22,27 @@ conflicting files (`git diff --name-only --diff-filter=U`) and offer, with a rec
 re-run the checks on the merged result; abort (`git merge --abort`), rebase the branch on the base, re-run the checks
 and merge again; or abort and keep the branch.
 
-**Push and PR**, when the user picks that option. Decide made the commits. Never run `git push` or a `gh` command that
-writes; pushing is the owner's call and their hooks block it.
+**Push and PR**, when the user picks it. Never run `git push` or a `gh` command that writes: the user runs those.
 <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "git push -u origin <feature-branch>" -->
 
-- The title is concise and specific, and follows the repository's own convention for titles when it has one.
-- The body, saved to a scratchpad file, is markdown. When the repository has a pull request template
-  (`pull_request_template.md`, or a `PULL_REQUEST_TEMPLATE/` folder of them, in its root, `docs/` or `.github/`, any
-  case), the body follows the template's markdown structure, fills its sections for this change and drops its HTML
-  comments; with several, pick the one that fits and name it at the PR gate below. Otherwise it has the headings
-  `## Summary`, with short bullet points, and `## Testing`, with one bullet per command of Decide's **Checks** row and
-  its result, and `Not run: <check>` for each **Skipped** row.
-- Deferred minors are in flow.md's **Parking lot** and were decided at Decide: the body gets no "Deferred items"
-  section.
+- The title is concise and specific, and follows the repository's convention when it has one.
+- The body is markdown in a scratchpad file. With a pull request template (`pull_request_template.md`, or a
+  `PULL_REQUEST_TEMPLATE/` folder of them, in the root, `docs/` or `.github/`, any case), keep its structure, fill its
+  sections for this change and drop its HTML comments; of several, pick the one that fits and name it at the gate.
+  Otherwise write `## Summary` with short bullets, and `## Testing` with a bullet per command of Decide's **Checks** row
+  and its result, and `Not run: <check>` for each **Skipped** row.
+- No "Deferred items" section: Decide settled the **Parking lot**.
   <!-- overrides superpowers/skills/finishing-a-development-branch/SKILL.md: "If a plan executor's final message listed deferred minors or parked findings, copy those lines into the PR description under "Deferred items"" -->
-- Never put absolute local paths, image embeds or attachment links in the body: reviewers can't open them.
-- **Gate:** show the title, the body and the closing commit below, and ask once: one yes approves all three. Make the
-  closing commit first, so the PR carries it; then hand over `git push -u origin <branch>`, then
-  `gh pr create --title "<title>" --body-file <file>`, one at a time: {{user-runs}}.
+- Never put absolute local paths, image embeds or attachment links in the body.
+- **Gate:** show the title, the body and the closing commit below; one yes approves all three. Make that commit first,
+  then hand over `git push -u origin <branch>`, then `gh pr create --title "<title>" --body-file <file>`, one at a
+  time: {{user-runs}}.
 - Once the PR exists, {{watch-checks}}. A red check: superpowers `systematic-debugging` to the cause, then stop with
   the check, the cause and the options (a fix, a rerun, a flaky test). The push of a fix is again the user's to run.
 
 **The closing commit.** Once the pick is carried out (for a PR, at its gate, before the push), set `phase: done` in
-flow.md, the base branch's copy after a local merge, and `now:` to what the pick did (`Done: merged into <base>.`,
-`Done: PR handed over for <branch>.`, `Done: kept on <branch>.`). Show that one-file commit and make it on the user's
-yes (for a PR, the gate's). A discard deletes the branch, and the run folder with it: say that flow.md went with it, so
-there is nothing to mark done. Without a flow.md (the outermost run keeps none), there is no closing commit.
+flow.md and `now:` to what the pick did (`Done: merged into <base>.`, `Done: PR handed over for <branch>.`,
+`Done: kept on <branch>.`). Show that one-file commit and make it on the user's yes (for a PR, the gate's). A discard
+deletes flow.md with the branch: say so. There is no closing commit then, nor without a flow.md (the outermost run keeps
+none).
 '''

@@ -46,6 +46,11 @@ getrandom = { workspace = true }
 llm-guard = { workspace = true }
 tantivy = { workspace = true }
 
+# musl's malloc serialises threads: measured in Alpine on web-mcp's HTML, PDF and BM25 work, 8 threads at once ran
+# 15-35x slower than with mimalloc, one thread 1.4-2x. Windows keeps its system allocator.
+[target.'cfg(target_env = "musl")'.dependencies]
+mimalloc = { workspace = true }
+
 [dev-dependencies]
 browser-core = { workspace = true, features = ["test-support"] }
 tokio = { workspace = true, features = ["test-util"] }

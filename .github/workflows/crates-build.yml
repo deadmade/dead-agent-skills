@@ -39,15 +39,46 @@ on:
 permissions:
   contents: read
 
+# A new push to a pull request cancels its older run. Every other run (main, the schedule, by hand, a release's call)
+# gets a group of its own, so none is cancelled or queued.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
 jobs:
+  # A pull request builds for Windows only when the manifests, the lockfile, .cargo/ or this workflow change: crates.yml
+  # already compiles and tests every Rust change on Windows, and the release profile adds little that can break there.
+  # Every other run builds both platforms.
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      platforms: ${{ steps.plan.outputs.platforms }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: github.event_name == 'pull_request'
+        with:
+          # The merge commit and its first parent, the base it merges into.
+          fetch-depth: 2
+      - id: plan
+        env:
+          EVENT: ${{ github.event_name }}
+        run: |
+          linux='{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","archive":"tar.gz"}'
+          windows='{"os":"windows-latest","target":"x86_64-pc-windows-msvc","archive":"zip"}'
+          if [ "$EVENT" != pull_request ] ||
+            git diff --name-only HEAD^1 HEAD | grep -qE '(^|/)Cargo\.(toml|lock)$|^\.cargo/|^\.github/workflows/crates-build\.yml$'; then
+            echo "platforms=[$linux,$windows]" >> "$GITHUB_OUTPUT"
+          else
+            echo "platforms=[$linux]" >> "$GITHUB_OUTPUT"
+          fi
+
   build:
+    needs: plan
     strategy:
       fail-fast: false
       matrix:
         crate: [web-mcp, ado-mcp, http-runner]
-        platform:
-          - { os: windows-latest, target: x86_64-pc-windows-msvc, archive: zip }
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, archive: tar.gz }
+        platform: ${{ fromJSON(needs.plan.outputs.platforms) }}
     runs-on: ${{ matrix.platform.os }}
     env:
       CRATE: ${{ matrix.crate }}

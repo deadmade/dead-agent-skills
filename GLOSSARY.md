@@ -145,8 +145,14 @@ _Avoid_: changelog, archive, run log
 
 **Flow step**:
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every
-conductor that names it. It reads the same in each.
+conductor or **Stage file** that names it. It reads the same in each.
 _Avoid_: step (alone; a pipeline step is something else), partial, include, snippet
+
+**Stage file**:
+A file that several **Conductors** open at the same stage of a run (planning, building, running a plan, finishing,
+deciding), put together from **Flow steps** by the build. The rules for the whole run stay in each conductor's own
+SKILL.md.
+_Avoid_: shared rules file, phase file (a phase belongs to one conductor), reference (alone)
 
 **Naming rubric**:
 The one file, `plugins/flows/references/naming.md`, that says what makes a new name bad (domain, pattern, meaning,

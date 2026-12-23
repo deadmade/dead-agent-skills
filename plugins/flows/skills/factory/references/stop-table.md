@@ -20,7 +20,6 @@ user changes a line.
 | deviations/other-plan-change     | user   |                                                                                                                                               |
 | deviations/file                  | check  | the task's Does line needs the file, and what users get stays the same                                                                        |
 | deviations/test-seam             | check  | the test goes through a public boundary and tests what the task delivers                                                                      |
-| deviations/size                  | check  | every hunk serves the task's Does line, nothing extra                                                                                         |
 | execute/irreversible-or-security | user   |                                                                                                                                               |
 | execute/blocked                  | user   |                                                                                                                                               |
 | run-rules/many-agents            | user   |                                                                                                                                               |

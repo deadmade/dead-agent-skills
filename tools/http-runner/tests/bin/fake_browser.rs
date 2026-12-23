@@ -1,6 +1,10 @@
 //! A stand-in for the system browser: prints its last argument (the page's address) to stdout and
 //! stderr and appends it to the file after `--out` (else `$FAKE_BROWSER_OUT`). With `--fail` (else
 //! `$FAKE_BROWSER_FAIL`) it exits 3, as a browser that could not open.
+#![expect(
+    clippy::print_stdout,
+    reason = "a test double: it prints the address it was given"
+)]
 use std::io::Write;
 
 fn main() {

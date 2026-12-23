@@ -4,6 +4,10 @@
 //!
 //! `cargo run -p web-mcp --example botcheck`, with web-mcp's own variables: `WEB_MCP_SEARCH_DIR`, `WEB_MCP_CHROME`
 //! and `WEB_MCP_AGENT_BROWSER` (each optional, with the server's defaults).
+#![expect(
+    clippy::print_stdout,
+    reason = "a by-hand example that reports on stdout"
+)]
 #[allow(
     dead_code,
     reason = "only the search folder and agent-browser are read here"

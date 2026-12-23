@@ -117,7 +117,7 @@ test('expectedDeps: every plugin once, sorted, builtins and packs left out', () 
 });
 
 test('expectedDeps takes the composed uses, host text included', () => {
-  const fx = repo(conductor('picks:how', 'Ask how.\n[step: host]\n'));
+  const fx = repo(conductor('picks:how', 'Ask how.\n{{review-host}}\n'));
   const { uses } = composeFlows(join(fx, FLOWS), TOKENS);
   assert.deepEqual(expectedDeps(uses, []), ['anthropic-picks', 'picks']);
 });

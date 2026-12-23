@@ -21,15 +21,23 @@ for (const name of [...WORKER_COMMANDS, 'review-code'])
     for (const rule of [
       '· yes = ',
       'Only the user approves.',
-      'Supervised: batch record',
-      'An answer without a mark',
-      "never as the user's yes",
-      'as **Whose answer** allows',
-      'A gate the supervisor passed gets `, by the supervisor (<stop>, …)`',
-      'that line says `fixed` or `check`',
+      '`<flow-root>/references/supervised.md`',
+      'or, in a supervised run, as `supervised.md` allows',
     ])
       assert.ok(text.includes(rule), rule);
   });
+
+test("supervised.md holds the rules for a supervisor's answers", () => {
+  const text = files.get('references/supervised.md').replace(/\s+/g, ' ');
+  for (const rule of [
+    'Supervised: batch record',
+    'An answer without a mark',
+    "never as the user's yes",
+    'A gate the supervisor passed gets `, by the supervisor (<stop>, …)`',
+    'that line says `fixed` or `check`',
+  ])
+    assert.ok(text.includes(rule), rule);
+});
 
 const rows = () =>
   read(TABLE)

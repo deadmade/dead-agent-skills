@@ -123,6 +123,7 @@ pub fn tie_to_process() {
 
         // SAFETY: plain Win32 calls on a zeroed info struct and the handles they return. The job's handle is never
         // closed on success: the system closes it when web-mcp exits, which is what kills the job.
+        #[expect(unsafe_code, reason = "Win32 job object calls")]
         unsafe {
             // No security attributes: the handle isn't inherited, so no child keeps the job open.
             let job = CreateJobObjectW(std::ptr::null(), std::ptr::null());
@@ -314,6 +315,7 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         };
         // SAFETY: plain Win32 calls on a pid and the handle they return, closed below.
+        #[expect(unsafe_code, reason = "Win32 process calls")]
         unsafe {
             let child = OpenProcess(PROCESS_SYNCHRONIZE, 0, pid);
             assert!(!child.is_null(), "the child is already gone");

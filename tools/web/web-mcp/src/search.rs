@@ -317,8 +317,9 @@ pub async fn run_engine(
                 }
                 Err(err) => return Err(fail(Outcome::Error, err.to_string())),
             };
-            let parsed = e.parse(&html, &landed);
-            (html, landed, parsed)
+            parse_page(e, html, landed)
+                .await
+                .map_err(|err| fail(Outcome::Error, err.to_string()))?
         };
         let (outcome, what) = match parsed {
             Parsed::Results(found) => {
@@ -537,9 +538,23 @@ async fn typed_page(
         .render(None, session, Some(run), left.min(READ_MARGIN + TYPED_WAIT))
         .await
         .ok()?;
-    let parsed = e.parse(&html, &landed);
+    let (html, landed, parsed) = parse_page(e, html, landed).await.ok()?;
     let ours = landed.query_pairs().any(|(k, v)| k == "q" && v == query);
     (ours || matches!(parsed, Parsed::Blocked(_))).then_some((html, landed, parsed))
+}
+
+/// Parses a result page on the blocking pool: the engines of one search run on one task (`join_all`), so a parse
+/// on it would hold up the others.
+async fn parse_page(
+    e: Engine,
+    html: String,
+    landed: Url,
+) -> Result<(String, Url, Parsed), tokio::task::JoinError> {
+    tokio::task::spawn_blocking(move || {
+        let parsed = e.parse(&html, &landed);
+        (html, landed, parsed)
+    })
+    .await
 }
 
 /// How long a block of this kind sits its engine out: each kind's length is fixed, with no doubling.

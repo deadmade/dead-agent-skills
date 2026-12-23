@@ -1,0 +1,49 @@
+# cargo-deny: what the Rust workspace may depend on. crates.yml's `deny` job runs `cargo deny check` on every Rust change.
+
+[graph]
+# The release targets; Linux tests build for gnu, whose graph is the same.
+targets = ["x86_64-pc-windows-msvc", "x86_64-unknown-linux-musl"]
+all-features = true
+
+[advisories]
+# A crate of ours that depends on an unmaintained one fails; one deeper in the tree (pdf_oxide's ttf-parser) is
+# upstream's to replace.
+unmaintained = "workspace"
+yanked = "deny"
+ignore = []
+
+[licenses]
+# Each a crate in the tree uses; for an `A OR B` licence one allowed choice is enough. MPL-2.0 (cssparser and selectors,
+# through dom_query) is file-level copyleft: fine for unmodified crates shipped from crates.io.
+allow = [
+  "0BSD",
+  "Apache-2.0",
+  "Apache-2.0 WITH LLVM-exception",
+  "BSD-2-Clause",
+  "BSD-3-Clause",
+  "BSL-1.0",
+  "CC0-1.0",
+  "ISC",
+  "MIT",
+  "MIT-0",
+  "MPL-2.0",
+  "Unicode-3.0",
+  "Unlicense",
+  "Zlib",
+]
+confidence-threshold = 0.8
+
+[licenses.private]
+# Our own crates have publish = false.
+ignore = true
+
+[bans]
+# The duplicate versions come from upstream; a warning per build would only be noise.
+multiple-versions = "allow"
+wildcards = "deny"
+# browser-core is a path dependency without a version.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"

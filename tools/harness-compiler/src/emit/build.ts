@@ -13,8 +13,8 @@ import { opencodeSettings } from './opencode.ts';
 export interface Build {
   // What checkBuilt finds in the built flows, as `[target] file:line: what`.
   problems: string[];
-  // Each flows conductor's rules-plus-Start tokens, keyed `<target>/<conductor>`.
-  estimates: Record<string, number>;
+  // Each flows conductor's built SKILL.md in characters, keyed `<target>/<conductor>`.
+  lengths: Record<string, number>;
 }
 // Writes each target's generated packages and marketplace into <output>, laid out like the repository.
 export function buildTree(root: string, output: string): Build {
@@ -22,7 +22,7 @@ export function buildTree(root: string, output: string): Build {
   const { version, repository }: { version: string; repository: string } = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
   );
-  const built: Build = { problems: [], estimates: {} };
+  const built: Build = { problems: [], lengths: {} };
   for (const target of TARGETS) {
     for (const plugin of plugins) {
       const { dir, hooks, manifest } = plugin;
@@ -55,8 +55,8 @@ export function buildTree(root: string, output: string): Build {
       if (composed) {
         const found = checkBuilt(dest, target.id, composed);
         built.problems.push(...found.problems);
-        for (const [conductor, tokens] of Object.entries(found.estimates))
-          built.estimates[`${target.id}/${conductor}`] = tokens;
+        for (const [conductor, length] of Object.entries(found.lengths))
+          built.lengths[`${target.id}/${conductor}`] = length;
       }
     }
     json(join(output, target.marketplaceFile), target.marketplace(plugins, version, target.marketplacePrefix));

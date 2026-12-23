@@ -149,7 +149,7 @@ test('draws the phase table', () => {
       '',
       '## Phase 3: Plan',
       '',
-      'Ask at the gate.',
+      'The gate rules above hold here too.',
       '',
     ].join('\n'),
   );
@@ -190,6 +190,13 @@ test('refuses a step without repeat: true used twice in one file', () => {
     3,
     /\ba\b/,
   );
+});
+
+test('a repeated step is pasted once and named after that', () => {
+  const built = compose(FLOW).files.get('skills/f/SKILL.md') ?? '';
+  assert.equal(built.split('Ask at the gate.').length, 2);
+  assert.match(built, /Ask at the gate\.[^]*\nThe gate rules above hold here too\.\n/);
+  assert.match(built, /\*\*Gate 1\*\*[^]*\*\*Gate 2\*\*/);
 });
 
 test('refuses a [step: line inside a step', () => {
@@ -385,6 +392,100 @@ test('computes uses', () => {
   });
 });
 
+// A conductor's SKILL.md with `body`, and `keys` lines in its frontmatter.
+const conductor = (body: string, ...keys: string[]) =>
+  ['---', 'disable-model-invocation: true', ...keys, '---', body, ''].join('\n');
+const OPENS_S = 'Read `<flow-root>/references/s.md` now.';
+
+test("a stage file's uses count for each flow that opens it, and for no other", () => {
+  const { opens, uses } = compose({
+    'skills/f/SKILL.md': conductor(OPENS_S),
+    'skills/g/SKILL.md': conductor(OPENS_S),
+    'skills/h/SKILL.md': conductor('See <flow-root>/references/s.md, `node "<flow-root>/references/s.md"` or `s.md`.'),
+    'references/s.md': '[step: a]\n',
+    'references/plain.md': 'No step, so no stage file.\n',
+    'skills/i/SKILL.md': conductor('Read `<flow-root>/references/plain.md`.'),
+    'steps/a.toml': step('A.\n', 'uses = ["pstack-picks:interrogate"]'),
+  });
+  const interrogate = { 'pstack-picks': ['interrogate'] };
+  assert.deepEqual(uses, { f: interrogate, g: interrogate, h: {}, i: {} });
+  assert.deepEqual(opens, { f: ['references/s.md'], g: ['references/s.md'], h: [], i: [] });
+});
+
+test("a stage file named only by another stage file, a flow's own reference or a pasted step counts too", () => {
+  const { opens, uses } = compose({
+    'skills/f/SKILL.md': conductor('[step: opener]'),
+    'skills/f/references/fix.md': 'Read `<flow-root>/references/own.md` now.\n',
+    'references/s.md': '[step: a]\n\nRead `<flow-root>/references/deep.md` now.\n',
+    'references/deep.md': `[step: b]\n\n${OPENS_S}\n`,
+    'references/own.md': '[step: c]\n',
+    'steps/opener.toml': step(`${OPENS_S}\n`),
+    'steps/a.toml': step('A.\n', 'uses = ["p:a"]'),
+    'steps/b.toml': step('B.\n', 'uses = ["p:b"]'),
+    'steps/c.toml': step('C.\n', 'uses = ["p:c"]'),
+  });
+  assert.deepEqual(opens.f, ['references/deep.md', 'references/own.md', 'references/s.md']);
+  assert.deepEqual(uses.f, { p: ['a', 'b', 'c'] });
+});
+
+test('requires is met by the main file, a reference of the flow or any stage file it opens', () => {
+  const files = {
+    'skills/f/SKILL.md': conductor(OPENS_S),
+    'references/s.md': 'S.\n\n[step: a]\n',
+    'steps/a.toml': step('A.\n', 'requires = ["b"]'),
+    'steps/b.toml': step('B.\n'),
+  };
+  refuses(files, 'references/s.md', 3, /\ba\b.*\bb\b.*\bf\b/);
+  for (const met of [
+    { 'skills/f/SKILL.md': conductor(`${OPENS_S}\n\n[step: b]`) },
+    { 'skills/f/references/r.md': '[step: b]\n' },
+    {
+      'skills/f/SKILL.md': conductor(`${OPENS_S}\nRead \`<flow-root>/references/t.md\` now.`),
+      'references/t.md': '[step: b]\n',
+    },
+  ])
+    assert.doesNotThrow(() => compose({ ...files, ...met }));
+  // Another flow's copy of b doesn't help f.
+  refuses(
+    { ...files, 'skills/g/SKILL.md': conductor(`${OPENS_S}\n\n[step: b]`) },
+    'references/s.md',
+    3,
+    /\bb\b.*\bf\b/,
+  );
+});
+
+test('writes is checked against the template of every flow that opens the file', () => {
+  const files = {
+    'skills/f/SKILL.md': conductor(OPENS_S, 'template: references/tf.md'),
+    'skills/g/SKILL.md': conductor(OPENS_S, 'template: references/tg.md'),
+    'references/s.md': '[step: a]\n',
+    'references/tf.md': '## Tasks\n',
+    'steps/a.toml': step('A.\n', 'writes = ["Tasks"]'),
+  };
+  refuses({ ...files, 'references/tg.md': '## Rulings\n' }, 'references/s.md', 1, /Tasks.*references\/tg\.md/);
+  assert.doesNotThrow(() => compose({ ...files, 'references/tg.md': '## Tasks\n' }));
+});
+
+test('a stage file no flow opens is refused', () => {
+  const files = {
+    'skills/f/SKILL.md': conductor('F.'),
+    'references/s.md': 'S.\n\n[step: a]\n\n[step: a]\n',
+    'steps/a.toml': step('A.\n', 'repeat = true'),
+  };
+  refuses(files, 'references/s.md', 3, /no flow opens it/);
+  // Two that only open each other are still out of reach.
+  refuses(
+    {
+      ...files,
+      'references/s.md': '[step: a]\n\nRead `<flow-root>/references/t.md` now.\n',
+      'references/t.md': `[step: a]\n\n${OPENS_S}\n`,
+    },
+    'references/s.md',
+    1,
+    /no flow opens it/,
+  );
+});
+
 test('reads CRLF as LF', () => {
   const crlf = Object.fromEntries(Object.entries(FLOW).map(([path, text]) => [path, text.replaceAll('\n', '\r\n')]));
   assert.deepEqual(compose(crlf), compose(FLOW));
@@ -399,19 +500,33 @@ const checked = (files: Record<string, string>, tokens = TOKENS) => {
 };
 const CONDUCTOR = '---\nname: c\ndisable-model-invocation: true\n---\n';
 
-test("checkBuilt: a conductor's rules plus Start over 4,500 estimated tokens is a problem", () => {
-  const start = (bytes: number) => `${CONDUCTOR}${'x'.repeat(bytes - CONDUCTOR.length - 1)}\n`;
-  const over = checked({ 'skills/c/SKILL.md': `${start(4501 * 4)}## Phase 1: Read\n\n${'y'.repeat(40000)}\n` });
-  assert.equal(over.problems.length, 1);
-  assert.match(over.problems[0], /skills\/c\/SKILL\.md:\d+: .*4501.*4500/);
-  assert.deepEqual(over.estimates, { c: 4501 });
-  const under = checked({ 'skills/c/SKILL.md': `${start(4500 * 4)}## Phase 1: Read\n\n${'y'.repeat(40000)}\n` });
-  assert.deepEqual(under, { problems: [], estimates: { c: 4500 } });
+test('checkBuilt: a composed file over 19,000 characters is a problem', () => {
+  const big = (n: number) => 'x'.repeat(n - 1) + '\n';
+  for (const file of ['skills/c/SKILL.md', 'skills/w/SKILL.md', 'references/r.md']) {
+    const text = file === 'skills/c/SKILL.md' ? CONDUCTOR + big(19001 - CONDUCTOR.length) : big(19001);
+    const { problems } = checked({ [file]: text });
+    assert.equal(problems.length, 1, file);
+    assert.match(problems[0], new RegExp(`${file.replace('.', '\\.')}: 19001 characters, over the limit of 19000`));
+  }
 });
 
-test('checkBuilt: a 20,000-byte non-conductor skill with no ## Phase heading is clean', () => {
-  const big = checked({ 'skills/w/SKILL.md': `---\nname: w\n---\n${'x'.repeat(20000)}\n` });
-  assert.deepEqual(big, { problems: [], estimates: {} });
+test('checkBuilt: 19,000 characters are fine, and an umlaut counts as one', () => {
+  const skill = `${CONDUCTOR}${'ü'.repeat(19000 - CONDUCTOR.length)}`;
+  assert.deepEqual(checked({ 'skills/c/SKILL.md': skill }), { problems: [], lengths: { c: 19000 } });
+});
+
+test("checkBuilt: design-feature's SKILL.md has its own ceiling of 19,545 characters", () => {
+  const skill = (n: number) => `${'x'.repeat(n - 1)}\n`;
+  assert.deepEqual(checked({ 'skills/design-feature/SKILL.md': skill(19545) }).problems, []);
+  const over = checked({ 'skills/design-feature/SKILL.md': skill(19546) }).problems;
+  assert.equal(over.length, 1);
+  assert.match(over[0], /skills\/design-feature\/SKILL\.md: 19546 characters, over the limit of 19545/);
+  assert.equal(checked({ 'skills/other/SKILL.md': skill(19546) }).problems.length, 1);
+});
+
+test('checkBuilt: an 18,000-byte non-conductor skill with no ## Phase heading is clean', () => {
+  const big = checked({ 'skills/w/SKILL.md': `---\nname: w\n---\n${'x'.repeat(18000)}\n` });
+  assert.deepEqual(big, { problems: [], lengths: {} });
 });
 
 test("checkBuilt: a node command or references link that doesn't resolve is a problem", () => {
@@ -463,7 +578,7 @@ test("checkBuilt: a uses name absent from the conductor's SKILL.md and linked re
     ...ref,
     'skills/c/SKILL.md': usesFlow(uses, 'Run writing-plans. See [r](references/r.md).'),
   });
-  assert.deepEqual(linked, { problems: [], estimates: { c: linked.estimates.c } });
+  assert.deepEqual(linked.problems, []);
   const unlinked = checked({ ...ref, 'skills/c/SKILL.md': usesFlow(uses, 'Run writing-plans.') });
   assert.equal(unlinked.problems.length, 1);
   assert.match(unlinked.problems[0], /^\[claude-code\] skills\/c\/SKILL\.md:\d+: .*ponytail:ponytail-review/);
@@ -498,6 +613,20 @@ test("checkBuilt: a pack path in a conductor's text that isn't in its uses is a 
   assert.equal(problems.length, 2, problems.join('\n'));
   assert.match(problems[0], /skills\/c\/SKILL\.md:6: .*ponytail:ponytail/);
   assert.match(problems[1], /skills\/c\/SKILL\.md:6: .*tob-picks:sharp-edges/);
+});
+
+test('checkBuilt finds a use that only a stage file names', () => {
+  const files = {
+    'skills/c/SKILL.md': usesFlow('superpowers:writing-plans', OPENS_S),
+    'steps/a.toml': step('Run writing-plans.\n'),
+  };
+  assert.deepEqual(checked({ ...files, 'references/s.md': '[step: a]\n' }).problems, []);
+  const { problems } = checked({
+    ...files,
+    'references/s.md': '[step: a]\n\nRead <packs>/ponytail/skills/ponytail/SKILL.md.\n',
+  });
+  assert.equal(problems.length, 1, problems.join('\n'));
+  assert.match(problems[0], /^\[claude-code\] references\/s\.md:3: .*ponytail:ponytail/);
 });
 
 test('instruction-audit names the bundled audit and the files it reads', () => {

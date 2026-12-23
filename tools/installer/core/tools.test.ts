@@ -62,13 +62,13 @@ test('shippedToolPath: libexec/<name>(.exe) in the plugin folder', () => {
 // place-binaries.mjs reads the name crates-build.yml uploads: the same target and the same file name.
 test('crates-build.yml packs the archive names resolveTool builds', () => {
   const yml = text('.github/workflows/crates-build.yml').replace(/\r\n/g, '\n');
-  const matrix = yml.split('        platform:\n')[1].split('    runs-on:')[0];
+  const plan = yml.split('      - id: plan\n')[1].split('\n  build:')[0];
   const pack = yml.split('      - name: Package\n')[1];
   for (const [name] of releaseTools())
     for (const platform of ['win32', 'linux']) {
       const file = resolveTool(name, platform, 'x64', '1.2.3')!.file;
       const [, target, archive] = /^.+?-(x86_64-.+)\.(zip|tar\.gz)$/.exec(file)!;
-      assert.ok(matrix.includes(`target: ${target}, archive: ${archive}`), file);
+      assert.ok(plan.includes(`"target":"${target}","archive":"${archive}"`), file);
       assert.ok(pack.includes(`"$RUNNER_TEMP/dist/$name.${archive}"`), file);
     }
   assert.match(pack, /name=\$CRATE-\$TARGET/);
