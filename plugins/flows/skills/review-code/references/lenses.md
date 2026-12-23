@@ -95,8 +95,12 @@ style taste, no praise, no summary. "No findings" is a valid answer.
 passes, each with a recommendation and its cost in agents, and runs only those the user says yes to. The naming lenses
 don't run under `all`: with no change there are no new names to judge, and the Lenses line lists them as skipped.
 
+There is no diff here: where their briefs name ponytail-review, correctness and lean follow
+`<packs>/ponytail/skills/ponytail-audit/SKILL.md`, written for a whole repository. Correctness also takes its **Speed**
+item, lean its section 3 rule for calling code unused. Files they didn't read go on the report's "Not checked" line.
+
 | Pass        | Follows                                                                                    |
 | ----------- | ------------------------------------------------------------------------------------------ |
 | tests, deep | [tests-all.md](tests-all.md): mutation testing, property candidates, untested requirements |
-| hardening   | [harden-all.md](harden-all.md): security domains, sharp edges, bloat, architecture         |
+| hardening   | [harden-all.md](harden-all.md): security domains, sharp edges, architecture                |
 | every claim | [docs.md](docs.md) **Every claim**                                                         |
