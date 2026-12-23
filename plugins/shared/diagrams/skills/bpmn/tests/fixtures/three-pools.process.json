@@ -1,0 +1,47 @@
+{
+  "pools": [
+    {
+      "name": "A",
+      "steps": {
+        "a1": "start",
+        "a2": "task: Do it",
+        "a3": "task: Do more",
+        "a4": "end"
+      },
+      "arrows": ["a1 > a2 > a3 > a4"],
+      "notes": {
+        "a2": "A note",
+        "a3": "Another note"
+      }
+    },
+    {
+      "name": "B",
+      "steps": {
+        "b1": "start",
+        "b2": "task: Do it",
+        "b3": "task: Do more",
+        "b4": "end"
+      },
+      "arrows": ["b1 > b2 > b3 > b4"],
+      "notes": {
+        "b2": "A note",
+        "b3": "Another note"
+      }
+    },
+    {
+      "name": "C",
+      "steps": {
+        "c1": "start",
+        "c2": "task: Do it",
+        "c3": "task: Do more",
+        "c4": "end"
+      },
+      "arrows": ["c1 > c2 > c3 > c4"],
+      "notes": {
+        "c2": "A note",
+        "c3": "Another note"
+      }
+    }
+  ],
+  "messages": ["a2 > c2: Past the middle", "a2 > b2: One", "b3 > c3: Two", "c2 > b2: Back"]
+}
