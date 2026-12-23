@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for fix/flow-proof-and-agent-rules.'
 ---
 
 # Later flow fixes: flow
@@ -46,6 +46,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 - Gate 2, plan approved: 2026-12-23, execution: native
 - Gate 3, /review-code's findings: 2026-12-23, all four to fix
 - Gate 4, decisions approved: 2026-12-23
+- Gate 5, pull request approved: 2026-12-23
 
 ## Skipped
 
