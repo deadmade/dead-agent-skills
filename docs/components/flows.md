@@ -38,7 +38,8 @@ each program cuts from a long file: `docs/adr/0026-flows-open-stage-files.md`.
 
 `supervised.md` beside them holds the rules for a run /factory started ([/factory](#factory)). It has no steps, so it is
 no stage file. Three files belong to one conductor and are read the same way: /design-feature's `evaluate.md` (the plan
-review), and /review-code's `fix.md` (fixing the picks) and `pr.md` (pull requests).
+review), and /review-code's `fix.md` (fixing the findings the user picked) and `pr.md` (pull requests). `fix.md` is also
+opened by /fix, /implement, /refactor and /upgrade, through `finishing.md`, so a change to it changes those too.
 
 **The pointer.** A pointer that opens a whole stage file is always this sentence:
 
@@ -47,15 +48,17 @@ Read `<flow-root>/references/<name>.md` now, also if you read it earlier in this
 concrete things it holds>.
 ```
 
-Two places send the agent to one section only and say so: /upgrade for its one task, `finishing.md` for a deviation. The
-path alone in backticks is the only form the build counts as opening a stage file: only then do the file's steps and
-`uses` count for that conductor. "Also if you read it earlier" is there because a compaction drops the file. Don't sum
+Three places send the agent to one part only and say so: /upgrade for its one task, `finishing.md` for a deviation and
+`evaluate.md` for the plan check. The build counts any mention of the path alone in backticks as opening the stage file,
+and no other form: only then do the file's steps and `uses` count for that conductor. "Also if you read it earlier" is there because a compaction drops the file. Don't sum
 up the rules beside the pointer: an agent that has a summary may not open the file. A conductor's own file gets the same
 sentence around a Markdown link.
 
-**After a compaction.** Claude Code brings back only the start of a conductor's SKILL.md, about 19,900 characters
-(measured), and only the paths of the files it had read. So the first run rule tells the agent to open the SKILL.md
-again and then the files its current phase names, before it acts.
+**After a compaction.** What Claude Code brings back varies. In a test it was the first 19,900 characters or so of a
+conductor's SKILL.md and only the paths of the files it had read. Of 24 compactions in real runs, 4 brought the skill
+back cut like that, 5 whole and 15 not at all. So the first rule in `steps/run-rules.toml` tells the agent to open the
+SKILL.md again and then the files its current phase names, before it acts. Where nothing came back, that rule is gone
+too: start the flow again with the run's name.
 
 **The length limit.** The build fails when a composed file, any `.md` under `skills/` or `references/`, is longer than
 19,000 characters, and names the file and its length. Every build prints the length of each conductor. The limit is
@@ -65,7 +68,8 @@ there, so text added to a step it uses has to come out elsewhere.
 **What the build notices.** It fails on a stage file that no conductor opens, and on a step that `requires` another one
 which neither the conductor nor its stage files have. It doesn't reliably notice:
 
-- a pointer in another form, such as a path without backticks: the conductor then counts as not opening the file;
+- a lost pointer, or one in another form, such as a path without backticks: the conductor then counts as not opening the
+  file, or, when another file it opens names the path, as opening it;
 - a mistyped step line in a stage file (`[step:execute]`): it ships as plain text. In a SKILL.md with phases it fails;
 - a lost pointer to a conductor's own file, such as `fix.md` or `pr.md`.
 
@@ -121,8 +125,8 @@ Plan review's Naming angle (`references/plan-review.md`) and the three naming le
 A /review-code the user starts runs in their session, all seven phases. Inside /fix, /implement, /refactor and /upgrade
 it is an agent that only reports (`steps/finish.toml`, and **Started by a flow** in its SKILL.md):
 
-1. The session runs the checks by `references/checks.md`. A red one is fixed, or accepted by the user, before the review
-   starts.
+1. The session runs the checks by `references/checks.md`. One that is red on the base too doesn't stop the review. One
+   that is red only here is fixed, or accepted by the user, before the review starts.
 2. One fresh agent does Phases 1, 3, 4 and 5: scope, lenses, verify, report. It writes only the audit file, changes no
    code and asks nobody. A question it can't go on without comes back as its answer, and the session asks it.
 3. The session shows the report, the user picks, and the session fixes the picks by `references/fix.md`. A fresh agent

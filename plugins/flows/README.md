@@ -29,7 +29,8 @@ it; `all` audits the whole repo, vendored content skipped.
 
 ## What each conductor uses
 
-Generated from each conductor's `uses:` line, its steps' and its host wording's by `node scripts/flows-uses.mjs`;
+Generated from the `uses` of each conductor, its steps, its host wording and the stage files it opens, by
+`node scripts/flows-uses.mjs`;
 `npm test` fails when it is stale. The tree names what a conductor may run: a run can skip one, as /evaluate skips `why`.
 Installing flows installs every plugin below except `claude-code`, which names the host's built-ins; the packs ship inside flows itself.
 
@@ -141,7 +142,7 @@ State lives in the repo: build flows in `docs/features/<slug>/flow.md`, audits i
 are steps (`steps/*.toml`), which the build composes into the files that name them
 ([compose.ts](../../tools/harness-compiler/src/flows/compose.ts)). A conductor's SKILL.md holds the rules for the whole
 run and its own phases. The rules for planning, building, running a plan, finishing and deciding are in stage files in
-`references/`, which a conductor opens when it gets there. The build fails on a file longer than 19,000 characters
+`references/`, which a conductor opens when it gets there. The build fails on a composed file longer than 19,000 characters
 (`/design-feature`'s SKILL.md: 19,545). Which conductor opens which file, and what to watch when you change one, is in
 [docs/components/flows.md](../../docs/components/flows.md).
 

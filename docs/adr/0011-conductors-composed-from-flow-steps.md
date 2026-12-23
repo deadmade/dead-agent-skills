@@ -57,5 +57,5 @@ recorded during the `skill-composition` feature and not re-tested.
 
 [ADR 0026](0026-flows-open-stage-files.md) replaces two things here. The rules for planning, building, finishing and
 deciding are no longer in every conductor but in files that several conductors open when they get there. And the build no
-longer checks the rules plus Start against a compaction budget: it fails on any flows file over 19,000 characters. The
-steps, their format and the composing stay as described.
+longer checks the rules plus Start against a compaction budget: it fails when a composed file is longer than 19,000
+characters, with one named exception. The steps, their format and the composing stay as described.

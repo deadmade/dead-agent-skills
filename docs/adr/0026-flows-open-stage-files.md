@@ -15,26 +15,32 @@ that no rule could drop out of view in a second file. The five longest (/fix, /i
 
 Codex also cuts a skill after 8,000 bytes, but only in a plugin packaged in the neutral Agent Plugins format. Only
 Claude Code is built for today ([ADR 0023](0023-claude-code-only-with-neutral-sources.md)). There the first 19,900
-characters ended inside Phase 4 of /fix and Phase 2 of /implement and /upgrade. Everything after that was gone, the
-rules for reviewing and committing included.
+characters ended inside Phase 4 of /fix and Phase 2 of /implement and /upgrade. Where it cuts there, everything after
+that is gone, the rules for reviewing and committing included.
+
+Real runs vary ([usage.md](../features/smaller-flows/grounding/usage.md)). Of 24 compactions counted in Claude Code, 4
+brought the skill back cut at 20,000 characters, 5 brought it back whole and 15 brought nothing back. Why is unknown.
 
 So the flows are trimmed and split:
 
 - The rules for the whole run stay in each conductor's SKILL.md, with its phases. The rules for planning, building,
   running a plan, finishing and deciding are **stage files** in `plugins/flows/references/`, which several conductors
   open when they get there. Flow steps stay the one source of both.
-- Every pointer to a stage file is the same sentence: read it now, also if you read it earlier in this run, and what
+- Every pointer that opens a whole stage file is the same sentence: read it now, also if you read it earlier in this run, and what
   only that file has. It never sums up the rules, because an agent that has a summary tends not to open the file
   ([prior art](../features/smaller-flows/prior-art.md), another project's test).
-- The first rule of every conductor is to open its SKILL.md and the current phase's files again after a compaction.
-- The build fails on a file of flows that is longer than 19,000 characters, just under what Claude Code brings back.
+- The first rule of every conductor built from steps is to open its SKILL.md and the current phase's files again after a
+  compaction. The old flows had such a rule further down. In real runs agents followed it within five tool calls after 2
+  of 22 compactions.
+- The build fails when a composed file, any `.md` under `skills/` or `references/`, is longer than 19,000 characters. That
+  is just under where Claude Code cut.
 - Inside another flow, /review-code runs as an agent that only reports. Before, the flow read all of /review-code into
   its own session. The session still runs the checks, asks which findings to fix and fixes them. Where that agent can't
   start agents, it runs the review lenses itself, and the session starts a second agent to verify the findings.
 
 ## Considered options
 
-- **Only trimming, still one file per flow.** Rejected: counted from the list of possible cuts, the five would still be
+- **Only trimming, still one file per flow.** Rejected: added up from a rule-by-rule list of what could be cut, the five would still be
   about 29,000 to 32,000 bytes.
 - **Every phase in a file of its own.** Not picked: main files under 8,000 characters (an estimate), but then every phase
   depends on a pointer being followed.
@@ -54,6 +60,8 @@ So the flows are trimmed and split:
   questions.
 - /design-feature's SKILL.md is the one exception to the limit, with a ceiling of 19,545 characters of its own. The user
   decided on 2026-12-23 to leave it there and look at it later.
-- The limit doesn't help where a compaction leaves nothing of the skill. There the user starts the flow again with the
-  run's name, and it goes on from its flow.md.
+- The limit doesn't help where a compaction leaves nothing of the skill: in the other three programs, and after 15 of the
+  24 compactions counted in Claude Code. The rule to open the files again is gone then too. The user starts the flow
+  again with the run's name, and it goes on from its flow.md. /review-code keeps no flow.md and starts over with its
+  target.
 - Reviewing a rule change means reading the built conductor and the stage files it opens.
