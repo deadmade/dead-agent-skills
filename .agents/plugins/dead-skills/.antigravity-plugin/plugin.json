@@ -1,0 +1,5 @@
+{
+  "name": "dead-skills",
+  "version": "0.7.0",
+  "description": "Default bundle: global instructions. It brings along web-mcp and the diagrams plugin, which draws BPMN diagrams."
+}

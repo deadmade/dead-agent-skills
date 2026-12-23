@@ -1,0 +1,24 @@
+{
+  "mcpServers": {
+    "ado": {
+      "command": "./libexec/ado-mcp",
+      "cwd": "${PLUGIN_ROOT}",
+      "env": {
+        "ADO_ORG_URL": "${ADO_ORG_URL}",
+        "ADO_PAT": "${ADO_PAT}"
+      },
+      "variables": [
+        {
+          "name": "ADO_ORG_URL",
+          "title": "Azure DevOps Server collection URL",
+          "description": "e.g. https://tfs.company/tfs/DefaultCollection"
+        },
+        {
+          "name": "ADO_PAT",
+          "title": "Azure DevOps personal access token",
+          "description": "PAT with Code (Read & Write), Work Items (Read & Write), Build (Read & Execute), Project and Team (Read), Wiki (Read), Test Management (Read)."
+        }
+      ]
+    }
+  }
+}

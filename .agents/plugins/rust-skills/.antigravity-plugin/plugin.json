@@ -1,0 +1,5 @@
+{
+  "name": "rust-skills",
+  "version": "0.7.0",
+  "description": "Apollo GraphQL's Rust best practices handbook as a skill. Vendored from apollographql/skills, synced weekly."
+}

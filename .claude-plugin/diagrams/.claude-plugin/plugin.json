@@ -1,0 +1,11 @@
+{
+  "name": "diagrams",
+  "version": "0.7.0",
+  "description": "Draws business processes as BPMN pictures and shows specs and plans as pages with their diagrams.",
+  "author": {
+    "name": "deadmade",
+    "url": "https://github.com/deadmade"
+  },
+  "repository": "https://github.com/deadmade/dead-agent-skills",
+  "skills": "./skills/"
+}

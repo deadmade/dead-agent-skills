@@ -1,0 +1,79 @@
+{
+  "$schema": "https://opencode.ai/config.json",
+  "skills": [
+    "~/.local/share/dead-agent-skills/.agents/plugins/flows/skills",
+    "~/.local/share/dead-agent-skills/.agents/plugins/diagrams/skills"
+  ],
+  "instructions": [
+    "~/.local/share/dead-agent-skills/.agents/plugins/dead-skills/rules.md"
+  ],
+  "mcp": {
+    "servers": {
+      "web": {
+        "type": "local",
+        "command": [
+          "{env:HOME}/.local/share/dead-agent-skills/.agents/plugins/web-mcp/libexec/web-mcp"
+        ],
+        "codemode": false
+      }
+    }
+  },
+  "commands": {
+    "audit-prompts": {
+      "description": "A report on how you prompt in this project: the habits that cost you rounds, the prompts worth rewriting and the instructions you keep repeating, with a pick of rules to write down. Reads this project's Claude Code session transcripts, never changes them. Use for /audit-prompts [days].",
+      "template": "Load the audit-prompts skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "design-feature": {
+      "description": "Design a feature: ground it in the code and in how other projects solve it, draw the wiring, brainstorm with options, write the spec, grill it with domain docs and ADRs, write the plan and evaluate it adversarially. Two approval gates; it stops at the approved plan, which /implement builds. Use for /design-feature [what to design]; no argument resumes the active feature, a run's slug resumes that run, and an approved research.md from /research-feature starts one.",
+      "template": "Load the design-feature skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "evaluate": {
+      "description": "Answer a yes or no question with proof: is this claim true, does this tool fit this project, is this idea good? Works out which of the three it is, researches it that way, and ends on yes, no, yes-if or can't tell, with the proof, the strongest point against it and what wasn't checked. It never installs or runs a tool it judges, and never stops to ask once the run has started. Use for /evaluate <question, claim, tool or idea>.",
+      "template": "Load the evaluate skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "explain": {
+      "description": "Explain a topic so you can read it once and come away with a basic understanding: a concept, a tool or library, or a part of this repo. Finds sources first (the repo through pstack how, and why for a decision you ask about; anything else through web search), then explains in chat by pstack teach's rules and lists what it read. Explains only; to practise, use /tutor. Use for /explain <topic>.",
+      "template": "Load the explain skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "factory": {
+      "description": "Run several tasks at once under a supervisor: each task gets a worker that runs one of the conductors (/research-feature, /design-feature, /implement, /fix, /refactor, /upgrade) in a checkout of its own; the supervisor answers the stops your stop table gives it, brings you the rest as one list, and opens one pull request per task. Needs a host that runs agents in conversations of their own. Use for /factory [tasks]; no argument resumes.",
+      "template": "Load the factory skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "fix": {
+      "description": "Fix a bug from symptom to verified branch: reproduce it, map where it lives and what a fix could break, search upstream for the same issue, find the root cause with systematic debugging, approve it, write the failing regression test first, fix, prove the fix in a scratch worktree, then /review-code and /learn. Resumable. Use for /fix [symptom, error or issue]; no argument resumes.",
+      "template": "Load the fix skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "implement": {
+      "description": "Implement a ticket or an approved plan as given; it never plans and never changes a plan. Read and check the input, confirm it at one gate, build it test-first (a ticket in this session, a plan through superpowers), then /review-code and /learn. A ticket that leaves a design decision open goes to /design-feature. Use for /implement [ticket, plan, or a /design-feature run's slug past Gate 2]; no argument resumes.",
+      "template": "Load the implement skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "learn": {
+      "description": "Keep what a piece of work taught, so the next session starts smarter: collect the surprises, decisions and root causes from a flow or the current session, sort each to its home, write the few that matter without asking (CLAUDE.md, GLOSSARY.md, docs/solutions/, or memory), and park an ADR, a check or a skill fix for the Decide step. The last step of every build flow before Decide. Use for /learn [flow.md or topic].",
+      "template": "Load the learn skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "refactor": {
+      "description": "Refactor without changing behaviour: read the code and run its suite, shape the target and size it, approve a plan, write characterization tests where coverage is thin, make the moves on a branch, then /review-code and /learn. Resumable. Use for /refactor [what to refactor, and into what]; no argument resumes.",
+      "template": "Load the refactor skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "research-feature": {
+      "description": "Research a design question before anything is built: frame it against this codebase, search papers and engineering sources (vendor docs, postmortems, how other projects do it), weigh the options against the evidence, and write a decision report with a recommendation. One approval gate, no plan, no build, no benchmark; then offers /design-feature with the report as its input. Use for /research-feature [question]; no argument resumes the active research, a run's slug resumes that run.",
+      "template": "Load the research-feature skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "review-code": {
+      "description": "Review a branch before it merges, the whole repo, or a pull request: run its checks once, settle the intent, pick review lenses from what the diff touches (correctness, lean and spec, tests, docs, security, risk, naming: domain, pattern, meaning), verify every finding, and report on one screen with the full table in docs/audits/. Fixes only what you pick, then confirms the decisions the build made on its own, makes the commits and offers how to integrate; a pull request is only reported on. Never posts or pushes. Use for /review-code [branch|all|pr <number>] [base].",
+      "template": "Load the review-code skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "tidy": {
+      "description": "Recheck this project's memory notes, flow folders, instruction files and docs: two read-only agents and an instruction audit propose changes with evidence, this session checks each one, applies what it can confirm and asks about what looks strange, every instruction-file and docs edit included. Commits nothing. Use for /flows:tidy.",
+      "template": "Load the tidy skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "tutor": {
+      "description": "Learn by doing with a tutor that never writes your work: bring a topic, a question or a small project; it answers with questions, sources to read and hints that escalate when you are stuck, never with your code, and keeps one learner record (TUTOR.md) so the next session picks up where you left off. On Claude Code a write block refuses every other change while it is on. Use for /tutor [topic, question or project].",
+      "template": "Load the tutor skill with the skill tool and follow it for: $ARGUMENTS"
+    },
+    "upgrade": {
+      "description": "Upgrade dependencies safely: one package, a list, or everything outdated. Read each changelog and migration guide, map what the breaking changes hit, approve one task or a plan, bump on a branch, fix and test in batches, then /review-code and /learn. Resumable. Use for /upgrade [package[@version] …, or outdated]; no argument resumes.",
+      "template": "Load the upgrade skill with the skill tool and follow it for: $ARGUMENTS"
+    }
+  }
+}

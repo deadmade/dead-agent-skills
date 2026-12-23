@@ -1,0 +1,20 @@
+{
+  "name": "mcp-azure",
+  "version": "0.7.0",
+  "description": "Azure DevOps Server tools through the ado-mcp release binary: pull requests, work items, pipelines, search, wikis and repository files. Self-hosted, PAT authentication; opt-in.",
+  "mcpServers": {
+    "ado": {
+      "command": "./libexec/ado-mcp",
+      "cwd": ".",
+      "env_vars": [
+        "ADO_ORG_URL",
+        "ADO_PAT",
+        "WEB_MCP_CHROME",
+        "DISPLAY",
+        "WAYLAND_DISPLAY",
+        "XAUTHORITY",
+        "XDG_RUNTIME_DIR"
+      ]
+    }
+  }
+}

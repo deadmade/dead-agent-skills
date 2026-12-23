@@ -1,0 +1,13 @@
+{
+  "mcpServers": {
+    "second-brain": {
+      "type": "http",
+      "url": "https://brain.deadmade.de/mcp",
+      "oauth": {
+        "clientId": "claude-code",
+        "callbackPort": 8976,
+        "scopes": "brain.private offline_access"
+      }
+    }
+  }
+}

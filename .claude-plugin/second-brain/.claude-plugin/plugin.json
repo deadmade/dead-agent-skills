@@ -1,0 +1,10 @@
+{
+  "name": "second-brain",
+  "version": "0.7.0",
+  "description": "second-brain: my notes, tasks, project docs and indexed code from my server at brain.deadmade.de. Needs my login.",
+  "author": {
+    "name": "deadmade",
+    "url": "https://github.com/deadmade"
+  },
+  "repository": "https://github.com/deadmade/dead-agent-skills"
+}

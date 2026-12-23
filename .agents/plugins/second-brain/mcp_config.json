@@ -1,0 +1,7 @@
+{
+  "mcpServers": {
+    "second-brain": {
+      "serverUrl": "https://brain.deadmade.de/mcp"
+    }
+  }
+}

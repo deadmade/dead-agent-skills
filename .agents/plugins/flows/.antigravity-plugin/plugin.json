@@ -1,0 +1,5 @@
+{
+  "name": "flows",
+  "version": "0.7.0",
+  "description": "Conductor skills, most with approval gates and resumable state: build, research, evaluate, review and learn, with the skill packs they run."
+}

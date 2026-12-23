@@ -1,0 +1,6 @@
+{
+  "name": "diagrams",
+  "version": "0.7.0",
+  "description": "Draws business processes as BPMN pictures and shows specs and plans as pages with their diagrams.",
+  "skills": "./skills/"
+}
