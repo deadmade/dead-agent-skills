@@ -95,8 +95,11 @@ Follow [references/checks.md](references/checks.md); under `pr`, pr.md instead.
 <!-- runs: the lenses lenses.md picks · output: candidate findings -->
 
 Once the checks are done and the intent is settled, follow [references/lenses.md](references/lenses.md): it says which
-lenses run for this diff, with their briefs and models. In one message, start them all. Say in one line which ran and
-which were skipped, and why, and write the skipped ones under **Skipped**.
+lenses run for this diff, with their briefs and models. In one message, start them all. The prompt of every agent this
+review starts, the verifier and the passes' agents included, ends with: "Return every finding in full in your answer
+(the structured result, when you are asked for one); a separate findings tool doesn't reach the reader." Two don't get
+it: the built-in review, whose call has no room for it, and `flows:spec-compliance-checker`, which returns a short
+record. Say in one line which ran and which were skipped, and why, and write the skipped ones under **Skipped**.
 
 Then, in a review the user started, offer in one question, with your recommendation and each one's cost in agents, the
 passes the lenses can't run themselves: under `all`, those in lenses.md **`all`**
@@ -109,15 +112,15 @@ check. Run those the user says yes to; their findings join the candidates.
 <!-- runs: one fresh agent · output: confirmed or plausible, each with a case -->
 
 One fresh agent that ran no lens gets every candidate (merged: the same issue from two lenses is one, citing both), the
-diff command and the cited files, and [naming.md](../../references/naming.md) when a naming candidate is among them.
-Except under `pr` (pr.md), it also gets every decision record of the run the intent came from, each by path: the spec,
-the plan, flow.md's `Picked:` lines, Rulings, Deviations and Parking lot, and every other note in that run's folder that
-records a decision (port notes, reference notes). Per candidate it reads the lines and marks it **confirmed** (it read
-the line, and the failure follows for the stated case) or **plausible** (likely, not shown). A candidate without a
-concrete case (this input or situation leads to this wrong result) is dropped and counted. A candidate a recorded
-decision settles (the code does what the decision chose) is dropped, citing the decision's `file:line`, and listed by
-report.md so the user can reopen the decision. Security findings, those of the security domains included, keep their own
-severity.
+diff command and the cited files, and [naming.md](../../references/naming.md) when a naming candidate is among them. Its
+prompt ends with Phase 3's sentence about the answer. Except under `pr` (pr.md), it also gets every decision record of
+the run the intent came from, each by path: the spec, the plan, flow.md's `Picked:` lines, Rulings, Deviations and
+Parking lot, and every other note in that run's folder that records a decision (port notes, reference notes). Per
+candidate it reads the lines and marks it **confirmed** (it read the line, and the failure follows for the stated case)
+or **plausible** (likely, not shown). A candidate without a concrete case (this input or situation leads to this wrong
+result) is dropped and counted. A candidate a recorded decision settles (the code does what the decision chose) is
+dropped, citing the decision's `file:line`, and listed by report.md so the user can reopen the decision. Security
+findings, those of the security domains included, keep their own severity.
 
 ## Phase 5: Report
 

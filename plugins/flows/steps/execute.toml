@@ -49,17 +49,19 @@ Without subagents: native execution only, and its final review is skipped, not d
 it under **Skipped** as `final review: not checked (no subagents)`.
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "Without a subagent tool: read code-reviewer.md and perform that review yourself against the package, as a separate pass after the last task's ledger line." -->
 
-**Rulings and deferred minors.** When the executor finishes, at the point where it stops for this flow and whether or
-not it deleted its workspace, copy from its final message into flow.md:
+**Rulings and deferred minors.** Once the final review and its fixes are done, or the review is skipped, and before the
+executor may delete its workspace, copy from its ledger (`progress.md` in that workspace) into flow.md, also when the
+workspace stays:
 
-- each line of "Rulings I made" missing from **Rulings**, one dated line each;
-- each line of "Deferred minors" missing from **Parking lot**, as
+- each `Ruling:` line missing from **Rulings**, one dated line each;
+- each `minor (deferred)` line missing from **Parking lot**, as
   `` `<file>`: <one-liner> (deferred minor, Task <N>) ``, with "final review" in place of `Task <N>` for the final
   review's. A finding that names no file gets its task's heading in place of the file, or "final review" when it is the
   final review's. Leave out a minor the final review's fixes resolved.
-<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "and every `minor (deferred)` line under "Deferred minors". Both lists are exhaustive" -->
-<!-- overrides superpowers/skills/executing-plans/SKILL.md: "and every `minor (deferred)` line under "Deferred minors". Both lists are exhaustive." -->
-<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "into your final message under "Rulings I made", in the order you made them" -->
-<!-- overrides superpowers/skills/executing-plans/SKILL.md: "into your final message under "Rulings I made", in the order you made them" -->
+
+If the ledger is already gone, copy the rulings and the deferred minors from the executor's final message. When they
+aren't there either, write `rulings and deferred minors not copied: ledger gone` under **Skipped**.
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "delete this plan's workspace (`rm -rf <workspace>`)" -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "When the final review is clean and its fixes are committed, delete this plan's workspace directory" -->
 <!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Record Minor findings in the progress ledger as you go (`Task <N>: minor (deferred): <one-liner>`)" -->
 '''
