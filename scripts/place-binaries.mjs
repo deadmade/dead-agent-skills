@@ -1,4 +1,4 @@
-// Writes every tool binary, sha256-checked, into the Claude package that carries it (.claude-plugin/<plugin>/libexec/).
+// Writes every tool binary, sha256-checked, into the libexec/ of the plugin that carries it, in both packages.
 // Usage, from the repository root after the build: node scripts/place-binaries.mjs <dist>
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
@@ -13,14 +13,16 @@ async function fetchBytes(url) {
   return Buffer.from(await res.arrayBuffer());
 }
 
-// dist: this release's archives with their .sha256 sidecars; root: the folder holding .claude-plugin/. Returns the
+const PACKAGES = [['.claude-plugin'], ['.agents', 'plugins']];
+
+// dist: this release's archives with their .sha256 sidecars; root: the folder holding both packages. Returns the
 // written paths, relative to root.
 export async function placeBinaries({ dist, root, tools = TOOLS, download = fetchBytes }) {
   const written = [];
   for (const [name, tool] of Object.entries(tools.tools)) {
     if (!tool.plugin) continue;
-    const dir = join(root, '.claude-plugin', tool.plugin);
-    if (!existsSync(dir)) throw new Error(`${name}: no Claude package at ${dir}`);
+    const dirs = PACKAGES.map((package_) => join(root, ...package_, tool.plugin));
+    for (const dir of dirs) if (!existsSync(dir)) throw new Error(`${name}: no package at ${dir}`);
     for (const key of Object.keys(tools.targets)) {
       const [platform, arch] = key.split('-');
       // No version: a release tool's archive is read from dist by its file name, never from its URL.
@@ -28,11 +30,13 @@ export async function placeBinaries({ dist, root, tools = TOOLS, download = fetc
       if (!asset) throw new Error(`${name}: no pinned asset for ${key}`);
       const bytes = tool.source === 'release' ? fromDist(dist, asset) : await downloaded(name, asset, download);
       const binary = asset.raw ? bytes : asset.file.endsWith('.zip') ? fromZip(bytes, asset) : fromTar(bytes, asset);
-      mkdirSync(join(dir, 'libexec'), { recursive: true });
-      const file = join(dir, 'libexec', platform === 'win32' ? `${name}.exe` : name);
-      writeFileSync(file, binary);
-      if (platform !== 'win32') chmodSync(file, 0o755);
-      written.push(relative(root, file));
+      for (const dir of dirs) {
+        mkdirSync(join(dir, 'libexec'), { recursive: true });
+        const file = join(dir, 'libexec', platform === 'win32' ? `${name}.exe` : name);
+        writeFileSync(file, binary);
+        if (platform !== 'win32') chmodSync(file, 0o755);
+        written.push(relative(root, file));
+      }
     }
   }
   return written;

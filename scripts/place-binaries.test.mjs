@@ -12,6 +12,7 @@ import { placeBinaries } from './place-binaries.mjs';
 // scripts/fixtures/place (a throwaway script).
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'place');
 const PLUGINS = ['web-mcp', 'mcp-azure', 'http-runner'];
+const TREES = [['.claude-plugin'], ['.agents', 'plugins']];
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // agent-browser ships a raw binary: the fake one is its own file name.
 const fetched = (url) =>
@@ -27,7 +28,7 @@ function temp(prefix) {
 
 function setup() {
   const root = temp('place-');
-  for (const p of PLUGINS) mkdirSync(join(root, '.claude-plugin', p), { recursive: true });
+  for (const p of PLUGINS) for (const tree of TREES) mkdirSync(join(root, ...tree, p), { recursive: true });
   const dist = join(root, 'dist');
   cpSync(FIXTURES, dist, { recursive: true });
   const tools = structuredClone(TOOLS);
@@ -37,7 +38,7 @@ function setup() {
 
 const read = (root, ...path) => readFileSync(join(root, '.claude-plugin', ...path), 'utf8');
 
-test('places each release tool in its Claude package', async () => {
+test('places each release tool in both packages', async () => {
   const { root, dist, tools } = setup();
   const written = await placeBinaries({ dist, root, tools, download: async (url) => fetched(url) });
   for (const [name, plugin] of [
@@ -47,9 +48,13 @@ test('places each release tool in its Claude package', async () => {
   ]) {
     assert.equal(read(root, plugin, 'libexec', name), `${name} linux\n`);
     assert.equal(read(root, plugin, 'libexec', `${name}.exe`), `${name} windows\n`);
-    assert.ok(written.includes(join('.claude-plugin', plugin, 'libexec', name)), name);
-    if (process.platform !== 'win32')
-      assert.equal(statSync(join(root, '.claude-plugin', plugin, 'libexec', name)).mode & 0o777, 0o755);
+    for (const tree of TREES) {
+      const file = join(...tree, plugin, 'libexec', name);
+      assert.equal(readFileSync(join(root, file), 'utf8'), `${name} linux\n`);
+      assert.equal(readFileSync(`${join(root, file)}.exe`, 'utf8'), `${name} windows\n`);
+      assert.ok(written.includes(file), file);
+      if (process.platform !== 'win32') assert.equal(statSync(join(root, file)).mode & 0o777, 0o755);
+    }
   }
 });
 
@@ -59,6 +64,10 @@ test('places github tools from the injected download', async () => {
   await placeBinaries({ dist, root, tools, download: async (url) => (urls.push(url), fetched(url)) });
   assert.equal(read(root, 'web-mcp', 'libexec', 'agent-browser'), 'agent-browser-linux-musl-x64');
   assert.equal(read(root, 'web-mcp', 'libexec', 'agent-browser.exe'), 'agent-browser-win32-x64.exe');
+  assert.equal(
+    readFileSync(join(root, '.agents', 'plugins', 'web-mcp', 'libexec', 'agent-browser'), 'utf8'),
+    'agent-browser-linux-musl-x64',
+  );
   const want = ['linux', 'win32'].map((platform) => resolveTool('agent-browser', platform, 'x64', '', tools).url);
   assert.deepEqual(urls.toSorted(), want.toSorted());
 });
@@ -86,6 +95,17 @@ test('retries a failed download', async () => {
     /offline/,
   );
   assert.equal(calls, 3);
+});
+
+test('a missing package folder in either tree fails', async () => {
+  for (const tree of TREES) {
+    const { root, dist, tools } = setup();
+    rmSync(join(root, ...tree, 'mcp-azure'), { recursive: true });
+    await assert.rejects(
+      placeBinaries({ dist, root, tools, download: async (url) => fetched(url) }),
+      /ado-mcp: no package at .*mcp-azure/,
+    );
+  }
 });
 
 test('a sidecar mismatch fails and names the archive', async () => {
