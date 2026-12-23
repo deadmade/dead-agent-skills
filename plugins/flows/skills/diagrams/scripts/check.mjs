@@ -158,9 +158,13 @@ const cacheDir = () => {
 // The cache folder holding parse.mjs, outline.mjs and an install of the pinned packages. The install is redone when
 // the hash of the four files differs from the stamp, and never touches the plugin folder. The four files are compared
 // with the sources each time and replaced when they differ, so a stale or planted copy never runs.
-// One install per run: the diagrams and the outlines share it, and a failed install is not tried twice.
-let folder;
-export const parserFolder = () => (folder ??= installParser());
+// One install per process and cache folder: the diagrams and the outlines share it, and a failed one is not tried twice.
+const installs = new Map();
+export function parserFolder() {
+  const dir = cacheDir();
+  if (!installs.has(dir)) installs.set(dir, installParser());
+  return installs.get(dir);
+}
 // Stryker disable all: a mutant here reinstalls the shared cache while other test runners read it.
 async function installParser() {
   const files = [
@@ -348,10 +352,8 @@ export async function checkMarkdown(markdown, root) {
   return { problems, outlines };
 }
 
-// realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
-// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
+// Checks the document `args` name, prints one line per problem and returns the exit code.
+export async function main(args) {
   const at = args.indexOf('--root');
   const root = at < 0 ? process.cwd() : args.splice(at, 2)[1];
   let markdown;
@@ -359,9 +361,15 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     markdown = readFileSync(args[0], 'utf8');
   } catch (e) {
     console.log(`error: cannot read ${args[0]}: ${e.message}`);
-    process.exit(2);
+    return 2;
   }
   const { problems } = await checkMarkdown(markdown, root);
   for (const p of problems) console.log(`${p.level}: ${p.block ? `block ${p.block}: ` : ''}${p.message}`);
-  process.exitCode = problems.some((p) => p.level === 'error') ? 1 : 0;
+  return problems.some((p) => p.level === 'error') ? 1 : 0;
+}
+
+// realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main(process.argv.slice(2));
 }
