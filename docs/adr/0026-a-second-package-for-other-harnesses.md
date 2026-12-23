@@ -31,5 +31,6 @@ Claude's wording in it. Cutting the long flows is a step of its own.
   follows a flow stays untested.
 - The programs are in both packages, so a checkout of the `release` branch grows by about 140 MB on every machine, those
   with only Claude Code included. The download barely grows, because git stores identical files once (inferred).
-- Codex shows the marketplace as `dead-agent-skills`, the name it had in 0.6, so an old install updates to this package.
+- Codex shows the marketplace as `dead-agent-skills`, the name it had in 0.6. An old install that added it from GitHub
+  updates to this package. One made by the 0.6 installer points at a local folder and has to be moved by hand (README).
 - opencode's settings file expects the clone in `~/.local/share/dead-agent-skills`.

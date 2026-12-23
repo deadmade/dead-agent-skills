@@ -46,10 +46,31 @@ At the next start, Codex asks you to review a hook. It loads my global rules, so
 needs `node` on your PATH. Start a flow with `$flows:fix`.
 
 To update, run `codex plugin marketplace upgrade`, which also updates the installed plugins, and restart open sessions.
-This works for an install from 0.6 too.
+
+A setup made by the 0.6 installer doesn't update that way, because it installed from a folder on your disk. You have one
+if `codex plugin marketplace list` shows a path in `~/.codex/dead-agent-skills/`. These commands move all its plugins to
+the new release and remove the installer's own servers and files:
+
+```sh
+codex plugin marketplace add deadmade/dead-agent-skills@release
+codex plugin marketplace upgrade
+codex plugin remove mcp-github@dead-agent-skills
+codex plugin remove atlassian@dead-agent-skills
+for name in dead-skills web-mcp http-runner mcp-azure mcp-github atlassian; do
+  codex mcp remove "dead-agent-skills-$name"
+done
+rm -r ~/.codex/dead-agent-skills
+```
+
+- The GitHub and Atlassian plugins no longer exist. To keep their servers, leave `mcp-github` and `atlassian` out of the
+  `for` line.
+- If `~/.codex/AGENTS.md` has a block from `<!-- dead-agent-skills:start -->` to `<!-- dead-agent-skills:end -->`, delete
+  it. The hook loads these rules now.
+- If `codex mcp list` shows `web` with another command than `./libexec/web-mcp`, that server is your own and hides
+  web-mcp's. Give yours another name in `~/.codex/config.toml`.
 
 If `codex plugin marketplace list` shows `dead-claude-skills`, Codex has Claude Code's packages. Remove each plugin you
-installed from there, then that marketplace, and start again with the commands above:
+installed from there, then that marketplace, and start again with the four commands at the top of this section:
 
 ```sh
 codex plugin remove <name>@dead-claude-skills

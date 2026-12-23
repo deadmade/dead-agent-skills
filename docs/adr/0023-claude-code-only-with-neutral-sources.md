@@ -1,7 +1,8 @@
 # Claude Code only, with sources that stay neutral
 
 Amended by [ADR 0026](0026-a-second-package-for-other-harnesses.md): Claude Code is no longer the only harness, and a
-Codex install from 0.6 updates to the new package instead of staying on its last version.
+Codex install from 0.6 can move to the new package. One added from GitHub updates to it; one made by the 0.6 installer
+stays on its last version until it is moved by hand, as the README says.
 
 Until 0.6 the build also made Codex packages, and the installer set Codex up. Only Claude Code was used, so both are gone:
 about 2,800 lines, a second set of wording for every conductor, and an install step tested only against a stand-in. The
