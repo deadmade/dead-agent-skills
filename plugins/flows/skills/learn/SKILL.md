@@ -47,11 +47,12 @@ This flow adds:
 
 <!-- runs: the caller's file, else this conversation or pstack `recall` · output: candidate lessons -->
 
-From a caller: its file (**Rulings**, deviations, rejected options, plan-review findings, the review verdict with the
-decisions the user reopened) and the branch's commits. Each ruling is a candidate: one that cost a wrong turn, or that
-the user reopened at /review-code, usually is a lesson. Standalone: the flow.md named in the argument, else this
-conversation, which you read yourself. pstack `recall` (`<packs>/pstack-picks/skills/recall/SKILL.md`) is only for a
-past topic the user names, since it skips the current chat.
+From a caller: its file (**Rulings**, deviations, rejected options, plan-review findings, the review verdict, the
+decisions the user has reopened so far) and the branch's commits. Each ruling is a candidate: one that cost a wrong
+turn, or that the user reopened (after the report of a review they started, or at the Decide of a finished run), usually
+is a lesson. Standalone: the flow.md named in the argument, else this conversation, which you read yourself. pstack
+`recall` (`<packs>/pstack-picks/skills/recall/SKILL.md`) is only for a past topic the user names, since it skips the
+current chat.
 
 A lesson is something that cost time or a wrong turn and isn't obvious from the code: a root cause, a constraint
 found the hard way, a convention the code follows that nobody wrote down, a decision and what it gave up, a tool or

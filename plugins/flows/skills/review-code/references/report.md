@@ -16,7 +16,7 @@ Nothing from memory. The template's comments say what goes under the table.
 
 ```
 <scope line>
-Verdict: <ready | N to fix before merge | blocked: <why>>
+Verdict: <ready | N to fix before merge | blocked: <why>>[; red, accepted: <check>, …]
 Lenses: <run, or combined>; skipped <lens> (<why>), …
 
 Fix before merge
@@ -34,6 +34,8 @@ a · <decision> — <your recommendation>
 <n> more worth doing in docs/audits/<file>. Not checked: <what wasn't, and any risk you must know>.
 ```
 
+- **Verdict:** a red check the user accepted doesn't make it `blocked:`; name it at the end of the line:
+  `ready; red, accepted: npm test`.
 - **Fix before merge** lists all of them, however many; **Worth doing** at most 5, and the last line counts the rest.
   Numbers run on across both and match the file's table.
 - **Waiting on you**: every decision the user owes, each answerable from the reply alone (the decision, the options

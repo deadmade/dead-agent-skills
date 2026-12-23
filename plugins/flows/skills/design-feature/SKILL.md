@@ -166,10 +166,10 @@ the four lines every task gets, the **Test seams** list and how glance checks th
 Every task also gets `**Delivers:** R<n>, …` right below its **Does:** line: the spec requirements it delivers. A
 pure-prep task leaves it out and says why in **Does:**.
 
-When a task shows the Design section is wrong (the code doesn't fit its wiring map, Flow or Files), stop, edit it
-and say so. **An edit that changes what the spec or the Design section decides reopens Gate 1 for that item:** put
-`Reopened <date>: <why>` on its Gate line, and have the gate page (gate 1) built and approved again before going on.
-`phase:` stays, unlike the gate step's reset.
+When a task shows the Design section is wrong (the code doesn't fit its wiring map, Flow or Files), stop, edit it and
+say so. **That or any edit that changes what the spec or the Design section decides reopens Gate 1 for that item:** put
+`Reopened <date>: <why>` on its Gate line, and have the gate page (gate 1) built and approved before going on. `phase:`
+stays, unlike the gate step's reset.
 
 ## Phase 5: Evaluate
 

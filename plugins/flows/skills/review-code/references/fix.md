@@ -15,9 +15,10 @@ fixing the code. Every fix follows the builder brief:
 Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
 the builder brief, the list of deviations and the files check.
 
-**Fixes in parallel** run only in separate worktrees and only for picks whose **Files** lists don't overlap. A
-worktree may start on the default branch, not the branch under review, so each fix brief names its base: the id on its
-`Fix <n>` line, a snapshot that holds the tree's uncommitted and untracked files too. The fixer runs
+**Fixes in parallel** run only in separate worktrees and only for picks whose **Files** lists don't overlap. A worktree
+may start on the default branch, not the branch under review, so each fix brief names its base: the id on its `Fix <n>`
+line, a snapshot that holds the tree's uncommitted and untracked files too. The base on an older run's line that lists
+files as untracked at start lacks them: take a new snapshot first and write its id on the line instead. The fixer runs
 `git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It edits only in its worktree,
 commits its fix as one commit, test included, and returns that commit. The coordinating session takes the commit as the
 second id of that fix's files check and applies it with `git diff --binary <base> <commit> | git apply`, which patches

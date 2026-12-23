@@ -1,7 +1,7 @@
 #:schema ./step.schema.json
 text = '''
 A run's folder is `docs/features/<slug>/` in any worktree `git worktree list` names; outside a repository, in the
-current folder. Copies with the same flow.md count as one, this worktree's when it has one. Of copies that differ, the
+current folder. Copies with the same flow.md text are one: this worktree's, else ask which. Of copies that differ, the
 run's is the one worked on last: by the file's time when git shows it as changed or untracked, or can't look there, else
 by its last commit. Still several: ask which. Never create a flow.md over an existing one.
 

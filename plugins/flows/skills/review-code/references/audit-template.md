@@ -12,17 +12,19 @@ filled in.
 
 ## Findings
 
-<!-- Every verified finding, most severe first, `confirmed` or `plausible` in the evidence; `bucket` is
-`fix before merge` or `worth doing`, so `all fix` resolves from this table. Then the dropped count, and one
-`Settled: <candidate> — <decision file:line>` line per candidate a recorded decision settled. After the gate:
-`Picks: <finding numbers> | none`, then one line `Fixed <date>: <number>` per pick once its check passes. -->
+<!-- In a review the user started, first each check's result and what the user accepted. Then every verified finding,
+most severe first, `confirmed` or `plausible` in the evidence; `bucket` is `fix before merge` or `worth doing`, so
+`all fix` resolves from this table. Then the dropped count, and one `Settled: <candidate> — <decision file:line>` line
+per candidate a recorded decision settled. After the gate: `Picks: <finding numbers> | none`, then one line
+`Fixed <date>: <number>` per pick once its check passes. -->
 
 | #   | severity | where | finding | evidence | fix (recommended) | bucket |
 | --- | -------- | ----- | ------- | -------- | ----------------- | ------ |
 
 ## Tasks
 
-<!-- One line per task: `Fix <n>: base <id>`, then `files clean` or `deviation` (see Deviations). -->
+<!-- One line per task: `Fix <n>: base <id>`, or `Check <n>: base <id>` for a red check's /fix, then `files clean` or
+`deviation` (see Deviations). -->
 
 ## Rulings
 
