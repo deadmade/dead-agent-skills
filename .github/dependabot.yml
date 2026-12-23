@@ -35,6 +35,9 @@ updates:
       # From 13 on it lacks the call the syntax check uses.
       - dependency-name: mermaid
         versions: ['>=13']
+      # From 0.25 on it nests what follows a file-scoped namespace, which outline.mjs doesn't read yet.
+      - dependency-name: tree-sitter-c-sharp
+        versions: ['>=0.25']
   # One workspace and lockfile. Azure's reqwest and azure_core must move together.
   - package-ecosystem: cargo
     directory: /

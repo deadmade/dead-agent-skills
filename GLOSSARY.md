@@ -194,7 +194,8 @@ _Avoid_: diagrams page, review page
 
 **Document page**:
 A spec, a plan or another document shown as one page, with its diagrams drawn and its file maps to click through. Every
-gate shows one, except /design-feature's, which show the **Gate page**.
+gate that shows a spec or a plan shows one, except /design-feature's, which show the **Gate page**; only an older
+/design-feature run still gets a document page.
 _Avoid_: diagrams page, rendered page
 
 **Instruction file**:

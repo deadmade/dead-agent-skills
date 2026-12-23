@@ -34,10 +34,15 @@ scripts open into the gitignored `lib/`. It runs at the start of every build and
   test keeps both out of `plugins/catalog.json`.
 - **No library under `skills/`.** The skill scan, a required check, doesn't finish on Mermaid's file.
 
-Dependabot puts all of them into one pull request, except `bpmn-auto-layout`, an alpha that is updated by hand. The
-tests draw the BPMN samples byte for byte (`skills/bpmn/tests/fixtures/`) and compare saved Mermaid verdicts
-(`skills/pages/tests/syntax.json`), so a changed layout or verdict fails its checks. tree-sitter-c-sharp 0.25 fails one
-too: `outline.mjs` misses what follows a file-scoped namespace.
+Dependabot puts all of them into one pull request, so one library that fails a test holds up every update. The tests
+draw the BPMN samples byte for byte (`skills/bpmn/tests/fixtures/`) and compare saved Mermaid verdicts
+(`skills/pages/tests/syntax.json`), so a changed layout or verdict fails them. Three are left out in
+`.github/dependabot.yml`:
+
+- `bpmn-auto-layout`, an alpha that is updated by hand.
+- tree-sitter-c-sharp from 0.25 on: it puts the declarations after a C# `namespace X;` inside the namespace, no longer
+  beside it. `outline.mjs` has to walk into it there, or the outline misses them and a test fails.
+- Mermaid from 13 on ([below](#what-mermaid-13-needs)).
 
 ## The browser
 

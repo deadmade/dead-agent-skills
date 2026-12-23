@@ -27,7 +27,9 @@ Windows and Linux x64 only.
 ### Updating to 0.7.0
 
 Everything that draws is now in a new plugin, `diagrams`. `/flows:diagrams` is now `/diagrams:pages`, and
-`dead-skills:bpmn` is `diagrams:bpmn`; the old names no longer work.
+`dead-skills:bpmn` is `diagrams:bpmn`; the old names no longer work. In Codex you write `$diagrams:pages` and
+`$diagrams:bpmn`; opencode calls the two skills `pages` and `bpmn` and has no command for them, so ask for one by that
+name.
 
 Version 0.7.0 needs Claude Code 2.1.319 or newer. An older one doesn't install the new plugin with the update, and then
 loads neither dead-skills nor flows. This repairs it:
@@ -113,8 +115,7 @@ Antigravity never tells the servers which project you are in:
 - Fetched pages are saved in `~/.local/share/web-mcp/.web/`, not in the project. The reply gives the full path.
 - A question about Azure DevOps has to name the project and the repository.
 
-To update, update the clone and run the `agy plugin install` commands again, because Antigravity copies the plugins. If
-you installed before 0.7.0, the one for `diagrams` is new; run it too:
+To update, first update the clone:
 
 ```sh
 git -C ~/.local/share/dead-agent-skills fetch origin release &&
@@ -122,6 +123,9 @@ git -C ~/.local/share/dead-agent-skills fetch origin release &&
 ```
 
 This discards anything you changed in that folder. Don't use `git pull`: every release rewrites that branch.
+
+Then run the `agy plugin install` commands again, because Antigravity copies the plugins. If you installed before 0.7.0,
+the one for `diagrams` is new; run it too.
 
 ### opencode
 

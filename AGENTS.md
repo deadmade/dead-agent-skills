@@ -84,7 +84,7 @@ Dependabot and the weekly sync open pull requests for most things. Update these 
 - the Nix inputs (`flake.lock`)
 - `reqwest` and `azure_core`, only together with `azure_devops_rust_api` (`mcp-azure.md`)
 - `bpmn-auto-layout` of the diagrams plugin: an alpha, so look at sample diagrams before and after
-- Mermaid 13, which needs other code first (`diagrams.md`)
+- Mermaid 13 and tree-sitter-c-sharp 0.25, which need other code first (`diagrams.md`)
 - `plugins/shared/diagrams/licences.txt`, after every update of `mermaid`, `bpmn-js` or `bpmn-auto-layout`: no check
   says that it is stale
 - the `cisco-ai-skill-scanner` version in `package.json`, the Claude Code version in `test.yml` and the
