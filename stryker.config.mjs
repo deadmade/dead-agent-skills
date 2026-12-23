@@ -24,6 +24,9 @@ export default {
     .sort(),
   testRunner: 'tap',
   tap: { testFiles: suiteFiles(root).node },
+  // More runners slow each other down until mutants hit the time limit, and Stryker counts those as caught.
+  concurrency: '50%',
+  timeoutFactor: 4,
   // The default stamps @ts-nocheck on every file, fixtures included, which breaks check.test.mjs.
   disableTypeChecks: false,
   buildCommand: 'node tools/harness-compiler/src/cli.ts build',

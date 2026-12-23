@@ -24,12 +24,14 @@ reports are for reading.
   cache, `dead-agent-skills-mutation` under `$XDG_CACHE_HOME` (or `~/.cache`), which also holds npm's own cache for them
   (`npm`); later mutation runs download nothing. `npm test` installs them first, `mutate:node` doesn't. The download
   falls in the dry run, which Stryker stops after 5 minutes: a first mutation run here took 106 s, against about 100 s
-  with a full cache. Offline, those tests skip and their mutants come out uncovered or surviving.
+  with a full cache. Offline, only the tests whose libraries aren't installed skip, and their mutants come out uncovered
+  or surviving; a broken parser fails the tests instead.
 
 ## Running it
 
-- `npm run mutate:node`: every first-party `.ts` and `.mjs` file (79), about 13,800 mutants, estimated 70–90 min at
-  Stryker's default concurrency: one test runner process per CPU, minus one when there are more than 4 (15 on 16 CPUs).
+- `npm run mutate:node`: every first-party `.ts` and `.mjs` file (79), about 14,500 mutants, nearly 3 h on 16 CPUs
+  (projected, not measured). It uses half of the CPUs (8 test runners on 16) and gives a mutant 4 times the normal time
+  of its tests: with more runners they slow each other down until mutants hit the time limit, and those count as caught.
   Every Node mutation run, a quick one too, first runs all of
   `npm test`'s Node test files once unmutated (its dry run, about 100 s).
 - `npm run mutate:rust`: 2,925 mutants with 4 jobs, estimated 4–7 h: an overnight mutation run. It takes no arguments.
@@ -38,8 +40,10 @@ web-mcp`, then browser-core against its own and web-mcp's tests (`reports/mutant
 test` fails, browser-core is skipped, its old report removed, and the command says so and exits with the test's
   status; otherwise it exits with the first non-zero status of the two halves.
 - Quick Node mutation run: `npm run mutate:node -- --mutate <file>`, about 2 min for one file
-  (`tools/upstream-sync/src/text.ts`: 217 mutants). It overwrites `reports/mutation/`: copy that folder first if it
-  holds a full mutation run.
+  with quick tests (`tools/upstream-sync/src/text.ts`: 217 mutants). The drawing and checking scripts take much
+  longer: about 70 min for the bpmn skill's `arrows.mjs`, `draw.mjs` and `picture.mjs` together, 30 min for the
+  diagrams' `check.mjs` and `render.mjs` (measured, 8 runners). It overwrites `reports/mutation/`: copy that folder
+  first if it holds a full mutation run.
 - Quick Rust mutation run: `mkdir -p reports/mutants && cargo mutants -j 4 --file <path>`. It writes
   `reports/mutants/quick` (from the config), so the full reports stay; cargo-mutants makes only the last folder of its
   output path, hence the `mkdir`. Building comes first: the baseline took about 2 min, each job's first mutant up to 4
@@ -65,8 +69,12 @@ test` fails, browser-core is skipped, its old report removed, and the command sa
   (`tools/ado-mcp/src/api.rs:206:5: replace wait with ()`), `outcomes.json` and a log per mutant in `log/`.
   cargo-mutants exits 2 when it finds surviving mutants, 3 when some timed out, 4 when the tests fail before any
   mutant.
-- Code the Node tests reach only by starting it as a separate process (`plugins/default/hooks/rules.mjs`) is uncovered,
-  not caught: Stryker records coverage only in the test file's own process, so it never runs those mutants.
+- Code the Node tests reach only by starting it as a separate process is uncovered, not caught: Stryker records coverage
+  only in the test file's own process, so it never runs those mutants. Examples are `plugins/default/hooks/rules.mjs`,
+  the diagrams' `parse.mjs` and `outline.mjs`, `scripts/install-skill-packages.mjs` and `scripts/test.mjs` (some of its
+  mutants would start the real test suites).
+- The timeouts that remain are mostly mutants that leave a promise open, which only the time limit ends, or that make a
+  loop endless.
 - Not every surviving mutant needs a test: those in data constants, messages or `Debug`-like output are often noise.
 
 ## Stopping a mutation run and cleaning up
@@ -77,6 +85,9 @@ test` fails, browser-core is skipped, its old report removed, and the command sa
   Stryker removes only the copy of a mutation run that completes, and `.stryker-tmp` only when it is empty. Delete them
   by hand. A signal to the Stryker process alone leaves a test runner, with Chromium under it, running: stop it with
   `pkill -f 'stryker|hook.cjs'`, then `rm -rf .stryker-tmp`.
+- The tests leave folders in `$TMPDIR` (or `/tmp`), about 20 MB for each run of the bpmn skill's `draw.test.mjs`, and a
+  mutation run repeats that for many mutants of the drawing scripts: it can fill the disk. Give it a folder of its own
+  (`TMPDIR=/var/tmp/<name>`) and delete it afterwards, or the `bpmn-*` folders older than a few minutes meanwhile.
 - The script removes the temporary HOME, a `tmp.*` folder in `$TMPDIR` (or `/tmp`), on Ctrl-C too, under bash and
   dash. A Chromium a test started can write into it after that (seen once after a failed dry run), so a `tmp.*` folder
   holding `.config/chromium` comes back: delete it.
@@ -99,6 +110,12 @@ test` fails, browser-core is skipped, its old report removed, and the command sa
   `.stryker-tmp` (a mutant that drops a `cwd` would reach the real repository), clears the Claude credentials and the
   Bedrock and Vertex switches, and puts `CLAUDE_CONFIG_DIR` inside the temporary HOME. Keep all of it in the script,
   not in the config or the sources.
+- A test of a script calls the script's exported function (`main`, `draw`). It starts the command only for what one
+  process can't show: the exit status, the streams, the working directory, a symlinked or copied folder, two processes at
+  once, a fresh memory, or a result needed outside a test.
+- No test changes the working directory, and none awaits in-process script code outside a test: Stryker can then report a
+  caught mutant as an error. Only the install checks (`packagesFolder()`, `parserFolder()`) are awaited there, inside a
+  catch. Some older tests still change it (`gate-page.test.mjs`, `write-block.test.mjs`, `proc.test.ts`).
 - The cache can grow (a mutant of a cache folder's name makes a new folder) or be spoiled by a mutant: delete it when it
   grows or results look odd.
 - Each script's entry guard (`if (import.meta.main)` or the `process.argv[1]` check) carries
