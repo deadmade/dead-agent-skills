@@ -76,9 +76,10 @@ Each lesson gets one home:
 | host memory (when available) | about the user or how they like to work, not about the repo                          | written here, in the memory directory                                    |
 
 Prefer the home that makes the mistake impossible over the one that asks someone to remember it: a structural fix
-first, then a type, a check, a test, and a line of prose last. A proposed check names the past mistake it must fail
-on and how that was shown (run against the code as it was, it fails). A rule already in an AGENTS.md or CLAUDE.md
-that this run shows nobody followed is offered for removal, or for turning into a check.
+first, then a type, a check, a test, and a line of prose last. A proposed check names the past mistake it must fail on
+and where that is (a commit, a `file:line`, a run). It isn't built here, so never write that it ran; its line ends with
+"first show it fails there", for whoever builds it. A rule already in an AGENTS.md or CLAUDE.md that this run shows
+nobody followed is offered for removal, or for turning into a check.
 
 Don't ask the user; you decide. Keep a lesson only when the next session would otherwise pay for it again (a wrong
 turn, a broken tool, a rule found the hard way) and drop the rest. Usually that is zero to three entries, and zero is a

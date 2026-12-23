@@ -43,8 +43,9 @@ changed since the last run (a fix, /learn's files), re-run the checks first; com
 it.
 
 Once Ready, write the outcome into flow.md, so the commits carry it: `confirmed` or `reopened <date>: <why>` after each
-decision's line, the pick on each Parking-lot line, each acceptance under **Skipped**, and in `now:` Close's waiting
-line, `Waiting for you: pick how the branch ends.`
+decision's line, the pick on each Parking-lot line, each acceptance under **Skipped**, this gate's own line under
+**Gates** (`- Gate <n>, decisions approved: <date>`), and in `now:` Close's waiting line, `Waiting for you: pick how the
+branch ends.`
 
 Then, before any commit, write the **Run verdict** line, under that heading. Nobody is asked for it; it follows these
 rules over the table above and the run's record (flow.md and the audit file its **Review** links, or the audit file

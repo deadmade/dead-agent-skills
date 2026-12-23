@@ -6,10 +6,11 @@ What makes the code fragile?
 
 One message, in parallel, each given the scope:
 
-- **Security domains:** cloudflare `security-audit`'s domain files, in its guidance mode (never its six-phase audit,
-  output directory or ledger). From `<packs>/security-audit/skills/security-audit/`, read each domain file's
-  **When to use this file** and pick those whose boundary the scope has: a source fact (an MCP server, a release
-  workflow, a D-Bus call), not a dependency name. None picked: skip this pass and say so.
+- **Security domains:** cloudflare `security-audit`'s domain files, in its guidance mode only: none of its audits or
+  reviews (unit, diff, six-phase), scripts, output folder or ledger. From
+  `<packs>/security-audit/skills/security-audit/`, read each domain file's **When to use this file** and pick those
+  whose boundary the scope has: a source fact (an MCP server, a release workflow, a D-Bus call), not a dependency name.
+  None picked: skip this pass and say so.
   - One fresh hunter per picked file, given the scope and that file's **Core discipline**, attack-class
     sections, **Universal moves** and **Validation rules**, verbatim. It hunts that file's classes only (the security
     lens covers injection, access control, memory safety and crypto), reads source and runs no target code, and
@@ -20,7 +21,6 @@ One message, in parallel, each given the scope:
     <!-- overrides security-audit/skills/security-audit/SKILL.md: "Guidance mode: For security questions, focused reviews, methodology, triage, or investigation of specific findings, use only the relevant parts of this skill:" -->
     <!-- overrides security-audit/skills/security-audit/VALIDATION-AND-REPORTING.md: "You did not write this candidate. Try to refute it from repository source and bounded local evidence." -->
 - **Sharp edges:** tob `sharp-edges` on the scope's public APIs, config schemas and defaults: what is easy to misuse.
-- **Bloat:** ponytail `ponytail-audit`: dead code, needless abstraction, what to delete.
 - **Architecture:** mattpocock `improve-codebase-architecture`, report part only (its grilling runs later, on a
   pick), with pstack `principle-boundary-discipline` as a lens: a concern carried through many modules instead of
   resolved at one boundary is a finding.

@@ -35,7 +35,8 @@ and its **Files** list comes from /fix's own gate.
 For each finding, check whether the fix resolves it at the cited place and wherever the same problem appears in
 the diff. Look for regressions next to the change. Run a test or a command where reading can't settle it;
 otherwise say what you couldn't check. Per finding: PASS or FAIL, with the line you read or the command you ran
-and its output. Don't rewrite the code.
+and its output. Don't rewrite the code. Return every finding in full in your answer (the structured result, when you
+are asked for one); a separate findings tool doesn't reach the reader.
 ```
 
 Its result is the one that counts. A FAIL goes back to the fix. The same finding failing twice goes to the user with
