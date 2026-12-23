@@ -5,7 +5,7 @@ folder on first use, about 410 MB together, and the pages loaded Mermaid from a 
 Dependabot couldn't update it. Offline, such a page was empty.
 
 Now one shared plugin, `plugins/shared/diagrams/`, draws everything. Its libraries are listed in its `package.json`, a
-workspace of the root. The build copies the 19 files they need, unchanged but for the import lines of six, into the
+workspace of the root. The build copies the 19 files they need, unchanged but for the import lines of four, into the
 plugin's gitignored `lib/`, and they ship inside both packages, about 19 MB on disk and 3 MB of download. No script on a
 user's machine installs or downloads a library. The installed browser draws a page's diagrams when the page is made.
 

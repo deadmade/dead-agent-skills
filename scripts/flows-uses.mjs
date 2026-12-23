@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 // drift. Run directly to rewrite both.
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { OVERRIDE, composeFlows, isConductor } from '../tools/harness-compiler/src/flows/compose.ts';
+import { OVERRIDE, composeFlows } from '../tools/harness-compiler/src/flows/compose.ts';
 import { TOKENS } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
 
 export const FLOWS = 'plugins/flows';
@@ -15,17 +15,6 @@ export const OFFICIAL = 'claude-plugins-official';
 export const BUILTIN = 'claude-code';
 const START = '<!-- uses:start -->';
 const END = '<!-- uses:end -->';
-
-// flows' skills, split by frontmatter: conductors carry `disable-model-invocation: true`; the rest Claude may load on
-// its own.
-const flowsSkills = (root) => {
-  const dir = join(root, FLOWS, 'skills');
-  return readdirSync(dir, { withFileTypes: true })
-    .filter((d) => d.isDirectory() && !d.name.startsWith('.') && existsSync(join(dir, d.name, 'SKILL.md')))
-    .map((d) => d.name)
-    .sort()
-    .map((name) => ({ name, conductor: isConductor(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')) }));
-};
 
 // The pack names: the folders under PACKS.
 export const packs = (root) =>
@@ -42,7 +31,6 @@ export function checkUseNames(root, uses) {
   const problems = [];
   const definitions = JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8'));
   const packNames = packs(root);
-  const skills = flowsSkills(root);
   const dir = join(root, FLOWS, 'skills');
   for (const d of readdirSync(dir, { withFileTypes: true })) {
     if (!d.isDirectory() || d.name.startsWith('.')) continue;
@@ -53,13 +41,9 @@ export function checkUseNames(root, uses) {
   for (const [conductor, used] of Object.entries(uses)) {
     const at = `${FLOWS}/skills/${conductor}/SKILL.md`;
     for (const [plugin, names] of Object.entries(used)) {
-      // flows' own non-conductor skills are listed under flows; other conductors aren't listed at all.
+      // They are all conductors, and one runs another by reading its SKILL.md (steps/call-conductor.toml).
       if (plugin === 'flows') {
-        for (const name of names) {
-          const own = skills.find((s) => s.name === name);
-          if (!own) problems.push(`${at}: flows has no skill ${name}`);
-          else if (own.conductor) problems.push(`${at}: ${name} is a conductor; other conductors aren't listed`);
-        }
+        for (const name of names) problems.push(`${at}: flows:${name}: flows' own skills aren't listed in uses`);
         continue;
       }
       const pack = packNames.includes(plugin);

@@ -145,7 +145,7 @@ loaded as a plugin). It is synced by `tools/upstream-sync/src/adapters/release.t
 The diagrams plugin ships files of the npm packages that `plugins/shared/diagrams/package.json` lists: mermaid, marked,
 web-tree-sitter, five tree-sitter grammars, libavoid-js, bpmn-js, bpmn-moddle and bpmn-auto-layout, with moddle,
 moddle-xml, min-dash and saxen, which the last two import. The build copies them from `node_modules` into the plugin's
-`lib/`; only the import lines of the six ES modules of the BPMN layout are changed. The license texts are in the plugin's
+`lib/`; only import lines in the BPMN layout's modules are changed. The license texts are in the plugin's
 `lib/package-licences.txt` and, for the packages inside mermaid's and bpmn-js's files and for bpmn-auto-layout, in
 `licences.txt`. Two licenses to know:
 

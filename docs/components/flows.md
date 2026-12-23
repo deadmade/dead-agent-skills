@@ -20,7 +20,8 @@ own session (`steps/call-conductor.toml`). /review-code it starts as an agent ([
 
 Each conductor's `uses:` frontmatter (`/tidy` and `/audit-prompts` have none), plus the `uses` of its steps, its host
 wording and the stage files it opens, names what it may run; `scripts/flows-uses.mjs` generates flows' `dependencies`
-and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts are stale.
+and the README tree from them, and check-repo fails when a listed skill is gone, when one of
+flows' own is listed, or when the generated parts are stale.
 
 ## Stage files
 
