@@ -4,6 +4,7 @@ description: "Answer a yes or no question with proof: is this claim true, does t
 disable-model-invocation: true
 argument-hint: 'A yes or no question, or a claim, a tool or an idea to judge'
 template: skills/evaluate/references/evaluation-template.md
+uses: dead-skills:context7
 ---
 
 # evaluate
@@ -75,9 +76,11 @@ Hand on the kind, the subject, the neutral question, the use the user stated and
 
 <!-- runs: {{web-search}}, {{web-fetch}}, `pstack-picks:how`, a prior-art agent, the source check · output: the evidence -->
 
+- **A claim:** Read [references/claim.md](references/claim.md) now, also if you read it earlier in this run. Only it has
+  how a claim is proven, what may be run and which sources count.
 - **A tool:** Read [references/tool.md](references/tool.md) now, also if you read it earlier in this run. Only it has the
   verdict rules, the tool facts to collect and how the sources are checked.
-- **A claim or an idea:** say in one line that /evaluate can't answer these yet, and stop.
+- **An idea:** say in one line that /evaluate can't answer these yet, and stop.
 
 **The folder**, for a tool or an idea, is settled once the subject is known and before the prior-art agent starts:
 `docs/features/evaluate-<subject>/`, under the Git work tree's top level when there is one. `<subject>` is the tool's
@@ -96,6 +99,8 @@ question. An agent that ends without the report counts as no subagents.
 
 <!-- runs: the kind's rules on the evidence · output: the answer in the chat, and `evaluation.md` for a tool or an idea -->
 
+- **A claim:** Read [references/claim.md](references/claim.md) now, also if you read it earlier in this run. Only it has
+  how a claim is proven, what may be run and which sources count.
 - **A tool:** Read [references/tool.md](references/tool.md) now, also if you read it earlier in this run. Only it has the
   verdict rules, the tool facts to collect and how the sources are checked.
 - **A tool or an idea:** Read [references/evaluation-template.md](references/evaluation-template.md) now, also if you
@@ -104,7 +109,8 @@ question. An agent that ends without the report counts as no subagents.
 The answer, in this order:
 
 1. The first line, one of `Yes`, `No`, `Yes, if <condition>` or `Can't tell, because <what is missing>`, then one
-   sentence. For a tool: `Yes, adopt it` for adopt, `Not yet, try it first` for try, `No, skip it` for skip.
+   sentence. For a tool: `Yes, adopt it` for adopt, `Not yet, try it first` for try, `No, skip it` for skip. A text with
+   several claims starts as `claim.md` says.
 2. The neutral question.
 3. The reasons, each with its proof (`file:line`, a link opened in this run, or a command with what it printed) and
    whether it is measured, verified, inferred or assumed.

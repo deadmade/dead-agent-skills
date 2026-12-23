@@ -53,6 +53,7 @@ design-feature
 
 evaluate
 ├ claude-code: AskUserQuestion, WebFetch, WebSearch
+├ dead-skills: context7
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
 └ web-mcp: fetch, search
