@@ -28,9 +28,9 @@ Build what you are given, as given. Planning is /design-feature's.
 own flow.md and template.
 
 **A /design-feature run's slug** (its flow.md says `flow: feature`; a plan path inside such a run's folder counts as
-its slug): find its flow.md as the rules below say (the same places, the newest copy) and continue inside that run,
-writing to that flow.md. `flow:` stays `feature`, so the run stays one record; the `flow:` rules below (a conductor
-only resumes its own flow, another `flow:` stops) don't apply to it.
+its slug): find its flow.md as the rules below say (in the same places, the copy worked on last) and continue inside
+that run, writing to that flow.md. `flow:` stays `feature`, so the run stays one record; the `flow:` rules below (a
+conductor only resumes its own flow, another `flow:` stops) don't apply to it.
 
 - Gate 2 is open, or `phase:` is still before `execute`: stop and offer `/design-feature <slug>`.
 - `phase:` is `done`: say so and stop.

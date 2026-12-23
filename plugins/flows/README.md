@@ -41,7 +41,7 @@ audit-prompts
 └ web-mcp: fetch
 
 design-feature
-├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch
+├ claude-code: AskUserQuestion, WebFetch, WebSearch
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -51,13 +51,13 @@ design-feature
 └ write-spec: write-spec
 
 evaluate
-├ claude-code: Explore, WebFetch, WebSearch
+├ claude-code: WebFetch, WebSearch
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
 └ web-mcp: fetch, search
 
 explain
-├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch
+├ claude-code: AskUserQuestion, WebFetch, WebSearch
 ├ dead-skills: context7
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, teach, unslop, why
@@ -73,7 +73,7 @@ fix
 └ web-mcp: fetch, search
 
 implement
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch
+├ claude-code: AskUserQuestion, Monitor, WebFetch
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, interrogate, why
@@ -88,7 +88,7 @@ learn
 └ web-mcp: fetch
 
 refactor
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch
+├ claude-code: AskUserQuestion, Monitor, WebFetch
 ├ flows: diagrams
 ├ mattpocock-picks: codebase-design, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
@@ -97,7 +97,7 @@ refactor
 └ web-mcp: fetch
 
 research-feature
-├ claude-code: AskUserQuestion, Explore, WebFetch, WebSearch
+├ claude-code: AskUserQuestion, WebFetch, WebSearch
 ├ flows: diagrams
 ├ mattpocock-picks: grilling, setup-matt-pocock-skills
 ├ paper-lookup: paper-lookup
@@ -126,7 +126,7 @@ tutor
 └ web-mcp: fetch, search
 
 upgrade
-├ claude-code: AskUserQuestion, Explore, Monitor, WebFetch
+├ claude-code: AskUserQuestion, Monitor, WebFetch
 ├ dead-skills: context7
 ├ flows: diagrams
 ├ mattpocock-picks: setup-matt-pocock-skills
@@ -175,9 +175,8 @@ Pick it in the installer (see the [main README](../../README.md)), which also in
 ## Supported agents
 
 Claude Code. These sources name no harness: the build writes its tool names into each built conductor
-(`tools/harness-compiler/src/templates/hosts/`), and cross-package lookups are described in
-`references/resource-index.md`. Only the skills under `skills/` are discovered automatically, and a conductor runs only
-when called by name (`disable-model-invocation: true`).
+(`tools/harness-compiler/src/templates/hosts/`). Only the skills under `skills/` are discovered automatically, and a
+conductor runs only when called by name (`disable-model-invocation: true`).
 If a session cannot launch subagents, the main session does the delegated work (searching, exploring) itself, and
 independent checks (reviewers, source checks) are skipped and recorded as not checked. Keep approval gates.
 

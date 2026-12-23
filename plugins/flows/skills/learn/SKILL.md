@@ -22,8 +22,7 @@ again, and drops the rest.
 This flow adds:
 
 - **Written here, without asking.** /learn writes AGENTS.md or CLAUDE.md lines, glossary entries, solutions notes
-  and memory itself; the user sees each in the closing list and can revert it. The host adapter's instruction-file
-  review, which only proposes, is /review-code's and doesn't apply here. An ADR, a check, or a fix to a skill or
+  and memory itself; the user sees each in the closing list and can revert it. An ADR, a check, or a fix to a skill or
   conductor is never written here: it becomes a **Parking lot** line for the caller's Decide (standalone: for the
   user). After `/review-code pr`, nothing is written here (Start).
 

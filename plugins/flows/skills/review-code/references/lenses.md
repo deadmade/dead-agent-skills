@@ -63,8 +63,8 @@ instruction-file review of the host's review wording above, leading with stateme
 made untrue. Prose findings only for docs the diff changed.
 
 **security.** One agent following the security review of the host's review wording above, with the diff from Phase 1
-in place of a branch diff
-a skill builds itself.
+in place of a branch diff a skill builds itself. Without the host's security skill, say so: the lens then takes the
+fallback that wording gives.
 
 **risk.** pstack `blast-radius` over the change (callers, data, wire formats, configs), plus:
 
