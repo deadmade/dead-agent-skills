@@ -24,7 +24,9 @@ through the `run-workers` token in `claude-code.ts`.
 
 - **Codex**: `.codex-plugin/plugin.json` with the servers inside, the session hook, and an `agents/openai.yaml` beside
   each conductor, so that only the user starts it. A server gets none of the user's variables unless `env_vars` names
-  them.
+  them. Every command server names its settings first, then always `WEB_MCP_CHROME`, `DISPLAY`, `WAYLAND_DISPLAY`,
+  `XAUTHORITY` and `XDG_RUNTIME_DIR`: Codex passes only `HOME`, `LANG` and `PATH`, and web-mcp's browser needs these
+  to find Chrome and the screen. An unset name does no harm.
 - **Antigravity**: `.antigravity-plugin/plugin.json`, `mcp_config.json` (its `variables` are what it asks the user for)
   and `rules/AGENTS.md`, a copy of `rules.md`. The helper agents get Antigravity's tool names, and `run_command` for
   `Grep` and `Glob`, because it has no search tool. A tool without a name there stops the build: an unknown one can hang

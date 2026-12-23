@@ -103,7 +103,13 @@ test('the same sources compile to a package Codex installs', () => {
     name: 'b',
     version: '1.2.3',
     description: 'B',
-    mcpServers: { s: { command: './libexec/x', cwd: '.', env_vars: ['TOKEN'] } },
+    mcpServers: {
+      s: {
+        command: './libexec/x',
+        cwd: '.',
+        env_vars: ['TOKEN', 'WEB_MCP_CHROME', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR'],
+      },
+    },
   });
   // With an Agent Plugins file at the top, Codex sends only the first 8,000 bytes of a skill.
   for (const file of ['a/plugin.json', 'a/mcp.json', 'b/plugin.json', 'b/mcp.json'])

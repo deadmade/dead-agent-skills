@@ -36,6 +36,8 @@ function antigravityAgent(agent: string, text: string) {
   return header + text.slice(end);
 }
 
+const BROWSER_VARS = ['WEB_MCP_CHROME', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR'];
+
 // One server as each harness's file writes it.
 // The user signs in to a url server in the harness, so its oauth and a header with a setting stay out.
 function server(plugin: Plugin, s: McpServer) {
@@ -55,7 +57,8 @@ function server(plugin: Plugin, s: McpServer) {
     ...(s.args ? { args: s.args } : {}),
   };
   return {
-    codex: { ...start, cwd: '.', ...(settings.length ? { env_vars: settings.map(({ name }) => name) } : {}) },
+    // Codex passes only HOME, LANG and PATH, and web-mcp needs these to find a browser and the screen.
+    codex: { ...start, cwd: '.', env_vars: [...settings.map(({ name }) => name), ...BROWSER_VARS] },
     antigravity: {
       ...start,
       cwd: '${PLUGIN_ROOT}',
