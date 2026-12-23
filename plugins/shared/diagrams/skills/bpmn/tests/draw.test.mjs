@@ -15,56 +15,7 @@ import { takePictures } from '../scripts/picture.mjs';
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
 const temp = () => mkdtempSync(join(tmpdir(), 'bpmn-'));
 
-const ORDER = {
-  pools: [
-    {
-      name: 'Customer',
-      steps: {
-        need: 'start: Goods needed',
-        send: 'task: Send order',
-        wait: 'wait',
-        goods: 'message: Goods received',
-        rejected: 'message: Rejection received',
-        done: 'end: Order fulfilled',
-        failed: 'end: Order rejected',
-      },
-      arrows: ['need > send > wait > goods > done', 'wait > rejected > failed'],
-    },
-    {
-      name: 'Supplier',
-      lanes: {
-        Sales: {
-          got: 'message start: Order received',
-          check: 'user: Check order',
-          ok: 'xor: Order complete?',
-          fix: 'user: Clarify missing details',
-          reject: 'send: Reject order',
-          stop: 'end: Order rejected',
-        },
-        Warehouse: {
-          split: 'and',
-          pick: 'manual: Pick and pack goods',
-          join: 'and',
-          ship: 'send: Ship goods',
-          shipped: 'end: Order shipped',
-        },
-        Finance: { invoice: 'user: Create invoice' },
-      },
-      arrows: [
-        'got > check > ok',
-        'ok > split: Yes',
-        'ok > fix: Details missing',
-        'fix > check',
-        'ok > reject: Not deliverable',
-        'reject > stop',
-        'split > pick > join > ship > shipped',
-        'split > invoice > join',
-      ],
-      notes: { pick: 'Express orders are packed first' },
-    },
-  ],
-  messages: ['send > got: Order', 'reject > rejected: Rejection', 'ship > goods: Goods and invoice'],
-};
+const ORDER = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'order.process.json'), 'utf8'));
 const steps = (pool) => Object.assign({}, pool.steps, ...Object.values(pool.lanes ?? {}));
 
 // Runs the command on `path` and returns its exit code and output.
@@ -167,11 +118,6 @@ test('draws each fixture byte for byte', async () => {
   }
 });
 
-test('same file, same diagram', async () => {
-  const [one, two] = [await draw(ORDER), await draw(ORDER)];
-  assert.equal(readFileSync(one.bpmn, 'utf8'), readFileSync(two.bpmn, 'utf8'));
-});
-
 test('the tidiest of ten', async () => {
   // Drawn in this order, three pairs of arrows cross; in another order none do.
   const steps = {
@@ -263,7 +209,9 @@ function png(file) {
   return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), bytes: inflateSync(Buffer.concat(pixels)) };
 }
 const SHORT = { pools: [{ name: 'P', steps: { a: 'start', b: 'task: Work', c: 'end' }, arrows: ['a > b > c'] }] };
-const NEEDS_BROWSER = (await draw(SHORT)).out.includes('No picture: No browser') && 'no browser on this machine';
+// On CI they run without one too, and fail.
+const NEEDS_BROWSER =
+  !process.env.CI && (await draw(SHORT)).out.includes('No picture: No browser') && 'no browser on this machine';
 
 test('a picture', { skip: NEEDS_BROWSER }, async () => {
   const { code, out, folder } = await draw(ORDER);
@@ -306,12 +254,12 @@ test('every step is drawn', { skip: NEEDS_BROWSER }, async () => {
   assert.ok(!existsSync(join(folder, 'bare.png')));
 });
 
-test('a broken browser', { skip: NEEDS_BROWSER }, async () => {
+const TESTED_THERE = process.platform !== 'win32' && 'browser.test.mjs tests it with shell scripts';
+test('a broken browser', { skip: TESTED_THERE || NEEDS_BROWSER }, async () => {
   const home = temp();
   const browsers = join(home, '.agent-browser', 'browsers');
   mkdirSync(join(browsers, 'chrome-9999.0.0.0'), { recursive: true });
-  const name = process.platform === 'win32' ? 'chrome.exe' : 'chrome';
-  writeFileSync(join(browsers, 'chrome-9999.0.0.0', name), '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  writeFileSync(join(browsers, 'chrome-9999.0.0.0', 'chrome.exe'), 'not a program');
   const real = join(homedir(), '.agent-browser', 'browsers');
   for (const folder of existsSync(real) ? readdirSync(real) : [])
     symlinkSync(join(real, folder), join(browsers, folder), 'junction');

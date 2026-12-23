@@ -67,6 +67,11 @@ test('every listed library is copied with its licence and version', (t) => {
   for (const [name, version] of Object.entries(dependencies)) assert.ok(lines.includes(`${name} ${version}`), name);
   // The LGPL asks for the source of exactly the version that ships.
   assert.ok(lines.includes(`https://github.com/Aksem/libavoid-js/tree/v${dependencies['libavoid-js']}`));
+  const licences = lines.join('\n');
+  for (const name of ['bpmn-js', 'libavoid-js', 'mermaid', 'min-dash']) {
+    const text = readFileSync(join(REPO, 'node_modules', name, 'LICENSE'), 'utf8').replaceAll('\r\n', '\n');
+    assert.ok(licences.includes(text), `the licence text of ${name}`);
+  }
 });
 
 test('the copied modules import only each other', async (t) => {
@@ -80,22 +85,22 @@ test('the copied modules import only each other', async (t) => {
   assert.equal(typeof layoutProcess, 'function');
 });
 
-test('only imports are rewritten, not other lines that hold a string', (t) => {
+// A root that lists only bpmn-moddle, and a function that installs an ES module, in the root or in another package.
+function fakePackages(t: TestContext) {
   const { root, lib } = fixture(t, false);
-  const install = (name: string, code: string) => {
-    const folder = join(root, 'node_modules', name);
+  writeFileSync(join(root, PLUGIN, 'package.json'), '{ "dependencies": { "bpmn-moddle": "1.0.0" } }');
+  const install = (name: string, code: string, { version = '1.0.0', into = '' } = {}) => {
+    const folder = join(root, into, 'node_modules', name);
     mkdirSync(folder, { recursive: true });
-    const json = {
-      name,
-      version: '1.0.0',
-      license: 'MIT',
-      repository: 'https://example.com',
-      exports: { '.': './a.js' },
-    };
+    const json = { name, version, license: 'MIT', repository: 'https://example.com', exports: { '.': './a.js' } };
     writeFileSync(join(folder, 'package.json'), JSON.stringify(json));
     writeFileSync(join(folder, 'a.js'), code);
   };
-  writeFileSync(join(root, PLUGIN, 'package.json'), '{ "dependencies": { "bpmn-moddle": "1.0.0" } }');
+  return { root, lib, install };
+}
+
+test('only imports are rewritten, not other lines that hold a string', (t) => {
+  const { root, lib, install } = fakePackages(t);
   const other = `export const NAME = 'bpmn';\nexport default "bpmn";\nimportant('bpmn');\n`;
   install('bpmn-moddle', `import 'min-dash';\nimport {\n  a\n} from "saxen";\nexport * from 'moddle';\n${other}`);
   for (const name of ['min-dash', 'saxen', 'moddle']) install(name, 'export const a = 1;\n');
@@ -104,6 +109,19 @@ test('only imports are rewritten, not other lines that hold a string', (t) => {
     readFileSync(join(lib, 'bpmn-moddle.mjs'), 'utf8'),
     `import './min-dash.mjs';\nimport {\n  a\n} from "./saxen.mjs";\nexport * from './moddle.mjs';\n${other}`,
   );
+});
+
+test('a module in several files, or needed in two versions, stops the copy', (t) => {
+  const { root, install } = fakePackages(t);
+  for (const other of ['./b.js', 'node:fs']) {
+    install('bpmn-moddle', `import '${other}';\n`);
+    assert.throws(() => copyLibraries(root), new Error(`bpmn-moddle is no longer one file: it imports ${other}`));
+  }
+  install('bpmn-moddle', `import 'moddle';\nimport 'saxen';\n`);
+  install('moddle', '');
+  install('saxen', `import 'moddle';\n`);
+  install('moddle', '', { version: '2.0.0', into: 'node_modules/saxen' });
+  assert.throws(() => copyLibraries(root), new Error('two versions of moddle are needed: 1.0.0 and 2.0.0'));
 });
 
 test('a changed library is copied again', (t) => {

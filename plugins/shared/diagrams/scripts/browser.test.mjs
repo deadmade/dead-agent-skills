@@ -42,7 +42,7 @@ test('no browser', { skip: ALWAYS_SEARCHED }, async () => {
 
 test('a broken browser is followed by the next, which is kept', { skip: NO_SCRIPTS }, async () => {
   const log = join(temp(), 'log');
-  const fakes = { 2: `echo broken >> '${log}'; exit 1`, 1: `echo works >> '${log}'; printf '<p>ok</p>'` };
+  const fakes = { 10: `echo broken >> '${log}'; exit 1`, 9: `echo works >> '${log}'; printf '<p>ok</p>'` };
   const { result } = await run(`async (load) => [await load(''), await load('')]`, { fakes });
   assert.deepEqual(result, ['<p>ok</p>', '<p>ok</p>']);
   assert.equal(readFileSync(log, 'utf8'), 'broken\nworks\nworks\n');

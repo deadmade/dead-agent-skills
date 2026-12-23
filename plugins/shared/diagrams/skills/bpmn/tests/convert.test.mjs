@@ -1,64 +1,12 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { convert } from '../scripts/convert.mjs';
 import { COLOURS } from '../../../scripts/theme.mjs';
 
 // Uses every kind. `slow` is listed under Store, but its step `check` is in Office.
-const BASE = {
-  pools: [
-    {
-      name: 'Buyer',
-      steps: {
-        need: 'start: Goods needed',
-        ask: 'send: Ask',
-        w: 'wait',
-        yes: 'message: Answer received',
-        late: 'timer: 5 days',
-        got: 'receive: Receive goods',
-        done: 'end: Done',
-      },
-      arrows: ['need > ask > w > yes > done', 'w > late > done', 'w > got > done'],
-    },
-    {
-      name: 'Seller',
-      lanes: {
-        Office: {
-          in: 'message start: Question received',
-          monday: 'timer start: Every Monday',
-          check: 'user: Check question',
-          ok: 'xor: In stock?',
-          tell: 'message end: Answered',
-        },
-        Store: {
-          split: 'and',
-          pick: 'manual: Pick goods',
-          book: 'service: Book goods',
-          join: 'and',
-          pack: 'task: Pack goods',
-          stop: 'message on pack: Cancelled',
-          news: 'continuing message on pack: Address changed',
-          slow: 'timer on check: 2 days',
-          nag: 'continuing timer on pick: 1 hour',
-          out: 'end: Out',
-        },
-      },
-      arrows: [
-        'in > check > ok',
-        'monday > check',
-        'ok > split: Yes',
-        'ok > tell: No',
-        'split > pick > join',
-        'split > book > join > pack > out',
-        'stop > out',
-        'news > out',
-        'slow > out',
-        'nag > out',
-      ],
-      notes: { pick: 'Express first', pack: 'Use paper' },
-    },
-  ],
-  messages: ['ask > in: Question', 'tell > yes: Answer', 'pack > got: Goods', 'ask > stop', 'ask > news'],
-};
+const BASE = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'lanes.process.json'), 'utf8'));
 
 // Converts a copy of BASE after `change` edited it.
 function converted(change = () => {}) {

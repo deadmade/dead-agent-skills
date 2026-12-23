@@ -9,171 +9,6 @@ import { BpmnModdle } from '../../../lib/bpmn-moddle.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
 
-const ORDER = {
-  pools: [
-    {
-      name: 'Customer',
-      steps: {
-        need: 'start: Goods needed',
-        send: 'task: Send order',
-        wait: 'wait',
-        goods: 'message: Goods received',
-        rejected: 'message: Rejection received',
-        done: 'end: Order fulfilled',
-        failed: 'end: Order rejected',
-      },
-      arrows: ['need > send > wait > goods > done', 'wait > rejected > failed'],
-    },
-    {
-      name: 'Supplier',
-      lanes: {
-        Sales: {
-          got: 'message start: Order received',
-          check: 'user: Check order',
-          ok: 'xor: Order complete?',
-          fix: 'user: Clarify missing details',
-          reject: 'send: Reject order',
-          stop: 'end: Order rejected',
-        },
-        Warehouse: {
-          split: 'and',
-          pick: 'manual: Pick and pack goods',
-          join: 'and',
-          ship: 'send: Ship goods',
-          shipped: 'end: Order shipped',
-        },
-        Finance: { invoice: 'user: Create invoice' },
-      },
-      arrows: [
-        'got > check > ok',
-        'ok > split: Yes',
-        'ok > fix: Details missing',
-        'fix > check',
-        'ok > reject: Not deliverable',
-        'reject > stop',
-        'split > pick > join > ship > shipped',
-        'split > invoice > join',
-      ],
-      notes: { pick: 'Express orders are packed first' },
-    },
-  ],
-  messages: ['send > got: Order', 'reject > rejected: Rejection', 'ship > goods: Goods and invoice'],
-};
-const LEAVE = {
-  pools: [
-    {
-      name: 'Company',
-      lanes: {
-        Employee: {
-          need: 'start: Time off needed',
-          fill: 'user: Fill in leave request',
-          fix: 'user: Correct request',
-          standin: 'task: Arrange stand-in',
-          rejEnd: 'end: Rejected',
-        },
-        Manager: { review: 'user: Review request', decide: 'xor: Decision?' },
-        HR: {
-          late: 'timer on review: 3 days',
-          remind: 'task: Remind manager',
-          inform: 'task: Inform employee',
-          split: 'and',
-          balance: 'task: Update leave balance',
-          join: 'and',
-          confirm: 'task: Confirm leave',
-          confEnd: 'end: Confirmed',
-        },
-      },
-      arrows: [
-        'need > fill > review > decide',
-        'late > remind > review',
-        'decide > fix: Needs changes',
-        'fix > review',
-        'decide > inform: Rejected',
-        'inform > rejEnd',
-        'decide > split: Approved',
-        'split > balance',
-        'split > standin',
-        'balance > join',
-        'standin > join',
-        'join > confirm > confEnd',
-      ],
-      notes: { balance: 'Part-time staff are calculated by hand' },
-    },
-  ],
-};
-const TICKET = {
-  pools: [
-    {
-      name: 'Customer',
-      steps: {
-        need: 'start: Problem occurred',
-        report: 'send: Report problem',
-        got: 'receive: Receive solution',
-        test: 'task: Test solution',
-        works: 'xor: Does the solution work?',
-        confirm: 'send: Confirm solution',
-        solved: 'end: Solved',
-        again: 'send: Report problem again',
-        delay: 'continuing message on got: Delay notice',
-        noted: 'end: Delay noted',
-      },
-      arrows: [
-        'need > report > got > test > works',
-        'works > confirm: Yes',
-        'confirm > solved',
-        'works > again: No',
-        'again > got',
-        'delay > noted',
-      ],
-    },
-    {
-      name: 'Service provider',
-      lanes: {
-        'First level': {
-          in: 'message start: Report received',
-          record: 'task: Record ticket',
-          known: 'xor: Known solution?',
-          send: 'send: Send solution',
-          w: 'wait',
-          conf: 'message: Confirmation received',
-          renew: 'message: Renewed report received',
-          tmo: 'timer: 5 days without answer',
-          close: 'task: Close ticket',
-          done: 'end: Ticket closed',
-        },
-        'Second level': {
-          analyse: 'task: Analyse fault',
-          late: 'continuing timer on analyse: 8 hours',
-          inform: 'message end: Customer informed of delay',
-          fix: 'task: Fix fault',
-        },
-      },
-      arrows: [
-        'in > record > known',
-        'known > send: Yes',
-        'known > analyse: No',
-        'analyse > fix > send',
-        'send > w',
-        'w > conf',
-        'w > renew',
-        'w > tmo',
-        'conf > close',
-        'tmo > close',
-        'renew > analyse',
-        'close > done',
-        'late > inform',
-      ],
-    },
-  ],
-  messages: [
-    'report > in: Report',
-    'again > renew: Report again',
-    'confirm > conf: Confirmation',
-    'send > got: Solution',
-    'inform > delay: Delay notice',
-  ],
-};
-
 // Draws the process with the command and reads the file it wrote.
 async function draw(content) {
   const file = join(mkdtempSync(join(tmpdir(), 'bpmn-')), 'a.process.json');
@@ -217,7 +52,12 @@ const meets = (a, b) => {
 const around = ({ x, y }, gap) => ({ x: x - gap, y: y - gap, width: 2 * gap, height: 2 * gap });
 const named = ({ from, to }) => `${from} > ${to}`;
 
-const SAMPLES = { order: ORDER, leave: LEAVE, ticket: TICKET };
+const SAMPLES = Object.fromEntries(
+  ['order', 'leave', 'ticket'].map((name) => [
+    name,
+    JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', `${name}.process.json`), 'utf8')),
+  ]),
+);
 const eachSample = (what, check) => {
   for (const [name, content] of Object.entries(SAMPLES))
     test(`${what}: ${name}`, async () => check(await drawOnce(content)));
