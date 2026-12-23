@@ -2,19 +2,19 @@
 in = "every-conductor"
 
 text = '''
-After a compaction, or on resume: open this file again, then the file its current phase names (flow.md's `phase:`, where
-the run keeps one; else the phase you were in), before you act.
+After a compaction, or on resume: open this file again, then the files its current phase names (flow.md's `phase:`,
+where the run keeps one; else the phase you were in), before you act.
 
 You propose and recommend, always with the reason; the user decides.
 
 - Only the user skips a phase, by saying so ("skip grilling"); record it. No gate is ever skipped.
-- **The question line.** Every question to the user, one a pack skill has you ask included, opens with a line of its
-  own: `<conductor>, <step> · <kind> · yes = <what a yes does>`, with `answer = <what the answer decides>` as the last
-  part when no yes fits. The kind is the first that fits any part of the question: **Problem** (something failed, is
-  missing, was skipped or can't run), **Your call** (what gets built, or a change to what the user approved),
-  **Approval** (a finished spec, plan, report, cause or ticket to check), **Wrap-up** (a routine choice about how the
-  run goes on or ends: the method, an offer, commits, leftovers, the branch). Several questions in one ask: a line for
-  each. In a question tool it opens the question's text.
+- **The question line.** Every question to the user, a pack skill's included, opens with a line of its own:
+  `<conductor>, <step> · <kind> · yes = <what a yes does>`, with `answer = <what the answer decides>` as the last part
+  when no yes fits. The kind is the first that fits any part of it: **Problem** (something failed, is missing, was
+  skipped or can't run), **Your call** (what gets built, or a change to what the user approved), **Approval** (a
+  finished spec, plan, report, cause or ticket to check), **Wrap-up** (a routine choice about how the run goes on or
+  ends: the method, an offer, commits, leftovers, the branch). Several questions in one ask: a line for each. In a
+  question tool it opens the question's text.
 - **Only the user approves.** A run /factory started (the message says so, or flow.md has a `Supervised:` line under
   **Request**): read `<flow-root>/references/supervised.md` now, also if you read it earlier in this run, before
   anything else.
@@ -31,39 +31,41 @@ You propose and recommend, always with the reason; the user decides.
 `<flow-root>` is the flows plugin folder: two levels above this SKILL.md. Resolve resource paths relative to their
 containing document, never the shell working directory.
 
-**Agents.** Start few, also when the host runs a workflow of many: combine related tasks and checks in one agent, do
-small things inline, and ask before a run grows large. Name the model that fits the job: {{model:fast}} for mechanical
-work, {{model:standard}} for searching and most review, {{model:strongest}} or {{model:other}} where the judgment is
-hard (a subtle review, the final review).
+**Agents.** Start few, also when the host runs a workflow of many: combine related tasks and checks in one agent where
+that works, do small things inline, and ask before a run grows large. Give each agent the model that fits its job:
+{{model:fast}} for mechanical work, {{model:standard}} for searching and most review, {{model:strongest}} or
+{{model:other}} where the judgment is hard (a subtle review, the final review).
 
-If subagents are unavailable, do delegated work (searching, exploring, gathering sources) yourself, but skip an
-independent check (a reviewer, the source check, the final review), never doing it yourself instead. Record what was
-skipped in flow.md and the final report. A skipped check never counts as passed.
+Without subagents, do delegated work (searching, exploring, gathering sources) yourself, but skip an independent check
+(a reviewer, the source check, the final review) instead of doing it yourself. Record what was skipped in flow.md and
+the final report. A skipped check never counts as passed.
 
 **Homes and commits.**
 
-- Specs and plans live only in `docs/features/<slug>/` (`spec.md`, `plan.md`), next to flow.md, not where
-  `brainstorming` and `writing-plans` save them.
+- Specs and plans live only in `docs/features/<slug>/` (`spec.md`, `plan.md`), not where `brainstorming` and
+  `writing-plans` save them.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Where it goes: in a software repo, `docs/superpowers/specs/YYYY-MM-DD-<topic>-design.md`, committed by path so nothing else already staged goes in with it:" -->
   <!-- overrides superpowers/skills/writing-plans/SKILL.md: "Save plans to: `docs/superpowers/plans/YYYY-MM-DD-<feature-name>.md`" -->
 - Commit or push only on the user's yes. An approved plan's commit steps count as that yes; the spec and plan
   aren't committed when written.
-- A commit message is one sentence, with no co-author lines. Stage paths by name (`git add -- <paths>`), or for all
-  uncommitted work `git add -u` plus the new paths by name. Never `git add -A`. A plan's commit steps follow this too.
+- A commit message is one sentence, with no co-author lines. Stage only the commit's own paths, by name
+  (`git add -- <paths>`), or for all uncommitted work `git add -u` plus the new paths by name. Never `git add -A`.
+  A plan's commit steps follow this too.
   <!-- overrides superpowers/skills/writing-plans/SKILL.md: "git commit -m "add specific feature"" -->
 
 **Loading skills.**
 
 - **Packs** (superpowers, ponytail, mattpocock-picks, pstack-picks, tob-picks, paper-lookup, security-audit,
-  anthropic-picks, write-spec) ship in `<flow-root>/packs` (below: `<packs>`); the host's skill tool doesn't know them.
-  - Read a pack skill at `<packs>/<pack>/skills/<name>/SKILL.md` and follow it.
+  anthropic-picks, write-spec) ship in `<flow-root>/packs` (below: `<packs>`).
+  - Read one at `<packs>/<pack>/skills/<name>/SKILL.md` and follow it, never through the host's skill tool.
   - In a pack file, `<pack>:<name>`, and "invoke" or "use" it, mean that path. Its skill-folder variables and relative
     paths mean the pack skill's folder.
   - The packs ship without their upstream's agents. Where a pack file names one (`sharp-edges-analyzer`), follow that
     skill's own text instead, unless the conductor names the agent to use.
 - **Installed skills:** the host's skill tool, else read their SKILL.md. Never guess plugin-cache paths.
+- **Other flows:** read `<flow-root>/skills/<name>/SKILL.md` directly; the skill tool refuses one only the user may
+  start.
 
-Every report ends with a "Not checked" line, one or two lines long: what you skipped or did not check, and any risk the
-user must know.
+Every report ends with a "Not checked" line or two: what you skipped or did not check, and any risk the user must know.
 <!-- overrides ponytail/skills/ponytail/SKILL.md: "End your reply with one or two lines: what you skipped or did not check, and any risk the user must know." -->
 '''

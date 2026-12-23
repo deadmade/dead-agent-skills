@@ -1,13 +1,12 @@
 #:schema ./step.schema.json
 text = '''
 - The run keeps `docs/features/<slug>/flow.md`, copied from the template this conductor names, with every
-  placeholder the template names filled in; none stays literal (a `phase: <first phase>` left as written is an
-  unknown phase).
-- **`phase:`** is the phase in progress, a key from the `phases:` line under the phase table. When a phase ends, set the
-  next one's key; after the last one, `done`.
+  placeholder the template names filled in; none stays literal, `phase: <first phase>` included.
+- **`phase:`** is the phase in progress, a key from the `phases:` line. When a phase ends, set the next one's
+  key; after the last one, `done`.
 - Update flow.md after every phase, with links to every artifact.
 - **`now:`** (one plain sentence) says where the run stands and what comes next. Rewrite it after every phase and at
   every stop where you wait for the user; there it starts with `Waiting for you`.
-- A flow.md started before a section its template now has, or before `now:`, gets it added when it is resumed; none
-  is required of it.
+- An older flow.md that lacks `now:` or a section of its template gets it added when it is resumed, and is never
+  refused for it.
 '''

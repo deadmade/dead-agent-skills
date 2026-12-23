@@ -6,7 +6,8 @@ text = '''
 
 - **Prior art:** one fresh agent in the background, with the prompt in `<flow-root>/references/prior-art.md`, with
   `docs/features/<slug>/prior-art.md` as its `<report path>`; it searches with {{web-search}} and opens pages with
-  {{web-fetch}}. Don't wait for it. When it lands, follow that file's **Source check** before presenting options.
+  {{web-fetch}}. Don't wait for it. When it lands, run the **Source check** of `references/prior-art.md` on the
+  report before presenting options.
   An approved research report the request hands over is the prior art: link it and skip this agent.
 
 Without subagents: run the prior-art prompt yourself, to the same path; its source check is skipped and recorded under
