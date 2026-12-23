@@ -95,7 +95,7 @@ browser.
   address into the user's page.
 - Mermaid keeps every address in a label, so the user's page passes each `src` and `href` of a drawing through its
   `safe()`, as it does with the text's, and keeps pictures embedded as `data:`. It doesn't check a `url()` in a diagram's
-  styles (`themeCSS`, `fontFamily`, a label's `style`).
+  styles (`themeCSS`, `fontFamily`, a label's `style`) or in an SVG attribute (`mask`, `clip-path`).
 - The layout is elk. What elk can't draw, such as a mindmap, gets dagre.
 - A diagram that Mermaid can't draw stops the command: no page, exit 1, and the message names the block. One in a quote,
   where the checker doesn't look, is named by its number on the page. When no browser can draw, the page is written with

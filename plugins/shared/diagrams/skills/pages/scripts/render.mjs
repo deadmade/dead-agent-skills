@@ -480,7 +480,8 @@ ${ending}`;
 // Fills in the diagrams from the page's `drawn` JSON: { light, dark } for each, or { why } when none was drawn. Their
 // SVGs come from Mermaid, which sanitises them at its strict level but keeps every address in a label, so those must pass
 // safe() too, as in the text; pictures embedded as data: stay.
-// shortcut: a url() in a diagram's own styles is not checked, which needs a CSS parser; add it when that must be closed too.
+// shortcut: a url() in a diagram's styles or in an SVG attribute such as mask is not checked, which needs a CSS parser; add
+// it when that must be closed too.
 const FILL = `const drawn = JSON.parse(document.getElementById('drawn').textContent);
 const ADDRESS = /^(src|(xlink:)?href)$/;
 // More attributes that load something. Mermaid writes none of them, and clean() drops them from the text.
