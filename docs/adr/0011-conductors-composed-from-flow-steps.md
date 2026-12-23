@@ -13,6 +13,9 @@ is self-contained: an agent reads one file. `flow-rules.md` and the per-skill `u
 computed from the steps and the host token maps. A step reads the same in every conductor, with no slots or
 parameters; a conductor writes its own text around the steps it uses.
 
+"Self-contained" no longer holds since 2026-12-23: a conductor also opens stage files, see
+[ADR 0026](0026-flows-open-stage-files.md) and the last amendment below.
+
 ## Considered options
 
 - **Keep one shared rules file the conductors point to.** Rejected: a second file to read, and it falls outside the
@@ -49,3 +52,10 @@ the build installs packages first.
 
 Conductors stay skills, not Workflows: a Workflow can't take user input mid-run, and the conductors have gates. This was
 recorded during the `skill-composition` feature and not re-tested.
+
+## Amendment, 2026-12-23: stage files
+
+[ADR 0026](0026-flows-open-stage-files.md) replaces two things here. The rules for planning, building, finishing and
+deciding are no longer in every conductor but in files that several conductors open when they get there. And the build no
+longer checks the rules plus Start against a compaction budget: it fails on any flows file over 19,000 characters. The
+steps, their format and the composing stay as described.

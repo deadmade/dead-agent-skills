@@ -138,11 +138,18 @@ upgrade
 <!-- uses:end -->
 
 State lives in the repo: build flows in `docs/features/<slug>/flow.md`, audits in `docs/audits/`. The shared rules
-are steps (`steps/*.toml`), which the build composes into each conductor that names them
-([compose.ts](../../tools/harness-compiler/src/flows/compose.ts)). The ones for planning, building, finishing and
-deciding go into stage files in `references/`, which a conductor opens when it gets there.
+are steps (`steps/*.toml`), which the build composes into the files that name them
+([compose.ts](../../tools/harness-compiler/src/flows/compose.ts)). A conductor's SKILL.md holds the rules for the whole
+run and its own phases. The rules for planning, building, running a plan, finishing and deciding are in stage files in
+`references/`, which a conductor opens when it gets there. The build fails on a file longer than 19,000 characters
+(`/design-feature`'s SKILL.md: 19,545). Which conductor opens which file, and what to watch when you change one, is in
+[docs/components/flows.md](../../docs/components/flows.md).
 
-Calls between conductors (`/fix` → `/review-code`) aren't listed. Each conductor still has a fallback for a
+Inside `/fix`, `/implement`, `/refactor` and `/upgrade`, `/review-code` runs as an agent that only reports: your session
+runs the checks before it, then asks which findings to fix and fixes them. When you start `/review-code` yourself, it
+runs in your session.
+
+The tree leaves out calls between conductors (`/fix` → `/review-code`). Each conductor still has a fallback for a
 plugin that isn't there, for installs that skipped one.
 
 Renamed in 2026-11: `/feature-flow` is `/build-feature`, `/research-flow` is `/research-feature` (it now researches
@@ -174,11 +181,13 @@ Pick it in the installer (see the [main README](../../README.md)), which also in
 
 ## Supported agents
 
-Claude Code. These sources name no harness: the build writes its tool names into each built conductor
-(`tools/harness-compiler/src/templates/hosts/`). Only the skills under `skills/` are discovered automatically, and a
+Claude Code. These sources name no harness: the build writes its tool names into the built conductors and stage
+files (`tools/harness-compiler/src/templates/hosts/`). Only the skills under `skills/` are discovered automatically, and a
 conductor runs only when called by name (`disable-model-invocation: true`).
 If a session cannot launch subagents, the main session does the delegated work (searching, exploring) itself, and
 independent checks (reviewers, source checks) are skipped and recorded as not checked. Keep approval gates.
+If only the review agent cannot launch subagents, it goes through the review lenses itself and the main session starts a
+second agent that verifies the findings.
 
 Author conductors here; `node scripts/flows-uses.mjs` regenerates dependencies, the tree and the native packages.
 `npm run build:harnesses` refreshes all outputs (gitignored; only the release branch commits them).
