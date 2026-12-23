@@ -125,8 +125,9 @@ Plan review's Naming angle (`references/plan-review.md`) and the three naming le
 A /review-code the user starts runs in their session, all seven phases. Inside /fix, /implement, /refactor and /upgrade
 it is an agent that only reports (`steps/finish.toml`, and **Started by a flow** in its SKILL.md):
 
-1. The session runs the checks by `references/checks.md`. One that is red on the base too doesn't stop the review. One
-   that is red only here is fixed, or accepted by the user, before the review starts.
+1. The session runs the checks by `references/checks.md`. One that fails the same way on the base doesn't stop the
+   review. When the base fails differently or can't be run, the user is asked. One that is red only here is fixed, or
+   accepted by the user, before the review starts.
 2. One fresh agent does Phases 1, 3, 4 and 5: scope, lenses, verify, report. It writes only the audit file, changes no
    code and asks nobody. A question it can't go on without comes back as its answer, and the session asks it.
 3. The session shows the report, the user picks, and the session fixes the picks by `references/fix.md`. A fresh agent
