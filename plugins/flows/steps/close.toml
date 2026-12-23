@@ -42,7 +42,8 @@ and merge again; or abort and keep the branch.
 
 **The closing commit.** Once the pick is carried out (for a PR, at its gate, before the push), set `phase: done` in
 flow.md and `now:` to what the pick did (`Done: merged into <base>.`, `Done: PR handed over for <branch>.`,
-`Done: kept on <branch>.`). Show that one-file commit and make it on the user's yes (for a PR, the gate's). A discard
-deletes flow.md with the branch: say so. There is no closing commit then, nor without a flow.md (the outermost run keeps
-none).
+`Done: kept on <branch>.`). Show that one-file commit and make it on the user's yes (for a PR, the gate's). For a PR,
+that yes first adds the gate's line under **Gates** (`- Gate <n>, pull request approved: <date>`, with who answered where
+supervised.md asks for it), and this commit carries it; say so at the gate. A discard deletes flow.md with the branch:
+say so. There is no closing commit then, nor without a flow.md (the outermost run keeps none).
 '''

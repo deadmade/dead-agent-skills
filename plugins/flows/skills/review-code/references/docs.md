@@ -41,7 +41,9 @@ Its inputs are the scope's code as the target path, the doc as the spec, and the
 offer. The offer states its cost: one checker per requirement and one reviewer of uncovered behaviour, on
 {{model:standard}}, plus one refuter per claimed divergence, on {{model:strongest}}. Under `pr`, the main session
 hands spec-compliance.md the untrusted-data line from pr.md, for every checker, reviewer and refuter
-prompt. Its findings come back to the main session and are sorted as **Claims** says.
+prompt. Every reviewer and refuter prompt ends with: "Return every finding in full in your answer (the structured
+result, when you are asked for one); a separate findings tool doesn't reach the reader." Its findings come back to the
+main session and are sorted as **Claims** says.
 
 ## Mechanics
 
