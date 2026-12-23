@@ -71,9 +71,9 @@ cause backed by evidence (a log line, a value, a bisect), not a guess. Write bot
 
 Write the options under **Options** as `### Fix`: each with what blast-radius says it touches and the files it
 changes, the regression test's file included, then your recommendation. The gate shows the cause and all of that; the
-user approves one (`- Gate 1, cause approved: <date>`), recorded as `Picked:` under `### Fix`. That skill's
-`defense-in-depth.md` (validation at every layer) applies only as an option the user picks; otherwise the cause is fixed
-once.
+user approves one (`- Gate 1, cause approved: <date>`), recorded as `Picked:` under `### Fix`.
+`systematic-debugging`'s `defense-in-depth.md` (validation at every layer) applies only as an option the user picks;
+otherwise the cause is fixed once.
 <!-- overrides superpowers/skills/systematic-debugging/defense-in-depth.md: "Core principle: Validate at EVERY layer data passes through. Make the bug structurally impossible." -->
 <!-- overrides superpowers/skills/systematic-debugging/root-cause-tracing.md: "BETTER: Also add defense-in-depth" -->
 
@@ -113,10 +113,12 @@ reruns both and reports each command and its output. It never touches the user's
    the new files too, so nothing is copied in by hand. Nothing there is committed.
 2. With the fix: the test, or the agreed check.
 3. Before the fix: every file on the **Files** list but the test goes back to the task's base, the id on its line under
-   **Tasks** (`git checkout <base> -- <files>`). That snapshot keeps any earlier uncommitted work, files git didn't know
-   then included. A file the fix added is deleted. Then the same run. Where the test lives in a file the fix also
-   changes (a Rust `#[cfg(test)]` module), revert only the fix's hunks in that file. The failure has to be the bug. A
-   compile error counts only when it is the reported bug. A crash on the way doesn't count.
+   **Tasks**. Delete the files the fix added first, then `git checkout <base> -- <the other files>`: with an added file
+   in its list, it restores nothing. That snapshot keeps any earlier uncommitted work, files git didn't know then
+   included. In two kinds of file, revert only the fix's hunks instead: one that also holds the test (a Rust
+   `#[cfg(test)]` module), and one that an older run's line lists as untracked at start, which its base lacks. Then the
+   same run. The failure has to be the bug. A compile error counts only when it is the reported bug. A crash on the way
+   doesn't count.
 4. `git worktree remove --force <scratch>`.
 
 A bug that shows only sometimes is proven by 20 runs each way: before the fix it fails at least once, with the fix
@@ -125,7 +127,7 @@ kept) before its gate reopens. A second failed proof goes to the user instead, w
 output.
 
 Without subagents: the rerun is an independent check, so it is skipped and recorded under **Skipped**
-(`fresh proof: no subagents`).
+(`fresh proof: no subagents`). Phase 4's runs are then the only evidence, marked as the author's.
 
 ## Phase 6: Finish
 

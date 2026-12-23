@@ -88,8 +88,8 @@ fixed; otherwise offer to set `phase: done` with a note.
 Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
 the builder brief, the list of deviations and the files check.
 
-A plan given by path stays as it is during the build: a deviation's decision goes under **Deviations**, never into
-the plan.
+A plan given by path that isn't a feature run's own plan.md stays as it is during the build: a deviation's decision goes
+under **Deviations**, never into the plan.
 
 A ticket is built as one task:
 
