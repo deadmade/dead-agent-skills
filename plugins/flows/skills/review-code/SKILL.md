@@ -45,12 +45,15 @@ check" doesn't apply to it.
 - **Started by a flow** (your prompt says so), you are the agent that reviews its branch. Do Phases 1, 3, 4 and 5, then
   return. You change no code, write only the audit file, never flow.md, and ask nobody: the flow's session has
   settled the checks, and it asks for the picks and fixes them.
-  - **You get** the target `branch`, flow.md and the sections that hold the intent, the files its **Artifacts** links,
-    the check run (commands, commit, `git status --short`), what `interrogate` found, and whether execution ran
-    natively. What `interrogate` found joins the candidates in Phase 4.
-  - **You return** the screen of report.md, the audit file's path, the claims the docs lens didn't check, and one of
-    `verified`, `combined, not verified` (lenses.md says when) or `question: <what you would ask>`. Something only the
-    user can settle is such a question: return it as soon as you meet it, and stop.
+  - **You get** the target `branch`, the absolute path of its tree, the base, flow.md and the sections that hold the
+    intent, the files its **Artifacts** links, the check run (the commands, each one's result, what the user accepted,
+    the commit and `git status --short`), what `interrogate` found, and whether execution ran natively. Work in that
+    tree, whatever folder you start in, and give its path to every agent you start. What `interrogate` found joins the
+    candidates in Phase 4.
+  - **You return** the screen of report.md, the audit file's path, the claims the docs lens didn't check, and `verified`
+    or `combined, not verified` (lenses.md says when). Or you stop early and return only `empty diff` (Phase 1) or
+    `question: <what you would ask>`. A question is only what the review can't go on without, such as an unclear
+    intent: return it as soon as you meet it. A choice about a finding (fix the code or the doc) goes into that finding.
 
 /review-code keeps no flow.md: wherever a step here, `building.md` or `deciding.md` says flow.md, its audit file
 (Phase 5) stands in, without `now:`. Its gate lines are numbered in the order reached: the report's gate under
@@ -69,19 +72,21 @@ check" doesn't apply to it.
 - Either way, skip content the repo marks as vendored or generated (CLAUDE.md, a `THIRD_PARTY.md`, a sync script):
   a finding there names the upstream or the sync transform, never the copied file.
 - Say the scope in one line (`branch: feat-x ← main, 12 files, +340 −95, 4 commits + uncommitted`,
-  `all: 340 files, vendored skipped` or `pr 42: feat-x → main, 5 files`). An empty diff: say so and stop.
+  `all: 340 files, vendored skipped` or `pr 42: feat-x → main, 5 files`). An empty diff: say so and stop; started by a
+  flow, return `empty diff`.
 
-The intent is what a calling flow hands over: the spec and the plan of a build flow, a ticket, or the cause /fix fixed.
-Otherwise, first match: a `docs/features/*/flow.md` whose `phase:` isn't `done`, with the spec and plan it links
-(several: ask which one); issue refs in the commit messages; a path the user names. None: ask once in one line.
-"none" skips the spec check, and the report says so. Ask now, while Phase 2 runs; no lens starts before the intent is
-settled.
+The intent (under `pr`, pr.md instead) is what a calling flow hands over: the spec and the plan of a build flow, a
+ticket, or the cause /fix fixed. Otherwise, first match: a `docs/features/*/flow.md` whose `phase:` isn't `done`, with
+the spec and plan it links (several: ask which one); issue refs in the commit messages; a path the user names. None: ask
+once in one line. "none" skips the spec check, and the report says so. Ask now, while Phase 2 runs; no lens starts
+before the intent is settled.
 
-The standards are every applicable AGENTS.md and CLAUDE.md (root and changed folders), CONTRIBUTING.md and similar.
+The standards (under `pr`, pr.md instead) are every applicable AGENTS.md and CLAUDE.md (root and changed folders),
+CONTRIBUTING.md and similar.
 
 ## Phase 2: Checks
 
-<!-- runs: the repo's documented checks, superpowers `verification-before-completion` · output: every check green, pre-existing or unknown and accepted, or a stop; one run -->
+<!-- runs: the repo's documented checks, superpowers `verification-before-completion` · output: every check green or pre-existing, or unknown or red and accepted; or a stop; one run -->
 
 Follow [references/checks.md](references/checks.md); under `pr`, pr.md instead.
 
@@ -104,14 +109,15 @@ check. Run those the user says yes to; their findings join the candidates.
 <!-- runs: one fresh agent · output: confirmed or plausible, each with a case -->
 
 One fresh agent that ran no lens gets every candidate (merged: the same issue from two lenses is one, citing both), the
-diff command and the cited files, and [naming.md](../../references/naming.md) when a naming candidate is among them. It
-also gets every decision record of the run the intent came from, each by path: the spec, the plan, flow.md's `Picked:`
-lines, Rulings, Deviations and Parking lot, and every other note in that run's folder that records a decision (port
-notes, reference notes). Per candidate it reads the lines and marks it **confirmed** (it read the line, and the failure
-follows for the stated case) or **plausible** (likely, not shown). A candidate without a concrete case (this input or
-situation leads to this wrong result) is dropped and counted. A candidate a recorded decision settles (the code does
-what the decision chose) is dropped, citing the decision's `file:line`, and listed by report.md so the user can reopen
-the decision. Security findings, those of the security domains included, keep their own severity.
+diff command and the cited files, and [naming.md](../../references/naming.md) when a naming candidate is among them.
+Except under `pr` (pr.md), it also gets every decision record of the run the intent came from, each by path: the spec,
+the plan, flow.md's `Picked:` lines, Rulings, Deviations and Parking lot, and every other note in that run's folder that
+records a decision (port notes, reference notes). Per candidate it reads the lines and marks it **confirmed** (it read
+the line, and the failure follows for the stated case) or **plausible** (likely, not shown). A candidate without a
+concrete case (this input or situation leads to this wrong result) is dropped and counted. A candidate a recorded
+decision settles (the code does what the decision chose) is dropped, citing the decision's `file:line`, and listed by
+report.md so the user can reopen the decision. Security findings, those of the security domains included, keep their own
+severity.
 
 ## Phase 5: Report
 
@@ -119,9 +125,9 @@ the decision. Security findings, those of the security domains included, keep th
 
 Follow [references/report.md](references/report.md). An agent a flow started returns here.
 
-**Gate 1, report:** the user picks findings by number; under `pr`, pr.md says what the gate approves. Before you ask:
-Read [references/fix.md](references/fix.md) now, also if you read it earlier in this run. Only it has what `all fix`
-and the other picks mean, the `Picks:` line and how a pick is fixed and checked.
+**Gate 1, report:** the user picks findings by number; under `pr`, pr.md says what the gate approves. Before you ask,
+except under `pr`: Read [references/fix.md](references/fix.md) now, also if you read it earlier in this run. Only it has
+what `all fix` and the other picks mean, the `Picks:` line and how a pick is fixed and checked.
 
 [step: gate]
 

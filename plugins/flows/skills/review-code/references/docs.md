@@ -27,8 +27,8 @@ pass below. Per doc, every verdict but `implemented` is a finding; quote the doc
 
 The main session offers this pass, on the claims the lens returned (under `all`, on every scoped doc), and runs it only
 on the user's yes. In a review the user started, that is after the lenses, before the findings are verified. In a
-review a flow started, it is with the report: the refuters below have then verified its findings, so no other agent
-does.
+review a flow started, it is with the report, and no other agent verifies its findings: only the claimed divergences
+have been checked, by the refuters below. Mark its other findings (uncovered behaviour, `undecidable`) `plausible`.
 
 - tob's spec-compliance checker ships as flows' own agent: `tob-picks:spec-compliance-checker` means
   `flows:spec-compliance-checker`.
@@ -70,4 +70,4 @@ unless the wording misleads.
 Severity by consequence per `<packs>/tob-picks/skills/spec-to-code-compliance/resources/DIVERGENCE_RUBRIC.md`. A fix
 changes the doc to match the code. When the code looks like the bug (the doc describes the intended behaviour), say
 so: that finding's options are fix the code or fix the doc, and the user picks. A vendored doc's fix goes into its
-sync script's transform. After the fixes, re-check the claims and mechanics of the changed docs.
+sync script's transform.

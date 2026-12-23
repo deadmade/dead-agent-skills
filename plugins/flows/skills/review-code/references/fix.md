@@ -2,9 +2,9 @@
 
 Read this once the report is shown, before you ask which findings to fix.
 
-**The picks.** The user picks by number: `1,3`; `all fix` for every finding whose `bucket` is `fix before merge`;
-`all`; or `none`. Record `Picks: <finding numbers> | none` under **Findings** in the audit file. With `none`, you are
-done here.
+**The picks.** The user picks by number: `1,3`; `all fix` for every finding whose `bucket` is `fix before merge`; `all`;
+or `none`. Record `Picks: <finding numbers> | none` under **Findings** in the audit file. With `none`, you are done
+here. With no finding there is nothing to pick: the gate approves the report, with `Picks: none`.
 
 Fix only the picks. Each is a task labelled `Fix <finding number>`, never `Task <n>`, which in a flow's flow.md names a
 plan task: its line under **Tasks** is `Fix <n>: base <id>`, its Rulings name `Fix <n>`, the builder brief and the files

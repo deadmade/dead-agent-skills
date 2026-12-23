@@ -104,6 +104,9 @@ Only it has how the picked execution skill is run, where it stops and what a BLO
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
+/review-code's intent is the ticket with its acceptance criteria (under **Request** when it was pasted), or the plan and
+its spec, when there is one.
+
 Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
 what the review agent gets and returns, who fixes its findings and what is recorded of it.
 

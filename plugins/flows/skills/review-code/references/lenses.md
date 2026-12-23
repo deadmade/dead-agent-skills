@@ -28,7 +28,8 @@ own, outside the combined agent.
 **An agent that a flow started and that can't start agents** runs the briefs of every lens that applies itself, one
 after another, also for a larger diff; where a brief names an agent, it follows that agent's file in
 `<flow-root>/agents/`. The Lenses line says `combined`. It doesn't verify its own candidates: Phase 4 is skipped, they
-go into the audit file marked `not verified`, and it returns `combined, not verified`.
+go into the audit file marked `not verified`, together with what `interrogate` found, and it returns
+`combined, not verified`.
 
 ## Briefs
 

@@ -30,11 +30,12 @@ failed first.
 (`login-timeout-on-retry`). Fetch an issue link (`gh`, a GitHub MCP, or {{web-fetch}}).
 
 **Called inline** (for a review's red check or finding, or by another conductor), this start doesn't run: the caller
-hands over the symptom and the label of its task. In a review that label is `Fix <n>`, and it replaces `Task 1` in the
-task line below and in the Rulings and the files check of `building.md`: `Fix <n>: base <id>` is written once, here,
-and its **Files** list is the one this run's gate picks. Phase 4 works in the caller's tree and on its branch, never in
-a worktree of its own. An audit file has no **Options** or **Grounding**: the grounding, the options and the `Picked:`
-line go under **Findings** with the reproduction. The run stops after Phase 5.
+hands over the symptom and the label of its task. In a review that label is `Fix <n>`, or `Check <n>` for a red check,
+and it replaces `Task 1` in the task line below and in the Rulings and the files check of `building.md`:
+`<label>: base <id>` is written once, here, and its **Files** list is the one this run's gate picks. Phase 4 works in
+the caller's tree and on its branch, never in a worktree of its own. An audit file has no **Options** or **Grounding**:
+the grounding, the options and the `Picked:` line go under **Findings** with the reproduction. The run stops after
+Phase 5.
 
 [step: state]
 

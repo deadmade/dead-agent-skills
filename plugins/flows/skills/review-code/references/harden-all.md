@@ -33,9 +33,9 @@ to pick: list them under the table as **Needs validation**, each with its blocke
 
 ## Fix (per pick)
 
-A deletion shows the suite still passes. An architecture pick runs `improve-codebase-architecture`'s grilling on it (mattpocock
-`grilling` and `domain-modeling`, read by path), which may turn it into a `/design-feature` or `/implement` instead:
-offer that.
+A deletion shows the suite still passes. An architecture pick runs `improve-codebase-architecture`'s grilling on
+it (mattpocock `grilling` and `domain-modeling`, read by path), which may turn it into a `/design-feature` or
+`/implement` instead: offer that.
 <!-- overrides mattpocock-picks/skills/improve-codebase-architecture/SKILL.md: "Once the user picks a candidate, call the Skill tool twice, for "grilling" and "domain-modeling"." -->
 
 For everything else a pick follows [fix.md](fix.md): its **Files** list, what stops it as a deviation, and the fresh
