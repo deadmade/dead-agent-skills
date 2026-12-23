@@ -4,7 +4,7 @@ import { join } from 'node:path';
 import { isConductor } from '../flows/compose.ts';
 import type { Plugin } from '../model.ts';
 
-const CLONE = '.local/share/dead-agent-skills/.agents/plugins';
+const CLONE_PLUGINS = '.local/share/dead-agent-skills/.agents/plugins';
 
 // A YAML scalar on one line, quoted or not.
 function plain(value: string) {
@@ -23,7 +23,10 @@ export function opencodeSettings(plugins: Plugin[], pluginsDir: string) {
         ? { type: 'remote', url: s.url }
         : {
             type: 'local',
-            command: [s.command!.replaceAll('${plugin.root}', `{env:HOME}/${CLONE}/${name}`), ...(s.args ?? [])],
+            command: [
+              s.command!.replaceAll('${plugin.root}', `{env:HOME}/${CLONE_PLUGINS}/${name}`),
+              ...(s.args ?? []),
+            ],
             codemode: false,
           };
     const skills = join(pluginsDir, name, 'skills');
@@ -36,7 +39,7 @@ export function opencodeSettings(plugins: Plugin[], pluginsDir: string) {
       };
     }
   }
-  const at = (plugin: Plugin, file: string) => `~/${CLONE}/${plugin.name}/${file}`;
+  const at = (plugin: Plugin, file: string) => `~/${CLONE_PLUGINS}/${plugin.name}/${file}`;
   return {
     $schema: 'https://opencode.ai/config.json',
     skills: shipped.filter((p) => p.resources.includes('skills')).map((p) => at(p, 'skills')),

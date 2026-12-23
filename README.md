@@ -170,8 +170,9 @@ the file already has a `skills` list or `mcp.servers`, add the entry there.
 ### A browser for the web tools
 
 `search`, `browser` and `rows` open a browser window, and `fetch` does when a page needs it. Without a browser only
-plain `fetch` works. web-mcp uses `chromium` or `helium` from your PATH, or the browser that `WEB_MCP_CHROME` names; it
-never picks Google Chrome by itself. If you have none of these, download one with the program that web-mcp brings:
+plain `fetch` works. web-mcp uses the browser that `WEB_MCP_CHROME` names, else the Chrome for Testing that the command
+below downloads, else `helium` or `chromium` from your PATH; it never picks Google Chrome by itself. If you have none of
+these, download Chrome for Testing with the program that web-mcp brings:
 
 ```sh
 ~/.local/share/dead-agent-skills/.agents/plugins/web-mcp/libexec/agent-browser install

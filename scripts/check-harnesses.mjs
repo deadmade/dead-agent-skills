@@ -136,10 +136,10 @@ const HARNESSES = {
       const problems = [];
       for (const { name } of plugins) {
         const folder = join(home, CLONE, '.agents/plugins', name);
-        // install leaves out an agent it can't read and still says ok; validate names it.
-        problems.push(
-          (await run('plugin', 'validate', folder)).problem || (await run('plugin', 'install', folder)).problem,
-        );
+        // install leaves out an agent it can't read and still says ok; validate names it, and each skill it cuts.
+        const { problem, stdout = '' } = await run('plugin', 'validate', folder);
+        problems.push(problem || (await run('plugin', 'install', folder)).problem);
+        for (const [cut] of stdout.matchAll(/skills\/.*only the first.*/g)) console.log(`  note  ${name}/${cut}`);
       }
       return ['every plugin installs', problems];
     },
@@ -169,7 +169,7 @@ const HARNESSES = {
     ],
     web: 'web-mcp_web.',
     agents: true,
-    // The server can't ask for the project in the MCP version Antigravity speaks. Once this fails, the README is outdated.
+    // Antigravity doesn't tell the servers which project it is in. Once this fails, the README is outdated.
     homeSaves: '.local/share/web-mcp/.web',
     listed: (plugin, skill) => `/plugins/${plugin}/skills/${skill}/SKILL.md)`,
   },
