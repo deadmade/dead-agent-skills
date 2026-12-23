@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { build } from '../tools/harness-compiler/src/emit/commands.ts';
 import { composeFlows } from '../tools/harness-compiler/src/flows/compose.ts';
+import { copyLibraries } from '../tools/harness-compiler/src/libraries.ts';
 import { loadPlugins } from '../tools/harness-compiler/src/load.ts';
 import { TOKENS } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
 import { startSync, which } from '../tools/installer/system/proc.ts';
@@ -34,6 +35,14 @@ process.chdir(join(import.meta.dirname, '..'));
 
 const MARKETPLACE = '.claude-plugin/marketplace.json';
 const problems = [];
+
+// --- the diagrams plugin's libraries, which loading the plugins needs. Without them nothing below can run. ---
+try {
+  copyLibraries(process.cwd());
+} catch (error) {
+  console.error(`✗ ${error.message}`);
+  process.exit(1);
+}
 
 // --- neutral definitions: catalog, plugin.json and hooks parse, and every dependency exists ---
 let plugins = [];

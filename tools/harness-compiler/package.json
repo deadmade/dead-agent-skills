@@ -13,7 +13,7 @@
   "engines": {
     "node": ">=26"
   },
-  "dependencies": {
+  "devDependencies": {
     "smol-toml": "1.9.1"
   }
 }

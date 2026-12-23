@@ -3,7 +3,7 @@
     "name": "dead-skills",
     "source": "plugins/default",
     "resources": ["rules.md", "skills"],
-    "dependencies": ["web-mcp"]
+    "dependencies": ["web-mcp", "diagrams"]
   },
   {
     "name": "flows",
@@ -33,6 +33,12 @@
     "name": "web-mcp",
     "source": "plugins/shared/web-mcp",
     "resources": [],
+    "dependencies": []
+  },
+  {
+    "name": "diagrams",
+    "source": "plugins/shared/diagrams",
+    "resources": ["lib", "licences.txt"],
     "dependencies": []
   },
   {

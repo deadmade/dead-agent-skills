@@ -140,10 +140,18 @@ loaded as a plugin). It is synced by `tools/upstream-sync/src/adapters/release.t
 - **I still don't care about cookies**: GPL-3.0, https://github.com/OhMyGuus/I-Still-Dont-Care-About-Cookies. web-mcp
   downloads the pinned v1.1.9 zip at runtime (sha256-checked) and loads it into its browser window; not vendored.
 
-## bpmn
+## diagrams
 
-The `bpmn` skill downloads its libraries from npm on first use; none is shipped here. Two licenses to know:
-pictures drawn with bpmn-js must keep its bpmn.io mark, and libavoid-js is LGPL-2.1-or-later.
+The diagrams plugin ships files of the npm packages that `plugins/shared/diagrams/package.json` lists: mermaid, marked,
+web-tree-sitter, five tree-sitter grammars, libavoid-js, bpmn-js, bpmn-moddle and bpmn-auto-layout, with moddle,
+moddle-xml, min-dash and saxen, which the last two import. The build copies them from `node_modules` into the plugin's
+`lib/`; only the import lines of the six ES modules of the BPMN layout are changed. The license texts are in the plugin's
+`lib/package-licences.txt` and, for the packages inside mermaid's and bpmn-js's files and for bpmn-auto-layout, in
+`licences.txt`. Two licenses to know:
+
+- **bpmn-js**: pictures drawn with it must keep its bpmn.io mark.
+- **libavoid-js**: LGPL-2.1-or-later. It ships unchanged as two files of its own, `lib/libavoid.mjs` and
+  `lib/libavoid.wasm`, which can be replaced by another build. Source: https://github.com/Aksem/libavoid-js/tree/v0.5.0
 
 ## agent-review
 

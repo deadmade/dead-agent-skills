@@ -37,8 +37,8 @@ test('opt-ins from the real manifests', () => {
   );
 });
 
-test('bundle ids are the bundle and web-mcp, its one dependency', () => {
-  assert.deepEqual(bundleIds(bundle), [`dead-skills@${M}`, `web-mcp@${M}`]);
+test('bundle ids are the bundle and its dependencies', () => {
+  assert.deepEqual(bundleIds(bundle), [`dead-skills@${M}`, `web-mcp@${M}`, `diagrams@${M}`]);
 });
 
 test('select installs, deselect uninstalls', () => {
