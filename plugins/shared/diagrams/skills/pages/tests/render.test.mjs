@@ -1,13 +1,14 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, existsSync, globSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseFilesBlock, planMap as planEntries } from '../scripts/check.mjs';
-import { mapHtml, overviewMermaid } from '../scripts/render.mjs';
+import { main, mapHtml, overviewMermaid } from '../scripts/render.mjs';
 import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
+import { callMain, isolatedEnv } from './fixtures/call-main.mjs';
 
 const SKILL = join(import.meta.dirname, '..');
 const PLUGIN = join(SKILL, '..', '..');
@@ -19,30 +20,36 @@ const fence = (kind, body) => `\`\`\`${kind}\n${body}\n\`\`\`\n`;
 const ALWAYS_SEARCHED = process.platform === 'darwin' && '/Applications is always searched for a browser';
 const NO_SCRIPTS = process.platform === 'win32' && 'the fake browser is a shell script';
 
-// Runs the renderer on `markdown` with a temp folder as the working directory (the checker's root).
+// Runs the renderer on `markdown` with a temp folder as the checker's root.
 // Without `env` the folder is also the home and the whole PATH, so a run sees nothing of this machine.
-function render(markdown, { args = (doc, out) => [doc, out], env, script = RENDER } = {}) {
+async function render(markdown, env) {
   const dir = temp();
   const doc = join(dir, 'doc.md');
-  const out = join(dir, 'out.html');
+  const page = join(dir, 'out.html');
   writeFileSync(doc, markdown);
-  const r = spawnSync(process.execPath, [script, ...args(doc, out)], {
-    encoding: 'utf8',
-    cwd: dir,
-    env: env ?? { PATH: dir, HOME: dir, USERPROFILE: dir, XDG_CACHE_HOME: dir, LOCALAPPDATA: dir },
-  });
-  const html = existsSync(out) ? readFileSync(out, 'utf8') : undefined;
-  return { code: r.status, text: (r.stdout ?? '') + (r.stderr ?? ''), err: r.stderr ?? '', html, out };
+  // The renderer's time limit counts from the start of its process, so for each call the clock starts at 0.
+  const now = performance.now.bind(performance);
+  const started = now();
+  const clock = mock.method(performance, 'now', () => now() - started);
+  const called = callMain((args) => main(args, dir), [doc, page], env ?? isolatedEnv(dir, dir));
+  const { code, out, err } = await called.finally(() => clock.mock.restore());
+  const html = existsSync(page) ? readFileSync(page, 'utf8') : undefined;
+  return { code, text: out + err, err, html };
+}
+
+// Whether the renderer found no browser, which skips the test, but never on CI.
+function noBrowser(t, err) {
+  if (process.env.CI || !err.includes('diagrams not drawn: No browser was found')) return false;
+  t.skip('no browser on this machine');
+  return true;
 }
 
 const drawn = new Map();
 // render() with this machine's browser, once per document. Skips the test and returns nothing if there is none.
-function draw(t, markdown, script = RENDER) {
-  const key = script + markdown;
-  if (!drawn.has(key)) drawn.set(key, render(markdown, { env: process.env, script }));
-  const r = drawn.get(key);
-  if (process.env.CI || !r.err.includes('diagrams not drawn: No browser was found')) return r;
-  t.skip('no browser on this machine');
+async function draw(t, markdown) {
+  if (!drawn.has(markdown)) drawn.set(markdown, await render(markdown, {}));
+  const r = drawn.get(markdown);
+  if (!noBrowser(t, r.err)) return r;
 }
 
 // The page's window after its script has run, which fails the test when it throws. JSDOM runs no module scripts, so the
@@ -60,15 +67,15 @@ function open(html) {
 function renderWith(browser, markdown) {
   const file = join(temp(), 'browser');
   writeFileSync(file, `#!/bin/sh\n${browser}\n`, { mode: 0o755 });
-  return render(markdown, { env: { ...process.env, WEB_MCP_CHROME: file } });
+  return render(markdown, { WEB_MCP_CHROME: file });
 }
 
 // The page the browser is given to draw `markdown`.
-function browserInput(markdown) {
+async function browserInput(markdown) {
   const copy = join(temp(), 'page.html');
   const profile = 'for a; do case $a in --user-data-dir=*) p=${a#*=};; esac; done';
   const lines = `while IFS= read -r line; do printf '%s\\n' "$line"; done < "\${p%/*}/page.html" > '${copy}'`;
-  const r = renderWith(`${profile}\n${lines}\nexit 1`, markdown);
+  const r = await renderWith(`${profile}\n${lines}\nexit 1`, markdown);
   assert.equal(r.code, 0, r.text);
   return readFileSync(copy, 'utf8');
 }
@@ -85,8 +92,8 @@ const plan = (...tasks) =>
     )
     .join('\n')}`;
 
-test('writes one page that holds every block’s text', () => {
-  const r = render(FIXTURE);
+test('writes one page that holds every block’s text', async () => {
+  const r = await render(FIXTURE);
   assert.equal(r.code, 0, r.text);
   assert.match(r.html, /^<!doctype html>/i);
   assert.equal(embedded(r.html), FIXTURE);
@@ -198,8 +205,8 @@ test('over 12 files it draws one node per folder with counts', () => {
   );
 });
 
-test('ids differ between two maps on one page, and paths are escaped', () => {
-  const r = render(
+test('ids differ between two maps on one page, and paths are escaped', async () => {
+  const r = await render(
     `${fence('files', '+ a.ts\n+ <i>.ts\na.ts uses <i>.ts')}\n${fence('files', '+ b.ts\n+ c.ts\nb.ts uses c.ts')}`,
   );
   assert.equal(r.code, 0, r.text);
@@ -212,8 +219,8 @@ test('ids differ between two maps on one page, and paths are escaped', () => {
   assert.doesNotMatch(r.html, /<i>\.ts/);
 });
 
-test('refuses and writes nothing when the check fails', () => {
-  const r = render(`${fence('files', '+ ok.txt')}\n${fence('files', '+ fine.txt\nmove it')}`);
+test('refuses and writes nothing when the check fails', async () => {
+  const r = await render(`${fence('files', '+ ok.txt')}\n${fence('files', '+ fine.txt\nmove it')}`);
   assert.equal(r.code, 1);
   assert.match(r.text, /error: block 2: .*move it/);
   assert.equal(r.html, undefined);
@@ -251,8 +258,8 @@ const tree = (html) =>
     return `${'  '.repeat(depth)}${e.className}: ${e.textContent}`;
   });
 
-test('a plan’s tree shows the tasks per file', () => {
-  const r = render(plan([1, '- Create: `src/new.ts`, `docs/a.md`'], [2, '- Modify: `src/new.ts` (again)'], [3]));
+test('a plan’s tree shows the tasks per file', async () => {
+  const r = await render(plan([1, '- Create: `src/new.ts`, `docs/a.md`'], [2, '- Modify: `src/new.ts` (again)'], [3]));
   assert.equal(r.code, 0, r.text);
   const map = planMap(r.html);
   assert.doesNotMatch(map, /class="diagram overview"/);
@@ -265,7 +272,7 @@ test('a plan’s tree shows the tasks per file', () => {
     ],
   );
   assert.doesNotMatch(map, /Task 3/);
-  assert.equal(planMap(render('# Notes\n\nNo tasks here.\n').html), '');
+  assert.equal(planMap((await render('# Notes\n\nNo tasks here.\n')).html), '');
 });
 
 test('mapHtml lists every file in the tree with its marker and symbol counts, grouped by folder', () => {
@@ -383,8 +390,8 @@ test('a symbol two tasks name is one row with its net marker (+ then ~ is +, + t
   ]);
 });
 
-test('cardFor maps a Mermaid flowchart node element id to its pane class, and anything else to null', () => {
-  const html = render('# T\n').html;
+test('cardFor maps a Mermaid flowchart node element id to its pane class, and anything else to null', async () => {
+  const html = (await render('# T\n')).html;
   const cardFor = new Function(`${html.match(/function cardFor[^]*?\n\}/)[0]}; return cardFor;`)();
   assert.equal(cardFor({ id: 'diagram-0-flowchart-b1f0-0' }), 'c-b1f0');
   assert.equal(cardFor({ id: 'diagram-12-flowchart-pf11-37' }), 'c-pf11');
@@ -392,8 +399,8 @@ test('cardFor maps a Mermaid flowchart node element id to its pane class, and an
     assert.equal(cardFor({ id }), null, id);
 });
 
-test('the page’s map script, set up before the diagrams are filled in, switches tabs, selects a file and wraps ArrowUp', () => {
-  const html = render('# T\n').html;
+test('the page’s map script, set up before the diagrams are filled in, switches tabs, selects a file and wraps ArrowUp', async () => {
+  const html = (await render('# T\n')).html;
   // The page script from the map setup to the handlers, run as it is on a real map.
   const source = html.match(/\/\/ A map's selected file[^]*?(?=\n\/\/ The page's diagrams)/)[0];
   assert.ok(
@@ -428,9 +435,9 @@ test('the page’s map script, set up before the diagrams are filled in, switche
   assert.doesNotMatch(html, /aria-selected/);
 });
 
-test('keeps markdown HTML inert: JSON-escaped, an escaped title, and a page script that escapes raw HTML and drops script URLs', () => {
+test('keeps markdown HTML inert: JSON-escaped, an escaped title, and a page script that escapes raw HTML and drops script URLs', async () => {
   const evil = '# <img src=x onerror=alert(1)>\n\n</script><script>alert(1)</script> <!-- x\n';
-  const r = render(evil);
+  const r = await render(evil);
   assert.equal(r.code, 0, r.text);
   assert.equal(embedded(r.html), evil);
   assert.equal(r.html.split('</script>').length - 1, 4, 'only the page’s own four scripts close');
@@ -446,8 +453,8 @@ test('keeps markdown HTML inert: JSON-escaped, an escaped title, and a page scri
   assert.match(r.html, /walkTokens\(token\) \{\s*if \(token\.type === 'text'\) token\.escaped = false;/);
 });
 
-test('the page’s clean pass strips script-like elements, handlers and unsafe addresses and keeps its own markup', () => {
-  const html = render('# T\n').html;
+test('the page’s clean pass strips script-like elements, handlers and unsafe addresses and keeps its own markup', async () => {
+  const html = (await render('# T\n')).html;
   const source = `${html.match(/const safe = [^]*?\n\};/)[0]}\n${html.match(/const KEEP = [^]*?\n\}\n/)[0]}\nreturn clean;`;
   const { document } = new JSDOM('').window;
   const clean = new Function('document', source)(document);
@@ -475,8 +482,8 @@ test('the page’s clean pass strips script-like elements, handlers and unsafe a
   assert.ok(out.querySelector('figure.diagram > pre.source'));
 });
 
-test('the clean pass keeps only the attributes marked and the maps write, so an alt-text injection loses its id and style', () => {
-  const html = render('# T\n').html;
+test('the clean pass keeps only the attributes marked and the maps write, so an alt-text injection loses its id and style', async () => {
+  const html = (await render('# T\n')).html;
   const source = `${html.match(/const safe = [^]*?\n\};/)[0]}\n${html.match(/const KEEP = [^]*?\n\}\n/)[0]}\nreturn clean;`;
   const { document } = new JSDOM('').window;
   const clean = new Function('document', source)(document);
@@ -509,8 +516,8 @@ test('the clean pass keeps only the attributes marked and the maps write, so an 
   assert.ok(out.querySelector('input[type=checkbox][checked][disabled]') && out.querySelector('td[align=center].c'));
 });
 
-test('the page’s URL filter rejects script schemes, including ones hidden in character references', () => {
-  const html = render('# T\n').html;
+test('the page’s URL filter rejects script schemes, including ones hidden in character references', async () => {
+  const html = (await render('# T\n')).html;
   const safe = new Function(`${html.match(/const safe = [^]*?\n\};/)[0]}; return safe;`)();
   for (const href of [
     'javascript:alert(1)',
@@ -530,33 +537,62 @@ test('the page’s URL filter rejects script schemes, including ones hidden in c
     assert.equal(safe(href), true, href);
 });
 
-test('each block’s map is keyed by the text of its fence', () => {
-  const r = render(`${fence('files', '+ a.ts')}\n${fence('files', '+ b.ts')}`);
+test('each block’s map is keyed by the text of its fence', async () => {
+  const r = await render(`${fence('files', '+ a.ts')}\n${fence('files', '+ b.ts')}`);
   assert.match(r.html, /<template data-files data-key="\+ a\.ts">/);
   assert.match(r.html, /<template data-files data-key="\+ b\.ts">/);
 });
 
-test('prints the checker’s warnings to stderr and still writes the page', () => {
-  const r = render(fence('files', '~ gone.ts'));
+test('prints the checker’s warnings to stderr and still writes the page', async () => {
+  const r = await render(fence('files', '~ gone.ts'));
   assert.equal(r.code, 0, r.text);
   assert.match(r.err, /warning: block 1: ~ gone\.ts does not exist/);
   assert.ok(r.html);
 });
 
 test('a missing output argument prints a usage line and exits 1', () => {
-  const r = render('# T\n', { args: (doc) => [doc] });
-  assert.equal(r.code, 1);
-  assert.match(r.err, /usage: node render\.mjs <doc\.md> <out\.html>/);
+  const r = spawnSync(process.execPath, [RENDER, 'doc.md'], { encoding: 'utf8' });
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /usage: node render\.mjs <doc\.md> <out\.html>/);
 });
 
-test('the page takes its tokens from the theme', () => {
-  const { html } = render('# T\n');
+test('in a deleted working directory the usage line still comes', async () => {
+  const cwd = mock.method(process, 'cwd', () => {
+    throw new Error('ENOENT: process.cwd failed');
+  });
+  try {
+    const { code, err } = await callMain(main, []);
+    assert.equal(code, 1);
+    assert.match(err, /^usage: /);
+  } finally {
+    cwd.mock.restore();
+  }
+});
+
+test('the command, started through a symlinked folder, writes the page and checks paths in the working directory', () => {
+  const cwd = temp();
+  symlinkSync(SKILL, join(cwd, 'skill'), 'junction');
+  writeFileSync(join(cwd, 'notes.md'), '# Notes\n');
+  writeFileSync(join(cwd, 'doc.md'), fence('files', '~ notes.md\n~ gone.md'));
+  const r = spawnSync(process.execPath, [join('skill', 'scripts', 'render.mjs'), 'doc.md', 'out.html'], {
+    encoding: 'utf8',
+    cwd,
+  });
+  assert.equal(r.status, 0, r.stderr);
+  assert.equal(r.stdout, '');
+  assert.match(r.stderr, /gone\.md/);
+  assert.doesNotMatch(r.stderr, /notes\.md/);
+  assert.match(readFileSync(join(cwd, 'out.html'), 'utf8'), /^<!doctype html>/i);
+});
+
+test('the page takes its tokens from the theme', async () => {
+  const { html } = await render('# T\n');
   assert.ok(html.includes(ROOT_CSS));
   assert.doesNotMatch(html, /#fbfaf7/);
 });
 
-test('every variable the page uses is defined', () => {
-  const { html } = render('# T\n');
+test('every variable the page uses is defined', async () => {
+  const { html } = await render('# T\n');
   const defined = new Set([...ROOT_CSS.matchAll(/(--[\w-]+):/g)].map((m) => m[1]));
   const used = new Set([...html.matchAll(/var\((--[\w-]+)/g)].map((m) => m[1]));
   assert.deepEqual(
@@ -565,14 +601,14 @@ test('every variable the page uses is defined', () => {
   );
 });
 
-test('dimmed text is a colour, not transparency', () => {
-  const { html } = render('# T\n');
+test('dimmed text is a colour, not transparency', async () => {
+  const { html } = await render('# T\n');
   assert.doesNotMatch(html, /opacity: 0\.7/);
   assert.ok(html.includes('.overview .node.other :is(span, p) { color: var(--muted) !important; }'));
 });
 
-test('the selected tab and file are tinted', () => {
-  const { html } = render('# T\n');
+test('the selected tab and file are tinted', async () => {
+  const { html } = await render('# T\n');
   assert.match(html, /\.cmap \.tab\.on \{[^}]*background: var\(--accent-soft\)/);
   assert.match(html, /\.cmap \.tree \.file\.on \{[^}]*background: var\(--accent-soft\)/);
 });
@@ -584,8 +620,8 @@ test('no script names a library’s version or address', () => {
     assert.doesNotMatch(readFileSync(join(PLUGIN, script), 'utf8'), /cdn\.|unpkg|jsdelivr|@\d+\.\d+\.\d+/, script);
 });
 
-test('without a browser the page has the text and the reason', { skip: ALWAYS_SEARCHED }, () => {
-  const r = render(FIXTURE);
+test('without a browser the page has the text and the reason', { skip: ALWAYS_SEARCHED }, async () => {
+  const r = await render(FIXTURE);
   assert.equal(r.code, 0, r.text);
   const reason = r.err.match(/^warning: diagrams not drawn: (No browser was found.*)$/m)[1];
   const { document } = open(r.html);
@@ -597,22 +633,22 @@ test('without a browser the page has the text and the reason', { skip: ALWAYS_SE
   assert.match(figures[3].querySelector('.source').textContent, /^sequenceDiagram\n.*as Agent\n/);
 });
 
-test('a document without a diagram starts no browser', { skip: ALWAYS_SEARCHED }, () => {
-  const r = render('# T\n\nA sentence about mermaid.\n');
+test('a document without a diagram starts no browser', { skip: ALWAYS_SEARCHED }, async () => {
+  const r = await render('# T\n\nA sentence about mermaid.\n');
   assert.equal(r.code, 0, r.text);
   assert.equal(r.err, '');
 });
 
-test('a browser that does not finish leaves the text and the reason', { skip: NO_SCRIPTS }, () => {
-  const r = renderWith('echo "<p>ok</p>"', fence('mermaid', 'flowchart LR\n  a --> b'));
+test('a browser that does not finish leaves the text and the reason', { skip: NO_SCRIPTS }, async () => {
+  const r = await renderWith('echo "<p>ok</p>"', fence('mermaid', 'flowchart LR\n  a --> b'));
   assert.equal(r.code, 0, r.text);
   assert.equal(r.err, 'warning: diagrams not drawn: The browser did not finish drawing the diagrams.\n');
   assert.match(open(r.html).document.querySelector('.undrawn').textContent, /^Shown as text: The browser did not/);
 });
 
-test('the browser loads nothing from the web', { skip: NO_SCRIPTS }, () => {
+test('the browser loads nothing from the web', { skip: NO_SCRIPTS }, async () => {
   // In a quote, where the checker sees no diagram.
-  const html = browserInput('> ~~~ mermaid\n> flowchart LR\n>   a --> b\n> ~~~\n');
+  const html = await browserInput('> ~~~ mermaid\n> flowchart LR\n>   a --> b\n> ~~~\n');
   const policy = new JSDOM(html).window.document.querySelector('meta[http-equiv="Content-Security-Policy"]').content;
   assert.equal(
     policy,
@@ -635,8 +671,8 @@ test('the browser loads nothing from the web', { skip: NO_SCRIPTS }, () => {
   }
 });
 
-test('every diagram is in the page, in both colour schemes', (t) => {
-  const r = draw(t, FIXTURE);
+test('every diagram is in the page, in both colour schemes', async (t) => {
+  const r = await draw(t, FIXTURE);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   assert.equal(r.err, '');
@@ -684,8 +720,8 @@ const MIXED = [
   ),
 ].join('\n');
 
-test('a click on a drawn overview node opens its file', (t) => {
-  const r = draw(t, MIXED);
+test('a click on a drawn overview node opens its file', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   for (const scheme of ['light', 'dark']) {
@@ -702,8 +738,8 @@ test('a click on a drawn overview node opens its file', (t) => {
   }
 });
 
-test('a mindmap is drawn', (t) => {
-  const r = draw(t, MIXED);
+test('a mindmap is drawn', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   const mindmap = open(r.html).document.querySelectorAll('.diagram')[1];
@@ -713,8 +749,8 @@ test('a mindmap is drawn', (t) => {
   }
 });
 
-test('text that looks like markup or a replacement pattern', (t) => {
-  const r = draw(t, MIXED);
+test('text that looks like markup or a replacement pattern', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   const window = open(r.html);
@@ -732,16 +768,16 @@ test('text that looks like markup or a replacement pattern', (t) => {
   assert.equal(window.ran, undefined);
 });
 
-test('a diagram over 50,000 characters is drawn', (t) => {
-  const r = draw(t, MIXED);
+test('a diagram over 50,000 characters is drawn', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   const diagram = open(r.html).document.querySelectorAll('.diagram')[4];
   for (const scheme of ['light', 'dark']) assert.match(diagram.querySelector(`.${scheme}`).textContent, /long/);
 });
 
-test('a flowchart is laid out by elk, not by its fallback', (t) => {
-  const r = draw(t, MIXED);
+test('a flowchart is laid out by elk, not by its fallback', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   const flowchart = open(r.html).document.querySelectorAll('.diagram')[3];
@@ -750,8 +786,8 @@ test('a flowchart is laid out by elk, not by its fallback', (t) => {
     assert.equal(flowchart.querySelectorAll(`.${scheme} .edges.edgePaths`).length, 1, scheme);
 });
 
-test('a picture embedded in a diagram is drawn', (t) => {
-  const r = draw(t, MIXED);
+test('a picture embedded in a diagram is drawn', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   const diagram = open(r.html).document.querySelectorAll('.diagram')[5];
@@ -760,8 +796,8 @@ test('a picture embedded in a diagram is drawn', (t) => {
 });
 
 // From a page opened as a file on Windows, two leading slashes name a network share.
-test('a diagram’s label and link name no host but by http or https', (t) => {
-  const r = draw(t, MIXED);
+test('a diagram’s label and link name no host but by http or https', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   const diagram = open(r.html).document.querySelectorAll('.diagram')[7];
@@ -776,8 +812,8 @@ test('a diagram’s label and link name no host but by http or https', (t) => {
   }
 });
 
-test('a diagram’s own settings can’t put the drawing page’s address into the page', (t) => {
-  const r = draw(t, MIXED);
+test('a diagram’s own settings can’t put the drawing page’s address into the page', async (t) => {
+  const r = await draw(t, MIXED);
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   assert.doesNotMatch(r.html, /file:\/\//);
@@ -792,8 +828,8 @@ const BROKEN = [
   GANTT,
 ].join('\n');
 
-test('a diagram that can’t be drawn is named and no page is written', (t) => {
-  const r = draw(t, BROKEN);
+test('a diagram that can’t be drawn is named and no page is written', async (t) => {
+  const r = await draw(t, BROKEN);
   if (!r) return;
   assert.equal(r.code, 1, r.text);
   assert.equal(r.html, undefined);
@@ -801,8 +837,8 @@ test('a diagram that can’t be drawn is named and no page is written', (t) => {
     assert.match(r.text, new RegExp(`^error: block ${block}: gantt: Mermaid cannot draw it: Invalid date`, 'm'));
 });
 
-test('a broken diagram in a quote', (t) => {
-  const r = draw(t, BROKEN);
+test('a broken diagram in a quote', async (t) => {
+  const r = await draw(t, BROKEN);
   if (!r) return;
   assert.equal(r.code, 1, r.text);
   assert.equal(r.html, undefined);
@@ -811,12 +847,16 @@ test('a broken diagram in a quote', (t) => {
 
 test('a plugin folder with a space, a # and an umlaut', (t) => {
   const plugin = join(temp(), 'Müller #1 x');
+  t.after(() => rmSync(plugin, { recursive: true }));
   for (const part of ['scripts', 'skills/pages/scripts', 'lib/marked.umd.js', 'lib/mermaid.min.js'])
     cpSync(join(PLUGIN, part), join(plugin, part), { recursive: true });
-  const script = join(plugin, 'skills/pages/scripts/render.mjs');
-  const r = draw(t, fence('mermaid', 'flowchart LR\n  a --> b'), script);
-  if (!r) return;
-  assert.equal(r.code, 0, r.text);
-  assert.equal(r.err, '');
-  assert.equal(open(r.html).document.querySelectorAll('.diagram > .light > svg').length, 1);
+  const [doc, page] = [join(plugin, 'doc.md'), join(plugin, 'out.html')];
+  writeFileSync(doc, fence('mermaid', 'flowchart LR\n  a --> b'));
+  const r = spawnSync(process.execPath, [join(plugin, 'skills/pages/scripts/render.mjs'), doc, page], {
+    encoding: 'utf8',
+  });
+  if (noBrowser(t, r.stderr)) return;
+  assert.equal(r.status, 0, r.stdout);
+  assert.equal(r.stderr, '');
+  assert.equal(open(readFileSync(page, 'utf8')).document.querySelectorAll('.diagram > .light > svg').length, 1);
 });

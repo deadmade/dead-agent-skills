@@ -667,24 +667,31 @@ ${script(ending)}</script>
   return filled(diagrams.map(({ light, dark }) => ({ light, dark })));
 }
 
-// realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const [doc, out] = process.argv.slice(2);
+// Writes `doc` as the page `out` and returns the exit code; the checker compares file maps with `root`.
+export async function main([doc, out], root) {
   if (!doc || !out) {
     console.error('usage: node render.mjs <doc.md> <out.html>');
-    process.exit(1);
+    return 1;
   }
   let markdown;
   try {
     markdown = readFileSync(doc, 'utf8');
   } catch (e) {
     console.log(`error: cannot read ${doc}: ${e.message}`);
-    process.exit(2);
+    return 2;
   }
   try {
-    writeFileSync(out, await renderPage(markdown, process.cwd()));
+    // Not a parameter default: in a deleted folder process.cwd() throws, and that belongs in this try.
+    writeFileSync(out, await renderPage(markdown, root ?? process.cwd()));
+    return 0;
   } catch (e) {
     console.log(e.message);
-    process.exitCode = 1;
+    return 1;
   }
+}
+
+// realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main(process.argv.slice(2));
 }

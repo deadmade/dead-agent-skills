@@ -1,20 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
 import { BpmnModdle } from '../../../lib/bpmn-moddle.mjs';
+import { callDraw } from './fixtures/call-draw.mjs';
 
-const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
-
-// Draws the process with the command and reads the file it wrote.
+// Draws the process, without a browser because no test here looks at a picture, and reads the file it wrote.
 async function draw(content) {
-  const file = join(mkdtempSync(join(tmpdir(), 'bpmn-')), 'a.process.json');
+  const folder = mkdtempSync(join(tmpdir(), 'bpmn-'));
+  const file = join(folder, 'a.process.json');
   writeFileSync(file, JSON.stringify(content));
-  const r = spawnSync(process.execPath, [DRAW, file], { encoding: 'utf8' });
-  assert.equal(r.status, 0, r.stderr);
+  const { code, out, err } = await callDraw(file, { WEB_MCP_CHROME: join(folder, 'missing') });
+  assert.equal(code, 0, err);
   const { rootElement } = await new BpmnModdle().fromXML(readFileSync(file.replace('.process.json', '.bpmn'), 'utf8'));
   const bare = (element) => element?.id.replace(/^s_/, '');
   const all = rootElement.diagrams[0].plane.planeElement.map((di) => {
@@ -23,7 +21,7 @@ async function draw(content) {
     return { id, type, from, to, box: di.bounds, label: di.label?.bounds, points: di.waypoint };
   });
   return {
-    out: r.stdout,
+    out,
     all: new Map(all.map((d) => [d.id, d])),
     steps: all.filter((d) => /(Event|Gateway|Task|:task)$/.test(d.type)),
     arrows: all.filter((d) => /Flow$/.test(d.type)),

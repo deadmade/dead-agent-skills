@@ -57,5 +57,5 @@ suppressions:
     reason: The tests hold hostile markup (script tags, handlers, javascript addresses) as input to prove the page strips it.
   - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
     skills: [bpmn]
-    paths: [tests/draw.test.mjs, tests/arrows.test.mjs]
+    paths: [tests/draw.test.mjs]
     reason: The tests spawn node on the skill's own draw.mjs, with argument arrays and no shell.

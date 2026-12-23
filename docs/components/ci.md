@@ -8,7 +8,7 @@ Which checks run is decided by path rules in the workflows, not by a script:
   installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
   rule skips stays pending and blocks the merge.
   npm's own cache (`npm config get cache`) is restored before `npm ci`; only main saves it, under
-  `npm-<os>-<hash of package-lock.json>`. `npm ci` brings about 450 MB, mostly the diagrams plugin's drawing libraries.
+  `npm-<os>-<hash of package-lock.json>`. `npm ci` brings about 520 MB, mostly the diagrams plugin's drawing libraries.
   The Node suite runs `--test-concurrency=6`. The lock test holds its file with `pwsh` where
   it is on PATH, which cut that one test from about 10 s to 2 s. The tests that draw use the Chrome or Edge on the
   runner image and don't skip on CI.

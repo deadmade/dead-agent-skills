@@ -81,7 +81,7 @@ When what is vendored or its license changes, update THIRD_PARTY.md. For a new p
 
 Dependabot and the weekly sync open pull requests for most things. Update these by hand:
 
-- the Nix inputs (`flake.lock`)
+- the Nix inputs (`flake.lock`), which also update cargo-mutants
 - `reqwest` and `azure_core`, only together with `azure_devops_rust_api` (`mcp-azure.md`)
 - `bpmn-auto-layout` of the diagrams plugin: an alpha, so look at sample diagrams before and after
 - Mermaid 13 and tree-sitter-c-sharp 0.25, which need other code first (`diagrams.md`)
@@ -113,6 +113,7 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
   `-p web-mcp`: that build makes web-mcp's fake-agent-browser.
 - After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`). `nix develop` doesn't have it:
   `nix shell nixpkgs#pipx -c npm run scan-skills`.
+- Mutation testing, on demand only: `npm run mutate:node` and `npm run mutate:rust` → `mutation-testing.md`.
 - A test for a bug that isn't fixed yet is marked `todo`.
 
 Traps:

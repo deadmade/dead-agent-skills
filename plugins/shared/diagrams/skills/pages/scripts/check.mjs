@@ -279,9 +279,8 @@ export async function checkMarkdown(markdown, root) {
   return { problems, outlines };
 }
 
-// realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const args = process.argv.slice(2);
+// Checks the document `args` name, prints one line per problem and returns the exit code.
+export async function main(args) {
   const at = args.indexOf('--root');
   const root = at < 0 ? process.cwd() : args.splice(at, 2)[1];
   let markdown;
@@ -289,9 +288,15 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     markdown = readFileSync(args[0], 'utf8');
   } catch (e) {
     console.log(`error: cannot read ${args[0]}: ${e.message}`);
-    process.exit(2);
+    return 2;
   }
   const { problems } = await checkMarkdown(markdown, root);
   for (const p of problems) console.log(`${p.level}: ${p.block ? `block ${p.block}: ` : ''}${p.message}`);
-  process.exitCode = problems.some((p) => p.level === 'error') ? 1 : 0;
+  return problems.some((p) => p.level === 'error') ? 1 : 0;
+}
+
+// realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  process.exitCode = await main(process.argv.slice(2));
 }

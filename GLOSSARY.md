@@ -83,6 +83,31 @@ The one set of colours in a light and a dark form, and fonts, that every page an
 people takes its look from; each part reads its own generated copy of it.
 _Avoid_: palette (one part's own colours), skin, Claude Code theme (the terminal's look, which no plugin here ships)
 
+## Testing
+
+**Mutant**:
+One small deliberate change to the source code, such as a flipped comparison or a removed call, that a mutation run
+tests the suite against.
+_Avoid_: mutation (the kind of change), variant
+
+**Caught mutant**:
+A mutant that at least one test noticed: a test failed with it in place (for StrykerJS, also one that timed out).
+_Avoid_: killed mutant (Stryker's word)
+
+**Surviving mutant**:
+A mutant that no test noticed: every test passed with it in place. It points at code the tests run but don't check.
+_Avoid_: missed mutant (cargo-mutants' word), survivor, escaped mutant
+
+**Uncovered mutant**:
+A mutant in code that no test runs in the tool's view, including code the tests reach only by starting it as a
+separate process. It counts as neither caught nor surviving.
+_Avoid_: no-coverage mutant, unreached mutant
+
+**Mutation run**:
+One start of `npm run mutate:node` or `npm run mutate:rust` over the first-party code, or of StrykerJS or cargo-mutants
+over files named for a quick check.
+_Avoid_: run (alone), which names other things here
+
 ## Installer
 
 **Tool**:

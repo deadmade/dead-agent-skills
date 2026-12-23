@@ -126,6 +126,7 @@ export function staleCopies(root, theme) {
     .map(([path]) => path);
 }
 
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (import.meta.main ?? process.argv[1] === import.meta.filename) {
   const root = join(import.meta.dirname, '..');
   let problems;

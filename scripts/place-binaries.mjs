@@ -111,6 +111,7 @@ function fromZip(zip, asset) {
   throw new Error(`${asset.file} holds no ${asset.exe}`);
 }
 
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.argv[2]) {
     console.error('usage: node scripts/place-binaries.mjs <dist>');

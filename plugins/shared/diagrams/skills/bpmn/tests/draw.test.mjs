@@ -11,6 +11,7 @@ import { BpmnModdle } from '../../../lib/bpmn-moddle.mjs';
 import { COLOURS } from '../../../scripts/theme.mjs';
 import { triesFor } from '../scripts/draw.mjs';
 import { takePictures } from '../scripts/picture.mjs';
+import { callDraw } from './fixtures/call-draw.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
 const temp = () => mkdtempSync(join(tmpdir(), 'bpmn-'));
@@ -18,20 +19,22 @@ const temp = () => mkdtempSync(join(tmpdir(), 'bpmn-'));
 const ORDER = JSON.parse(readFileSync(join(import.meta.dirname, 'fixtures', 'order.process.json'), 'utf8'));
 const steps = (pool) => Object.assign({}, pool.steps, ...Object.values(pool.lanes ?? {}));
 
-// Runs the command on `path` and returns its exit code and output.
-async function run(path, env = {}) {
-  const child = spawn(process.execPath, [DRAW, path], { env: { ...process.env, ...env } });
+// Starts the command on `path`, for what only a real start shows, and returns its exit code and output.
+async function run(path, env = {}, script = DRAW) {
+  const child = spawn(process.execPath, [script, path], { env: { ...process.env, ...env } });
   let [out, err] = ['', ''];
   child.stdout.setEncoding('utf8').on('data', (text) => (out += text));
   child.stderr.setEncoding('utf8').on('data', (text) => (err += text));
   const [code] = await once(child, 'close');
   return { code, out, err };
 }
-// Writes `content` as <name>.process.json into a folder and draws it.
-async function draw(content, { name = 'order', folder = temp(), env } = {}) {
+const NO_BROWSER = { WEB_MCP_CHROME: join(temp(), 'missing') };
+// Writes `content` as <name>.process.json into a folder and draws it, in this process unless `drawWith` starts the
+// command. A test that looks at a picture passes an `env` without NO_BROWSER.
+async function draw(content, { name = 'order', folder = temp(), env = NO_BROWSER, drawWith = callDraw } = {}) {
   writeFileSync(join(folder, `${name}.process.json`), JSON.stringify(content));
   const bpmn = join(folder, `${name}.bpmn`);
-  return { ...(await run(join(folder, `${name}.process.json`), env)), folder, bpmn };
+  return { ...(await drawWith(join(folder, `${name}.process.json`), env)), folder, bpmn };
 }
 async function read(file) {
   const { rootElement, warnings } = await new BpmnModdle().fromXML(readFileSync(file, 'utf8'));
@@ -91,11 +94,8 @@ test('a very large process is drawn', async () => {
   const lane = (n) => Object.fromEntries(ids.filter((_, i) => i % 3 === n).map((id) => [id, 'task: Work']));
   const lanes = { One: { s: 'start', ...lane(0) }, Two: lane(1), Three: { ...lane(2), e: 'end' } };
   const jumps = ids.slice(3).flatMap((id, i) => (i % 5 === 2 ? [`t${i} > ${id}`] : []));
-  // No browser, so no screenshots: the layout is what takes the time.
-  const { code, err } = await draw(
-    { pools: [{ name: 'P', lanes, arrows: [['s', ...ids, 'e'].join(' > '), ...jumps] }] },
-    { env: { WEB_MCP_CHROME: join(temp(), 'missing') } },
-  );
+  const arrows = [['s', ...ids, 'e'].join(' > '), ...jumps];
+  const { code, err } = await draw({ pools: [{ name: 'P', lanes, arrows }] });
   assert.equal(code, 0, err);
 });
 
@@ -111,8 +111,7 @@ test('draws each fixture byte for byte', async () => {
   assert.equal(names.length, 7);
   for (const name of names) {
     const content = JSON.parse(text(join(fixtures, `${name}.process.json`)));
-    // No browser: the pictures are not compared.
-    const { code, err, bpmn } = await draw(content, { env: { WEB_MCP_CHROME: join(temp(), 'missing') } });
+    const { code, err, bpmn } = await draw(content);
     assert.equal(code, 0, err);
     assert.ok(text(bpmn) === text(join(fixtures, `${name}.bpmn`)), `${name}.bpmn has changed`);
   }
@@ -180,7 +179,7 @@ test('not a process file', async () => {
   const folder = temp();
   writeFileSync(join(folder, 'order.json'), JSON.stringify(ORDER));
   for (const name of ['missing.process.json', 'order.json']) {
-    const { code, err } = await run(join(folder, name));
+    const { code, err } = await callDraw(join(folder, name));
     assert.equal(code, 1);
     assert.equal(err.trim().split('\n').length, 1, err);
     assert.ok(err.includes(name), err);
@@ -190,7 +189,7 @@ test('not a process file', async () => {
 test('needs no npm and writes no cache', async () => {
   const home = temp();
   const folders = { HOME: home, USERPROFILE: home, XDG_CACHE_HOME: home, LOCALAPPDATA: home };
-  const { code, out, err, bpmn } = await draw(ORDER, { env: { ...folders, PATH: '', Path: '' } });
+  const { code, out, err, bpmn } = await draw(ORDER, { env: { ...folders, PATH: '', Path: '' }, drawWith: run });
   assert.equal(code, 0, err);
   assert.doesNotMatch(out, /^No picture: (?!No browser was found)/m);
   assert.ok(existsSync(bpmn));
@@ -209,12 +208,15 @@ function png(file) {
   return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), bytes: inflateSync(Buffer.concat(pixels)) };
 }
 const SHORT = { pools: [{ name: 'P', steps: { a: 'start', b: 'task: Work', c: 'end' }, arrows: ['a > b > c'] }] };
-// On CI they run without one too, and fail.
+// On CI they run without one too, and fail. A real start, not a call: tests already run here and share the console, and a
+// mutant that leaves a promise open would end the file without a result.
 const NEEDS_BROWSER =
-  !process.env.CI && (await draw(SHORT)).out.includes('No picture: No browser') && 'no browser on this machine';
+  !process.env.CI &&
+  (await draw(SHORT, { env: {}, drawWith: run })).out.includes('No picture: No browser') &&
+  'no browser on this machine';
 
 test('a picture', { skip: NEEDS_BROWSER }, async () => {
-  const { code, out, folder } = await draw(ORDER);
+  const { code, out, folder } = await draw(ORDER, { env: {} });
   assert.equal(code, 0);
   const file = join(folder, 'order.png');
   const { width, height, bytes } = png(file);
@@ -230,7 +232,7 @@ test('close-ups, and fewer of them than before', { skip: NEEDS_BROWSER }, async 
   const ids = Array.from({ length: 60 }, (_, i) => `t${i}`);
   const long = { s: 'start', ...Object.fromEntries(ids.map((id) => [id, `task: Do ${id}`])), e: 'end' };
   const pool = { name: 'P', steps: long, arrows: [`s > ${ids.join(' > ')} > e`] };
-  const { out, bpmn } = await draw({ pools: [pool] }, { name: 'big', folder });
+  const { out, bpmn } = await draw({ pools: [pool] }, { name: 'big', folder, env: {} });
   const parts = readdirSync(folder).filter((f) => /^big\.part-\d+\.png$/.test(f));
   for (const name of ['big.png', ...parts]) assert.ok(out.includes(join(folder, name)), name);
   assert.equal(png(join(folder, 'big.png')).width, 2000);
@@ -239,14 +241,17 @@ test('close-ups, and fewer of them than before', { skip: NEEDS_BROWSER }, async 
   const covered = parts.reduce((sum, f) => sum + png(join(folder, f)).width - 200, 200);
   assert.ok(parts.length > 3 && covered >= width, `${covered} of ${width}`);
 
-  await draw(SHORT, { name: 'big', folder });
+  await draw(SHORT, { name: 'big', folder, env: {} });
   const left = readdirSync(folder).filter((f) => f.endsWith('.png'));
   assert.deepEqual(left.sort(), ['big-1.png', 'big.png']);
 });
 
 test('every step is drawn', { skip: NEEDS_BROWSER }, async () => {
   const steps = { constructor: 'start', toString: 'task: Work', e: 'end' };
-  const { out, bpmn, folder } = await draw({ pools: [{ name: 'P', steps, arrows: ['constructor > toString > e'] }] });
+  const { out, bpmn, folder } = await draw(
+    { pools: [{ name: 'P', steps, arrows: ['constructor > toString > e'] }] },
+    { env: {} },
+  );
   assert.ok(existsSync(join(folder, 'order.png')), out);
   const viewer = join(dirname(DRAW), '../../../lib/bpmn-navigated-viewer.production.min.js');
   const bare = readFileSync(bpmn, 'utf8').replaceAll('s_constructor', 'constructor');
@@ -271,7 +276,7 @@ test('a broken browser', { skip: TESTED_THERE || NEEDS_BROWSER }, async () => {
 test('spaces and umlauts in the folder', { skip: NEEDS_BROWSER }, async () => {
   const folder = join(temp(), 'Prozesse für Müller');
   mkdirSync(folder);
-  const { out } = await draw(ORDER, { folder });
+  const { out } = await draw(ORDER, { folder, env: {} });
   assert.ok(existsSync(join(folder, 'order.bpmn')) && existsSync(join(folder, 'order.png')), out);
 });
 
@@ -285,4 +290,18 @@ test('no browser', async () => {
   assert.ok(!existsSync(join(folder, 'order.png')));
   assert.match(out, /^No picture: .*WEB_MCP_CHROME.*$/m);
   assert.match(out, /^Nobody has seen this diagram\.$/m);
+});
+
+test('the command, started through a symlinked folder, draws and exits 0, or prints the mistake on stderr and exits 1', async () => {
+  const link = join(temp(), 'skill');
+  symlinkSync(join(dirname(DRAW), '..'), link, 'junction');
+  const drawWith = (path, env) => run(path, env, join(link, 'scripts', 'draw.mjs'));
+  const { code, out, bpmn } = await draw(SHORT, { drawWith });
+  assert.equal(code, 0);
+  assert.ok(out.includes(`Wrote ${bpmn}`), out);
+  assert.deepEqual(await drawWith('order.json'), {
+    code: 1,
+    out: '',
+    err: 'Not a process file: order.json. Its name must end in .process.json.\n',
+  });
 });

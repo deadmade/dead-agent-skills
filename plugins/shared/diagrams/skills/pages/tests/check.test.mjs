@@ -1,12 +1,13 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { outlineFiles, parseDiagrams, parseFilesBlock, planMap } from '../scripts/check.mjs';
+import { main, outlineFiles, parseDiagrams, parseFilesBlock, planMap } from '../scripts/check.mjs';
 import { overviewMermaid } from '../scripts/render.mjs';
+import { callMain, isolatedEnv } from './fixtures/call-main.mjs';
 
 const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = join(SKILL, 'scripts', 'check.mjs');
@@ -17,15 +18,17 @@ const temp = () => mkdtempSync(join(tmpdir(), 'diagrams-'));
 const fence = (kind, body) => `\`\`\`${kind}\n${body}\n\`\`\`\n`;
 
 // Runs the checker on `markdown` in a temp folder (also its --root unless `root` is given); returns exit code and text.
-function check(markdown, { root = temp(), env, cwd, script = CHECK } = {}) {
+// With a `cwd` or a `script` it starts the command, because a test never changes its own working directory (see callMain).
+async function check(markdown, { root = temp(), env, cwd, script } = {}) {
   const file = join(temp(), 'doc.md');
   writeFileSync(file, markdown);
-  const r = spawnSync(process.execPath, [script, file, '--root', root], {
-    encoding: 'utf8',
-    cwd,
-    env: env ?? process.env,
-  });
-  return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? ''), root };
+  const args = [file, '--root', root];
+  if (cwd || script) {
+    const r = spawnSync(process.execPath, [script ?? CHECK, ...args], { encoding: 'utf8', cwd });
+    return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? ''), root };
+  }
+  const { code, out, err } = await callMain(main, args, env);
+  return { code, out: out + err, root };
 }
 
 const put = (root, ...paths) =>
@@ -44,61 +47,63 @@ const plan = (...tasks) =>
     )
     .join('\n')}`;
 
-test('a document with no blocks exits 0', () => {
-  const r = check('# Title\n\nJust prose.\n');
+test('a document with no blocks exits 0', async () => {
+  const r = await check('# Title\n\nJust prose.\n');
   assert.equal(r.code, 0);
   assert.equal(r.out.trim(), '');
 });
 
-test('passes the four api-mcp diagrams', () => {
-  const r = check(FIXTURE);
+test('passes the four api-mcp diagrams', async () => {
+  const r = await check(FIXTURE);
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /^error|not parser-checked/m);
 });
 
-test('fails a flowchart node named call', () => {
-  const r = check(fence('mermaid', 'flowchart LR\n  call --> b'));
+test('fails a flowchart node named call', async () => {
+  const r = await check(fence('mermaid', 'flowchart LR\n  call --> b'));
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /error.*block 1.*Parse error/);
 });
 
-test('fails a syntax error', () => {
-  const r = check(`${fence('mermaid', 'flowchart LR\n  a --> b')}\n${fence('mermaid', 'flowchart LR\n  a --> -->')}`);
+test('fails a syntax error', async () => {
+  const r = await check(
+    `${fence('mermaid', 'flowchart LR\n  a --> b')}\n${fence('mermaid', 'flowchart LR\n  a --> -->')}`,
+  );
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /block 2.*Parse error/);
   assert.doesNotMatch(r.out, /block 1/);
 });
 
-test('fails a ninth node', () => {
-  const r = check(fence('mermaid', chain(9)));
+test('fails a ninth node', async () => {
+  const r = await check(fence('mermaid', chain(9)));
   assert.equal(r.code, 1);
   assert.match(r.out, /block 1.*9 nodes/);
-  assert.equal(check(fence('mermaid', chain(8))).code, 0);
+  assert.equal((await check(fence('mermaid', chain(8)))).code, 0);
 });
 
-test('fails a node with no edge', () => {
-  const r = check(fence('mermaid', 'flowchart LR\n  a --> b\n  lone["Lonely<br/>node"]'));
+test('fails a node with no edge', async () => {
+  const r = await check(fence('mermaid', 'flowchart LR\n  a --> b\n  lone["Lonely<br/>node"]'));
   assert.equal(r.code, 1);
   assert.match(r.out, /block 1.*lone/);
 });
 
-test('fails seven participants in a sequence', () => {
+test('fails seven participants in a sequence', async () => {
   const body = ['sequenceDiagram', ...[...'ABCDEFG'].map((n) => `  participant ${n}`), '  A->>B: hi'].join('\n');
-  const r = check(fence('mermaid', body));
+  const r = await check(fence('mermaid', body));
   assert.equal(r.code, 1);
   assert.match(r.out, /block 1.*7 participants/);
-  assert.equal(check(fence('mermaid', body.replace('  participant G\n', ''))).code, 0);
+  assert.equal((await check(fence('mermaid', body.replace('  participant G\n', '')))).code, 0);
 });
 
-test('parse-checks other diagram types', () => {
+test('parse-checks other diagram types', async () => {
   const slices = Array.from({ length: 12 }, (_, i) => `  "slice ${i}" : ${i + 1}`).join('\n');
   for (const body of [
     `pie title Many\n${slices}`,
     'erDiagram\n  A ||--o{ B : has',
     'mindmap\n  root((x))\n    a\n    b',
   ])
-    assert.equal(check(fence('mermaid', body)).code, 0, body);
-  const broken = check(fence('mermaid', 'erDiagram\n  A ||--o{'));
+    assert.equal((await check(fence('mermaid', body))).code, 0, body);
+  const broken = await check(fence('mermaid', 'erDiagram\n  A ||--o{'));
   assert.equal(broken.code, 1);
   assert.match(broken.out, /block 1/);
 });
@@ -119,35 +124,36 @@ test('gives each saved verdict', async () => {
 // The sample document plus a file whose outline is read, so a run needs both Mermaid and the grammars.
 const BOTH = `${FIXTURE}\n${fence('files', '~ sample.ts\n    ~ load')}`;
 
-test('needs no npm and writes no cache', () => {
+test('needs no npm and writes no cache', async () => {
   const home = temp();
-  const env = { PATH: '', HOME: home, USERPROFILE: home, XDG_CACHE_HOME: home, LOCALAPPDATA: home };
-  const r = check(BOTH, { root: OUTLINED, env });
+  const r = await check(BOTH, { root: OUTLINED, env: isolatedEnv(home, '') });
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /not parser-checked|not outlined/);
   assert.deepEqual(readdirSync(home), []);
 });
 
 // The checker on BOTH, run from a copy of the plugin whose lib/ holds only `lib` ({ file name: text }).
-function checkWithLib(lib) {
+async function checkWithLib(lib) {
   const plugin = temp();
   cpSync(join(SKILL, '..', '..', 'scripts'), join(plugin, 'scripts'), { recursive: true });
   cpSync(join(SKILL, 'scripts'), join(plugin, 'skills', 'pages', 'scripts'), { recursive: true });
   mkdirSync(join(plugin, 'lib'));
   for (const [name, text] of Object.entries(lib)) writeFileSync(join(plugin, 'lib', name), text);
-  return check(BOTH, { root: OUTLINED, script: join(plugin, 'skills', 'pages', 'scripts', 'check.mjs') });
+  const r = await check(BOTH, { root: OUTLINED, script: join(plugin, 'skills', 'pages', 'scripts', 'check.mjs') });
+  rmSync(plugin, { recursive: true });
+  return r;
 }
 
-test('a library that is missing is a warning, with the reason', () => {
-  const r = checkWithLib({});
+test('a library that is missing is a warning, with the reason', async () => {
+  const r = await checkWithLib({});
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /^warning: not parser-checked: .*mermaid\.min\.js/m);
   assert.match(r.out, /^warning: not outlined: .*web-tree-sitter\.mjs/m);
 });
 
-test('a library that is damaged is a warning too, with the reason', () => {
+test('a library that is damaged is a warning too, with the reason', async () => {
   const lib = (name) => readFileSync(join(SKILL, '..', '..', 'lib', name));
-  const r = checkWithLib({
+  const r = await checkWithLib({
     'mermaid.min.js': `console.log('hello');${lib('mermaid.min.js')}`,
     'web-tree-sitter.mjs': lib('web-tree-sitter.mjs'),
     'web-tree-sitter.wasm': lib('web-tree-sitter.wasm'),
@@ -158,61 +164,72 @@ test('a library that is damaged is a warning too, with the reason', () => {
   assert.match(r.out, /^warning: not outlined: outline\.mjs exited 1: .*CompileError: WebAssembly/m);
 });
 
-test('works from another working directory', () => {
-  const r = check(FIXTURE, { cwd: temp() });
+test('the command, started through a symlinked folder, prints the problems on stdout and exits 1', () => {
+  const folder = temp();
+  symlinkSync(SKILL, join(folder, 'skill'), 'junction');
+  const doc = join(folder, 'doc.md');
+  writeFileSync(doc, fence('files', '+ ok.txt\nmove it'));
+  const r = spawnSync(process.execPath, [join(folder, 'skill', 'scripts', 'check.mjs'), doc], { encoding: 'utf8' });
+  assert.equal(r.status, 1, r.stderr);
+  assert.match(r.stdout, /^error: block 1: .*move it/);
+  assert.equal(r.stderr, '');
+});
+
+test('works from another working directory', async () => {
+  const r = await check(FIXTURE, { cwd: temp() });
   assert.equal(r.code, 0, r.out);
 });
 
-test('files block: a missing ~ path is a warning for a hand-written block', () => {
-  const r = check(fence('files', '~ src/gone.ts\n+ src/new.ts'));
+test('files block: a missing ~ path is a warning for a hand-written block', async () => {
+  const r = await check(fence('files', '~ src/gone.ts\n+ src/new.ts'));
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /warning.*block 1.*src\/gone\.ts/);
   assert.doesNotMatch(r.out, /src\/new\.ts/);
 });
 
-test("files block: a plan's generated map makes it an error", () => {
-  const r = check(plan([1, 'none', '- Modify: `src/gone.ts`']));
+test("files block: a plan's generated map makes it an error", async () => {
+  const r = await check(plan([1, 'none', '- Modify: `src/gone.ts`']));
   assert.equal(r.code, 1);
   assert.match(r.out, /error.*src\/gone\.ts/);
 });
 
-test('files block: a Modify of a file an earlier task creates passes', () => {
-  const r = check(plan([1, 'none', '- Create: `src/new.ts`'], [2, 'Task 1', '- Modify: `src/new.ts`']));
+test('files block: a Modify of a file an earlier task creates passes', async () => {
+  const r = await check(plan([1, 'none', '- Create: `src/new.ts`'], [2, 'Task 1', '- Modify: `src/new.ts`']));
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /^error/m);
 });
 
-test('files block: a trailing (note), a comma inside a note and a code span inside a note are not paths', () => {
+test('files block: a trailing (note), a comma inside a note and a code span inside a note are not paths', async () => {
   const root = temp();
   put(root, 'a.txt', 'b.txt', 'c.txt');
   const files = '- Modify: `a.txt` (trailing), `b.txt` (one, two), `c.txt` (see `nope/x.txt`, `y.txt`)';
-  const r = check(plan([1, 'none', files]), { root });
+  const r = await check(plan([1, 'none', files]), { root });
   assert.doesNotMatch(r.out, /no plan map/);
   assert.equal(r.code, 0, r.out);
 });
 
-test('files block: a Files item with no backticked path gives "no plan map"', () => {
-  const r = check(plan([1, 'none', '- Modify: src/a.ts']));
+test('files block: a Files item with no backticked path gives "no plan map"', async () => {
+  const r = await check(plan([1, 'none', '- Modify: src/a.ts']));
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /warning.*no plan map/);
 });
 
-test('a malformed task fence is an error even when the plan map cannot be built', () => {
-  const r = check(plan([1, 'none', '- Modify: src/a.ts', '', fence('files', '~ src/a.ts\nmove it')]));
+test('a malformed task fence is an error even when the plan map cannot be built', async () => {
+  const r = await check(plan([1, 'none', '- Modify: src/a.ts', '', fence('files', '~ src/a.ts\nmove it')]));
   assert.match(r.out, /warning.*no plan map/);
   assert.equal(r.code, 1, r.out);
   assert.match(r.out, /error: block 1.*move it/);
 });
 
-test('files block: a + path that exists, a malformed line and a backslash path are each reported', () => {
+test('files block: a + path that exists, a malformed line and a backslash path are each reported', async () => {
   const root = temp();
   put(root, 'here.txt');
-  const r = check(fence('files', '+ here.txt'), { root });
+  const r = await check(fence('files', '+ here.txt'), { root });
   assert.match(r.out, /block 1.*here\.txt/);
-  const bad = check(fence('files', '+ ok.txt\nmove it'), { root });
+  const bad = await check(fence('files', '+ ok.txt\nmove it'), { root });
   assert.equal(bad.code, 1);
   assert.match(bad.out, /block 1.*move it/);
-  const slash = check(fence('files', '+ src\\win.txt'), { root });
+  const slash = await check(fence('files', '+ src\\win.txt'), { root });
   assert.equal(slash.code, 1);
   assert.match(slash.out, /block 1.*src\\win\.txt/);
 });
@@ -247,74 +264,77 @@ test('parseFilesBlock reads why, symbols, a symbol move and uses', () => {
   ]);
 });
 
-test('a why needs two spaces, so a path with one space is still an error', () => {
+test('a why needs two spaces, so a path with one space is still an error', async () => {
   assert.deepEqual(parseFilesBlock('+ new.txt  a why'), [
     { marker: '+', path: 'new.txt', why: 'a why', symbols: [], uses: [] },
   ]);
-  const r = check(fence('files', '+ my file.txt'));
+  const r = await check(fence('files', '+ my file.txt'));
   assert.equal(r.code, 1);
   assert.match(r.out, /error.*block 1.*bad files line.*my file\.txt/);
 });
 
-test('a fence nested in a list keeps its file lines as files', () => {
+test('a fence nested in a list keeps its file lines as files', async () => {
   const root = temp();
   put(root, 'b.txt');
-  const r = check(`- an item\n\n  \`\`\`files\n  + a.txt\n  ~ b.txt\n      ~ sym\n  \`\`\`\n`, { root });
+  const r = await check(`- an item\n\n  \`\`\`files\n  + a.txt\n  ~ b.txt\n      ~ sym\n  \`\`\`\n`, { root });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), '');
 });
 
-test('a uses line naming a path not in the block is an error', () => {
-  const r = check(fence('files', '+ a.txt\n+ b.txt\na.txt uses c.txt'));
+test('a uses line naming a path not in the block is an error', async () => {
+  const r = await check(fence('files', '+ a.txt\n+ b.txt\na.txt uses c.txt'));
   assert.equal(r.code, 1);
   assert.match(r.out, /error.*block 1.*uses names a path not in the block.*c\.txt/);
-  const source = check(fence('files', '+ a.txt\nc.txt uses a.txt'));
+  const source = await check(fence('files', '+ a.txt\nc.txt uses a.txt'));
   assert.equal(source.code, 1);
   assert.match(source.out, /error.*block 1.*uses names a path not in the block.*c\.txt/);
 });
 
-test('a ~ code file without symbols is a warning, a ~ file with no grammar is not', () => {
+test('a ~ code file without symbols is a warning, a ~ file with no grammar is not', async () => {
   const root = temp();
   put(root, 'x.ts', 'README.md');
-  const r = check(fence('files', '~ x.ts\n~ README.md'), { root });
+  const r = await check(fence('files', '~ x.ts\n~ README.md'), { root });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /warning.*block 1.*x\.ts.*no symbols/);
   assert.doesNotMatch(r.out, /README\.md/);
-  assert.doesNotMatch(check(fence('files', '~ x.ts\n  + f'), { root }).out, /no symbols/);
-  assert.equal(check(plan([1, 'none', '- Modify: `README.md`']), { root }).out.trim(), '');
+  assert.doesNotMatch((await check(fence('files', '~ x.ts\n  + f'), { root })).out, /no symbols/);
+  assert.equal((await check(plan([1, 'none', '- Modify: `README.md`']), { root })).out.trim(), '');
 });
 
-test('an old paths-only block still passes', () => {
+test('an old paths-only block still passes', async () => {
   const root = temp();
   put(root, 'a.txt', 'b.txt', 'c.txt');
-  const r = check(fence('files', '~ a.txt\n- b.txt\n> c.txt -> d.txt\n+ e.txt'), { root });
+  const r = await check(fence('files', '~ a.txt\n- b.txt\n> c.txt -> d.txt\n+ e.txt'), { root });
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /^error/m);
 });
 
-test('an old block whose file lines are all indented still passes', () => {
+test('an old block whose file lines are all indented still passes', async () => {
   const root = temp();
   put(root, 'b.txt');
   assert.deepEqual(parseFilesBlock('  + a.txt\n  ~ b.txt\n      ~ f'), [
     { marker: '+', path: 'a.txt', symbols: [], uses: [] },
     { marker: '~', path: 'b.txt', symbols: [{ marker: '~', name: 'f' }], uses: [] },
   ]);
-  const r = check(fence('files', '  + a.txt\n  ~ b.txt'), { root });
+  const r = await check(fence('files', '  + a.txt\n  ~ b.txt'), { root });
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /^error/m);
 });
 
-test("a task's uses naming a path not in the plan's map is an error", () => {
+test("a task's uses naming a path not in the plan's map is an error", async () => {
   const root = temp();
   put(root, 'a.txt');
-  const r = check(plan([1, 'none', '- Modify: `a.txt`', '', fence('files', '~ a.txt\n  ~ f\na.txt uses c.txt')]), {
-    root,
-  });
+  const r = await check(
+    plan([1, 'none', '- Modify: `a.txt`', '', fence('files', '~ a.txt\n  ~ f\na.txt uses c.txt')]),
+    {
+      root,
+    },
+  );
   assert.equal(r.code, 1);
   assert.match(r.out, /error.*block 1.*Task 1.*uses names a path not in the plan's map.*c\.txt/);
 });
 
-test("planMap takes a task's files fence", () => {
+test("planMap takes a task's files fence", async () => {
   const md = plan(
     [1, 'none', '- Modify: `a.txt`', '', fence('files', '~ a.txt  why\n    + f  new\na.txt uses b.txt')],
     [2, 'Task 1', '- Create: `b.txt`'],
@@ -332,13 +352,13 @@ test("planMap takes a task's files fence", () => {
   ]);
   const root = temp();
   put(root, 'a.txt');
-  const r = check(md, { root });
+  const r = await check(md, { root });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), '');
 });
 
-test("a task's fence naming a path outside its Files list is an error and the path checks still run", () => {
-  const r = check(
+test("a task's fence naming a path outside its Files list is an error and the path checks still run", async () => {
+  const r = await check(
     plan([1, 'none', '- Modify: `gone.txt`', '', fence('files', '~ gone.txt\n  ~ f\n~ other.txt\n  ~ g')]),
   );
   assert.equal(r.code, 1);
@@ -347,16 +367,16 @@ test("a task's fence naming a path outside its Files list is an error and the pa
   assert.doesNotMatch(r.out, /warning.*does not exist/);
 });
 
-test("a files fence after a task's first step is an example, checked like a hand-written block", () => {
+test("a files fence after a task's first step is an example, checked like a hand-written block", async () => {
   const root = temp();
   put(root, 'a.md');
   const md = `${plan([1, 'none', '- Modify: `a.md`'])}\n${fence('files', '+ src/example/new.ts  the new entry point')}`;
-  const r = check(md, { root });
+  const r = await check(md, { root });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), '');
 });
 
-test('a Files bullet wrapped onto an indented line is still one entry', () => {
+test('a Files bullet wrapped onto an indented line is still one entry', async () => {
   const files = '- Modify: `a.txt` (one note)\n  continues the note, naming `nope.txt` and + b.txt';
   const md = plan([1, 'none', files, '', fence('files', '~ a.txt\n    ~ f')]);
   assert.deepEqual(planMap(md), [
@@ -364,7 +384,7 @@ test('a Files bullet wrapped onto an indented line is still one entry', () => {
   ]);
   const root = temp();
   put(root, 'a.txt');
-  const r = check(md, { root });
+  const r = await check(md, { root });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), '');
 });
@@ -447,11 +467,11 @@ test('a C# file-scoped namespace names the declarations after it', async () => {
   );
 });
 
-test('a ~ ../ path outside the root gets no outline', () => {
+test('a ~ ../ path outside the root gets no outline', async () => {
   const dir = temp();
   writeFileSync(join(dir, 'outside.ts'), 'export function secret() {}\n');
   mkdirSync(join(dir, 'root'));
-  const r = check(fence('files', '~ ../outside.ts\n    + secret'), { root: join(dir, 'root') });
+  const r = await check(fence('files', '~ ../outside.ts\n    + secret'), { root: join(dir, 'root') });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), '');
 });
@@ -460,10 +480,10 @@ test('a .md file has no outline (null)', async () => {
   assert.deepEqual(await outlineFiles(['README.md'], temp()), new Map([['README.md', null]]));
 });
 
-test('a ~, - and > symbol missing from the outline is a warning', () => {
+test('a ~, - and > symbol missing from the outline is a warning', async () => {
   const block =
     '~ sample.ts\n    ~ load\n    ~ missing\n- sample.py\n    - Store.gone\n> sample.rs -> moved.rs\n    ~ absent';
-  const r = check(fence('files', block), { root: OUTLINED });
+  const r = await check(fence('files', block), { root: OUTLINED });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /warning: block 1: ~ sample\.ts: missing not found/);
   assert.match(r.out, /warning: block 1: - sample\.py: Store\.gone not found/);
@@ -471,25 +491,25 @@ test('a ~, - and > symbol missing from the outline is a warning', () => {
   assert.doesNotMatch(r.out, /load/);
 });
 
-test('a + symbol already in the outline is a warning', () => {
-  const r = check(fence('files', '~ sample.ts\n    + get\n    + fresh'), { root: OUTLINED });
+test('a + symbol already in the outline is a warning', async () => {
+  const r = await check(fence('files', '~ sample.ts\n    + get\n    + fresh'), { root: OUTLINED });
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /warning: block 1: \+ sample\.ts: get already exists/);
   assert.doesNotMatch(r.out, /fresh/);
 });
 
-test('an overloaded name marks every match', () => {
-  const r = check(fence('files', '~ Sample.cs\n    ~ Run\n    ~ Demo.Runner.Run\n    + Run'), { root: OUTLINED });
+test('an overloaded name marks every match', async () => {
+  const r = await check(fence('files', '~ Sample.cs\n    ~ Run\n    ~ Demo.Runner.Run\n    + Run'), { root: OUTLINED });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), 'warning: block 1: + Sample.cs: Run already exists');
 });
 
-test('a symbol an earlier task adds is not reported missing in a later task', () => {
+test('a symbol an earlier task adds is not reported missing in a later task', async () => {
   const md = plan(
     [1, 'none', '- Modify: `sample.ts`', '', fence('files', '~ sample.ts\n    + fresh')],
     [2, 'Task 1', '- Modify: `sample.ts`', '', fence('files', '~ sample.ts\n    ~ fresh\n    ~ other')],
   );
-  const r = check(md, { root: OUTLINED });
+  const r = await check(md, { root: OUTLINED });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), 'warning: Task 2: t2: ~ sample.ts: other not found');
 });
