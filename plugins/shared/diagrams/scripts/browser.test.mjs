@@ -56,6 +56,25 @@ test('only broken browsers: the first one is named', { skip: NO_SCRIPTS || ALWAY
   );
 });
 
+test('a broken browser is named with what it says', { skip: NO_SCRIPTS || ALWAYS_SEARCHED }, async () => {
+  // Chromium's own lines: the first is in every run on a machine without a desktop.
+  const fake = `echo "
+[7:12:1223/183159.596726:ERROR:dbus/bus.cc:405] Failed to connect to the bus: No such file or directory
+[7:7:1223/183128.549212:ERROR:content/browser/zygote_host/zygote_host_impl_linux.cc:118] Running as root without --no-sandbox is not supported. See https://crbug.com/638180.
+[1223/183128.641962:ERROR:third_party/crashpad/crashpad/util/process/process_memory_range.cc:75] read out of range" >&2
+exit 1`;
+  const { error } = await run(`(load) => load('')`, { fakes: { 1: fake } });
+  assert.match(
+    error,
+    /did not start \(exit code 1, no page: Running as root without --no-sandbox is not supported\. See https:\/\/crbug\.com\/638180\)\. Either it is broken: .* outside the sandbox\.$/,
+  );
+});
+
+test('a very long line of a broken browser is cut', { skip: NO_SCRIPTS || ALWAYS_SEARCHED }, async () => {
+  const { error } = await run(`(load) => load('')`, { fakes: { 1: `echo ${'x'.repeat(5000)} >&2` } });
+  assert.match(error, /no page: x{250}…\)\. Either/);
+});
+
 test('a browser that gives no page is followed by the next', { skip: NO_SCRIPTS }, async () => {
   const { result } = await run(`(load) => load('')`, { fakes: { 2: 'exit 0', 1: 'echo one' } });
   assert.equal(result, 'one\n');

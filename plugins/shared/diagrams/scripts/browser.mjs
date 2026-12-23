@@ -41,6 +41,14 @@ const failure = (reason) =>
     `${reason}. Either it is broken: then set WEB_MCP_CHROME to another browser. Or a sandbox blocks it: then run this command outside the sandbox.`,
   );
 
+// Why a browser gave nothing, from its error output `err`: the first line, without Chromium's `[pid:…:file(line)] `.
+// D-Bus errors don't count: Chromium writes them on every machine without a desktop, also when it works.
+function explanation(err) {
+  const line = err.split('\n').find((l) => l.trim() && !/^\[[^\]]*:dbus\//.test(l)) ?? '';
+  const text = line.replace(/^\[[\d:/.]+:[A-Z]+:[^\]]*\]/, '').trim();
+  return text.length > 250 ? `${text.slice(0, 250)}…` : text.replace(/\.$/, '');
+}
+
 // Returns what `use(load)` returns. `load(html, options)` opens a page in the first browser that works and resolves with
 // its DOM as text; that browser then opens the later pages too. One page at a time: they share a file and a profile.
 // A page gets local files only: no host is reachable, not even localhost.
@@ -102,11 +110,14 @@ export async function withBrowser(use) {
         const dom = await new Promise((resolve, reject) => {
           // A hung browser can ignore SIGTERM, and execFile waits until it is gone.
           const options = { timeout, killSignal: 'SIGKILL', maxBuffer: 2 ** 28 };
-          const child = execFile(browser, flags, options, (e, out) => {
+          const child = execFile(browser, flags, options, (e, out, err) => {
             const missing = picture && !isFile(picture) ? 'picture' : 'page';
             stuck = child.killed;
             if (!e && !stuck && out && missing === 'page') resolve(out);
-            else reject(new Error(`exit code ${e?.code ?? 0}, no ${missing}`));
+            else {
+              const why = explanation(err);
+              reject(new Error(`exit code ${e?.code ?? 0}, no ${missing}${why && `: ${why}`}`));
+            }
           });
         });
         candidates = [browser];
