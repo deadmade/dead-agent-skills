@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { promisify } from 'node:util';
@@ -96,14 +97,30 @@ test('the temporary folder is gone', { skip: NO_SCRIPTS }, async () => {
   assert.ok(!existsSync(dirname(result)));
 });
 
-test('a real browser returns the page after its scripts', async (t) => {
-  const page = `<!doctype html><title>no</title><script>setTimeout(() => (document.title = 'done'), 200)</script>`;
-  let dom;
+// Returns the DOM of `page` in this machine's own browser. Skips the test and returns nothing if there is none.
+async function loadReal(t, page) {
   try {
-    dom = await withBrowser((load) => load(page));
+    return await withBrowser((load) => load(page));
   } catch (e) {
     if (process.env.CI || !e.message.startsWith('No browser was found')) throw e;
-    return t.skip('no browser on this machine');
+    t.skip('no browser on this machine');
   }
-  assert.match(dom, /<title>done<\/title>/);
+}
+
+test('a real browser returns the page after its scripts', async (t) => {
+  const page = `<!doctype html><title>no</title><script>setTimeout(() => (document.title = 'done'), 200)</script>`;
+  const dom = await loadReal(t, page);
+  if (dom) assert.match(dom, /<title>done<\/title>/);
+});
+
+test('a real browser reaches no host', async (t) => {
+  let requests = 0;
+  const server = createServer((_, response) => {
+    requests++;
+    response.end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  t.after(() => server.close());
+  await loadReal(t, `<!doctype html><script src="http://127.0.0.1:${server.address().port}/"></script>`);
+  assert.equal(requests, 0);
 });

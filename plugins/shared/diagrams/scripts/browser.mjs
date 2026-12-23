@@ -43,6 +43,7 @@ const failure = (reason) =>
 
 // Returns what `use(load)` returns. `load(html, options)` opens a page in the first browser that works and resolves with
 // its DOM as text; that browser then opens the later pages too. One page at a time: they share a file and a profile.
+// A page gets local files only: no host is reachable, not even localhost.
 // Options:
 //   size     [width, height] of the window
 //   picture  the path of a PNG to write
@@ -77,6 +78,9 @@ export async function withBrowser(use) {
       '--disable-gpu',
       '--hide-scrollbars',
       '--no-first-run',
+      // Chromium's own traffic (updates, sign-in, clock) stays off the network too. Its docs still say ~NOTFOUND, which since
+      // Chromium 119 is an ordinary name.
+      '--host-resolver-rules=MAP * ^NOTFOUND',
       '--force-device-scale-factor=1',
       `--user-data-dir=${join(temp, 'profile')}`,
       `--window-size=${size.join(',')}`,
