@@ -5,7 +5,7 @@
   light one.
 - **Cause:** `--force-dark-mode` darkens the browser's own UI. It does not switch the page's
   `prefers-color-scheme` media query, and our pages pick their colours only from that query (`ROOT_CSS` in
-  `plugins/flows/skills/diagrams/scripts/theme.mjs`).
+  `plugins/shared/diagrams/scripts/theme.mjs`).
 - **Fix:** set the media feature over the DevTools protocol before loading the page:
   `Emulation.setEmulatedMedia` with `features: [{ name: 'prefers-color-scheme', value: 'dark' }]`, then
   `Page.captureScreenshot`.

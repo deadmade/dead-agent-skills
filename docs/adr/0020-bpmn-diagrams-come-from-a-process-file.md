@@ -7,7 +7,8 @@ the diagrams, so the process file is the source and a redraw replaces the `.bpmn
 `bpmn-auto-layout` places the boxes. Its stable 1.3.0 drops all organisations but the first, so we pin 2.0.0-alpha.2.
 Its arrows overlap in processes with many messages, so `libavoid-js` draws every arrow again around the placed boxes.
 `bpmn-moddle` reads and writes the BPMN, and `bpmn-js` draws the picture in an installed browser. All are
-downloaded from npm at exact versions and are not shipped in this repository.
+downloaded from npm at exact versions and are not shipped in this repository (replaced by
+[ADR 0028](0028-the-diagrams-plugin-ships-its-libraries.md)).
 
 ## Considered options
 

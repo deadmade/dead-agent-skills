@@ -24,20 +24,35 @@ The repository was renamed, but the marketplace is still called `dead-claude-ski
 The plugins' hooks are Node scripts, so Claude Code needs `node` on its PATH. The MCP servers don't need it. They run on
 Windows and Linux x64 only.
 
+### Updating to 0.7.0
+
+Everything that draws is now in a new plugin, `diagrams`. `/flows:diagrams` is now `/diagrams:pages`, and
+`dead-skills:bpmn` is `diagrams:bpmn`; the old names no longer work.
+
+Version 0.7.0 needs Claude Code 2.1.319 or newer. An older one doesn't install the new plugin with the update, and then
+loads neither dead-skills nor flows. This repairs it:
+
+    claude plugin install diagrams@dead-claude-skills
+
+In Codex and Antigravity you add the plugin yourself, as their update steps below say. Drawing no longer downloads
+anything: [one command](plugins/shared/diagrams/README.md#remove-the-old-downloads) removes the old downloads.
+
 ## Codex, Antigravity and opencode
 
 A release also holds these plugins for Codex, Antigravity and opencode. The installer doesn't set them up, so you run
 the commands below. Only Linux was tried.
 
-In Codex and Antigravity, install `dead-skills`, `web-mcp` and `flows` together: neither installs what a plugin needs,
-as Claude Code does. Every other plugin in the table below installs the same way, by its name. In all three, the web
-tools also need [a browser](#a-browser-for-the-web-tools).
+In Codex and Antigravity, install `dead-skills`, `diagrams`, `web-mcp` and `flows` together: neither installs what a
+plugin needs, as Claude Code does. Every other plugin in the table below installs the same way, by its name. In all
+three, the web tools also need [a browser](#a-browser-for-the-web-tools), and
+[diagrams](plugins/shared/diagrams/README.md) needs one to draw.
 
 ### Codex
 
 ```sh
 codex plugin marketplace add deadmade/dead-agent-skills@release
 codex plugin add dead-skills@dead-agent-skills
+codex plugin add diagrams@dead-agent-skills
 codex plugin add web-mcp@dead-agent-skills
 codex plugin add flows@dead-agent-skills
 ```
@@ -46,6 +61,7 @@ At the next start, Codex asks you to review a hook. It loads my global rules, so
 needs `node` on your PATH. Start a flow with `$flows:fix`.
 
 To update, run `codex plugin marketplace upgrade`, which also updates the installed plugins, and restart open sessions.
+If you installed before 0.7.0, also run this once, after the upgrade: `codex plugin add diagrams@dead-agent-skills`.
 
 A setup made by the 0.6 installer doesn't update that way, because it installed from a folder on your disk. You have one
 if `codex plugin marketplace list` shows a path in `~/.codex/dead-agent-skills/`. These commands move all its plugins to
@@ -53,6 +69,7 @@ the new release and remove the installer's own servers and files:
 
 ```sh
 codex plugin marketplace add deadmade/dead-agent-skills@release && codex plugin marketplace upgrade && {
+  codex plugin add diagrams@dead-agent-skills
   codex plugin remove mcp-github@dead-agent-skills
   codex plugin remove atlassian@dead-agent-skills
   for name in dead-skills web-mcp http-runner mcp-azure mcp-github atlassian serena; do
@@ -70,7 +87,7 @@ codex plugin marketplace add deadmade/dead-agent-skills@release && codex plugin 
   web-mcp's. Give yours another name in `~/.codex/config.toml`.
 
 If `codex plugin marketplace list` shows `dead-claude-skills`, Codex has Claude Code's packages. Remove each plugin you
-installed from there, then that marketplace, and start again with the four commands at the top of this section:
+installed from there, then that marketplace, and start again with the five commands at the top of this section:
 
 ```sh
 codex plugin remove <name>@dead-claude-skills
@@ -84,6 +101,7 @@ Clone the `release` branch and install the plugins from it:
 ```sh
 git clone -b release https://github.com/deadmade/dead-agent-skills ~/.local/share/dead-agent-skills
 agy plugin install ~/.local/share/dead-agent-skills/.agents/plugins/dead-skills
+agy plugin install ~/.local/share/dead-agent-skills/.agents/plugins/diagrams
 agy plugin install ~/.local/share/dead-agent-skills/.agents/plugins/web-mcp
 agy plugin install ~/.local/share/dead-agent-skills/.agents/plugins/flows
 ```
@@ -95,7 +113,8 @@ Antigravity never tells the servers which project you are in:
 - Fetched pages are saved in `~/.local/share/web-mcp/.web/`, not in the project. The reply gives the full path.
 - A question about Azure DevOps has to name the project and the repository.
 
-To update, update the clone and run the `agy plugin install` commands again, because Antigravity copies the plugins:
+To update, update the clone and run the `agy plugin install` commands again, because Antigravity copies the plugins. If
+you installed before 0.7.0, the one for `diagrams` is new; run it too:
 
 ```sh
 git -C ~/.local/share/dead-agent-skills fetch origin release &&
@@ -115,8 +134,8 @@ git clone -b release https://github.com/deadmade/dead-agent-skills ~/.local/shar
 export OPENCODE_CONFIG=~/.local/share/dead-agent-skills/.agents/opencode/opencode.json
 ```
 
-That file brings `dead-skills`, `web-mcp` and `flows`, and your own settings still apply. Start a flow with `/fix`. To
-update, update the clone as for Antigravity and restart opencode.
+That file brings `dead-skills`, `diagrams`, `web-mcp` and `flows`, and your own settings still apply. Start a flow with
+`/fix`. To update, update the clone as for Antigravity and restart opencode.
 
 The other plugins go into your own file, `~/.config/opencode/opencode.json`. Paste the block of each one you want. If
 the file already has a `skills` list or `mcp.servers`, add the entry there.
@@ -204,8 +223,9 @@ token as plain text in `~/.gemini/config/config.json`.
 
 | Plugin                                                    | What you get                                                                                                                                                                                         |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [dead-skills](plugins/default/README.md)                  | The bundle for every machine: my global rules at session start, Context7, a skill that draws business processes as BPMN diagrams, and web-mcp.                                                       |
+| [dead-skills](plugins/default/README.md)                  | The bundle for every machine: my global rules at session start, Context7, web-mcp, and diagrams, which draws business processes as BPMN.                                                             |
 | [web-mcp](plugins/shared/web-mcp/README.md)               | Web search, page fetching, a browser, and the repeating items of a page as numbered rows. It uses one browser window of its own and keeps everything it read in the project. Comes with dead-skills. |
+| [diagrams](plugins/shared/diagrams/README.md)             | Draws business processes as BPMN pictures and shows specs and plans as pages with their diagrams, with an installed Chrome, Chromium or Edge. Comes with dead-skills and flows.                      |
 | [flows](plugins/flows/README.md)                          | Conductor skills such as `/design-feature`, `/fix`, `/review-code` and `/learn`. They run other skills in order, most with approval gates, and bring the skill packs they need.                      |
 | [shop](plugins/opt-in/shop/skills/shop/SKILL.md)          | Help with buying decisions, and price checks on Kleinanzeigen and Geizhals through web-mcp.                                                                                                          |
 | rust-skills, csharp-skills, postgres                      | Best-practice skills per language or database, copied from others and kept current by a weekly sync.                                                                                                 |

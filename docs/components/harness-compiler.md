@@ -8,12 +8,17 @@ sources.
 
 - `npm run build:harnesses` builds. A problem in the built text fails the run, but the tree is written.
 - `npx harness-compiler validate` checks the sources, `npx harness-compiler lint` looks for harness names in `plugins/`
-  (`src/lint-allowlist.json` holds the exceptions). `npm test` runs both.
+  (`src/lint-allowlist.json` holds the exceptions). `npm test` runs both. Both stop with "Missing package resource
+  diagrams/lib" in a checkout that was never built.
 
-In `src/`: `schema/` validates, `load.ts` builds the plugin list and checks its dependencies, `targets/` has one file
-per set of packages (event and tool names, manifest, MCP, marketplace), `emit/opencode.ts` writes opencode's settings,
-`transforms/` rewrites shipped Markdown (`rules.ts` holds the per-file edits for vendored text), `templates/hosts/`
-holds the wording flows' tokens get, and `lint.ts` keeps harness names out of `plugins/`.
+In `src/`: `libraries.ts` copies the diagrams plugin's libraries from `node_modules` into its `lib/`
+([diagrams.md](diagrams.md)), `schema/` validates, `load.ts` builds the plugin list and checks its dependencies,
+`targets/` has one file per set of packages (event and tool names, manifest, MCP, marketplace), `emit/opencode.ts`
+writes opencode's settings, `transforms/` rewrites shipped Markdown (`rules.ts` holds the per-file edits for vendored
+text), `templates/hosts/` holds the wording flows' tokens get, and `lint.ts` keeps harness names out of `plugins/`.
+
+`libraries.ts` runs first in the `build` command and in `scripts/check-repo.mjs`, because `load.ts` needs the files. The
+function `build()` doesn't call it, so its tests run without the diagrams plugin.
 
 `templates/hosts/t3-code.md` is T3 Code's wording for /factory. T3 Code is no build target: the text reaches the skill
 through the `run-workers` token in `claude-code.ts`.

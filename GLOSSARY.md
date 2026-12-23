@@ -43,13 +43,18 @@ _Avoid_: entry skill, hub
 An upstream skill vendored into a language plugin's unscanned library, reached only through a router skill.
 _Avoid_: sub-skill
 
+**Drawing library**:
+An npm package whose files the build copies into the diagrams plugin's `lib/`, so that they ship with it.
+_Avoid_: library skill (a vendored skill)
+
 **Bundle**:
-The default plugin `dead-skills`: the global rules, Context7 and the `bpmn` skill, plus web-mcp as its dependency, on every machine.
+The default plugin `dead-skills`: the global rules and Context7, plus web-mcp and diagrams as its dependencies, on every
+machine.
 _Avoid_: default set, core plugin
 
 **Shared plugin**:
-A plugin that other plugins here bring along as a dependency. Today that is only web-mcp, which the **Bundle**, flows and
-shop need.
+A plugin that other plugins here bring along as a dependency: web-mcp, which the **Bundle**, flows and shop need, and
+diagrams, which the **Bundle** and flows need.
 _Avoid_: included plugin, building block
 
 **Opt-in**:
@@ -185,7 +190,12 @@ _Avoid_: Flow block, flow fence (that is its notation), graph (alone), flow (alo
 **Gate page**:
 The read-only page a /design-feature gate shows, built from spec.md and plan.md: the flow graph first, then what you
 get, what must not change and what is decided. Its decisions are asked in chat, never on the page.
-_Avoid_: diagrams page (that is /flows:diagrams' page, still used by other conductors), review page
+_Avoid_: diagrams page, review page
+
+**Document page**:
+A spec, a plan or another document shown as one page, with its diagrams drawn and its file maps to click through. Every
+gate shows one, except /design-feature's, which show the **Gate page**.
+_Avoid_: diagrams page, rendered page
 
 **Instruction file**:
 A file a coding agent loads as instructions for a project: CLAUDE.md, CLAUDE.local.md, AGENTS.md, the rules, skills,
