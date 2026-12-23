@@ -134,6 +134,7 @@ machine gets from the `release` branch, serve the packages from git:
 ## The skill scan
 
 `npm run scan-skills` runs Cisco's skill-scanner, at the version `package.json` names, through `pipx`. It reads every
-skill under `plugins/`, the built conductors in `.claude-plugin/flows/skills/` (so build first) and
-`tools/installer/assets/`, and fails on a high or critical finding. A finding you judge harmless gets an entry with its
-reason in `.github/skill-scanner.yaml`, limited to its skill and file.
+skill under `plugins/`, the built conductors in `.claude-plugin/flows/skills/` and the files they open in
+`.claude-plugin/flows/references/` (so build first), and `tools/installer/assets/`, and fails on a high or critical
+finding. `references/` holds no SKILL.md, which `scan-all` skips, so it is read with `scan --lenient`. A finding you
+judge harmless gets an entry with its reason in `.github/skill-scanner.yaml`, limited to its skill and file.
