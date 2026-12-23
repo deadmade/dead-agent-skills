@@ -1,8 +1,9 @@
 # Checks
 
-The session that talks to the user runs these, before any lens or review agent starts. It writes each check's result,
-and what the user accepted, under **Findings** as soon as it knows them, so that a resumed run doesn't ask again: in
-flow.md, or, in a review the user started, in its audit file, created now. Decide fills its Checks row from there.
+The session that talks to the user runs these, before any lens or review agent starts. In a flow it writes each check's
+result, and what the user accepted, under **Findings** in flow.md as soon as it knows them, so that a resumed run
+doesn't ask again. In a review the user started they go into the audit file with the report, not before: a new file
+would count as part of the diff. Decide fills its Checks row from there.
 
 Follow superpowers `verification-before-completion`. The checks are what the repo documents (CLAUDE.md, CONTRIBUTING.md,
 the `test`/`lint` scripts, the CI workflows the diff would trigger), not a guess: run every one that applies to the
