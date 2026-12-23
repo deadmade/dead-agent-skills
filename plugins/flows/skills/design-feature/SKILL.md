@@ -1,6 +1,6 @@
 ---
 name: design-feature
-description: "Design a feature: ground it in the code and in how other projects solve it, draw the wiring, brainstorm with options, write the spec, grill it with domain docs and ADRs, write the plan and evaluate it adversarially. Two approval gates; it stops at the approved plan, which /implement builds. Use for /design-feature [what to design]; no argument resumes the active feature, a run's slug that run, and an approved research.md from /research-feature starts one from that report."
+description: "Design a feature: ground it in the code and in how other projects solve it, draw the wiring, brainstorm with options, write the spec, grill it with domain docs and ADRs, write the plan and evaluate it adversarially. Two approval gates; it stops at the approved plan, which /implement builds. Use for /design-feature [what to design]; no argument resumes the active feature, a run's slug resumes that run, and an approved research.md from /research-feature starts one."
 disable-model-invocation: true
 argument-hint: "What do you want to design (or a run's slug, or a research.md)?"
 uses: superpowers:brainstorming, write-spec:write-spec, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:architect, pstack-picks:arena, pstack-picks:blast-radius, ponytail:ponytail-review
@@ -21,8 +21,8 @@ handoff: execute, finish
 This flow adds:
 
 - No task is written before Gate 1, and this run builds nothing: it ends at the approved plan, which /implement builds.
-- Every claim about another project or a library cites a source, by the **Source rules** in
-  [prior-art.md](../../references/prior-art.md).
+- Every claim about another project or a library cites a source fetched in this session (**Source rules** in
+  [prior-art.md](../../references/prior-art.md)).
 
 **A missing piece** (a plugin or a pack file this flow uses):
 
@@ -84,9 +84,9 @@ change it:
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If they say so, that's their approval of the approach and the design: write the short design doc as you stated it and go on to the plan." -->
 - **Recon.** Only in the codebase, where the grounding leaves a gap; the web recon already runs or is done.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Do recon. Once you have a bit of grounding and looking further would help, go look:" -->
-- **Options.** Once you know why they want it, present the approaches from the prior-art report in prior-art.md's
-  **Options format**, also when the user talks only about outcomes. The user picks; record the choice and the rejected
-  options under **Options** in flow.md, as the comment there says.
+- **Options.** Once you know why they want it, present the prior-art report's approaches in the **Options format**
+  of `references/prior-art.md`, also when the user talks only about outcomes. The user picks; record that and the
+  rejected options under **Options** in flow.md, as its comment says.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Recommend one and say why, then ask which way they want to go; if they've handed you the how, say you'll go with your pick instead." -->
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Someone who talks about outcomes is handing you the how: make those calls and state each in a line." -->
 
@@ -105,13 +105,13 @@ change it:
   grill stands in for the builder check.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If they tell you instead to skip the questions or just build it, this skill is done:" -->
 - **Spike.** Allowed on the user's yes. Record it in flow.md as throwaway: its code is kept only through the plan.
-- **Spec shape.** write-spec only shapes the text. Once the spec is drafted, by brainstorming or by you, read
+- **Spec shape.** Once a draft exists (brainstorming's or yours), read
   `<packs>/write-spec/skills/write-spec/SKILL.md` and follow its PRD Structure and Acceptance Criteria guidance for
-  these sections only, in this order and in gate-page.md's forms: `## Summary` (one or two sentences on what the user
-  gets), `## Problem`, `## Goals`, `## Non-goals` and `## Requirements`. P0 to P2 rank what the feature delivers, all of
-  it: P0 must work for the feature to be worth having, P1 makes it good, P2 is the polish last. What it doesn't deliver
-  is a non-goal, never a P2. Nothing else goes in, no technical notes either. Skip the rest of write-spec, its questions
-  included; open questions go to the grill.
+  these sections only, in this order and gate-page.md's forms: `## Summary` (one or two sentences on what the user
+  gets), `## Problem`, `## Goals`, `## Non-goals` and `## Requirements`, each `- **R<n>** <what the user gets>` with
+  indented `- Given …` lines. P0 to P2 rank what the feature delivers, all of it: without P0 it isn't worth having, P1
+  makes it good, P2 is the polish. What it doesn't deliver is a non-goal, never a P2. Nothing else goes in: no
+  technical notes. Skip the rest of write-spec, its questions too; open questions go to the grill.
   <!-- overrides write-spec/skills/write-spec/SKILL.md: "Future Considerations (P2): Explicitly out of scope for v1 but we want to design in a way that supports them later." -->
   <!-- overrides write-spec/skills/write-spec/SKILL.md: "P2s are architectural insurance — they guide design decisions even though you are not building them now." -->
   <!-- overrides write-spec/skills/write-spec/SKILL.md: "Ask the user what they want to spec." -->
@@ -142,13 +142,13 @@ Follow `grilling` and `domain-modeling` (both mattpocock-picks) on the spec.
 - The design tree is the spec's open and assumed decisions, with one branch per cross-cutting concern: Phase 2's seam
   question. Each answer is that concern's line under **Seams**.
 - An ADR's number must be free on the base branch too: check again when it is committed.
-- Write every settled decision into **Decisions** as `- **D<n>** <question> → <answer>`, and fold what it changes for
-  users into the spec. The spec holds no seam lines, decisions or file paths.
+- Write every decision into **Decisions** as `- **D<n>** <question>`, `→ <answer>` once settled, and fold what
+  it changes for users into the spec. The spec holds no seam lines, decisions or file paths.
 - Bring the whole Design section to the grill's answers before Gate 1.
 
-**Gate 1, spec and Design section approved:** when the frontier is empty, ask each decision or question still open
-with {{ask-user}} and write the answers into **Decisions**. Then build the gate page (gate 1), show it beside a
-five-line summary of what changed, and ask the user to approve spec.md and plan.md's Design section in one answer.
+**Gate 1, spec and Design section approved:** when the frontier is empty, ask each open decision or question, with its
+options, and write the answers into **Decisions**. Then build the gate page (gate 1), show it beside a five-line summary
+of what changed, and ask the user to approve spec.md and plan.md's Design section in one answer.
 
 [step: gate]
 
@@ -166,10 +166,10 @@ the four lines every task gets, the **Test seams** list and how glance checks th
 Every task also gets `**Delivers:** R<n>, …` right below its **Does:** line: the spec requirements it delivers. A
 pure-prep task leaves it out and says why in **Does:**.
 
-When a task shows the Design section is wrong (the code doesn't fit the wiring map, the Flow or the Files), stop, edit
-it and say so. **An edit to the spec or the Design section reopens Gate 1 for that item:** put
-`Reopened <date>: <why>` on its Gate line, and have the gate page (gate 1) built and approved again before the run goes
-on. `phase:` stays as it is, unlike the gate step's reset.
+When a task shows the Design section is wrong (the code doesn't fit its wiring map, Flow or Files), stop, edit it
+and say so. **An edit that changes what the spec or the Design section decides reopens Gate 1 for that item:** put
+`Reopened <date>: <why>` on its Gate line, and have the gate page (gate 1) built and approved again before going on.
+`phase:` stays, unlike the gate step's reset.
 
 ## Phase 5: Evaluate
 

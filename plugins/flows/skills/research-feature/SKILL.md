@@ -85,7 +85,8 @@ under a `### <decision>` heading, each naming the evidence rows for and against 
 [step: smallest-option]
 
 Then run the vote in [references/claim-vote.md](references/claim-vote.md) on the rows they name, before any grilling.
-The user can skip either round of the vote by saying so; record that under **Skipped**.
+The user can skip either round of the vote by saying so; record that under **Skipped**. A round that doesn't run, also
+for lack of subagents, leaves every row's `checked` column as it is.
 
 Follow mattpocock `grilling` on the candidate options, with the evidence as the facts: per option, the rows for and
 against it, whether their setting (data size, workload, team) transfers to this codebase, its cost here, and what
