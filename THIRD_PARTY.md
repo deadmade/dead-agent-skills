@@ -151,7 +151,8 @@ moddle-xml, min-dash and saxen, which the last two import. The build copies them
 
 - **bpmn-js**: pictures drawn with it must keep its bpmn.io mark.
 - **libavoid-js**: LGPL-2.1-or-later. It ships unchanged as two files of its own, `lib/libavoid.mjs` and
-  `lib/libavoid.wasm`, which can be replaced by another build. Source: https://github.com/Aksem/libavoid-js/tree/v0.5.0
+  `lib/libavoid.wasm`, which can be replaced by another build. Source: https://github.com/Aksem/libavoid-js
+  (`lib/package-licences.txt` has the address of the exact version).
 
 ## agent-review
 

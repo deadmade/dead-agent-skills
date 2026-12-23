@@ -8,6 +8,7 @@ import {
   rmSync,
   statSync,
   symlinkSync,
+  unlinkSync,
   utimesSync,
   writeFileSync,
 } from 'node:fs';
@@ -65,7 +66,7 @@ test('every listed library is copied with its licence and version', (t) => {
   const lines = readFileSync(join(lib, 'package-licences.txt'), 'utf8').split(/\r?\n/);
   for (const [name, version] of Object.entries(dependencies)) assert.ok(lines.includes(`${name} ${version}`), name);
   // The LGPL asks for the source of exactly the version that ships.
-  assert.ok(lines.includes('https://github.com/Aksem/libavoid-js/tree/v0.5.0'));
+  assert.ok(lines.includes(`https://github.com/Aksem/libavoid-js/tree/v${dependencies['libavoid-js']}`));
 });
 
 test('the copied modules import only each other', async (t) => {
@@ -73,6 +74,8 @@ test('the copied modules import only each other', async (t) => {
   copyLibraries(root);
   for (const file of MODULES)
     assert.doesNotMatch(readFileSync(join(lib, file), 'utf8'), /^(import\b.*|\}) from ['"][^.]/m, file);
+  // Without node_modules a bare import fails here as it would on a user's machine.
+  unlinkSync(join(root, 'node_modules'));
   const { layoutProcess } = await import(pathToFileURL(join(lib, 'bpmn-auto-layout.mjs')).href);
   assert.equal(typeof layoutProcess, 'function');
 });
