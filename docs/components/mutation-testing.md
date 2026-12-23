@@ -34,11 +34,11 @@ reports are for reading.
 browser-core -p web-mcp`, then browser-core against its own and web-mcp's tests (`reports/mutants/browser-core`). When
   that `cargo test` fails, browser-core is skipped, its old report removed, and the command says so and exits with the
   test's status; otherwise it exits with the first non-zero status of the two halves.
-- Quick Node mutation run: `npm run mutate:node -- --mutate <file>`, about 2 min for one file
-  with quick tests (`tools/upstream-sync/src/text.ts`: 217 mutants). The drawing and checking scripts take much
-  longer: about 70 min for the bpmn skill's `arrows.mjs`, `draw.mjs` and `picture.mjs` together, 30 min for the
-  diagrams' `check.mjs` and `render.mjs` (measured, 8 runners). It overwrites `reports/mutation/`: copy that folder
-  first if it holds a full mutation run.
+- Quick Node mutation run: `npm run mutate:node -- --mutate <file>`, about 2 min for one file with quick tests
+  (`tools/upstream-sync/src/text.ts`: 217 mutants). The drawing and checking scripts take much longer: about 55 min for
+  the bpmn skill's `arrows.mjs`, `draw.mjs` and `picture.mjs` together, 30 min for the pages skill's `check.mjs` and
+  `render.mjs` with `browser.mjs` (measured, 8 runners). It overwrites `reports/mutation/`: copy that folder first if it
+  holds a full mutation run.
 - Quick Rust mutation run: `mkdir -p reports/mutants && cargo mutants -j 4 --file <path>`. It writes
   `reports/mutants/quick` (from the config), so the full reports stay; cargo-mutants makes only the last folder of its
   output path, hence the `mkdir`. Building comes first: the baseline took about 2 min, each job's first mutant up to 4
@@ -66,8 +66,8 @@ browser-core -p web-mcp`, then browser-core against its own and web-mcp's tests 
   mutant.
 - Code the Node tests reach only by starting it as a separate process is uncovered, not caught: Stryker records coverage
   only in the test file's own process, so it never runs those mutants. Examples are `plugins/default/hooks/rules.mjs`,
-  the diagrams' `parse.mjs` and `outline.mjs`, and `scripts/test.mjs` (some of its mutants would start the real test
-  suites).
+  the diagrams plugin's `parse.mjs`, `outline.mjs` and parts of `browser.mjs`, and `scripts/test.mjs` (some of its
+  mutants would start the real test suites).
 - The timeouts that remain are mostly mutants that leave a promise open, which only the time limit ends, or that make a
   loop endless. Another program that uses up the machine's memory or CPUs meanwhile adds false ones: when a file has
   unusually many, run it again alone (8 of `render.mjs`'s 9 became caught mutants).

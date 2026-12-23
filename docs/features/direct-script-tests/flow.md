@@ -1,7 +1,7 @@
 ---
 flow: feature
 phase: done
-now: 'Done: kept on test/direct-script-tests. Next: when the diagrams move is in main, merge main, adapt the tests to the new folders, then the pull request.'
+now: 'Done: main with the moved drawing skills is merged, the tests are adapted; the pull request is handed over.'
 ---
 
 # Direct script tests: flow
@@ -142,6 +142,22 @@ conflicts in 8 files and leaves `call-main.mjs` in a moved folder (measured, `gi
 Last checks (2026-12-23, on 598d54af with the four fixes): `npm test` 594 Node tests passed, 2 skipped, 847 Rust tests
 passed, 1 skipped; typecheck and skill scanner exit 0. The mutation run was not repeated after the fixes.
 
+**After the move** (2026-12-23). #288 put both drawing skills into `plugins/shared/diagrams/`, with their libraries. Main
+was merged into this branch (846582f0, then dfd80471 with #289 and #290) and the tests were adapted:
+
+- Gone with the installs: `parserFolder`, `packagesFolder`, their tests, and the cache part of `mutate:node`.
+- render.mjs starts a browser now. Its time limit counts from the start of the process, so the tests give each call a
+  clock that starts at 0. The tests that copy the plugin delete their copy (7 and 8.5 MB per run before).
+- Stryker leaves out the built `lib/` and the plugin's copy of glance.mjs.
+- `callDraw` uses `callMain`, since both skills are in one plugin.
+- 17 command starts gave the same output, exit status and files as main's; one page differs in the random line shapes
+  Mermaid draws, as main's does from itself. 12 deliberate breaks each failed a test.
+- The parking-lot follow-up on random seeds is done: main draws seven samples byte for byte, and a random seed failed it.
+- Review: four fresh reviewers and three verifiers. 1 medium and 6 low findings, none in the commands; all fixed (ba87e297).
+- Mutation run, 8 runners, 86 min: arrows.mjs 3 uncovered; check 65, render 25, draw 3 and picture 0, together 93; 12
+  timeouts of 1,678 caught (0.7%), 0 errors. browser.mjs, new with the move: 44 uncovered and 91 surviving, because its
+  own tests start it as a separate process.
+
 ## Options
 
 ### How the full mutation run is used
@@ -225,7 +241,7 @@ independent agent: this last edit is wording in Task 5, step 4, and one environm
 - `plugins/default/skills/bpmn/tests/draw.test.mjs`: "same file, same diagram" catches a truly random seed only about
   six times in ten, because 17 of 30 random seeds draw the ORDER sample the same way. The old test had the same
   weakness (7 of 12 runs each, measured). A sample that every seed draws differently would fix it. Pick: a
-  follow-up, once the drawing scripts have moved.
+  follow-up, once the drawing scripts have moved. Done by the move, see **Findings**.
 - `plugins/flows/skills/diagrams/scripts/check.mjs`: started from a deleted folder it ends in a stack trace, before this
   branch too (found by the fix check). Pick: drop.
 
