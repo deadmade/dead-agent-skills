@@ -96,6 +96,34 @@ test('holds a file with a space and an umlaut', (t) => {
   assert.equal(git(dir, 'show', `${snapshot(dir)}:Größe neu.txt`), 'new\n');
 });
 
+test("holds a file whose name isn't UTF-8", { skip: process.platform !== 'linux' }, (t) => {
+  const dir = repository(t, { 'a.txt': 'a\n' });
+  writeFileSync(Buffer.concat([Buffer.from(`${dir}/`), Buffer.from([0x62, 0xe4, 0x2e, 0x74])]), 'new\n');
+
+  const listed = git(dir, '-c', 'core.quotePath=true', 'ls-tree', '-r', '--name-only', snapshot(dir));
+  assert.equal(listed, 'a.txt\n"b\\344.t"\n');
+});
+
+test('holds a file with mixed line endings where the settings refuse one', (t) => {
+  const dir = repository(t, { 'a.txt': 'a\n' });
+  git(dir, 'config', 'core.autocrlf', 'true');
+  git(dir, 'config', 'core.safecrlf', 'true');
+  writeFileSync(join(dir, 'a.txt'), 'a\r\nb\n');
+
+  assert.equal(git(dir, 'show', `${snapshot(dir)}:a.txt`), 'a\nb\n');
+});
+
+test('holds the changes of a linked worktree', (t) => {
+  const tree = join(scratch(t), 'tree');
+  git(repository(t, { 'a.txt': 'old\n' }), 'worktree', 'add', '-q', '--detach', tree);
+  writeFileSync(join(tree, 'a.txt'), 'changed\n');
+  writeFileSync(join(tree, 'new.txt'), 'new\n');
+
+  const id = snapshot(tree);
+  assert.deepEqual(names(tree, id), ['a.txt', 'new.txt']);
+  assert.equal(git(tree, 'show', `${id}:a.txt`), 'changed\n');
+});
+
 test('holds a change of the same length made right after a commit', async (t) => {
   const dir = repository(t, { 'a.txt': 'old\n' });
   writeFileSync(join(dir, 'a.txt'), 'new\n');

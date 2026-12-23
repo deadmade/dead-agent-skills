@@ -117,9 +117,9 @@ reruns both and reports each command and its output. It never touches the user's
    **Tasks**. Delete the files the fix added first, then `git checkout <base> -- <the other files>`: with an added file
    in its list, it restores nothing. That snapshot keeps any earlier uncommitted work, files git didn't know then
    included. In two kinds of file, revert only the fix's hunks instead: one that also holds the test (a Rust
-   `#[cfg(test)]` module), and one that an older run's line lists as untracked at start, which its base lacks. Then the
-   same run. The failure has to be the bug. A compile error counts only when it is the reported bug. A crash on the way
-   doesn't count.
+   `#[cfg(test)]` module), and one that an older run's line lists as untracked at start, which its base lacks. When git
+   no longer has the base, do so in every file. Then the same run. The failure has to be the bug. A compile error counts
+   only when it is the reported bug. A crash on the way doesn't count.
 4. `git worktree remove --force <scratch>`.
 
 A bug that shows only sometimes is proven by 20 runs each way: before the fix it fails at least once, with the fix

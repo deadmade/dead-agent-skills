@@ -34,10 +34,12 @@ task reviewer runs. It compares two snapshots of the tree, so what was there bef
 
 - When a task starts, run `node "<flow-root>/scripts/snapshot.mjs"` in the run's working tree. It saves that tree, new
   files included, and prints an id, the task's base: write `Task <N>: base <id>` under **Tasks** in flow.md.
+  When it can't open a file, ask the user to make that file readable, move it or have git ignore it, then run it again.
 - When the task's code is done, before its task review where one runs, run the script again for the second id, and
   `git -c core.quotePath=false diff --no-renames --numstat <base> <second id>`. Never counted: generated output, the
   run's own record (its folder under `docs/features/`, a review's file under `docs/audits/`), and files that an older
-  run's line lists as untracked at start. Check the rest:
+  run's line lists as untracked at start. When git no longer has the base (its clean-up may delete a snapshot after two
+  weeks), use the last commit from before the task instead, and say so. Check the rest:
   1. Files: each path it prints is on the task's **Files** list.
   2. Size, for a task with a `**Size:** ~N` line: the lines added plus removed in the listed paths.
   3. Adds, for a task with an `**Adds:**` line: the new types, exported functions, flags, config keys and dependencies
