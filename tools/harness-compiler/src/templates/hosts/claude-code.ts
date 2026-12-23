@@ -18,12 +18,15 @@ const reviewHost = [
   'phases (discovery, assessment, report) on the CLAUDE.md and AGENTS.md files the scoped changes touch or make untrue,',
   'leading with what the changes made untrue. Its updates are proposals only: apply nothing until the findings gate.',
   '',
-  "For `/review-code`'s correctness lens, use the built-in `code-review` skill when it is available and its scope is",
-  "the review's scope: `branch`, against the default branch, with nothing uncommitted or untracked. Run it through Skill",
-  'as `high <branch under review>` (never `--comment` or `--fix`; never `max` or `ultra` unless the user asked). It runs',
-  "forked and returns findings with a file, a line and a failure scenario each; those are the lens's candidates, and the",
-  "lens brief's extra checks go to one `general-purpose` agent on the same diff. In every other case (`all`, another",
-  'base, uncommitted work, no built-in), the lens takes its neutral default brief.',
+  "For `/review-code`'s correctness lens under `branch`, use the built-in `code-review` skill when it is available and",
+  'you can start agents. First run `node "<flow-root>/scripts/snapshot.mjs"` in the tree under review: it saves that',
+  'tree, uncommitted and new files included, and prints an id. Then call the skill yourself through Skill, beside the lens',
+  'agents you start, as `high <merge-base>..<id>` (never `--comment` or `--fix`; never `max` or `ultra` unless the user',
+  'asked). It runs forked, takes its diff from that id and returns findings with a file, a line and a failure scenario',
+  "each; those are the lens's candidates. When the call returns only an agent's name, wait for its findings before Phase 4.",
+  "The lens brief's extra checks go to one `general-purpose` agent on the same diff; for a small diff they stay in the",
+  'combined agent. In every other case (`all`, `pr`, no built-in, no agents, the snapshot or the call fails, or neither',
+  'findings nor a plain "no findings" come back), the lens takes its neutral default brief.',
 ].join('\n');
 
 // Claude Code bundles Anthropic's prompt-audit inside its claude-api skill; /tidy's step 2 runs it through this text.

@@ -118,9 +118,9 @@ fails on a backticked `<flow-root>/…` path that doesn't resolve in a built pac
 
 ## /review-code
 
-On Claude Code the correctness lens is the built-in `code-review` for a `branch` review against the
-default branch on a clean tree (the `review-host` token in `src/templates/hosts/claude-code.ts`, which only
-`references/lenses.md` uses) and otherwise ponytail-review's brief
+On Claude Code the correctness lens is the built-in `code-review` for a `branch` review, on a snapshot of the working
+tree (`scripts/snapshot.mjs`), so uncommitted and new files count (the `review-host` token in
+`src/templates/hosts/claude-code.ts`, which only `references/lenses.md` uses), and otherwise ponytail-review's brief
 (`references/lenses.md`), and the one agent it vendors is `flows:pr-test-analyzer`, next to tob's checker in `agents/`.
 Plan review's Naming angle (`references/plan-review.md`) and the three naming lenses read
 `references/naming.md`, the only place the naming rules live; the lenses don't run under `all`.
