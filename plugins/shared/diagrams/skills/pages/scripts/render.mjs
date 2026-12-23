@@ -1,17 +1,18 @@
 #!/usr/bin/env node
-// Writes a markdown file as one self-contained HTML page: the text, each `mermaid` block drawn by Mermaid in the
-// browser, and each `files` block (and a plan's file map) as a panel of its files beside the selected file's outline,
-// with an overview flowchart in a second tab:
+// Writes a markdown file as one self-contained HTML page: the text, each `mermaid` block as a drawing, and each `files`
+// block (and a plan's file map) as a panel of its files beside the selected file's outline, with an overview flowchart
+// in a second tab:
 //   node render.mjs <doc.md> <out.html>
-// It runs the checker first and, when that finds an error, prints the checker's lines, exits 1 and writes nothing.
+// It runs the checker first and, when that finds an error, prints the checker's lines, exits 1 and writes nothing. The
+// installed browser then draws the diagrams, in both colour schemes; when it can't start, the page has their text.
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
+import { join } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { withBrowser } from '../../../scripts/browser.mjs';
 import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
 import { checkMarkdown, extractBlocks, parseDiagrams, parseFilesBlock, planMap, symbolMatches } from './check.mjs';
 
-// Bumped by hand: Dependabot cannot read these.
-const MERMAID_URL = 'https://cdn.jsdelivr.net/npm/mermaid@12.4.1/dist/mermaid.esm.min.mjs';
-const MARKED_URL = 'https://cdn.jsdelivr.net/npm/marked@18.2.0/lib/marked.esm.js';
+const LIB = join(import.meta.dirname, '../../../lib');
 
 const escapeHtml = (s) =>
   String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -265,8 +266,15 @@ th { font-weight: 650; background: var(--surface); }
 figure { margin: 1.6rem 0; }
 .diagram { border: 1px solid var(--divider); border-radius: 8px; padding: 1rem; overflow-x: auto; text-align: center; }
 .diagram svg { max-width: 100%; height: auto; }
-.diagram-error { border: 1px solid var(--error); color: var(--error); border-radius: 8px; padding: 0.8rem 1rem; text-align: left; }
-.diagram-error pre { color: var(--text); margin-bottom: 0; }
+/* A label can be wider here than on the computer that drew it: it may run over its box, but no word is cut off. */
+.diagram foreignObject { overflow: visible; }
+.diagram > .dark { display: none; }
+@media (prefers-color-scheme: dark) {
+  .diagram > .light { display: none; }
+  .diagram > .dark { display: block; }
+}
+.diagram > :is(.undrawn, .source) { margin: 0; text-align: left; }
+.diagram > .undrawn { margin-bottom: 0.8rem; color: var(--muted); }
 .overview .node { cursor: pointer; }
 .overview .node.add :is(rect, path, polygon) { stroke: var(--add) !important; }
 .overview .node.mod :is(rect, path, polygon) { stroke: var(--mod) !important; }
@@ -282,7 +290,7 @@ figure { margin: 1.6rem 0; }
 .cmap .tabs { display: flex; gap: 0.25rem; margin-left: auto; font-family: var(--sans); }
 .cmap .tab { border: 1px solid var(--divider); border-radius: 6px; padding: 0.1rem 0.7rem; }
 .cmap .tab.on { background: var(--accent-soft); box-shadow: inset 0 -2px 0 var(--accent); font-weight: 650; }
-.cmap :is(.files, .relations) { height: min(70vh, 34rem); }
+.cmap :is(.files, .relations) { height: 34rem; }
 .cmap .files { display: grid; grid-template-columns: minmax(12rem, 34%) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .cmap .tree { margin: 0; padding: 0.4rem 0; overflow: auto; border-right: 1px solid var(--divider); font: 0.8125rem/1.9 var(--mono); }
 .cmap .tree, .cmap .tree ul { list-style: none; }
@@ -349,19 +357,8 @@ const mermaidConfig = () => {
   return JSON.stringify({ light: vars(THEME.light, false), dark: vars(THEME.dark, true) });
 };
 
-// shortcut: the diagram theme follows the colour scheme at load, not live changes; upgrade if the page gets a toggle.
-const script = () => `import { marked } from '${MARKED_URL}';
-import mermaid from '${MERMAID_URL}';
-
-const themes = ${mermaidConfig()};
-const dark = matchMedia('(prefers-color-scheme: dark)').matches;
-mermaid.initialize({
-  startOnLoad: false,
-  securityLevel: 'strict',
-  layout: 'elk',
-  theme: 'base',
-  themeVariables: dark ? themes.dark : themes.light,
-});
+// The page's own script. Its ending draws the diagrams or fills them in.
+const script = (ending) => `const { marked } = globalThis.marked;
 
 const esc = (s) => s.replace(/[&<>"']/g, (c) => '&#' + c.charCodeAt(0) + ';');
 // Maps are keyed by the fence text, so a fence nested in a list or quote cannot pick another block's map.
@@ -442,15 +439,14 @@ function show(cmap, files) {
     tab.setAttribute('aria-pressed', (i === 0) === files);
   });
 }
-// Each map opens on its files before any diagram draws, so a slow or stuck Mermaid leaves it usable.
+// Each map opens on its files.
 for (const cmap of doc.querySelectorAll('.cmap')) {
   show(cmap, true);
   const first = cmap.querySelector('.tree .file');
   if (first) select(cmap, fileOf(first));
 }
 
-// shortcut: Mermaid 12.4.1 ids a node's element \`\${diagramId}-flowchart-\${id}-\${counter}\`, an internal format; recheck
-// on a Mermaid bump.
+// Mermaid ids a node's element \`\${diagramId}-flowchart-\${id}-\${counter}\`, an internal format; a test clicks a drawn node.
 function cardFor(element) {
   const id = /-flowchart-([^-]+)-\\d+$/.exec(element.id)?.[1];
   return id ? 'c-' + id : null;
@@ -477,24 +473,74 @@ doc.addEventListener('keydown', (e) => {
   all[(all.indexOf(file) + (e.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].click();
 });
 
-// Mermaid lays a diagram out in its own element on <body>, so an overview in the hidden Relations view still measures.
-let n = 0;
-for (const pre of doc.querySelectorAll('.diagram > pre.source')) {
-  const id = 'diagram-' + n++;
-  try {
-    pre.parentElement.innerHTML = (await mermaid.render(id, pre.textContent)).svg;
-  } catch (e) {
-    document.getElementById('d' + id)?.remove();
-    pre.parentElement.innerHTML =
-      '<div class="diagram-error" role="alert">This diagram did not draw: ' + esc(String(e.message ?? e)) + '<pre>' + esc(pre.textContent) + '</pre></div>';
+// The page's diagrams, in page order: the same in the page the browser draws and in the one the user gets.
+const pres = [...doc.querySelectorAll('.diagram > pre.source')];
+${ending}`;
+
+// Fills in the diagrams from the page's `drawn` JSON: { light, dark } for each, or { why } when none was drawn. Their
+// SVGs come from Mermaid, which sanitises them at its strict level.
+const FILL = `const drawn = JSON.parse(document.getElementById('drawn').textContent);
+for (const [n, pre] of pres.entries()) {
+  if (drawn.why) {
+    pre.insertAdjacentHTML('beforebegin', '<p class="undrawn">Shown as text: ' + esc(drawn.why) + '</p>');
+    continue;
   }
+  for (const scheme of ['light', 'dark']) {
+    const copy = document.createElement('div');
+    copy.className = scheme;
+    copy.innerHTML = drawn[n][scheme];
+    pre.before(copy);
+  }
+  pre.remove();
 }
 `;
+
+// Draws each diagram in both schemes and leaves nothing but the `drawn` JSON in the page: { text, light, dark } or
+// { text, error } for each. A browser that may not read the plugin's folder has no Mermaid, and leaves no JSON: that is
+// the browser's fault and not the diagram's.
+const DRAW = `if (!globalThis.mermaid) throw new Error('no Mermaid');
+const themes = ${mermaidConfig()};
+const drawn = pres.map((pre) => ({ text: pre.textContent }));
+// The settings hold for the whole session, so they are set again before each diagram.
+const draw = async (id, text, scheme, layout) => {
+  mermaid.initialize({
+    startOnLoad: false,
+    securityLevel: 'strict',
+    layout,
+    theme: 'base',
+    themeVariables: themes[scheme],
+  });
+  return (await mermaid.render(id, text)).svg;
+};
+// The scheme is part of the id: with equal ids, one copy's styles win in both.
+for (const scheme of ['light', 'dark'])
+  for (const [n, one] of drawn.entries()) {
+    const id = 'diagram-' + n + '-' + scheme;
+    try {
+      // elk can't draw a mindmap.
+      one[scheme] = await draw(id, one.text, scheme, 'elk').catch(() => draw(id, one.text, scheme, 'dagre'));
+    } catch (e) {
+      one.error = String(e?.message ?? e).split('\\n')[0];
+    }
+  }
+const json = document.createElement('script');
+json.type = 'application/json';
+json.id = 'drawn';
+json.textContent = JSON.stringify(drawn).replaceAll('<', '\\\\u003c');
+document.body.replaceChildren(json);
+`;
+
+// The page that draws gets nothing from the web and no other local file, such as a picture the document links to.
+const POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-inline'; style-src 'unsafe-inline'">`;
+
+// JSON for inside a <script>: without `<`, quoted HTML such as </script> cannot end it early.
+const scriptJson = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
 
 const line = (p) => `${p.level}: ${p.block ? `block ${p.block}: ` : ''}${p.message}`;
 
 // The page for `markdown`; `root` is the repository the checker compares file maps with. Throws, with the checker's
-// lines as the message, when the checker finds an error; its warnings go to stderr.
+// lines as the message, when the checker finds an error, and with a line for each diagram that Mermaid cannot draw. The
+// warnings go to stderr.
 export async function renderPage(markdown, root) {
   const { problems, outlines } = await checkMarkdown(markdown, root);
   if (problems.some((p) => p.level === 'error')) throw new Error(problems.map(line).join('\n'));
@@ -542,12 +588,14 @@ export async function renderPage(markdown, root) {
     );
   const map = plan.length ? `<section class="plan-map"><h2>File map</h2>${mapHtml(plan, outlines, 'p')}</section>` : '';
   const title = escapeHtml(markdown.match(/^# (.+)$/m)?.[1].trim() ?? 'Document');
-  // `<` is escaped so quoted HTML such as </script> cannot end the script early.
-  const json = JSON.stringify(markdown).replaceAll('<', '\\u003c');
-  return `<!doctype html>
+  const marked = readFileSync(join(LIB, 'marked.umd.js'), 'utf8').replace(/<\/(?=script)/gi, '<\\/');
+  // The page the browser draws and the page the user gets are the same up to the ending, so they have the same diagrams
+  // in the same order.
+  const page = (policy, input, ending) => `<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
+${policy}
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="A document with its diagrams and file map, rendered as one page.">
 <title>${title}</title>
@@ -560,12 +608,41 @@ ${css()}</style>
 </main>
 ${templates.join('\n')}
 ${map ? `<template id="plan-map">${map}</template>` : ''}
-<script type="application/json" id="md">${json}</script>
+<script type="application/json" id="md">${scriptJson(markdown)}</script>
+<script>${marked}</script>
+${input}
 <script type="module">
-${script()}</script>
+${script(ending)}</script>
 </body>
 </html>
 `;
+  const filled = (diagrams) =>
+    page('', `<script type="application/json" id="drawn">${scriptJson(diagrams)}</script>`, FILL);
+  // Any fence that marked draws, in a quote or list too. extractBlocks leaves those out.
+  if (!drawn.length && !/(`{3,}|~{3,})[^\S\n]*mermaid/.test(markdown)) return filled([]);
+
+  let diagrams;
+  try {
+    const mermaid = `<script src="${escapeHtml(pathToFileURL(join(LIB, 'mermaid.min.js')).href)}"></script>`;
+    // performance.now() counts from the start of the command, so with the checks it stays under 90 seconds.
+    const dom = await withBrowser((load) => load(page(POLICY, mermaid, DRAW), { until: 85_000, budget: 60_000 }));
+    const json = dom.match(/<script type="application\/json" id="drawn">([^<]*)</)?.[1];
+    if (!json) throw new Error('The browser did not finish drawing the diagrams.');
+    diagrams = JSON.parse(json);
+  } catch (e) {
+    console.error(`warning: diagrams not drawn: ${e.message}`);
+    return filled({ why: e.message });
+  }
+  const names = [
+    ...extractBlocks(markdown).map((b, i) => [`block ${i + 1}`, b.text.trim()]),
+    ...drawn.map((m) => [`${m.name}: overview`, m.mermaid]),
+  ];
+  const undrawn = diagrams.flatMap(({ text, error }, n) => {
+    const name = names.find((known) => known[1] === text.trim())?.[0] ?? `diagram ${n + 1}`;
+    return error ? [`error: ${name}: ${text.trim().split('\n')[0]}: Mermaid cannot draw it: ${error}`] : [];
+  });
+  if (undrawn.length) throw new Error(undrawn.join('\n'));
+  return filled(diagrams.map(({ light, dark }) => ({ light, dark })));
 }
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.

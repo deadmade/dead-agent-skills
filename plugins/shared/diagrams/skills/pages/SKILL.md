@@ -98,6 +98,9 @@ follows **The gate page** above instead of these steps, except step 4, which sho
    `node "<skill-dir>/scripts/render.mjs" "<doc>" "<scratchpad>/<name>.html"`
 
    It runs the checker first and refuses to write a page when the check fails. It prints the checker's warnings.
+   It draws the diagrams with an installed Chrome, Chromium or Edge. When it prints
+   `warning: diagrams not drawn: <reason>`, the page shows their text instead. If a sandbox blocked the browser, ask to
+   run the command outside it, and run it again; otherwise pass the warning on with the gate summary.
 
 4. Show the page: inline if the host has a tool that renders an HTML page in the conversation, and otherwise print
    the file's path for the user to open in a browser. The gate shows it beside its usual summary.
