@@ -107,7 +107,7 @@ _Avoid_: deprecated plugin, removed plugin
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
 build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two; for
-/evaluate an **Evaluation page** for a tool or an idea and the chat for a claim; the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+/evaluate an **Evaluation page** for a tool or an idea about this project, else the chat; the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
 /factory is not one: it runs conductors in **Workers**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
@@ -125,12 +125,13 @@ sessions by those files.
 _Avoid_: conversation, chat, transcript (the file that records a session)
 
 **Evaluation page**:
-The one page /evaluate writes about a tool or an idea, opening with the **Answer (evaluate)**; with the `prior-art.md`
-beside it, it is that run's whole record. A claim gets none.
+The one page /evaluate writes about a tool, or an idea about this project, opening with the **Answer (evaluate)**; with
+the `prior-art.md` beside it, it is that run's whole record. A claim gets none.
 _Avoid_: report, radar entry
 
 **Answer (evaluate)**:
-The first line of what /evaluate returns: yes, no, yes-if or can't tell. For a tool it gives the **Adoption verdict**.
+The first line of what /evaluate returns: yes, no, yes-if or can't tell; for a text with several claims, how many hold.
+For a tool it gives the **Adoption verdict**.
 _Avoid_: score, rating
 
 **Challenger**:

@@ -85,8 +85,8 @@ Source check: <confirmed> confirmed, <not supported> not supported, <couldn't op
 <!-- For a tool. Adopt: where it goes, and what would make it a skip later. Try: the one small experiment, run in a
 throwaway clone or container with no credentials from this project, and the result that would mean adopt. Skip: what would
 change the answer.
-For an idea. Yes: `/design-feature <idea>; evaluation: <path>`. Yes, if: the cheapest way to settle the open assumption.
-No: what would change it. Can't tell: what would settle it. -->
+For an idea. Yes: `/design-feature <idea>; evaluation: <path>`, or, when the answer keeps what is there, what would change
+it. Yes, if: the cheapest way to settle the open assumption. No: what would change it. Can't tell: what would settle it. -->
 
 ## Skipped
 

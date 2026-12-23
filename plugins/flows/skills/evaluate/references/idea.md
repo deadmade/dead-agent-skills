@@ -19,15 +19,15 @@ Answer them from the evidence; never put them to the user.
 - **Useful:** who has the problem, how often, and what they do today instead.
 - **Doable:** the hardest part, what it depends on, and what it costs to build and to keep.
 - **Must be true:** each assumption that would sink the idea if it were wrong, as proven, refuted or open. Proven needs a
-  `file:line`, a command's output or a source the check confirmed. When the source check was skipped, an assumption that
-  rests on a web source is open.
+  `file:line`, the output of a command that only reads or a source the check confirmed. When the source check was
+  skipped, an assumption that rests on a web source is open.
 
 ## The answer
 
 In the Answer phase. The first that fits:
 
-1. **No** when an assumption is refuted, the project already has it, it can't be done, or the evidence shows that the cost
-   outweighs the use.
+1. **No** when an assumption is refuted, the project already has what it would add, it can't be done, or the evidence
+   shows that the cost outweighs the use.
 2. **Can't tell** when nothing settles whether it is useful or doable.
 3. **Yes, if** when an assumption is open; name each.
 4. **Yes** otherwise.
