@@ -1,4 +1,4 @@
-import { test } from 'node:test';
+import { mock, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -500,6 +500,19 @@ test('a missing output argument prints a usage line and exits 1', () => {
   const r = spawnSync(process.execPath, [RENDER, 'doc.md'], { encoding: 'utf8' });
   assert.equal(r.status, 1);
   assert.match(r.stderr, /usage: node render\.mjs <doc\.md> <out\.html>/);
+});
+
+test('in a deleted working directory the usage line still comes', async () => {
+  const cwd = mock.method(process, 'cwd', () => {
+    throw new Error('ENOENT: process.cwd failed');
+  });
+  try {
+    const { code, err } = await callMain(main, []);
+    assert.equal(code, 1);
+    assert.match(err, /^usage: /);
+  } finally {
+    cwd.mock.restore();
+  }
 });
 
 test('the command, started through a symlinked folder, writes the page and checks paths in the working directory', () => {

@@ -74,7 +74,8 @@ test` fails, browser-core is skipped, its old report removed, and the command sa
   the diagrams' `parse.mjs` and `outline.mjs`, `scripts/install-skill-packages.mjs` and `scripts/test.mjs` (some of its
   mutants would start the real test suites).
 - The timeouts that remain are mostly mutants that leave a promise open, which only the time limit ends, or that make a
-  loop endless.
+  loop endless. Another program that uses up the machine's memory or CPUs meanwhile adds false ones: when a file has
+  unusually many, run it again alone (8 of `render.mjs`'s 9 became caught mutants).
 - Not every surviving mutant needs a test: those in data constants, messages or `Debug`-like output are often noise.
 
 ## Stopping a mutation run and cleaning up
@@ -85,9 +86,9 @@ test` fails, browser-core is skipped, its old report removed, and the command sa
   Stryker removes only the copy of a mutation run that completes, and `.stryker-tmp` only when it is empty. Delete them
   by hand. A signal to the Stryker process alone leaves a test runner, with Chromium under it, running: stop it with
   `pkill -f 'stryker|hook.cjs'`, then `rm -rf .stryker-tmp`.
-- The tests leave folders in `$TMPDIR` (or `/tmp`), about 20 MB for each run of the bpmn skill's `draw.test.mjs`, and a
-  mutation run repeats that for many mutants of the drawing scripts: it can fill the disk. Give it a folder of its own
-  (`TMPDIR=/var/tmp/<name>`) and delete it afterwards, or the `bpmn-*` folders older than a few minutes meanwhile.
+- The tests leave small folders in `$TMPDIR` (or `/tmp`), about 1 MB for each run of the bpmn skill's `draw.test.mjs`,
+  and 17 MB more when the time limit ends it during `two first runs at once`. Give a mutation run of the drawing scripts
+  a folder of its own (`TMPDIR=/var/tmp/<name>`) and delete it afterwards.
 - The script removes the temporary HOME, a `tmp.*` folder in `$TMPDIR` (or `/tmp`), on Ctrl-C too, under bash and
   dash. A Chromium a test started can write into it after that (seen once after a failed dry run), so a `tmp.*` folder
   holding `.config/chromium` comes back: delete it.
@@ -113,8 +114,8 @@ test` fails, browser-core is skipped, its old report removed, and the command sa
 - A test of a script calls the script's exported function (`main`, `draw`). It starts the command only for what one
   process can't show: the exit status, the streams, the working directory, a symlinked or copied folder, two processes at
   once, a fresh memory, or a result needed outside a test.
-- No test changes the working directory, and none awaits in-process script code outside a test: Stryker can then report a
-  caught mutant as an error. Only the install checks (`packagesFolder()`, `parserFolder()`) are awaited there, inside a
+- A test must not change the working directory, nor await in-process script code outside a test: Stryker can then report
+  a caught mutant as an error. Only the install checks (`packagesFolder()`, `parserFolder()`) are awaited there, inside a
   catch. Some older tests still change it (`gate-page.test.mjs`, `write-block.test.mjs`, `proc.test.ts`).
 - The cache can grow (a mutant of a cache folder's name makes a new folder) or be spoiled by a mutant: delete it when it
   grows or results look odd.

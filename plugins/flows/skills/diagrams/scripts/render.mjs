@@ -569,7 +569,7 @@ ${script()}</script>
 }
 
 // Writes `doc` as the page `out` and returns the exit code; the checker compares file maps with `root`.
-export async function main([doc, out], root = process.cwd()) {
+export async function main([doc, out], root) {
   if (!doc || !out) {
     console.error('usage: node render.mjs <doc.md> <out.html>');
     return 1;
@@ -582,7 +582,8 @@ export async function main([doc, out], root = process.cwd()) {
     return 2;
   }
   try {
-    writeFileSync(out, await renderPage(markdown, root));
+    // Not a parameter default: in a deleted folder process.cwd() throws, and that belongs in this try.
+    writeFileSync(out, await renderPage(markdown, root ?? process.cwd()));
     return 0;
   } catch (e) {
     console.log(e.message);

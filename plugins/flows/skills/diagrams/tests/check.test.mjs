@@ -238,14 +238,7 @@ for (const [name, code] of Object.entries(${JSON.stringify(modules)})) {
   const before = readdirSync(copy).sort();
   const r = spawnSync(process.execPath, [join(copy, 'scripts', 'check.mjs'), doc, '--root', temp()], {
     encoding: 'utf8',
-    env: {
-      PATH: bin,
-      HOME: cache,
-      USERPROFILE: cache,
-      XDG_CACHE_HOME: cache,
-      LOCALAPPDATA: cache,
-      SystemRoot: process.env.SystemRoot,
-    },
+    env: { ...isolatedEnv(cache, bin), SystemRoot: process.env.SystemRoot },
   });
   const out = (r.stdout ?? '') + (r.stderr ?? '');
   assert.equal(r.status, 0, out);

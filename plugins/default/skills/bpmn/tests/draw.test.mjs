@@ -2,7 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
@@ -268,11 +277,12 @@ test('failed download', async () => {
   );
 });
 
-test('two first runs at once', { skip: NEEDS_PACKAGES }, async () => {
+test('two first runs at once', { skip: NEEDS_PACKAGES }, async (t) => {
   // Read before emptyCache() moves HOME; npm's own cache stays warm, the skill's cache is empty.
   const npm = findNpm();
   const npmCache = execFileSync(npm[0], [...npm.slice(1), 'config', 'get', 'cache'], { encoding: 'utf8' }).trim();
   const env = { ...emptyCache(), npm_config_cache: npmCache };
+  t.after(() => rmSync(env.HOME, { recursive: true }));
   const runs = await Promise.all([1, 2].map(() => draw(ORDER, { env, drawWith: run })));
   for (const { code, err, bpmn } of runs) {
     assert.equal(code, 0, err);
