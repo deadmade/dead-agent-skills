@@ -53,7 +53,7 @@ test('a document with no blocks exits 0', () => {
 test('passes the four api-mcp diagrams', () => {
   const r = check(FIXTURE);
   assert.equal(r.code, 0, r.out);
-  assert.doesNotMatch(r.out, /^error/m);
+  assert.doesNotMatch(r.out, /^error|not parser-checked/m);
 });
 
 test('fails a flowchart node named call', () => {
@@ -128,14 +128,34 @@ test('needs no npm and writes no cache', () => {
   assert.deepEqual(readdirSync(home), []);
 });
 
-test('a library that is missing is a warning, with the reason', () => {
+// The checker on BOTH, run from a copy of the plugin whose lib/ holds only `lib` ({ file name: text }).
+function checkWithLib(lib) {
   const plugin = temp();
   cpSync(join(SKILL, '..', '..', 'scripts'), join(plugin, 'scripts'), { recursive: true });
   cpSync(join(SKILL, 'scripts'), join(plugin, 'skills', 'pages', 'scripts'), { recursive: true });
-  const r = check(BOTH, { root: OUTLINED, script: join(plugin, 'skills', 'pages', 'scripts', 'check.mjs') });
+  mkdirSync(join(plugin, 'lib'));
+  for (const [name, text] of Object.entries(lib)) writeFileSync(join(plugin, 'lib', name), text);
+  return check(BOTH, { root: OUTLINED, script: join(plugin, 'skills', 'pages', 'scripts', 'check.mjs') });
+}
+
+test('a library that is missing is a warning, with the reason', () => {
+  const r = checkWithLib({});
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /^warning: not parser-checked: .*mermaid\.min\.js/m);
   assert.match(r.out, /^warning: not outlined: .*web-tree-sitter\.mjs/m);
+});
+
+test('a library that is damaged is a warning too, with the reason', () => {
+  const lib = (name) => readFileSync(join(SKILL, '..', '..', 'lib', name));
+  const r = checkWithLib({
+    'mermaid.min.js': `console.log('hello');${lib('mermaid.min.js')}`,
+    'web-tree-sitter.mjs': lib('web-tree-sitter.mjs'),
+    'web-tree-sitter.wasm': lib('web-tree-sitter.wasm'),
+    'tree-sitter-typescript.wasm': lib('tree-sitter-typescript.wasm').subarray(0, 100_000),
+  });
+  assert.equal(r.code, 0, r.out);
+  assert.match(r.out, /^warning: not parser-checked: parse\.mjs printed text that is not JSON: hello/m);
+  assert.match(r.out, /^warning: not outlined: outline\.mjs exited 1: .*CompileError: WebAssembly/m);
 });
 
 test('works from another working directory', () => {

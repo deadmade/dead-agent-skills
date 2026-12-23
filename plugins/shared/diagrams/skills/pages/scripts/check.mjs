@@ -118,8 +118,8 @@ function run(file, args, { timeout, input }) {
       (err, out, errText) => {
         if (!err) return resolve(out);
         if (err.killed) return reject(new Error(`timed out after ${timeout / 1000} s`));
-        // Node prints the source line that failed before the error itself.
-        const why = errText.match(/^\w*Error\b.*/m)?.[0] || firstLine(errText) || err.message;
+        // Node prints the source line that failed before the error itself, and an error without a stack in brackets.
+        const why = errText.match(/^\[?\w*Error\b.*/m)?.[0] || firstLine(errText) || err.message;
         reject(new Error(typeof err.code === 'number' ? `exited ${err.code}: ${why}` : why));
       },
     );

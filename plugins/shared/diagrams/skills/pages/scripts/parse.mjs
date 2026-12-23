@@ -7,12 +7,13 @@ import vm from 'node:vm';
 
 const MERMAID = join(import.meta.dirname, '../../../lib/mermaid.min.js');
 
-// Mermaid reads DOMPurify's functions off a factory that stays bare without a page, and asks window.CSS for the
-// colour of a sequence diagram's box.
+// Mermaid reads DOMPurify's functions off a factory that stays bare without a page, asks window.CSS for the colour of a
+// sequence diagram's box, and looks up the element that a sequence diagram's `details` line names.
 for (const [name, value] of Object.entries({ sanitize: String, addHook() {} }))
   Object.defineProperty(Function.prototype, name, { value, writable: true, configurable: true });
 vm.runInThisContext(readFileSync(MERMAID, 'utf8'), 'mermaid.min.js');
 globalThis.window = { CSS: { supports: () => true } };
+globalThis.document = { getElementById: () => null };
 console.log = console.error;
 const { mermaid } = globalThis;
 mermaid.initialize({ startOnLoad: false });

@@ -346,6 +346,14 @@
     }
   },
   {
+    "text": "sequenceDiagram\n  participant A\n  details A: foo\n  A->>B: hi",
+    "result": {
+      "ok": true,
+      "type": "sequence",
+      "participants": 2
+    }
+  },
+  {
     "text": "flowchart LR\n  call --> B",
     "result": {
       "ok": false,
