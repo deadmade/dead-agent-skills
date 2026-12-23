@@ -8,7 +8,7 @@
   {
     "name": "flows",
     "source": "plugins/flows",
-    "resources": ["skills", "references", "scripts", "packs", "agents"],
+    "resources": ["skills", "references", "scripts", "packs", "agents", "hooks"],
     "dependencies": ["dead-skills", "web-mcp"]
   },
   {
