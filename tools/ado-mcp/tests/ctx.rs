@@ -3,7 +3,7 @@ mod common;
 use std::path::Path;
 use std::time::Duration;
 
-use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
+use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote, tempdir};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -25,6 +25,12 @@ fn in_clone(fx: &Fixture, dir: &Path) -> Mcp {
 
 fn file_url(dir: &Path) -> String {
     Url::from_file_path(dir).unwrap().into()
+}
+
+/// A `pr_list` as Codex sends it, from the folder `cwd`.
+fn from_codex(cwd: &str) -> Value {
+    json!({"name": "pr_list", "arguments": {},
+           "_meta": {"codex/sandbox-state": {"sandboxCwd": cwd}}})
 }
 
 fn scripted(fx: &Fixture) {
@@ -103,11 +109,7 @@ fn the_folder_codex_names_decides_the_project() {
     let clone = file_url(&clone_of(&own_remote(&fx)));
     // `ado` sets `ADO_PROJECT_DIR` to an empty folder.
     let mut mcp = ado(&fx, &[]);
-    let r = mcp.request(
-        "tools/call",
-        json!({"name": "pr_list", "arguments": {},
-               "_meta": {"codex/sandbox-state": {"sandboxCwd": clone}}}),
-    );
+    let r = mcp.request("tools/call", from_codex(&clone));
     assert_ne!(r["isError"], true, "{r}");
     only(&fx, INFO);
     // Codex sends the folder only to a server that names this capability.
@@ -117,6 +119,20 @@ fn the_folder_codex_names_decides_the_project() {
         "{}",
         mcp.init
     );
+}
+
+#[test]
+fn an_unusable_folder_is_skipped() {
+    let fx = Fixture::start();
+    scripted(&fx);
+    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let other = tempdir();
+    let not_a_file = file_url(&other).replace("file://", "http://localhost");
+    for cwd in ["nonsense", &file_url(&other.join("gone")), &not_a_file] {
+        let r = mcp.request("tools/call", from_codex(cwd));
+        assert_ne!(r["isError"], true, "{cwd}: {r}");
+    }
+    only(&fx, INFO);
 }
 
 #[test]

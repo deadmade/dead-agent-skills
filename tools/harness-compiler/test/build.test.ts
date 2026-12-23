@@ -52,7 +52,7 @@ function fixture() {
   put(root, 'plugins/a/rules.md', '# Rules\n\nBe brief.\n');
   put(root, 'plugins/a/hooks/hooks.json', {
     hooks: [
-      { event: 'session.started', script: 'hooks/p.mjs' },
+      { event: 'session.started', script: 'hooks/p.mjs', timeoutSeconds: 10 },
       { event: 'tool.completed', script: 'hooks/p.mjs', tools: ['shell'] },
     ],
   });
@@ -97,7 +97,9 @@ test('the same sources compile to a package Codex installs', () => {
     mcpServers: { s: { url: 'https://x/mcp' } },
   });
   assert.deepEqual(JSON.parse(read('a/hooks/hooks.json')), {
-    hooks: { SessionStart: [{ hooks: [{ type: 'command', command: 'node "${PLUGIN_ROOT}/hooks/p.mjs"' }] }] },
+    hooks: {
+      SessionStart: [{ hooks: [{ type: 'command', command: 'node "${PLUGIN_ROOT}/hooks/p.mjs"', timeout: 10 }] }],
+    },
   });
   assert.deepEqual(JSON.parse(read('b/.codex-plugin/plugin.json')), {
     name: 'b',
@@ -193,6 +195,7 @@ test("opencode's settings point at the shipped plugins' skills, rules, servers a
   put(root, 'plugins/opt-in/c/plugin.json', { description: 'C', mcpServers: { off: { url: 'https://c/mcp' } } });
   put(root, 'plugins/opt-in/c/skills/s/SKILL.md', CONDUCTOR);
   put(root, 'plugins/a/skills/q/SKILL.md', CONDUCTOR.replace('description: d', "description: 'It''s: \"quoted\"'"));
+  put(root, 'plugins/a/skills/r/SKILL.md', CONDUCTOR.replace('description: d', 'description: "Say \\"hi\\""'));
   build(root);
   const B = '~/.local/share/dead-agent-skills/.agents/plugins';
   const template = (name: string) => `Load the ${name} skill with the skill tool and follow it for: $ARGUMENTS`;
@@ -213,6 +216,7 @@ test("opencode's settings point at the shipped plugins' skills, rules, servers a
     commands: {
       c: { description: 'd', template: template('c') },
       q: { description: 'It\'s: "quoted"', template: template('q') },
+      r: { description: 'Say "hi"', template: template('r') },
     },
   });
 });

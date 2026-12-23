@@ -12,7 +12,7 @@ import { placeBinaries } from './place-binaries.mjs';
 // scripts/fixtures/place (a throwaway script).
 const FIXTURES = join(import.meta.dirname, 'fixtures', 'place');
 const PLUGINS = ['web-mcp', 'mcp-azure', 'http-runner'];
-const TREES = [['.claude-plugin'], ['.agents', 'plugins']];
+const PACKAGES = [['.claude-plugin'], ['.agents', 'plugins']];
 const sha = (bytes) => createHash('sha256').update(bytes).digest('hex');
 // agent-browser ships a raw binary: the fake one is its own file name.
 const fetched = (url) =>
@@ -28,7 +28,7 @@ function temp(prefix) {
 
 function setup() {
   const root = temp('place-');
-  for (const p of PLUGINS) for (const tree of TREES) mkdirSync(join(root, ...tree, p), { recursive: true });
+  for (const p of PLUGINS) for (const package_ of PACKAGES) mkdirSync(join(root, ...package_, p), { recursive: true });
   const dist = join(root, 'dist');
   cpSync(FIXTURES, dist, { recursive: true });
   const tools = structuredClone(TOOLS);
@@ -48,8 +48,8 @@ test('places each release tool in both packages', async () => {
   ]) {
     assert.equal(read(root, plugin, 'libexec', name), `${name} linux\n`);
     assert.equal(read(root, plugin, 'libexec', `${name}.exe`), `${name} windows\n`);
-    for (const tree of TREES) {
-      const file = join(...tree, plugin, 'libexec', name);
+    for (const package_ of PACKAGES) {
+      const file = join(...package_, plugin, 'libexec', name);
       assert.equal(readFileSync(join(root, file), 'utf8'), `${name} linux\n`);
       assert.equal(readFileSync(`${join(root, file)}.exe`, 'utf8'), `${name} windows\n`);
       assert.ok(written.includes(file), file);
@@ -97,10 +97,10 @@ test('retries a failed download', async () => {
   assert.equal(calls, 3);
 });
 
-test('a missing package folder in either tree fails', async () => {
-  for (const tree of TREES) {
+test('a missing package folder in either package fails', async () => {
+  for (const package_ of PACKAGES) {
     const { root, dist, tools } = setup();
-    rmSync(join(root, ...tree, 'mcp-azure'), { recursive: true });
+    rmSync(join(root, ...package_, 'mcp-azure'), { recursive: true });
     await assert.rejects(
       placeBinaries({ dist, root, tools, download: async (url) => fetched(url) }),
       /ado-mcp: no package at .*mcp-azure/,
