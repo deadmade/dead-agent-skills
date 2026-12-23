@@ -192,9 +192,6 @@ token as plain text in `~/.gemini/config/config.json`.
 
 ### What doesn't work yet
 
-- Antigravity cuts a long flow after 24,000 bytes: `/flows:fix` arrives with 23,980 of its 43,498 characters.
-  `/flows:design-feature`, `/flows:implement`, `/flows:refactor`, `/flows:review-code` and `/flows:upgrade` are too long
-  as well. Codex and opencode get them whole.
 - The flows still name Claude's tools and models. How well another model follows them is untested.
 - `/tutor` says that edits are blocked. Only Claude Code blocks them.
 - `/audit-prompts` reads Claude Code's transcripts, and `/factory` is untested.

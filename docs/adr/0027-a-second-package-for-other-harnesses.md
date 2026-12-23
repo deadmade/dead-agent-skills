@@ -8,7 +8,8 @@ This replaces "Claude Code only" in [ADR 0023](0023-claude-code-only-with-neutra
 sources in `plugins/` name no harness and a check enforces it. Claude Code's package comes out byte for byte as before.
 
 The new package is built from `plugins/` with the same build code, never from Claude Code's package. The flows keep
-Claude's wording in it. Cutting the long flows is a step of its own.
+Claude's wording in it. Shortening the long flows, which Antigravity cut after 24,000 bytes, was a step of its own
+([ADR 0026](0026-flows-open-stage-files.md)).
 
 ## Considered options
 
