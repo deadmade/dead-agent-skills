@@ -27,9 +27,9 @@ fn file_url(dir: &Path) -> String {
     Url::from_file_path(dir).unwrap().into()
 }
 
-/// A `pr_list` as Codex sends it, from the folder `cwd`.
-fn from_codex(cwd: &str) -> Value {
-    json!({"name": "pr_list", "arguments": {},
+/// A call of `tool` as Codex sends it, from the folder `cwd`.
+fn from_codex(tool: &str, cwd: &str) -> Value {
+    json!({"name": tool, "arguments": {},
            "_meta": {"codex/sandbox-state": {"sandboxCwd": cwd}}})
 }
 
@@ -103,14 +103,17 @@ fn resolves_from_remote() {
 }
 
 #[test]
-fn the_folder_codex_names_decides_the_project() {
+fn the_folder_codex_names_decides_the_project_and_branch() {
     let fx = Fixture::start();
-    scripted(&fx);
+    fx.route(INFO, vec![fixture("vsts-info.json")]);
+    fx.route(PRS, vec![no_prs()]);
     let clone = file_url(&clone_of(&own_remote(&fx)));
     // `ado` sets `ADO_PROJECT_DIR` to an empty folder.
     let mut mcp = ado(&fx, &[]);
-    let r = mcp.request("tools/call", from_codex(&clone));
-    assert_ne!(r["isError"], true, "{r}");
+    // `pr_view` without an id also reads the clone's branch.
+    let r = mcp.request("tools/call", from_codex("pr_view", &clone));
+    let text = &r["content"][0]["text"];
+    assert_eq!(text, "no active PR for branch main", "{r}");
     only(&fx, INFO);
     // Codex sends the folder only to a server that names this capability.
     let experimental = &mcp.init["capabilities"]["experimental"];
@@ -129,7 +132,7 @@ fn an_unusable_folder_is_skipped() {
     let other = tempdir();
     let not_a_file = file_url(&other).replace("file://", "http://localhost");
     for cwd in ["nonsense", &file_url(&other.join("gone")), &not_a_file] {
-        let r = mcp.request("tools/call", from_codex(cwd));
+        let r = mcp.request("tools/call", from_codex("pr_list", cwd));
         assert_ne!(r["isError"], true, "{cwd}: {r}");
     }
     only(&fx, INFO);

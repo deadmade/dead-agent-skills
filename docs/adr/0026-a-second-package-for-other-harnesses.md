@@ -28,8 +28,8 @@ Claude's wording in it. Cutting the long flows is a step of its own.
   path. An Azure DevOps question has to name the project and repository there (inferred: `ado-mcp` looks for the
   project the same way and was not run).
 - The three harnesses change on their own schedule. A weekly run tries the package in their newest versions against a
-  fake model and fails when one stops taking it, or when Antigravity starts to name the project. How a real model
-  follows a flow stays untested.
+  fake model and fails when one stops taking it. It doesn't notice when Antigravity could answer the question again. How
+  a real model follows a flow stays untested.
 - The programs are in both packages, so a checkout of the `release` branch grows by about 140 MB on every machine, those
   with only Claude Code included. The download barely grows, because git stores identical files once (inferred).
 - Codex shows the marketplace as `dead-agent-skills`, the name it had in 0.6. An old install that added it from GitHub
