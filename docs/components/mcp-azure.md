@@ -12,7 +12,7 @@ settings itself (`SELF_CONFIGURED` in `core/config.ts`) and saves them in one
 - The clone whose `origin` and branch are used is in the folder sent with the call (Codex), else in `ADO_PROJECT_DIR`
   (Claude Code), else in the folder the server started in (opencode: the project). `call_folder` in `tools.rs` works
   as web-mcp's does (`web-mcp.md`), and `Ctx::project_dir` picks. In Antigravity none of them is the project, so the
-  model has to pass `project` and `repo` (ADR 0026; inferred from web-mcp, which has the same code, and not run).
+  model has to pass `project` and `repo` (ADR 0027; inferred from web-mcp, which has the same code, and not run).
 - `ADO_ORG_URL` and `ADO_PAT` come from the plugin's settings in Claude Code and from the user's own environment in
   Codex and opencode. Antigravity asks for them when the user turns the plugin on, and saves the token as plain text in
   `~/.gemini/config/config.json`.

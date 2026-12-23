@@ -18,7 +18,7 @@ Plan: Other harnesses · 10 tasks · ~1530 lines · 57 files
 5   The build writes one settings file that points opencode at …  5      `emit/opencode.ts` (`opencode…  ~80
 6   A release puts the new package, with the server programs, o…  3      nothing new                     ~25
 7   `npm run check:harnesses` installs the packages into each h…  3      `scripts/check-harnesses.mjs`…  ~360
-8   The README and the project's notes describe the three harne…  7      `docs/adr/0026-a-second-packa…  ~160
+8   The README and the project's notes describe the three harne…  7      `docs/adr/0027-a-second-packa…  ~160
 9   Codex passes the plugins' servers what a browser window nee…  3      nothing new                     ~25
 10  Both servers lose the question to the harness that none ans…  9      nothing new                     ~180
 ```
@@ -51,7 +51,7 @@ from another package. Nothing in `plugins/` changes.
 | module touched  | `tools/ado-mcp/src/ctx.rs:207`                            | reads the clone's remote from the project folder                 | R6                 |
 | module touched  | `README.md:12`                                            | how to install in each harness                                   | R9                 |
 | new file        | `tools/harness-compiler/src/emit/opencode.ts`             | opencode's settings file                                         | R1, R2, R3, R6, R8 |
-| new file        | `docs/adr/0026-a-second-package-for-other-harnesses.md`   | replaces "Claude Code only"                                      |                    |
+| new file        | `docs/adr/0027-a-second-package-for-other-harnesses.md`   | replaces "Claude Code only"                                      |                    |
 | new file        | `scripts/check-harnesses.mjs`                             | tries each harness against a fake model                          | R10                |
 | new file        | `.github/workflows/harnesses.yml`                         | runs it weekly on the newest versions                            | R10                |
 | module touched  | `package.json:8`                                          | names the command                                                | R10                |
@@ -118,7 +118,7 @@ pkg -> oc: reads                               {new}
 ~ tools/ado-mcp/src/config.rs  project folder
 ~ tools/ado-mcp/src/tools.rs  reads the folder the harness names
 ~ tools/ado-mcp/src/ctx.rs  uses it
-+ docs/adr/0026-a-second-package-for-other-harnesses.md  the decision
++ docs/adr/0027-a-second-package-for-other-harnesses.md  the decision
 ~ docs/components/harness-compiler.md  two targets
 ~ docs/components/web-mcp.md  where files go
 ~ AGENTS.md  no longer Claude Code only
@@ -541,13 +541,13 @@ tool and follow it for: $ARGUMENTS'}`; a plain skill has none.
 **Does:** The README and the project's notes describe the three harnesses.
 **Delivers:** R6, R9
 **Depends on:** Task 1, Task 2, Task 4, Task 5, Task 6, Task 7
-**Adds:** `docs/adr/0026-a-second-package-for-other-harnesses.md`
+**Adds:** `docs/adr/0027-a-second-package-for-other-harnesses.md`
 **Size:** ~160
 
 **Files:**
 
 - Modify: `README.md`
-- Create: `docs/adr/0026-a-second-package-for-other-harnesses.md`
+- Create: `docs/adr/0027-a-second-package-for-other-harnesses.md`
 - Modify: `docs/components/harness-compiler.md`
 - Modify: `docs/components/web-mcp.md`
 - Modify: `docs/components/mcp-azure.md`
@@ -576,7 +576,7 @@ tool and follow it for: $ARGUMENTS'}`; a plain skill has none.
   Run each command once against a local build (a clone made from a branch that holds it), and paste each block into a
   throwaway user file and see opencode offer it, before writing it down.
 
-- [ ] **Step 2: ADR 0026:** a second package for other harnesses, replacing 0023's "Claude Code only" while keeping its
+- [ ] **Step 2: ADR 0027:** a second package for other harnesses, replacing 0023's "Claude Code only" while keeping its
       neutral sources; built from `plugins/`, not from Claude's; each harness's own files, and no Agent Plugins files (Codex
       cuts their skills at 8,000 bytes); opencode gets a settings file; Antigravity picks MCP 2026-07-28, in
       which a server can't ask for the workspace, so pages go to the home folder there and Azure needs the project named (the
@@ -633,13 +633,13 @@ screen. A name in `env_vars` whose variable is unset does no harm (measured).
 - Modify: `tools/ado-mcp/tests/common/mod.rs`
 - Modify: `docs/components/web-mcp.md`
 - Modify: `docs/components/mcp-azure.md`
-- Modify: `docs/adr/0026-a-second-package-for-other-harnesses.md`
+- Modify: `docs/adr/0027-a-second-package-for-other-harnesses.md`
 
 The order becomes: the folder Codex sends with the call, else `CLAUDE_PROJECT_DIR` or `ADO_PROJECT_DIR`, else the folder the
 server started in unless that is `/` or the plugin's own (web-mcp), else the home folder (web-mcp).
 
 - [ ] **Step 1: Remove** `roots/list`, its time limit and everything only it needs from both servers, with the tests and test
       helpers only it needs. The tests for the folder Codex sends stay, the one for an unusable folder too.
-- [ ] **Step 2: Docs:** the folder order on both component pages, and what ADR 0026 says about Antigravity naming the project.
+- [ ] **Step 2: Docs:** the folder order on both component pages, and what ADR 0027 says about Antigravity naming the project.
 - [ ] **Step 3: Run** `cargo nextest run -p web-mcp -p browser-core -p ado-mcp` and clippy in the Nix shell. Expected: PASS.
 - [ ] **Step 4: Commit** `git commit -m "refactor: stop asking harnesses for their workspace"`.

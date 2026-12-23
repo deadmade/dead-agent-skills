@@ -18,7 +18,7 @@ since I really like my current workflow".
 - Prior art: [prior-art.md](prior-art.md) (source-checked)
 - Spec: [spec.md](spec.md)
 - Plan: [plan.md](plan.md) (10 tasks)
-- ADRs: [0026](../../adr/0026-a-second-package-for-other-harnesses.md)
+- ADRs: [0027](../../adr/0027-a-second-package-for-other-harnesses.md)
 - Glossary:
 
 ## Gates
@@ -263,6 +263,7 @@ Baseline 2026-12-23 on ca1ae8ad: repo, node and rust suites passed.
 ## Rulings
 
 - 2026-12-23, Task 8: the ADR becomes `0026-a-second-package-for-other-harnesses.md` — 0024 and 0025 were taken on `main` since planning, and AGENTS.md says to take the next free number — costs a rename. Confirmed 2026-12-23.
+- 2026-12-23, Close: the ADR is 0027 — open pull request #283 adds a 0026, and no check notices a number used twice — a gap in the numbers if #283 never merges.
 - 2026-12-23, Task 2: the few lines that read the folder a harness names stay written once in each server — the plan's Global Constraints rule out a shared crate — costs one small crate later. Confirmed 2026-12-23.
 - 2026-12-23, Task 3: an `env` value of a server that is neither a setting nor the project folder stops the build — the plan says so for headers only, and leaving it out silently would ship a broken server; no plugin has one — costs one line. Confirmed 2026-12-23.
 - 2026-12-23, Task 3: the rules hook keeps its 10-second limit in Codex — the source sets it, the plan's example has none — costs one line. Confirmed 2026-12-23.
@@ -355,7 +356,7 @@ Status: decided 2026-12-23: correct them, one line each (choice 1), in Task 8's 
 ADR 0010 (one distribution), 0018 (nothing built for Codex) and 0023 (Codex installs from 0.6 stay on their last version) and
 `GLOSSARY.md` (generated output is only `.claude-plugin/`) are now untrue, and Task 8 doesn't list them.
 
-1. One "Amended by ADR 0026" line in each record, and one corrected line in the glossary (recommended).
+1. One "Amended by ADR 0027" line in each record, and one corrected line in the glossary (recommended).
 2. Leave them.
 
 ### The servers ask harnesses for their workspace, and none answers

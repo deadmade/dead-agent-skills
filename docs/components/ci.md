@@ -108,7 +108,7 @@ The run's jobs, all from the tag:
 
 - `binaries` (`crates-build.yml`) makes web-mcp, ado-mcp and http-runner for both platforms.
 - `publish` packs the installer (`installer.tgz`, without binaries), then `scripts/place-binaries.mjs` writes each
-  binary into the `libexec/` of the plugin that carries it, in both packages (ADR 0018, 0026): our three servers from
+  binary into the `libexec/` of the plugin that carries it, in both packages (ADR 0018, 0027): our three servers from
   this run, agent-browser downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a
   mismatch fails the release. Then it attaches the installer and the servers to the draft and publishes it.
 - `release-branch` moves the `release` branch, never back: the tag plus one `Distribution vX.Y.Z` commit, which adds

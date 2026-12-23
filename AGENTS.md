@@ -2,7 +2,7 @@
 
 Personal skills, flows and MCP servers for Claude Code, and for Codex, Antigravity and opencode. The sources are in
 `plugins/`. A build turns them into `.claude-plugin/` (Claude Code's marketplace and packages) and `.agents/` (the other
-three's, ADR 0026), both gitignored on `main` and committed only on the `release` branch (ADR 0010). The installer in
+three's, ADR 0027), both gitignored on `main` and committed only on the `release` branch (ADR 0010). The installer in
 `tools/installer/` sets up a machine for Claude Code.
 
 Branches and pull requests target `main`. A pull request title needs a type (`fix: …`, `feat!: …`); it decides the next
@@ -52,7 +52,7 @@ Rules:
 
 ## Neutral sources
 
-`plugins/` names no harness, because every package is built from it (ADR 0023, 0026). What a harness needs goes into its
+`plugins/` names no harness, because every package is built from it (ADR 0023, 0027). What a harness needs goes into its
 target in `tools/harness-compiler/src/targets/`, opencode's into `src/emit/opencode.ts`. `harness-compiler lint` checks
 most of it.
 

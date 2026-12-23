@@ -42,7 +42,7 @@ Each call's `.web/` goes into the first of these folders that is known (`call_fo
 4. The search folder, `~/.local/share/web-mcp/` by default. Replies then give the whole path. Without a home folder
    either, the call fails.
 
-Antigravity always ends at 4 (measured on 1.5.13; the user's decision, ADR 0026): it starts the server in the plugin's
+Antigravity always ends at 4 (measured on 1.5.13; the user's decision, ADR 0027): it starts the server in the plugin's
 folder and doesn't say which project it is in. The server doesn't ask: Antigravity speaks MCP 2026-07-28, in which it
 can't.
 

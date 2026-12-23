@@ -2,7 +2,7 @@
 
 `tools/harness-compiler/` turns `plugins/` into two sets of packages, each with its marketplace, and writes
 `package.json`'s version into them: `.claude-plugin/` for Claude Code, and `.agents/plugins/` for Codex and Antigravity,
-which opencode reads too (ADR 0026). It also writes `.agents/opencode/opencode.json`. A build replaces these three
+which opencode reads too (ADR 0027). It also writes `.agents/opencode/opencode.json`. A build replaces these three
 folders and leaves anything else in `.agents/` alone. The rules for writing plugins are in AGENTS.md, under Neutral
 sources.
 
@@ -34,7 +34,7 @@ through the `run-workers` token in `claude-code.ts`.
 - **Neither** fills a variable in Markdown, so the plugin's folder becomes a relative path, and `<flow-root>` in an
   agent.
 - **No `plugin.json` at a plugin's top**: with an Agent Plugins file there, Codex sends only the first 8,000 bytes of a
-  skill (ADR 0026).
+  skill (ADR 0027).
 
 An `env` value that is neither a setting nor the project folder stops the build, and so does a header without a setting.
 A header with one is left out without an error, because the user signs in to such a server in the harness.

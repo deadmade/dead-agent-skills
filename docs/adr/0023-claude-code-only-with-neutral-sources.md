@@ -1,6 +1,6 @@
 # Claude Code only, with sources that stay neutral
 
-Amended by [ADR 0026](0026-a-second-package-for-other-harnesses.md): Claude Code is no longer the only harness, and a
+Amended by [ADR 0027](0027-a-second-package-for-other-harnesses.md): Claude Code is no longer the only harness, and a
 Codex install from 0.6 can move to the new package. One added from GitHub updates to it; one made by the 0.6 installer
 stays on its last version until it is moved by hand, as the README says.
 
