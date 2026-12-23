@@ -6,17 +6,43 @@ writes = ["Walkthrough", "Review", "Learned"]
 text = '''
 In this order:
 
-1. **Walkthrough.** Fill the **Walkthrough** table in flow.md, one row per goal (a spec goal, a ticket criterion, or
-   the fixed cause) → plan task → `file:line` → test. A goal with no code, or code with no goal, is a deviation:
-   report it.
-2. **Review.** Run `/review-code branch` inline (read `<flow-root>/skills/review-code/SKILL.md`) and stop it after its
-   Phase 6: its Decide doesn't run, since this run's Decide comes after /learn. Its intent is what flow.md's
-   **Artifacts** link (the spec, the plan, the ticket or the input) plus each `Picked:` line under **Options**. Hand
-   it this run's latest full-suite run (commands, commit, `git status --short`), and tell it whether execution ran
-   natively (no per-task reviews): it then also offers pstack `interrogate`. Record its
-   report's Verdict line, its audit file and what it fixed under **Review**.
-3. **Learn.** Run `/learn` (`<flow-root>/skills/learn/SKILL.md`) on this flow. Record what it kept, and where, under
-   **Learned**. The Parking-lot lines it adds are decided at Decide.
+1. **Walkthrough.** Fill flow.md's **Walkthrough** table, one row per goal (a spec goal, a ticket criterion, or the
+   fixed cause). A goal with no code, or code with no goal, is a deviation: report it.
+2. **Checks.** Follow `<flow-root>/skills/review-code/references/checks.md`, from this run's latest full-suite run. A
+   red check is settled with the user before the review starts; then, when execution ran natively (no per-task reviews,
+   a one-task build included), pstack `interrogate` is offered.
+3. **Review.** Start one fresh agent on {{model:strongest}}. Its prompt: a flow started it; it reads
+   `<flow-root>/skills/review-code/SKILL.md` and does Phases 1, 3, 4 and 5 as **Started by a flow** there says; it
+   changes no code and asks nobody. It gets:
+   - the target `branch`, flow.md's path and the sections that hold the intent: each `Picked:` line under **Options**,
+     and what this flow names as the review's intent;
+   - the files **Artifacts** links (the spec, the plan, the ticket or the input);
+   - the check run (commands, commit, `git status --short`), whether execution ran natively, and what `interrogate`
+     found.
 
-Decide, then Close, follow: nothing is committed, merged or pushed before /learn has written.
+   It returns the report's screen, the audit file's path, the claims its docs lens didn't check, and one of:
+   - `verified`: go on.
+   - `question: …`: ask the user, then start the agent again with the answer.
+   - `combined, not verified`: it couldn't start agents. Start one fresh agent with the same input and the audit file.
+     It does only Phase 4 of that SKILL.md, as the verifier of the candidates in the audit file, then writes the file
+     and the screen again by `<flow-root>/skills/review-code/references/report.md`, as for a review a flow started. The
+     Lenses line keeps `combined`.
+4. **Report and fixes.** Show the screen as it is. When claims are left, offer the every-claim pass
+   (`<flow-root>/skills/review-code/references/docs.md`, **Every claim**). On a yes, run it, add its findings to the
+   audit file under the next free numbers and build the screen again by `report.md`.
+
+   Read `<flow-root>/skills/review-code/references/fix.md` now, also if you read it earlier in this run. Only it has
+   what a pick means, the `Fix <n>` lines and the agent that checks each fix. Then the gate, by this flow's gate rules
+   and numbered on in this run, named `/review-code's findings`: the user picks what to fix. You fix the picks by
+   `fix.md`.
+
+   You write flow.md, never the review agent: under **Review** the report's Verdict line, the audit file and, after the
+   fixes, what was fixed; under **Skipped** each lens the review skipped, with its reason; and `now:`.
+5. **Learn.** Run `/learn` inline.
+
+Without subagents: the checks still run, but the review isn't done, and you never review the diff yourself instead.
+Under **Review**, the Verdict line is `blocked: the review was not done (no subagents)`; the missing review also gets its
+line under **Skipped**.
+
+Then Decide, then Close: what is still uncommitted stays so, and nothing is merged or pushed, until /learn has written.
 '''

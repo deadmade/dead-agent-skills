@@ -29,8 +29,8 @@ failed first.
 `flow: fix`, template: [build-template.md](../../references/build-template.md). The slug comes from the symptom
 (`login-timeout-on-retry`). Fetch an issue link (`gh`, a GitHub MCP, or {{web-fetch}}).
 
-**Called inline** (by /review-code's Fix phase, or another conductor), this start doesn't run: the caller hands over
-the symptom and the label of its task. Under /review-code that label is `Fix <n>`, and it replaces `Task 1` in the
+**Called inline** (for a review's red check or finding, or by another conductor), this start doesn't run: the caller
+hands over the symptom and the label of its task. In a review that label is `Fix <n>`, and it replaces `Task 1` in the
 task line below and in the Rulings and the files check of `building.md`: `Fix <n>: base <id>` is written once, here,
 and its **Files** list is the one this run's gate picks. Phase 4 works in the caller's tree and on its branch, never in
 a worktree of its own. An audit file has no **Options** or **Grounding**: the grounding, the options and the `Picked:`
@@ -133,10 +133,10 @@ Without subagents: the rerun is an independent check, so it is skipped and recor
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
-/review-code's intent is the cause and the fix: the cause from Phase 3 and the `Picked:` line.
+/review-code's intent is the cause and the fix: the cause under **Findings** and the `Picked:` line under `### Fix`.
 
 Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
-the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
+what the review agent gets and returns, who fixes its findings and what is recorded of it.
 
 **Once /learn is done:** Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run.
 Only it has the verdict table, the **Run verdict** line and the closing commit.

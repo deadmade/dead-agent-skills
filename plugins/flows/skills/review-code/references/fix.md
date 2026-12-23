@@ -1,35 +1,33 @@
 # Fixing the picks
 
-Read this once the user has picked findings, before you change a file.
+Read this once the report is shown, before you ask which findings to fix.
 
-Fix only the picks. Each pick is a task labelled `Fix <finding number>`, never `Task <n>`, which in a caller's flow.md
-names a plan task: its line under **Tasks** is `Fix <n>: base <sha>`, its Rulings name `Fix <n>`, the builder brief and
-the files check in `building.md` use that label, and the files its finding names are its **Files** list. A
-pick run through
-`/fix` (below) takes its **Files** list and its task line from /fix's gate: /fix writes its `Fix <n>` line, and none
-is written here for it. A fix that changes
-behaviour gets a failing test first (superpowers `test-driven-development`); a doc fix changes the doc to match the
-code, unless the user picks fixing the code. Picks from the `all` passes follow their own fix rules in tests-all.md and
-harden-all.md. Every fix follows the builder brief:
+**The picks.** The user picks by number: `1,3`; `all fix` for every finding whose `bucket` is `fix before merge`;
+`all`; or `none`. Record `Picks: <finding numbers> | none` under **Findings** in the audit file. With `none`, you are
+done here.
+
+Fix only the picks. Each is a task labelled `Fix <finding number>`, never `Task <n>`, which in a flow's flow.md names a
+plan task: its line under **Tasks** is `Fix <n>: base <id>`, its Rulings name `Fix <n>`, the builder brief and the files
+check use that label, and the files its finding names are its **Files** list. Picks from the `all` passes follow their
+own fix rules in tests-all.md and harden-all.md. A doc fix changes the doc to match the code, unless the user picks
+fixing the code. Every fix follows the builder brief:
 
 Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
 the builder brief, the list of deviations and the files check.
 
 **Fixes in parallel** run only in separate worktrees and only for picks whose **Files** lists don't overlap. A
-worktree may start on the default branch, not the branch under review, so each fix brief names its base (the sha on
-its `Fix <n>` line), the untracked files that line lists, and the coordinating tree's path. The fixer runs
-`git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It always copies those
-untracked files in from the coordinating tree and commits them alone (when there are any), then edits, commits its fix
-as one commit, test included, and returns that commit. The coordinating session runs that fix's files check on the commit
-(`git diff --name-only <commit>~ <commit>`, and `--numstat` for size) and applies it with
-`git diff --binary <commit>~ <commit> | git apply`, which patches files with uncommitted changes where
-`git cherry-pick` refuses. An apply that fails sends the fix back to its fixer.
+worktree may start on the default branch, not the branch under review, so each fix brief names its base: the id on its
+`Fix <n>` line, a snapshot that holds the tree's uncommitted and untracked files too. The fixer runs
+`git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It edits only in its worktree,
+commits its fix as one commit, test included, and returns that commit. The coordinating session takes the commit as the
+second id of that fix's files check and applies it with `git diff --binary <base> <commit> | git apply`, which patches
+files with uncommitted changes where `git cherry-pick` refuses. An apply that fails sends the fix back to its fixer.
 
-A finding that needs a cause before a fix (a failing test, a symptom whose root cause isn't known): offer `/fix` on
-it. On the user's yes, run `/fix` inline, up to its Finish, by the rule **Calling another conductor** in
-SKILL.md's Phase 6.
+**A finding without a known cause** (a failing test, a symptom): offer `/fix` on it. On a yes, run `/fix` inline by the
+rule **Calling another conductor**, which the file that sent you here holds. /fix writes that pick's `Fix <n>` line,
+and its **Files** list comes from /fix's own gate.
 
-Then one fresh agent that wrote no fix gets each fixed finding, the fix diff and the cited places:
+**The check.** Then one fresh agent that wrote no fix gets each fixed finding, the fix diff and the cited places:
 
 ```
 For each finding, check whether the fix resolves it at the cited place and wherever the same problem appears in
@@ -38,5 +36,5 @@ otherwise say what you couldn't check. Per finding: PASS or FAIL, with the line 
 and its output. Don't rewrite the code.
 ```
 
-A FAIL goes back to the fix. The same finding failing twice goes to the user with both attempts. Once a pick's check
-passes, add `Fixed <date>: <number>` under **Findings**.
+Its result is the one that counts. A FAIL goes back to the fix. The same finding failing twice goes to the user with
+both attempts. On a PASS, add `Fixed <date>: <number>` under **Findings** in the audit file.

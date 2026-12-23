@@ -1,8 +1,8 @@
 # Lenses
 
 One agent per lens that runs, each a fresh agent on the model named, unless the brief names a skill
-or agent that runs itself. Every brief ends with the shared tail below, except the naming lenses, which end with naming.md's Naming tail;
-in the small diff's combined agent each tail governs only its own briefs.
+or agent that runs itself. Every brief ends with the shared tail below, the naming lenses' with naming.md's Naming tail;
+in a combined agent each tail holds only for its own briefs.
 
 | Lens           | Runs when                                                                                                                    | Model               |
 | -------------- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------- |
@@ -22,15 +22,17 @@ in the small diff's combined agent each tail governs only its own briefs.
 
 **Small diff** (at most 3 files and about 50 changed lines): agents cost more than they find. One fresh agent on
 {{model:strongest}} runs every lens that applies, one brief after another, and the report's Lenses line says
-`combined`. Its lenses see each other's findings, so here independence holds between the author and the reviewer, not
-between lenses. Where the built-in correctness review of the host's review wording above runs, it runs on its
+`combined`. Where the built-in correctness review of the host's review wording above runs, it runs on its
 own, outside the combined agent.
-The session that wrote the code runs none of them, because an author re-reading its own diff isn't a review.
+
+**An agent that a flow started and that can't start agents** runs the briefs of every lens that applies itself, one
+after another, also for a larger diff; where a brief names an agent, it follows that agent's file in
+`<flow-root>/agents/`. The Lenses line says `combined`. It doesn't verify its own candidates: Phase 4 is skipped, they
+go into the audit file marked `not verified`, and it returns `combined, not verified`.
 
 ## Briefs
 
-**correctness.** When the host's review wording above names a built-in code review for this lens, run that when its
-conditions hold (that wording says how). Otherwise (no built-in, or a tree with uncommitted or untracked files) the
+**correctness.** The built-in code review of the host's review wording above, when its conditions hold. Otherwise the
 agent follows `<packs>/ponytail/skills/ponytail-review/SKILL.md` sections 1 to 3 with only the **Bug**, **Risk** and
 **Scale** items of section 2, and the report's Lenses line says the neutral brief ran, and why. Either way, add:
 
@@ -41,9 +43,8 @@ agent follows `<packs>/ponytail/skills/ponytail-review/SKILL.md` sections 1 to 3
 - nothing reproduced isn't a clean result: say which paths were not exercised;
 - a rule in the repo's AGENTS.md or CLAUDE.md that the diff breaks (quote the rule).
 
-**lean.** `<packs>/ponytail/skills/ponytail-review/SKILL.md`, its section 2 **Lean** item only (delete, reuse,
-stdlib, yagni, merge, split), and its section 3 rule that a `shortcut:` comment naming its limit is a decision, not a
-finding (Decide lists it), plus:
+**lean.** `<packs>/ponytail/skills/ponytail-review/SKILL.md`, its section 2 **Lean** item only, and its section 3 rule
+that a `shortcut:` comment naming its limit is a decision, not a finding (Decide lists it), plus:
 
 - when a plan exists, each task's `**Adds:**` against the diff: new files, types, exported functions, flags, config
   keys or dependencies no `Adds:` names;
@@ -56,7 +57,8 @@ finding too. The agent reads the body of every test that reaches the changed cod
 the seams list. A missing-test finding names the mutation that survives: "change X at `file:line` and every test still
 passes", with the tests it read; no surviving mutation, no finding. When the changed source files are more than one
 agent can read in full with their tests (more than about 15), split the lens by area (a module or folder each), one
-agent per area with that area's code and tests; under `all`, or past 5 areas, ask first with the agent count.
+agent per area with that area's code and tests; under `all`, or past 5 areas, ask first with the agent count. Started
+by a flow, don't ask: take at most five areas and list the rest as not checked.
 
 **docs.** [docs.md](docs.md): the claims and mechanics checks on the docs in scope, plus the
 instruction-file review of the host's review wording above, leading with statements the diff
@@ -73,12 +75,10 @@ fallback that wording gives.
 - a public interface or wire format: what an existing caller or stored value now breaks;
 - a hot path: work repeated per item or per request, unbounded growth.
 
-**naming-domain, naming-pattern, naming-meaning.** Each follows [naming.md](../../../references/naming.md) for its one kind
-(Domain, Pattern, Meaning) on the names the diff adds or renames; naming-domain also gets the glossary (or the file
-`GLOSSARY-MAP.md` points at) and the spec. Each ends with naming.md's **Naming tail** in place of the shared tail.
-Under `pr`, the glossary and the conventions are read from the base, names are searched with `git grep` at the head
-sha (a name from the PR quoted as pr.md says), and naming-pattern is skipped, and recorded, when the head couldn't be
-fetched.
+**naming-domain, naming-pattern, naming-meaning.** Each follows [naming.md](../../../references/naming.md) for its one
+kind; naming-domain also gets the glossary and the spec. Under `pr`, the glossary and the conventions are read from the
+base, names are searched with `git grep` at the head sha (a name from the PR quoted as pr.md says), and naming-pattern
+is skipped, and recorded, when the head couldn't be fetched.
 
 ### Shared tail
 

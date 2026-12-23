@@ -124,7 +124,7 @@ Only it has how the picked execution skill is run, where it stops and what a BLO
 Walkthrough's goals are the breaking changes that hit, one row each.
 
 Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
-the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
+what the review agent gets and returns, who fixes its findings and what is recorded of it.
 
 **Once /learn is done:** Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run.
 Only it has the verdict table, the **Run verdict** line and the closing commit.

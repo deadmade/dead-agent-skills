@@ -2,7 +2,7 @@
 
 Read this when the code is done, before the walkthrough.
 
-/review-code and /learn run inline, by this rule:
+/learn runs inline by this rule, and so does /fix where /review-code's `checks.md` or `fix.md` offers it:
 
 [step: call-conductor]
 
