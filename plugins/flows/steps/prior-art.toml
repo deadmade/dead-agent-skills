@@ -6,11 +6,10 @@ text = '''
 
 - **Prior art:** one fresh agent in the background, with the prompt in `<flow-root>/references/prior-art.md`, with
   `docs/features/<slug>/prior-art.md` as its `<report path>`; it searches with {{web-search}} and opens pages with
-  {{web-fetch}}. Don't wait for it. When it lands, run the source check in that reference on that report file and
-  correct the report before presenting options.
-  When the request hands over an approved research report (`docs/features/<slug>/research.md`), that report is the
-  prior art: link it and skip this agent.
+  {{web-fetch}}. Don't wait for it. When it lands, run that file's **Source check** on the report before presenting
+  options.
+  An approved research report the request hands over is the prior art: link it and skip this agent.
 
-Without subagents: run the prior-art prompt yourself and write the same report to the same path; its source check is
-skipped and recorded under **Skipped**, and a skipped check never counts as passed.
+Without subagents: run the prior-art prompt yourself, to the same path; its source check is skipped and recorded under
+**Skipped**.
 '''

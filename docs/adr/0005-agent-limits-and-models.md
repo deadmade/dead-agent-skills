@@ -33,6 +33,11 @@ transcript:
 | `agent()` with `model: 'haiku', effort: 'low'`                         | `haiku`, accepted                      |
 | tools of a workflow agent, and of a `general-purpose` Agent-tool agent | neither has the Agent or Workflow tool |
 
+Note, 2026-12-23: the last row no longer holds for agents started with the Agent tool. By default Claude Code now lets an
+agent start agents of its own, up to three layers below the main conversation
+([its sub-agents page](https://code.claude.com/docs/en/sub-agents), read that day; the probe wasn't run again, and
+workflow agents weren't checked).
+
 ## Consequences
 
 - **Most of it is advice.** The rule is guidance Claude follows, like the gates. The concurrency variable is the only

@@ -87,8 +87,9 @@ jobs:
           echo "$out"
           [ "$code" = 1 ] && grep -q 'Run this in a terminal' <<< "$out"
 
-  # Cisco's skill-scanner over every skill under plugins/, the composed flows skills in .claude-plugin/flows/skills/ and
-  # the vendored skill in tools/installer/assets/ (policy: .github/skill-scanner.yaml); fails on high or critical.
+  # Cisco's skill-scanner over every skill under plugins/, the composed flows skills in .claude-plugin/flows/skills/ with
+  # the files they open in references/, and the vendored skill in tools/installer/assets/ (policy:
+  # .github/skill-scanner.yaml); fails on high or critical.
   skills:
     runs-on: ubuntu-latest
     timeout-minutes: 10
