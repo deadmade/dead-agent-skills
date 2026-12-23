@@ -199,8 +199,6 @@ pub struct Mcp {
     stdin: Option<ChildStdin>,
     out: BufReader<ChildStdout>,
     next_id: u64,
-    /// The answer to the server's `roots/list`; `None` leaves the request unanswered.
-    pub roots: Option<Value>,
 }
 
 impl Mcp {
@@ -213,15 +211,15 @@ impl Mcp {
     /// folder a fresh one; whichever it is gets the cookie extension already unpacked: no test starts a browser or
     /// downloads.
     pub fn start_with(project: PathBuf, envs: &[(&str, String)]) -> Self {
-        Self::launch(project, envs, None)
+        Self::launch(project, envs, true)
     }
 
-    /// Started in the folder `project` without `CLAUDE_PROJECT_DIR`, by a client with these `capabilities`.
-    pub fn start_in(project: PathBuf, envs: &[(&str, String)], capabilities: Value) -> Self {
-        Self::launch(project, envs, Some(capabilities))
+    /// Started in the folder `project` without `CLAUDE_PROJECT_DIR`.
+    pub fn start_in(project: PathBuf, envs: &[(&str, String)]) -> Self {
+        Self::launch(project, envs, false)
     }
 
-    fn launch(project: PathBuf, envs: &[(&str, String)], other_client: Option<Value>) -> Self {
+    fn launch(project: PathBuf, envs: &[(&str, String)], claude_code: bool) -> Self {
         let search = envs
             .iter()
             .find(|(k, v)| *k == "WEB_MCP_SEARCH_DIR" && !v.is_empty())
@@ -261,7 +259,7 @@ impl Mcp {
             .env("WEB_MCP_TEST_PUBLIC_IP", PUBLIC)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
-        if other_client.is_some() {
+        if !claude_code {
             cmd.env_remove("CLAUDE_PROJECT_DIR").current_dir(&project);
         }
         let mut child = cmd.spawn().unwrap();
@@ -275,11 +273,10 @@ impl Mcp {
             stdin: Some(stdin),
             out,
             next_id: 1,
-            roots: None,
         };
         m.request(
             "initialize",
-            json!({"protocolVersion":"2025-06-18","capabilities":other_client.unwrap_or_else(|| json!({})),
+            json!({"protocolVersion":"2025-06-18","capabilities":{},
                    "clientInfo":{"name":"t","version":"0"}}),
         );
         m.send(&json!({"jsonrpc":"2.0","method":"notifications/initialized"}));
@@ -318,14 +315,6 @@ impl Mcp {
             let mut line = String::new();
             assert!(self.out.read_line(&mut line).unwrap() > 0, "server exited");
             let v: Value = serde_json::from_str(&line).unwrap();
-            // The server's own request: its id says nothing about ours.
-            if v["method"] == "roots/list" {
-                if let Some(roots) = &self.roots {
-                    let answer = json!({"jsonrpc":"2.0","id":v["id"],"result":{"roots":roots}});
-                    self.send(&answer);
-                }
-                continue;
-            }
             // A request sent through `send` answers here too.
             if let Some(id) = v["id"].as_u64().filter(|id| ids.contains(id)) {
                 got.insert(id, v);

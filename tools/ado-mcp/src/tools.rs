@@ -1,7 +1,6 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
-use std::time::Duration;
 
 use rmcp::handler::server::router::tool::ToolRouter;
 use rmcp::handler::server::tool::ToolCallContext;
@@ -48,8 +47,6 @@ pub(crate) const WRITES: [&str; 12] = [
 
 /// The `_meta` key Codex sends a call's folder in, once the server names it among its experimental capabilities.
 const CODEX_STATE: &str = "codex/sandbox-state";
-/// The most a call waits for the client's workspace.
-const ROOTS_WAIT: Duration = Duration::from_secs(2);
 
 const INSTRUCTIONS: &str = "\
 Azure DevOps Server tools: pull requests (pr_*), work items (wi_*), pipeline runs (pipeline_*), repos and \
@@ -89,26 +86,13 @@ impl Server {
         }
         Ok(Self { ctx, router })
     }
+}
 
-    /// The project folder the harness names for this call, if it exists: Codex sends it along; a client with a
-    /// workspace, asked only when `ADO_PROJECT_DIR` is unset, answers it (at each call: Antigravity has none yet at
-    /// startup).
-    #[allow(deprecated)] // MCP deprecates roots, but Antigravity names its workspace no other way
-    async fn call_folder(&self, context: &RequestContext<RoleServer>) -> Option<PathBuf> {
-        let folder = |uri: &str| {
-            let url = Url::parse(uri).ok().filter(|u| u.scheme() == "file")?;
-            url.to_file_path().ok().filter(|dir| dir.is_dir())
-        };
-        let state = context.meta.get(CODEX_STATE);
-        let sent = state.and_then(|s| folder(s["sandboxCwd"].as_str()?));
-        if sent.is_some() || self.ctx.cfg.project_dir.is_some() {
-            return sent;
-        }
-        context.client_capabilities()?.roots?;
-        let roots = context.peer.list_roots();
-        let listed = tokio::time::timeout(ROOTS_WAIT, roots).await.ok()?.ok()?;
-        folder(&listed.roots.first()?.uri)
-    }
+/// The project folder Codex sends with this call, if it exists.
+fn call_folder(context: &RequestContext<RoleServer>) -> Option<PathBuf> {
+    let uri = context.meta.get(CODEX_STATE)?["sandboxCwd"].as_str()?;
+    let url = Url::parse(uri).ok().filter(|u| u.scheme() == "file")?;
+    url.to_file_path().ok().filter(|dir| dir.is_dir())
 }
 
 fn error(msg: impl Into<String>) -> CallToolResult {
@@ -345,7 +329,7 @@ impl ServerHandler for Server {
         request: CallToolRequestParams,
         context: RequestContext<RoleServer>,
     ) -> Result<CallToolResponse, ErrorData> {
-        let dir = self.call_folder(&context).await;
+        let dir = call_folder(&context);
         let call = ToolCallContext::new(self, request, context);
         with_call_folder(dir, self.router.call(call)).await
     }

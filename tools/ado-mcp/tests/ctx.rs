@@ -3,7 +3,7 @@ mod common;
 use std::path::Path;
 use std::time::Duration;
 
-use common::{Fixture, Mcp, Resp, ado, ado_with_roots, clone_of, fixture, own_remote};
+use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -120,24 +120,11 @@ fn the_folder_codex_names_decides_the_project() {
 }
 
 #[test]
-fn the_clients_workspace_decides_it_too() {
-    let fx = Fixture::start();
-    fx.route(INFO, vec![fixture("vsts-info.json")]);
-    fx.route(PRS, vec![no_prs()]);
-    let clone = file_url(&clone_of(&own_remote(&fx)));
-    let mut mcp = ado_with_roots(&fx, json!([{"uri": clone}]));
-    // `pr_view` without an id also reads the clone's branch.
-    let reply = mcp.call("pr_view", json!({}));
-    assert_eq!(reply, (true, "no active PR for branch main".into()));
-    only(&fx, INFO);
-}
-
-#[test]
 fn the_folder_it_started_in_decides_when_nothing_names_one() {
     let fx = Fixture::start();
     scripted(&fx);
     let org = fx.url("/tfs/Coll/");
-    // As opencode starts it: no `ADO_PROJECT_DIR`, and a client without a workspace.
+    // As opencode starts it: no `ADO_PROJECT_DIR`.
     let mut mcp = Mcp::start_with(
         clone_of(&own_remote(&fx)),
         &[("ADO_ORG_URL", &org), ("ADO_PAT", "test-pat")],

@@ -137,16 +137,6 @@ fn the_folder_codex_names_wins() {
 }
 
 #[test]
-fn the_clients_workspace_is_used_without_a_project_variable() {
-    let ((_fx, url), b) = (page(), tempdir());
-    let mut mcp = Mcp::start_in(tempdir(), &[], json!({"roots": {}}));
-    mcp.roots = Some(json!([{"uri": file_url(&b)}]));
-    let r = mcp.call("fetch", json!({"url": url}));
-    assert_saved_in(&b, &r);
-    assert!(!mcp.project.join(".web").exists());
-}
-
-#[test]
 fn an_unusable_folder_is_skipped() {
     let ((_fx, url), b) = (page(), tempdir());
     let mut mcp = Mcp::start();
@@ -169,18 +159,9 @@ fn a_folder_with_spaces_is_decoded() {
 }
 
 #[test]
-fn an_empty_workspace_list_falls_back() {
+fn the_folder_it_started_in_is_used_when_nothing_names_one() {
     let (_fx, url) = page();
-    let mut mcp = Mcp::start_in(tempdir(), &[], json!({"roots": {}}));
-    mcp.roots = Some(json!([]));
-    let r = mcp.call("fetch", json!({"url": url}));
-    assert_saved_in(&mcp.project, &r);
-}
-
-#[test]
-fn a_client_that_never_answers_still_gets_its_page() {
-    let (_fx, url) = page();
-    let mut mcp = Mcp::start_in(tempdir(), &[], json!({"roots": {}}));
+    let mut mcp = Mcp::start_in(tempdir(), &[]);
     let r = mcp.call("fetch", json!({"url": url}));
     assert_saved_in(&mcp.project, &r);
 }
@@ -221,7 +202,7 @@ fn two_projects_get_their_own_copy() {
 #[test]
 fn without_a_project_the_reply_gives_the_whole_path() {
     let (_fx, url) = page();
-    let mut mcp = Mcp::start_in("/".into(), &[], json!({}));
+    let mut mcp = Mcp::start_in("/".into(), &[]);
     let r = mcp.call("fetch", json!({"url": url}));
     let path = archived(&r);
     assert!(
@@ -242,7 +223,7 @@ fn without_a_project_or_a_home_the_call_fails() {
         "LOCALAPPDATA",
     ]
     .map(|k| (k, String::new()));
-    let r = Mcp::start_in("/".into(), &no_home, json!({})).call("fetch", json!({"url": url}));
+    let r = Mcp::start_in("/".into(), &no_home).call("fetch", json!({"url": url}));
     assert!(is_error(&r), "{r}");
     assert!(text(&r).contains("no project folder is known"), "{r}");
 }

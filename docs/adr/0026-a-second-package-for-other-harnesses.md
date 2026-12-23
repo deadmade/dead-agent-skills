@@ -17,15 +17,16 @@ Claude's wording in it. Cutting the long flows is a step of its own.
 - **Build the package by copying and rewriting Claude Code's.** Rejected by the user: the two should not depend on each
   other.
 - **opencode alone, for all other models.** Rejected by the user, who picked the vendors' own programs beside it.
-- **Make Antigravity name the project.** It never does today. It picks MCP 2026-07-28, in which a server can't ask for
-  the workspace; without that version on offer it falls back to an older one and names the project (measured with a
-  scratch build). The user chose on 2026-12-23 to leave the servers as they are.
+- **Ask Antigravity for the project.** It picks MCP 2026-07-28, in which a server can't ask for the workspace; only
+  without that version on offer does it fall back to an older one and answer (measured with a scratch build). The user
+  chose on 2026-12-23 to keep offering that version, and to remove the question from both servers, because no known
+  harness gets to answer it (inferred).
 
 ## Consequences
 
 - In Antigravity, fetched pages are saved in `~/.local/share/web-mcp/.web/` (measured), and the reply gives the full
-  path. An Azure DevOps question has to name the project and repository there (inferred: `ado-mcp` asks the same way and
-  was not run).
+  path. An Azure DevOps question has to name the project and repository there (inferred: `ado-mcp` looks for the
+  project the same way and was not run).
 - The three harnesses change on their own schedule. A weekly run tries the package in their newest versions against a
   fake model and fails when one stops taking it, or when Antigravity starts to name the project. How a real model
   follows a flow stays untested.
