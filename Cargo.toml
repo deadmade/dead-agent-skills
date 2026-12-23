@@ -28,7 +28,7 @@ dom_smoothie = "=0.20.0"
 encoding_rs = "0.8"
 futures = { version = "0.3", default-features = false }
 getrandom = "0.4"
-htmd = "=0.8.0"
+htmd = "=0.8.1"
 image = { version = "0.25", default-features = false }
 jiff = "1.0.0"
 jsonpath-rust = "=1.0.13"

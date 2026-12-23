@@ -8,13 +8,13 @@
     "bpmn-js": "18.33.1",
     "bpmn-moddle": "10.4.0",
     "libavoid-js": "0.5.0",
-    "marked": "18.2.0",
+    "marked": "18.4.2",
     "mermaid": "12.4.1",
     "tree-sitter-c-sharp": "0.24.0",
     "tree-sitter-javascript": "0.25.0",
     "tree-sitter-python": "0.25.0",
     "tree-sitter-rust": "0.24.0",
     "tree-sitter-typescript": "0.23.2",
-    "web-tree-sitter": "0.27.2"
+    "web-tree-sitter": "0.27.3"
   }
 }
