@@ -138,6 +138,8 @@ nothing to pick: the gate approves the report, with `Picks: none`, and Phase 6 d
 Read [references/fix.md](references/fix.md) now, also if you read it earlier in this run. Only it has
 the `Fix <n>` task lines, how fixes run in parallel and the fresh agent that checks each fix.
 
+For an inline `/fix` or `/learn`:
+
 [step: call-conductor]
 
 Called inline, the run stops here and returns to its caller.
@@ -159,4 +161,5 @@ the output of `gh pr checks`.
 where Decide reads instead of the local tree, the one commit it offers and where the run ends.
 
 Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
-the verdict table, the **Run verdict** line and the closing commit.
+the verdict table, the **Run verdict** line and the closing commit. Under `pr`, the run stops before its
+**Close**.

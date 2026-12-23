@@ -71,7 +71,8 @@ The user picks one, recorded as `Picked:` under `### Shape`.
 **Both sizes** get a plan: a local one short (often one task), a restructuring one a task per seam or module. Its
 **Global Constraints** add: "Behaviour doesn't change: tests that passed before still pass." Its **Test seams** list
 the characterization tests: one per thin spot Ground listed, through the public boundary that code already has. The
-first task writes them. The plan is written and checked by these rules, and the builder brief pastes in the first:
+first task writes them. The plan is written and checked by the rules in `planning.md`, and the builder brief pastes in
+**Before you write**, the first of them:
 
 Read `<flow-root>/references/planning.md` now, also if you read it earlier in this run. Only it has
 the four lines every task gets, the **Test seams** list and how glance checks the plan.
@@ -124,12 +125,12 @@ how the picked execution skill is run, where it stops and what a BLOCKED task ne
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
-Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
-the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
-
 /review-code's intent is "behaviour unchanged" plus plan.md, and for a restructuring the `Picked:` line under
 `### Shape`. The Walkthrough's goals are the target shape's lines, plus one row for "behaviour unchanged" whose test
 is the suite, green on the base and on the branch.
 
-Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
-the verdict table, the **Run verdict** line and the closing commit.
+Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
+the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
+
+**Once /learn is done:** Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run.
+Only it has the verdict table, the **Run verdict** line and the closing commit.

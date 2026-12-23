@@ -16,6 +16,8 @@ in the small diff's combined agent each tail governs only its own briefs.
 | naming-pattern | the diff adds or renames names (source, tests, files, config keys, flags)                                                    | {{model:standard}}  |
 | naming-meaning | the diff adds or renames names in source or tests                                                                            | {{model:standard}}  |
 
+**The host's review wording:**
+
 {{review-host}}
 
 **Small diff** (at most 3 files and about 50 changed lines): agents cost more than they find. One fresh agent on

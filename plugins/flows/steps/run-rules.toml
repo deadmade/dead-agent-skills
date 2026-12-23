@@ -15,7 +15,8 @@ The coding agent proposes and recommends; the user decides.
   how the run goes on or ends: the method, an offer, commits, leftovers, the branch). Several questions in one ask each
   get their own line. In a question tool it opens the question's text.
 - **Only the user approves.** A run /factory started (the message says so, or flow.md has a `Supervised:` line under
-  **Request**): read `<flow-root>/references/supervised.md` before anything else.
+  **Request**): read `<flow-root>/references/supervised.md` now, also if you read it earlier in this run, before
+  anything else.
 - Open a todo list with one entry per phase.
 - **A conductor overrides the handoffs of the skills it runs.** When a sub-skill says to invoke the next skill, don't:
   come back to the conductor and run its next phase.

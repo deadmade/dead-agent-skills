@@ -1,5 +1,9 @@
 // Proves that moving text between the flows' files lost no line. Prints each line of an old built SKILL.md that is in
 // no file the new flow reads, as `<conductor>:<old line number>: <line>`, and exits 1 when there is any.
+// It does not prove everything:
+// - every .md file of the skill's own references/ counts as read, linked or not, and review-code's for the build flows;
+// - of two equal lines, one can be lost without a word;
+// - it says nothing about the order of the lines, or whether the flow opens a file at the right moment.
 // Usage: node compare-lines.mjs <old flows> <new flows>
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';

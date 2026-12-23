@@ -17,7 +17,8 @@ Optional, for a large or ambiguous design, offer before the review: pstack `arch
 first) or `arena` (several models draft the plan, best one wins). Only on the user's yes.
 
 **Gate 2, plan approved:** the plan and the execution method, in one answer. Before it, re-run glance on the edited plan
-(Phase 4) and show the Gate 2 page (the gate page, gate 2). It shows the tasks in build order, which requirements each
+(Phase 4; the command is in `<flow-root>/references/planning.md`)
+and show the Gate 2 page (the gate page, gate 2). It shows the tasks in build order, which requirements each
 one delivers, the files one line each with their task ids, what must not change and what is decided. The message
 beside it shows glance's block and the **Test seams** list, with plan.md linked rather than pasted. Each plan-review
 finding still open and the execution method are asked in chat, with options and a recommendation. A finding's answer

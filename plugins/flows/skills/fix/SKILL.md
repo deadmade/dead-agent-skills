@@ -138,12 +138,12 @@ marked as the author's; the proof is not checked.
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
-Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
-the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
-
 The fix was built in this session, with no per-task review: tell /review-code that execution ran natively.
 /review-code's intent is the cause and the fix: the cause from Phase 3 and the `Picked:` line. A root cause is the
 classic `docs/solutions/` note for /learn.
 
-Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
-the verdict table, the **Run verdict** line and the closing commit.
+Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
+the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
+
+**Once /learn is done:** Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run.
+Only it has the verdict table, the **Run verdict** line and the closing commit.

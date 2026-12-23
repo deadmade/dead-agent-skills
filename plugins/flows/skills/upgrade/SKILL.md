@@ -65,11 +65,9 @@ code they hit:
 Under **Findings**, map each finding to the `file:line`s it hits, or "not used here". Check each dependency's own new
 requirements (runtime version, peer dependencies, licence change).
 
-The one task and the plan below are both written under **Before you write** in `planning.md`, and the builder brief
-pastes it in:
-
-Read `<flow-root>/references/planning.md` now, also if you read it earlier in this run. Only it has
-the four lines every task gets, the **Test seams** list and how glance checks the plan.
+The one task and the plan below are both written under the paragraph **Before you write** in
+`<flow-root>/references/planning.md`, and the builder brief pastes it in. Read that paragraph now; the one task needs
+nothing else from the file.
 
 **One task**, when the list holds only patch and minor bumps, all in one area: no plan.md and no executor. The task
 is the bump list under **Request**; its **Files** list is that area's manifest and lockfile, every file the break map
@@ -87,6 +85,9 @@ lockfile), the plan says that the intermediate batches are checked by building t
 replaced only where the plan says so. **Global Constraints** also get: "A failed install or restore stops the task:
 report `NEEDS_CONTEXT` with the package manager's error." The plan is written and checked by the rules
 in `planning.md`.
+
+**On the plan path only:** Read `<flow-root>/references/planning.md` now, also if you read it earlier in this run.
+Only it has the four lines every task gets, the **Test seams** list and how glance checks the plan.
 
 **Gate 1:** the break map, the one task or the plan (glance's block, its **Test seams**, each task's **Files** list),
 the new requirements, and your recommendation: the targets as listed, or stop a package at an earlier version.
@@ -117,20 +118,23 @@ In this order, the fixes by superpowers `test-driven-development`:
    usage first, then fix the usage. Deprecated calls are replaced only where the gate's task says so.
 3. **The full suite.**
 
+### A plan
+
 **A plan** is built by the method its gate picked:
-Read `<flow-root>/references/executing.md` now, also if you read it earlier in this run. Only it has
-how the picked execution skill is run, where it stops and what a BLOCKED task needs.
+
+**On the plan path only:** Read `<flow-root>/references/executing.md` now, also if you read it earlier in this run.
+Only it has how the picked execution skill is run, where it stops and what a BLOCKED task needs.
 
 ## Phase 4: Finish
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
-Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
-the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
-
 /review-code's intent is the confirmed bump list under **Request** and the break map under **Findings**, with plan.md
 on the plan path. On the one-task path no per-task review ran: tell /review-code that execution ran natively. The
 Walkthrough's goals are the breaking changes that hit, one row each.
 
-Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
-the verdict table, the **Run verdict** line and the closing commit.
+Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
+the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
+
+**Once /learn is done:** Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run.
+Only it has the verdict table, the **Run verdict** line and the closing commit.

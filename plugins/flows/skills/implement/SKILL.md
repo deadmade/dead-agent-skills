@@ -105,21 +105,24 @@ A ticket is built as one task:
 
 [step: one-task]
 
+### A plan
+
 A plan is built by the method its gate picked:
-Read `<flow-root>/references/executing.md` now, also if you read it earlier in this run. Only it has
-how the picked execution skill is run, where it stops and what a BLOCKED task needs.
+
+**On the plan path only:** Read `<flow-root>/references/executing.md` now, also if you read it earlier in this run.
+Only it has how the picked execution skill is run, where it stops and what a BLOCKED task needs.
 
 ## Phase 4: Finish
 
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
+On the ticket path no per-task review ran: tell /review-code that execution ran natively.
+
 Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
 the **Walkthrough** table, how /review-code and /learn are run and what is recorded of each.
-
-On the ticket path no per-task review ran: tell /review-code that execution ran natively.
 
 On a plan given by path that isn't a feature run's own plan.md, the plan stays unchanged: a decision reopened at
 Decide becomes the next numbered line under **Tasks**.
 
-Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run. Only it has
-the verdict table, the **Run verdict** line and the closing commit.
+**Once /learn is done:** Read `<flow-root>/references/deciding.md` now, also if you read it earlier in this run.
+Only it has the verdict table, the **Run verdict** line and the closing commit.
