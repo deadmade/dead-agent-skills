@@ -4,16 +4,16 @@ uses = [
   "superpowers:executing-plans",
 ]
 requires = ["worktree", "builder-brief", "deviations"]
-writes = ["Skipped"]
+writes = ["Skipped", "Rulings", "Parking lot"]
 needs = "subagents"
 
 text = '''
 ### Execute
 
 Read the execution skill the plan's gate picked by path and follow it: superpowers `subagent-driven-development`
-(subagent-driven) or `executing-plans` (native). It works in the branch or worktree the worktree step set up, and runs
-TDD and reviews itself, with the builder brief pasted into every brief it writes. Stop where it would invoke
-`finishing-a-development-branch`, and come back to this flow's next step.
+(subagent-driven) or `executing-plans` (native). It works in the branch or worktree the worktree step set up, with the
+builder brief pasted into every brief it writes. Stop where it would invoke `finishing-a-development-branch`, and come
+back to this flow's next step.
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "Use superpowers:finishing-a-development-branch." -->
 <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Use superpowers:finishing-a-development-branch." -->
 
@@ -22,11 +22,46 @@ brief holds.
 <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Before building the review package, finish the plan's own closing sections." -->
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "Before the review package, finish the plan's closing sections." -->
 
-A BLOCKED task is split into smaller tasks only through a deviation (the fifth stop): splitting it changes the plan.
-More context or a more capable model for the same task stays the executor's call.
+**The fifth stop** (**Deviations** in `building.md`) adds to the four that the execution skill names. For deviations it
+overrides the skill's continuous execution and its rulings, and a plan correction that is a deviation goes to the user
+too.
+<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Continuous execution: Do not pause to check in with your human partner between tasks." -->
+<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Rulings, not stalls. A running plan does not wait on a human." -->
+<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Four things stop you, and only these: an irreversible or destructive operation;" -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "If the plan itself is wrong, rule on the correction, ledger it, and re-dispatch with the ruling carried in the dispatch" -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "Continuous execution: Do not pause to check in with your human partner between tasks." -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "Rulings, not stalls. Conflicts, ambiguities, plan defects — decide them." -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "Four things stop you, and only these: an irreversible or destructive operation;" -->
+
+**Review findings and reports.** Where `subagent-driven-development` rules on what review or a subagent turns up, a
+deviation still goes to the user, not a ruling: a finding whose fix is a deviation, in the fix loop (a plan-mandated
+finding), at the breaker and in the final review's fix wave, and a `NEEDS_CONTEXT` that carries a deviation. The
+session doesn't supply the missing decision itself.
+<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "A finding labeled plan-mandated — or any finding that conflicts with what the plan's text requires — is yours to rule on: weigh the finding against the plan text, decide with the spec as the binding authority, and ledger the ruling before you act on it." -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Real and load-bearing — a later task builds on it, or it reveals a plan defect: rule on the smallest change that unblocks the dependent work, ledger it as `Task <N>: Ruling: <finding> — <what you decided and why>`, and carry it into the next task's dispatch." -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Adjudicate any residual findings as in the fix loop's breaker (references/fix-loop.md): park with rulings, or rule on the load-bearing ones and ledger what you decided. Only the four things that stop a running plan (top of SKILL.md) stop you here." -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "NEEDS_CONTEXT: The implementer needs information that wasn't provided. Provide the missing context and re-dispatch." -->
+
+A BLOCKED task is split into smaller tasks only through a deviation: splitting it changes the plan.
 <!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "If the task is too large, break it into smaller pieces" -->
 
-Without subagents: only native execution is offered, and its final review is skipped, not done by the main session
-itself; record it under **Skipped** as `final review: not checked (no subagents)`.
+Without subagents: native execution only, and its final review is skipped, not done by the main session itself; record
+it under **Skipped** as `final review: not checked (no subagents)`.
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "Without a subagent tool: read code-reviewer.md and perform that review yourself against the package, as a separate pass after the last task's ledger line." -->
+
+**Rulings and deferred minors.** Once the final review and its fixes are done, or the review is skipped, and before the
+executor may delete its workspace, copy from its ledger (`progress.md` in that workspace) into flow.md, also when the
+workspace stays:
+
+- each `Ruling:` line missing from **Rulings**, one dated line each;
+- each `minor (deferred)` line missing from **Parking lot**, as
+  `` `<file>`: <one-liner> (deferred minor, Task <N>) ``, with "final review" in place of `Task <N>` for the final
+  review's. A finding that names no file gets its task's heading in place of the file, or "final review" when it is the
+  final review's. Leave out a minor the final review's fixes resolved.
+
+If the ledger is already gone, copy the rulings and the deferred minors from the executor's final message. When they
+aren't there either, write `rulings and deferred minors not copied: ledger gone` under **Skipped**.
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "delete this plan's workspace (`rm -rf <workspace>`)" -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "When the final review is clean and its fixes are committed, delete this plan's workspace directory" -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Record Minor findings in the progress ledger as you go (`Task <N>: minor (deferred): <one-liner>`)" -->
 '''

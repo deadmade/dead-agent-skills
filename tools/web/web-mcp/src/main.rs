@@ -32,7 +32,7 @@ pub struct Ctx {
     /// Same, but its resolver never hands out private addresses: for fetches that may not reach them.
     pub http_public: reqwest::Client,
     pub limits: limits::HostLimits,
-    pub archive: archive::Archive,
+    pub archives: archive::Archives,
     pub inflight: fetch::Inflight,
     /// `Err` without a search folder: then `search`, `browser`, `rows` and the fetch fallback fail.
     pub profiles: Result<Arc<Profiles>, String>,
@@ -104,13 +104,19 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     }
     let cfg = config::Config::from_env()?;
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
-    let archive = archive::Archive::open(&cfg.project, &jiff::ZonedDateTime::now())?;
+    let archives = archive::Archives::new(config::default_folder(
+        cfg.project.clone(),
+        // Unreadable counts as no project, like a filesystem root.
+        std::env::current_dir().unwrap_or_default(),
+        std::env::current_exe().ok().as_deref(),
+        cfg.search_dir.as_deref(),
+    ));
     let http = fetch::client(false)?;
     let profiles = Profiles::new(cfg.search_dir.clone()).map(Arc::new);
     let ctx = Ctx {
         browser: browser_from(&cfg, profiles.clone()),
         profiles,
-        archive,
+        archives,
         http,
         http_public: fetch::client(true)?,
         limits: limits::HostLimits::default(),

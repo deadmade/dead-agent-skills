@@ -1,0 +1,54 @@
+{
+  "pools": [
+    {
+      "name": "Customer",
+      "steps": {
+        "need": "start: Goods needed",
+        "send": "task: Send order",
+        "wait": "wait",
+        "goods": "message: Goods received",
+        "rejected": "message: Rejection received",
+        "done": "end: Order fulfilled",
+        "failed": "end: Order rejected"
+      },
+      "arrows": ["need > send > wait > goods > done", "wait > rejected > failed"]
+    },
+    {
+      "name": "Supplier",
+      "lanes": {
+        "Sales": {
+          "got": "message start: Order received",
+          "check": "user: Check order",
+          "ok": "xor: Order complete?",
+          "fix": "user: Clarify missing details",
+          "reject": "send: Reject order",
+          "stop": "end: Order rejected"
+        },
+        "Warehouse": {
+          "split": "and",
+          "pick": "manual: Pick and pack goods",
+          "join": "and",
+          "ship": "send: Ship goods",
+          "shipped": "end: Order shipped"
+        },
+        "Finance": {
+          "invoice": "user: Create invoice"
+        }
+      },
+      "arrows": [
+        "got > check > ok",
+        "ok > split: Yes",
+        "ok > fix: Details missing",
+        "fix > check",
+        "ok > reject: Not deliverable",
+        "reject > stop",
+        "split > pick > join > ship > shipped",
+        "split > invoice > join"
+      ],
+      "notes": {
+        "pick": "Express orders are packed first"
+      }
+    }
+  ],
+  "messages": ["send > got: Order", "reject > rejected: Rejection", "ship > goods: Goods and invoice"]
+}

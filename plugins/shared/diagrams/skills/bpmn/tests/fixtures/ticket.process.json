@@ -1,0 +1,72 @@
+{
+  "pools": [
+    {
+      "name": "Customer",
+      "steps": {
+        "need": "start: Problem occurred",
+        "report": "send: Report problem",
+        "got": "receive: Receive solution",
+        "test": "task: Test solution",
+        "works": "xor: Does the solution work?",
+        "confirm": "send: Confirm solution",
+        "solved": "end: Solved",
+        "again": "send: Report problem again",
+        "delay": "continuing message on got: Delay notice",
+        "noted": "end: Delay noted"
+      },
+      "arrows": [
+        "need > report > got > test > works",
+        "works > confirm: Yes",
+        "confirm > solved",
+        "works > again: No",
+        "again > got",
+        "delay > noted"
+      ]
+    },
+    {
+      "name": "Service provider",
+      "lanes": {
+        "First level": {
+          "in": "message start: Report received",
+          "record": "task: Record ticket",
+          "known": "xor: Known solution?",
+          "send": "send: Send solution",
+          "w": "wait",
+          "conf": "message: Confirmation received",
+          "renew": "message: Renewed report received",
+          "tmo": "timer: 5 days without answer",
+          "close": "task: Close ticket",
+          "done": "end: Ticket closed"
+        },
+        "Second level": {
+          "analyse": "task: Analyse fault",
+          "late": "continuing timer on analyse: 8 hours",
+          "inform": "message end: Customer informed of delay",
+          "fix": "task: Fix fault"
+        }
+      },
+      "arrows": [
+        "in > record > known",
+        "known > send: Yes",
+        "known > analyse: No",
+        "analyse > fix > send",
+        "send > w",
+        "w > conf",
+        "w > renew",
+        "w > tmo",
+        "conf > close",
+        "tmo > close",
+        "renew > analyse",
+        "close > done",
+        "late > inform"
+      ]
+    }
+  ],
+  "messages": [
+    "report > in: Report",
+    "again > renew: Report again",
+    "confirm > conf: Confirmation",
+    "send > got: Solution",
+    "inform > delay: Delay notice"
+  ]
+}

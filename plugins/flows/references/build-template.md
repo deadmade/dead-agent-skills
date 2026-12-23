@@ -51,8 +51,8 @@ offered and the recommendation. -->
 
 ## Tasks
 
-<!-- One line per task: `Task <N>: base <sha>`, untracked at start: <files or none>, then `files clean` or
-`deviation` (see Deviations). -->
+<!-- One line per task: `Task <N>: base <id>`, then `files clean` or `deviation` (see Deviations), then
+`size <n> of ~<N>` when it is more than twice as big. -->
 
 ## Rulings
 
@@ -60,7 +60,7 @@ offered and the recommendation. -->
 
 ## Parking lot
 
-<!-- Cleanups and ideas outside a task, one line each (`file`: what); not done. The user picks at Finish. -->
+<!-- Cleanups and ideas outside a task, one line each (`file`: what); not done. The user picks at Decide. -->
 
 ## Deviations
 

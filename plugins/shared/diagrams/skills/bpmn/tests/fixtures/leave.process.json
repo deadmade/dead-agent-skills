@@ -1,0 +1,47 @@
+{
+  "pools": [
+    {
+      "name": "Company",
+      "lanes": {
+        "Employee": {
+          "need": "start: Time off needed",
+          "fill": "user: Fill in leave request",
+          "fix": "user: Correct request",
+          "standin": "task: Arrange stand-in",
+          "rejEnd": "end: Rejected"
+        },
+        "Manager": {
+          "review": "user: Review request",
+          "decide": "xor: Decision?"
+        },
+        "HR": {
+          "late": "timer on review: 3 days",
+          "remind": "task: Remind manager",
+          "inform": "task: Inform employee",
+          "split": "and",
+          "balance": "task: Update leave balance",
+          "join": "and",
+          "confirm": "task: Confirm leave",
+          "confEnd": "end: Confirmed"
+        }
+      },
+      "arrows": [
+        "need > fill > review > decide",
+        "late > remind > review",
+        "decide > fix: Needs changes",
+        "fix > review",
+        "decide > inform: Rejected",
+        "inform > rejEnd",
+        "decide > split: Approved",
+        "split > balance",
+        "split > standin",
+        "balance > join",
+        "standin > join",
+        "join > confirm > confEnd"
+      ],
+      "notes": {
+        "balance": "Part-time staff are calculated by hand"
+      }
+    }
+  ]
+}

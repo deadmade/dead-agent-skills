@@ -265,6 +265,8 @@ pub struct Mcp {
     stdin: Option<ChildStdin>,
     out: BufReader<ChildStdout>,
     next_id: u64,
+    /// The server's answer to `initialize`.
+    pub init: Value,
 }
 
 /// A server for the fixture `fx` as the collection `/tfs/Coll/`, with `extra_env` on top, in a fresh temp project dir.
@@ -301,6 +303,7 @@ impl Mcp {
             cmd.env_remove(k);
         }
         cmd.envs(envs.iter().copied())
+            .current_dir(&project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
         let mut child = cmd.spawn().unwrap();
@@ -312,8 +315,9 @@ impl Mcp {
             stdin: Some(stdin),
             out,
             next_id: 1,
+            init: Value::Null,
         };
-        m.request(
+        m.init = m.request(
             "initialize",
             json!({"protocolVersion":"2025-06-18","capabilities":{},
                    "clientInfo":{"name":"t","version":"0"}}),

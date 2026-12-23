@@ -2,22 +2,99 @@
 
 `plugins/flows/`, except its packs ([packs.md](packs.md)). The README there lists the conductors and what each one runs.
 
-Each conductor except `/tidy`, `/tutor` and `/audit-prompts` runs the skills of packs and other plugins in order. The rules they share
-(state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin) live
-once in `plugins/flows/steps/*.toml`, composed into each conductor at build time
-(`docs/adr/0011-conductors-composed-from-flow-steps.md`): a SKILL.md says what it runs and names its steps
-(`[step: <name>]`). Compose (`tools/harness-compiler/src/flows/compose.ts`) stops the build on a broken step and fails
-the build (and check-repo) on built text that doesn't hold. Where a conductor or step changes or pastes a pack's rule, quote
-the sentence in an `overrides` marker ([packs.md](packs.md)); no check notices a missing one. Host wording comes from `src/templates/hosts/<target>.ts`,
-and `harness-compiler lint`'s flows phrase list (`CLAUDE_ONLY`) keeps Claude-only names out of steps, skills and
-references. run-rules' **Agents** paragraph asks for few agents, combined where it makes sense, each on a model that
-fits its job (`docs/adr/0005-agent-limits-and-models.md`). The installer's only part is
+Each conductor except `/tidy`, `/tutor` and `/audit-prompts` runs the skills of packs and other plugins in order. The
+rules they share (state files, gates, loading `disable-model-invocation` skills by path, fallbacks per missing plugin)
+live once in `plugins/flows/steps/*.toml` (`docs/adr/0011-conductors-composed-from-flow-steps.md`). A file names a step
+with a line `[step: <name>]`, and the build puts the step's text there: the rules for the whole run into each
+conductor's SKILL.md, the rules for one stage of a run into a **stage file** (next section). Compose
+(`tools/harness-compiler/src/flows/compose.ts`) stops the build on a broken step and fails the build (and check-repo) on
+built text that doesn't hold. Where a conductor or step changes or pastes a pack's rule, quote the sentence in an
+`overrides` marker ([packs.md](packs.md)); no check notices a missing one. Host wording comes from
+`src/templates/hosts/<target>.ts`, and `harness-compiler lint`'s flows phrase list (`CLAUDE_ONLY`) keeps Claude-only
+names out of steps, skills and references. run-rules' **Agents** paragraph asks for few agents, combined where it makes
+sense, each on a model that fits its job (`docs/adr/0005-agent-limits-and-models.md`). The installer's only part is
 `CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS=8` (`mergeSettings`); it never writes `CLAUDE_CODE_SUBAGENT_MODEL`.
 
-Conductors call each other by reading the other one's SKILL.md (`/fix` → `/review-code`). Each conductor's `uses:`
-frontmatter (`/tidy` and `/audit-prompts` have none), plus its steps' and host wording's `uses`, names what it may run; `scripts/flows-uses.mjs` generates flows'
-`dependencies` and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts
-are stale.
+Where a conductor runs /learn, or /fix on a review's red check or finding, it reads that SKILL.md and follows it in its
+own session (`steps/call-conductor.toml`). /review-code it starts as an agent ([/review-code](#review-code)).
+
+Each conductor's `uses:` frontmatter (`/tidy` and `/audit-prompts` have none), plus the `uses` of its steps, its host
+wording and the stage files it opens, names what it may run; `scripts/flows-uses.mjs` generates flows' `dependencies`
+and the README tree from them, and check-repo fails when a listed skill is gone, when one of
+flows' own is listed, or when the generated parts are stale.
+
+## Stage files
+
+A conductor's SKILL.md holds the rules for the whole run and its own phases. The rules for one stage of a run are in
+`plugins/flows/references/`, in files that several conductors open when they get there. Why they are split, with what
+each program cuts from a long file: `docs/adr/0026-flows-open-stage-files.md`.
+
+| Stage file     | What it holds                                            | Opened by                                                                                   |
+| -------------- | -------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `planning.md`  | how a plan is written and checked                        | /design-feature, /refactor, /upgrade (for one task only its paragraph **Before you write**) |
+| `building.md`  | the builder brief, deviations, the files check           | /fix, /implement, /refactor, /upgrade, and `fix.md` of /review-code                         |
+| `executing.md` | how a plan runs with the picked execution skill          | /refactor, and /implement and /upgrade when there is a plan                                 |
+| `finishing.md` | the walkthrough, the checks, the review agent and /learn | /fix, /implement, /refactor, /upgrade                                                       |
+| `deciding.md`  | Decide and Close: decisions, commits, the pull request   | /fix, /implement, /refactor, /upgrade, /review-code                                         |
+
+`supervised.md` beside them holds the rules for a run /factory started ([/factory](#factory)). It has no steps, so it is
+no stage file. Some files belong to one conductor and are read the same way: /design-feature's `evaluate.md` (the plan
+review), /evaluate's `claim.md`, `tool.md` and `idea.md` ([/evaluate](#evaluate)), and /review-code's `fix.md` (fixing the findings the user picked) and `pr.md` (pull requests). `fix.md` is also
+opened by /fix, /implement, /refactor and /upgrade, through `finishing.md`, so a change to it changes those too.
+
+**The pointer.** A pointer that opens a whole stage file is always this sentence:
+
+```text
+Read `<flow-root>/references/<name>.md` now, also if you read it earlier in this run. Only it has <two or three
+concrete things it holds>.
+```
+
+Three places send the agent to one part only and say so: /upgrade for its one task, `finishing.md` for a deviation and
+`evaluate.md` for the plan check. The build counts any mention of the path alone in backticks as opening the stage file,
+and no other form: only then do the file's steps and `uses` count for that conductor. "Also if you read it earlier" is there because a compaction drops the file. Don't sum
+up the rules beside the pointer: an agent that has a summary may not open the file. A conductor's own file gets the same
+sentence around a Markdown link.
+
+**After a compaction.** What Claude Code brings back varies. In a test it was the first 19,900 characters or so of a
+conductor's SKILL.md and only the paths of the files it had read. Of 24 compactions in real runs, 4 brought the skill
+back cut like that, 5 whole and 15 not at all. So the first rule in `steps/run-rules.toml` tells the agent to open the
+SKILL.md again and then the files its current phase names, before it acts. Where nothing came back, that rule is gone
+too, so a hook (`hooks/after-compaction.mjs`, on `session.compacted`) says it again right after every compaction. In
+trial runs of /implement with forced compactions on 2026-12-23, the agent went back to its SKILL.md first after 26 of 28
+with that reminder and after 0 of 10 without. The hook doesn't know whether a flow is running, so its text says when to
+ignore it.
+
+**The length limit.** The build fails when a composed file, any `.md` under `skills/` or `references/`, is longer than
+19,000 characters, and names the file and its length. Every build prints the length of each conductor. The limit is
+`LIMIT` in `compose.ts`. `LIMITS` holds the one exception: /design-feature's SKILL.md may have 19,545 and is almost
+there, so text added to a step it uses has to come out elsewhere.
+
+**What the build notices.** It fails on a stage file that no conductor opens, and on a step that `requires` another one
+which neither the conductor nor its stage files have. It doesn't reliably notice:
+
+- a lost pointer, or one in another form, such as a path without backticks: the conductor then counts as not opening the
+  file, or, when another file it opens names the path, as opening it;
+- a mistyped step line in a stage file (`[step:execute]`): it ships as plain text. In a SKILL.md with phases it fails;
+- a lost pointer to a conductor's own file, such as `fix.md` or `pr.md`.
+
+Some of these fail anyway, when a `requires` or a used skill hangs on the lost text. After changing a pointer or a stage
+file, read the built files in `.claude-plugin/flows/`.
+
+Nobody has checked yet whether agents follow the flows as well in this form as they did with every rule in one file.
+
+## The files check
+
+`steps/deviations.toml` compares what a task changed with its **Files** list. `scripts/snapshot.mjs` makes the two sides:
+it saves the working tree, new files included, as a commit no branch points to, and prints its id. The first id is the
+task's base on its line under **Tasks**, the second is taken when its code is done, and `git diff` compares them. /fix's
+proof and the parallel fixes of `fix.md` start their scratch worktrees from such an id too.
+
+The script leaves the index, the branch and the files as they are. Ignored files and repositories inside the checkout
+aren't in the snapshot. In a repository without a commit it fails with git's message. Because no branch points to the
+commit, git's own clean-up may delete it once it is older than two weeks (git's default).
+
+A deviation, such as a file that isn't on the list, stops the build until the user has decided. A task more than twice
+its planned size is no deviation: it is noted under **Rulings**, and the build goes on.
 
 ## /fix
 
@@ -40,13 +117,59 @@ shared rule that `phase:` is a key from that line holds without an Execute or Fi
 conductors use too, live in `scripts/` and `references/` at flows' root, and the build (checkBuilt in compose.ts)
 fails on a backticked `<flow-root>/…` path that doesn't resolve in a built package.
 
+## /evaluate
+
+`/evaluate` (`skills/evaluate/SKILL.md`) sorts a yes or no question into one of three kinds and opens that kind's file
+under its `references/`:
+
+- **claim** (`claim.md`): the session checks it itself, by the rules of `agents/spec-compliance-checker.md` for the code.
+  No agent, because that was measured on 2026-12-01 (`docs/history.md`): a plain prompt scored 39 to 40 of 40, and one
+  agent per claim cost about eight times as much for the same score. The answer is in the chat only.
+- **tool** (`tool.md`): the project, prior art and a source check, and the rules that limit an answer to "try".
+- **idea** (`idea.md`): the same research plus how it went for others, judged on three criteria.
+
+**One challenger, no debate.** An idea, or a tool that is close, goes to one fresh agent that looks for what is wrong. In
+Zhang (<https://arxiv.org/pdf/2502.08788>) debate rarely beat one careful answer. In Elasky
+(<https://arxiv.org/pdf/2605.27483>) one critique gave most of the gain, and only when the critic was better than the
+judge and the judge checked its claims. That is why the session checks each objection before it counts. Neither paper
+tested ideas, and the challenger's text is our own.
+
+What a change can break:
+
+- `claim.md` follows the vendored checker from one of its headings to another. The weekly sync fails when they move
+  (`tob-picks` in `tools/upstream-sync/src/sources.ts`); a changed meaning under the same heading goes unnoticed.
+- `tool.md` and `idea.md` hold step lines. In a reference file, a step line must stand alone at the start of its line:
+  inside a bullet or a sentence it ships as plain text, and no check notices.
+- What the user hopes for, whose idea it is and any drafted answer reach no agent, and a tool's purpose reaches only the
+  challenger. Only the text holds this.
+
 ## /review-code
 
-On Claude Code the correctness lens is the built-in `code-review` for a `branch` review against the
-default branch on a clean tree (the host adapter template) and otherwise ponytail-review's brief
-(`references/lenses.md`), and the one agent it vendors is `flows:pr-test-analyzer`, next to tob's checker in `agents/`.
-Plan review's Naming angle (`references/plan-review.md`) and the three naming lenses read
+On Claude Code the correctness lens is the built-in `code-review` for a `branch` review, on a snapshot of the working
+tree (`scripts/snapshot.mjs`), so uncommitted and new files count (the `review-host` token in
+`src/templates/hosts/claude-code.ts`, which only `references/lenses.md` uses), and otherwise ponytail-review's brief
+(ponytail-audit's under `all`; `references/lenses.md`), and the one agent it vendors is `flows:pr-test-analyzer`, next to
+tob's checker in `agents/`. Plan review's Naming angle (`references/plan-review.md`) and the three naming lenses read
 `references/naming.md`, the only place the naming rules live; the lenses don't run under `all`.
+
+A /review-code the user starts runs in their session, all seven phases. Inside /fix, /implement, /refactor and /upgrade
+it is an agent that only reports (`steps/finish.toml`, and **Started by a flow** in its SKILL.md):
+
+1. The session runs the checks by `references/checks.md`. One that fails the same way on the base doesn't stop the
+   review. When the base fails differently or can't be run, the user is asked. One that is red only here is fixed, or
+   accepted by the user, before the review starts.
+2. One fresh agent does Phases 1, 3, 4 and 5: scope, lenses, verify, report. It writes only the audit file, changes no
+   code and asks nobody. A question it can't go on without comes back as its answer, and the session asks it.
+3. The session shows the report, the user picks, and the session fixes the picks by `references/fix.md`. A fresh agent
+   checks the fixes.
+
+In steps 1 and 3 the session opens `checks.md`, `fix.md` and `docs.md` without review-code's SKILL.md. A rule for every
+agent of the review has to stand in each of these files whose agents it is for, not only in SKILL.md.
+
+The review agent starts the lens agents and one that verifies. Where an agent can't start agents, it runs the lenses
+itself, one after another, and returns `combined, not verified`; the session then starts a second agent that verifies the
+findings (`references/lenses.md`). Where the session can't start agents either, there is no review: the verdict is
+`blocked: the review was not done (no subagents)`.
 
 ## /tidy
 
@@ -142,15 +265,15 @@ fields `prompts.mjs` reads and with invented text, ids and paths; token-shaped t
 ## /factory
 
 `/factory` (`skills/factory/SKILL.md`) is the supervisor: it starts one worker per task, and each worker runs an
-ordinary conductor. It is no conductor: it names no step and has no `uses:` and no phases, so its whole text counts
-against the budget. Why its answers never count as the user's is ADR 0025
-(`docs/adr/0025-a-supervisor-answers-in-its-own-name.md`). Each concern sits in one place:
+ordinary conductor. It is no conductor: it names no step and has no `uses:` and no phases. Why its answers never count
+as the user's is ADR 0025 (`docs/adr/0025-a-supervisor-answers-in-its-own-name.md`). Each concern sits in one place:
 
 - **Who may answer a stop:** the project's `docs/stop-table.md` in the supervisor's checkout. The plugin ships only the
   starting copy, `skills/factory/references/stop-table.md`. /factory applies the table, and the worker checks it again
-  (run-rules' **Whose answer**) before it goes on.
-- **Whose answer it was:** run-rules' **Whose answer** and the gate step's record line. A run without a `Supervised:`
-  line in its flow.md is never affected. That line names only the batch record, because flow.md gets committed; the
+  (**Whose answer** in `references/supervised.md`) before it goes on.
+- **Whose answer it was:** `references/supervised.md`, its **Whose answer** and its rule for a gate's line. run-rules'
+  **Only the user approves** sends a run there when /factory started it or its flow.md has a `Supervised:` line; any
+  other run never opens it. The `Supervised:` line names only the batch record, because flow.md gets committed; the
   batch record holds the table's path.
 - **How the user is asked:** /factory's **The list**. It rewrites a worker's question in plain words and keeps the
   question line for the batch record.
@@ -192,32 +315,6 @@ what comes before it. On Windows, add `PowerShell` to `--allowedTools` or the mo
 
 ## Diagrams
 
-flows also holds `skills/diagrams/` (`flows:diagrams`, the one flows skill Claude may load on its own; `flows-uses.mjs` treats only
-`disable-model-invocation: true` skills as conductors, so a `uses:` line may list it): `check.mjs` checks the `mermaid`
-and `files` blocks of a spec or plan, `render.mjs` writes it and its pictures as one HTML page, and `steps/gate.toml`
-has every gate that shows a spec or plan run both, except /design-feature's. The checker installs Mermaid, jsdom, web-tree-sitter and the
-grammars (JavaScript, TypeScript, Rust, C#, Python) from one `package.json` and `package-lock.json` beside `SKILL.md`
-into the user's cache folder (`dead-agent-skills/diagrams-node`), never into the plugin; tests that need them skip
-offline. All checkouts share that folder: running the tests in a worktree whose `package.json` or `outline.mjs` differs
-installs it again (minutes, about 350 MB), and so does the next run elsewhere. `outline.mjs` reads each mapped
-file's real symbols with them. When the outlines can't be read at all (no npm,
-offline, install or parse failure) the checker warns `not outlined: <reason>` once, never an error; a file type with no
-grammar gets no warning, only a note in its pane. The page's script is a template literal in `render.mjs`, so each
-backslash in its regexes is written twice (`/^[\\\\/]{2}/` produces `/^[\\/]{2}/`); the tests run the produced page's
-`safe` and `clean` source, so check the output, not the template. A Dependabot Mermaid bump fails CI until
-`MERMAID_URL` is bumped by hand and `cardFor`'s id format rechecked
-(`docs/solutions/dependabot-mermaid-bump-fails-page-must-load-mermaid.md`).
-
-/design-feature's gates show the gate page instead: `gate-page.mjs` reads spec.md and plan.md's Design section and
-writes one self-contained HTML file, with no CDN, web font, npm install or child process. It shares the `files` fence
-parser and the verb-to-marker map with `check.mjs` through `files-block.mjs`, which imports nothing, and loads neither
-`check.mjs` nor `render.mjs`; a test follows every module it loads and fails on `node:child_process` or an npm
-package. It fails, naming the line (or the task), on a flow graph line it can't parse, an arrow through a box, an arrow
-label on a box, a requirement, goal, decision or must-not-change row the page would leave out, an id given twice, a
-wiring row of an unknown kind, and a wiring, files or task path that doesn't exist (or a new file or a move's new path
-that does). It is used only when spec.md has `## Requirements` and plan.md has `## Design`; an older run keeps the
-diagrams page. It has no symbol or Mermaid check; `/flows:diagrams` still runs both on request. Its input forms live
-once, in `skills/diagrams/references/gate-page.md`.
-
-Both pages take their colours and fonts from their generated theme copy, `skills/diagrams/scripts/theme.mjs`, changed
-only through `tools/theme/theme.json` and `node scripts/theme-copies.mjs` (ADR 0024).
+Every gate that shows a spec or a plan loads the `pages` skill of the diagrams plugin (`steps/gate.toml`); without that
+plugin a flow names it and shows the document as text (`steps/missing-piece.toml`). How the pages are made is in
+[diagrams.md](diagrams.md).

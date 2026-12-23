@@ -10,10 +10,13 @@ export type HostTokens = Record<string, { text: string; uses?: Uses }>;
 export interface Composed {
   files: Map<string, string>;
   uses: Record<string, Uses>;
+  // Each conductor's stage files, sorted: the files under references/ that hold steps and that it opens.
+  opens: Record<string, string[]>;
 }
 export interface Checked {
   problems: string[];
-  estimates: Record<string, number>;
+  // Each conductor's built SKILL.md in characters.
+  lengths: Record<string, number>;
 }
 export class ComposeError extends Error {
   file: string;
@@ -49,6 +52,8 @@ const PHASE = /^## Phase (\d+): (.+)$/;
 const ROW = /^<!--\s*runs:\s*(.*?)\s*·\s*output:\s*(.*?)\s*-->$/;
 // Any `{{…}}`, so a near miss such as `{{ ask-user }}` is refused as unknown rather than shipped literally.
 const TOKEN = /\{\{([^}]*)\}\}/g;
+// The one form that opens a stage file: its path alone in backticks.
+const OPENS = /`<flow-root>\/(references\/[^\s`]+\.md)`/g;
 
 const read = (file: string) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
 const list = (value = '') =>
@@ -183,15 +188,12 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
     }),
   );
   const files = new Map<string, string>();
-  const found: Record<string, Record<string, Set<string>>> = {};
+  // What each file brings to the flows it belongs to: its steps with their first line, its uses, the files it opens.
+  const parts = new Map<string, { used: Map<string, number>; uses: Uses[]; opens: string[] }>();
+  const own = new Map<string, string[]>();
   for (const rel of [...markdown(pluginDir, 'skills'), ...markdown(pluginDir, 'references')].sort()) {
     const lines = read(join(pluginDir, rel)).split('\n');
     const { keys, end } = frontmatter(lines);
-    // A file under skills/<flow>/ takes its templates and its place in the uses from that flow's SKILL.md.
-    const flow = rel.startsWith('skills/') ? rel.split('/')[1] : undefined;
-    const skill = flow && join(pluginDir, 'skills', flow, 'SKILL.md');
-    const flowKeys: Keys = skill && existsSync(skill) ? frontmatter(read(skill).split('\n')).keys : new Map();
-    const conductor = skill && existsSync(skill) && isConductor(read(skill)) ? flow : undefined;
     const fileUses: Uses[] = [];
     const resolve = (line: string, file: string, at: number) =>
       line.replace(TOKEN, (_, key: string) => {
@@ -261,6 +263,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
       if (step) checkText(name, step);
       if (used.has(name) && step?.keys.repeat !== true)
         throw new ComposeError(rel, i + 1, `step ${name} is used twice; only a step with repeat = true may be`);
+      if (used.has(name)) return out.push(`The ${name} rules above hold here too.`);
       used.set(name, i + 1);
       if (name === 'phases') out.push(...table);
       // The host step is the adapter token's text.
@@ -280,41 +283,72 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
             `${rel} lacks [step: ${name}]; ${step.file} says in = "${step.keys.in}"`,
           );
 
-    const templates = list(flowKeys.get('template')?.value);
-    for (const [name, at] of used) {
+    for (const name of used.keys()) {
       const step = steps.get(name);
-      if (!step) continue;
-      for (const needed of step.keys.requires ?? [])
-        if (!used.has(needed))
-          throw new ComposeError(rel, at, `step ${name} requires step ${needed}, which ${rel} lacks`);
-      const writes = step.keys.writes ?? [];
-      if (writes.length && !templates.length)
-        throw new ComposeError(
-          rel,
-          at,
-          `step ${name} writes ${writes.join(', ')}, but ${flow ?? rel} names no template:`,
-        );
-      for (const template of writes.length ? templates : []) {
-        if (!existsSync(join(pluginDir, template)))
-          throw new ComposeError(rel, at, `step ${name} writes into ${template}, which does not exist`);
-        const sections = read(join(pluginDir, template))
-          .split('\n')
-          .filter((l) => l.startsWith('## '))
-          .map((l) => l.slice(3).trim());
-        for (const section of writes)
-          if (!sections.includes(section))
-            throw new ComposeError(rel, at, `step ${name} writes ## ${section}, which ${template} lacks`);
-      }
-      fileUses.push(parseUses(step.keys.uses ?? [], step.file, step.line('uses')));
+      if (step) fileUses.push(parseUses(step.keys.uses ?? [], step.file, step.line('uses')));
     }
     fileUses.push(parseUses(list(keys.get('uses')?.value), rel, keys.get('uses')?.line ?? 1));
 
-    files.set(rel, out.join('\n'));
-    if (!conductor) continue;
-    const merged = (found[conductor] ??= {});
-    for (const entry of fileUses)
+    const text = out.join('\n');
+    files.set(rel, text);
+    parts.set(rel, { used, uses: fileUses, opens: [...text.matchAll(OPENS)].map(([, file]) => file) });
+    const flow = rel.startsWith('skills/') ? rel.split('/')[1] : undefined;
+    if (flow) own.set(flow, [...(own.get(flow) ?? []), rel]);
+  }
+
+  const found: Record<string, Record<string, Set<string>>> = {};
+  const opens: Record<string, string[]> = {};
+  const opened = new Set<string>();
+  for (const [flow, ownFiles] of own) {
+    // The Set grows while it is walked, so a stage file opened by a stage file is reached too.
+    const reached = new Set(ownFiles);
+    for (const rel of reached)
+      for (const file of parts.get(rel)!.opens)
+        if (parts.get(file)?.used.size) {
+          reached.add(file);
+          opened.add(file);
+        }
+
+    const skill = join(pluginDir, 'skills', flow, 'SKILL.md');
+    const source = existsSync(skill) ? read(skill) : '';
+    const templates = list(frontmatter(source.split('\n')).keys.get('template')?.value);
+    const flowSteps = new Set([...reached].flatMap((rel) => [...parts.get(rel)!.used.keys()]));
+    for (const rel of reached)
+      for (const [name, at] of parts.get(rel)!.used) {
+        const step = steps.get(name);
+        if (!step) continue;
+        for (const needed of step.keys.requires ?? [])
+          if (!flowSteps.has(needed))
+            throw new ComposeError(
+              rel,
+              at,
+              `step ${name} requires step ${needed}, which neither ${flow} nor a stage file it opens has`,
+            );
+        const writes = step.keys.writes ?? [];
+        if (writes.length && !templates.length)
+          throw new ComposeError(rel, at, `step ${name} writes ${writes.join(', ')}, but ${flow} names no template:`);
+        for (const template of writes.length ? templates : []) {
+          if (!existsSync(join(pluginDir, template)))
+            throw new ComposeError(rel, at, `step ${name} writes into ${template}, which does not exist`);
+          const sections = read(join(pluginDir, template))
+            .split('\n')
+            .filter((l) => l.startsWith('## '))
+            .map((l) => l.slice(3).trim());
+          for (const section of writes)
+            if (!sections.includes(section))
+              throw new ComposeError(rel, at, `step ${name} writes ## ${section}, which ${template} lacks`);
+        }
+      }
+
+    if (!isConductor(source)) continue;
+    opens[flow] = [...reached].filter((rel) => !ownFiles.includes(rel)).sort();
+    const merged: Record<string, Set<string>> = (found[flow] = {});
+    for (const entry of [...reached].flatMap((rel) => parts.get(rel)!.uses))
       for (const [owner, names] of Object.entries(entry)) for (const n of names) (merged[owner] ??= new Set()).add(n);
   }
+  for (const [rel, { used }] of parts)
+    if (rel.startsWith('references/') && used.size && !opened.has(rel))
+      throw new ComposeError(rel, [...used.values()][0], `${rel} has steps, but no flow opens it`);
   const uses = Object.fromEntries(
     Object.entries(found).map(([conductor, merged]) => [
       conductor,
@@ -325,7 +359,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
       ),
     ]),
   );
-  return { files, uses };
+  return { files, uses, opens };
 }
 
 // `plugin:name` entries, split at the first colon (a plugin may carry `@marketplace`).
@@ -339,7 +373,10 @@ function parseUses(items: string[], file: string, line: number): Uses {
   return uses;
 }
 
-const BUDGET = 4500;
+// Characters per composed file, since Claude Code brings back about 20,000 after a compaction.
+const LIMIT = 19000;
+// design-feature's SKILL.md was longer than LIMIT when it began; it may not grow.
+const LIMITS: Record<string, number> = { 'skills/design-feature/SKILL.md': 19545 };
 const NODE = /\bnode\s+["`]?([^\s"`]+\.[cm]?js)\b/g;
 const LINK = /\]\(([^)\s#]*references\/[^)\s#]+)/g;
 // A backticked span, and a `<flow-root>/…` path inside one; the path ends at whitespace, a backtick, a quote or a bracket.
@@ -347,9 +384,9 @@ const CODE_SPAN = /`[^`\n]+`/g;
 const FLOW_ROOT_PATH = /<flow-root>\/[^\s`'"()[\]]+/g;
 const PACK = /(?:<packs>|<flow-root>\/packs)\/([^\s/`'"()[\]]+)\/skills\/([^\s/`'"()[\]]+)/g;
 
-// Checks 5 to 8 on the composed files as built; every finding is a problem.
+// Checks 5 to 8 and the length limit on the composed files as built; every finding is a problem.
 export function checkBuilt(dest: string, target: TargetId, composed: Composed): Checked {
-  const checked: Checked = { problems: [], estimates: {} };
+  const checked: Checked = { problems: [], lengths: {} };
   for (const rel of composed.files.keys()) {
     const text = read(join(dest, rel));
     const lines = text.split('\n');
@@ -384,17 +421,13 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
           if (!existsSync(placed(path) ?? '')) problem(`${path} does not resolve in the built tree`);
         }
     });
+    const limit = LIMITS[rel] ?? LIMIT;
+    if (text.length > limit)
+      checked.problems.push(`[${target}] ${rel}: ${text.length} characters, over the limit of ${limit}`);
     if (!/^skills\/[^/]+\/SKILL\.md$/.test(rel) || !isConductor(text)) continue;
-    const phase = text.search(/^## Phase/m);
-    const start = phase < 0 ? text : text.slice(0, phase);
-    const tokens = Math.ceil(Buffer.byteLength(start) / 4);
-    checked.estimates[flow!] = tokens;
-    if (tokens > BUDGET)
-      checked.problems.push(
-        `[${target}] ${rel}:${start.split('\n').length}: rules plus Start are ~${tokens} tokens, over the ${BUDGET} budget`,
-      );
+    checked.lengths[flow!] = text.length;
 
-    // Check 7: the conductor's uses against its SKILL.md and the references it links.
+    // Check 7: the conductor's uses against its SKILL.md, the references it links and the stage files it opens.
     const uses = composed.uses[flow!];
     const linked = [...text.matchAll(LINK)]
       .filter(([, link]) => !/^\w+:/.test(link))
@@ -403,7 +436,7 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
           .split(sep)
           .join('/'),
       );
-    const texts = [rel, ...new Set(linked)]
+    const texts = [rel, ...new Set([...linked, ...composed.opens[flow!]])]
       .filter((file) => existsSync(join(dest, file)))
       .map((file) => ({ file, lines: read(join(dest, file)).split('\n') }));
     const paths = new Set<string>();
@@ -435,7 +468,10 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
           checked.problems.push(
             `[${target}] ${bare[0]}: uses ${id} but names it only as the bare word "${name}"; write ${id} or its pack path`,
           );
-        else checked.problems.push(`[${target}] ${rel}:1: uses ${id}, which neither it nor a reference it links names`);
+        else
+          checked.problems.push(
+            `[${target}] ${rel}:1: uses ${id}, which neither it nor a reference it links or stage file it opens names`,
+          );
       }
   }
   return checked;

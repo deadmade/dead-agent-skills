@@ -1,15 +1,23 @@
+use std::collections::BTreeMap;
+use std::path::PathBuf;
 use std::sync::Arc;
 
 use rmcp::handler::server::router::tool::ToolRouter;
-use rmcp::model::{CallToolResult, ContentBlock, Implementation, ServerCapabilities, ServerConfig};
-use rmcp::{ServerHandler, tool, tool_handler, tool_router};
+use rmcp::handler::server::tool::ToolCallContext;
+use rmcp::model::{
+    CallToolRequestParams, CallToolResponse, CallToolResult, ContentBlock, Implementation,
+    ServerCapabilities, ServerConfig,
+};
+use rmcp::service::RequestContext;
+use rmcp::{ErrorData, RoleServer, ServerHandler, tool, tool_handler, tool_router};
 use serde_json::json;
+use url::Url;
 
 use rmcp::handler::server::wrapper::Parameters;
 
 use crate::api::ApiError;
 use crate::config::Config;
-use crate::ctx::Ctx;
+use crate::ctx::{Ctx, with_call_folder};
 use crate::file::{self, RepoFileArgs};
 use crate::out;
 use crate::pipeline::{self, LogArgs, PipelineRunArgs, ProjectArgs, RunArgs, RunsArgs};
@@ -36,6 +44,9 @@ pub(crate) const WRITES: [&str; 12] = [
     "pipeline_run",
     "pipeline_cancel",
 ];
+
+/// The `_meta` key Codex sends a call's folder in, once the server names it among its experimental capabilities.
+const CODEX_STATE: &str = "codex/sandbox-state";
 
 const INSTRUCTIONS: &str = "\
 Azure DevOps Server tools: pull requests (pr_*), work items (wi_*), pipeline runs (pipeline_*), repos and \
@@ -75,6 +86,13 @@ impl Server {
         }
         Ok(Self { ctx, router })
     }
+}
+
+/// The project folder Codex sends with this call, if it exists.
+fn call_folder(context: &RequestContext<RoleServer>) -> Option<PathBuf> {
+    let uri = context.meta.get(CODEX_STATE)?["sandboxCwd"].as_str()?;
+    let url = Url::parse(uri).ok().filter(|u| u.scheme() == "file")?;
+    url.to_file_path().ok().filter(|dir| dir.is_dir())
 }
 
 fn error(msg: impl Into<String>) -> CallToolResult {
@@ -295,8 +313,24 @@ impl Server {
 impl ServerHandler for Server {
     // By hand: `tool_handler`'s `instructions` takes only a literal.
     fn get_info(&self) -> ServerConfig {
-        ServerConfig::new(ServerCapabilities::builder().enable_tools().build())
-            .with_server_info(Implementation::new("ado-mcp", env!("CARGO_PKG_VERSION")))
-            .with_instructions(INSTRUCTIONS)
+        let experimental = BTreeMap::from([(CODEX_STATE.to_owned(), serde_json::Map::new())]);
+        ServerConfig::new(
+            ServerCapabilities::builder()
+                .enable_experimental_with(experimental)
+                .enable_tools()
+                .build(),
+        )
+        .with_server_info(Implementation::new("ado-mcp", env!("CARGO_PKG_VERSION")))
+        .with_instructions(INSTRUCTIONS)
+    }
+
+    async fn call_tool(
+        &self,
+        request: CallToolRequestParams,
+        context: RequestContext<RoleServer>,
+    ) -> Result<CallToolResponse, ErrorData> {
+        let dir = call_folder(&context);
+        let call = ToolCallContext::new(self, request, context);
+        with_call_folder(dir, self.router.call(call)).await
     }
 }

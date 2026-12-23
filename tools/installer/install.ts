@@ -142,7 +142,7 @@ const data: Data = {
   disabled: Object.fromEntries(opts.flatMap((k) => (rowOf(k)?.enabled === false ? [[k, true]] : []))),
   describe: option,
   updates: outdated(rows, shipped),
-  core: `${bundleIds(bundle).map(nameOf).join(' and ')}, always installed`,
+  core: `${new Intl.ListFormat('en-GB').format(bundleIds(bundle).map(nameOf))}, always installed`,
   retired,
   // What strip-defaults / clean remove on top of the choices, so the review shows it.
   sweep: [

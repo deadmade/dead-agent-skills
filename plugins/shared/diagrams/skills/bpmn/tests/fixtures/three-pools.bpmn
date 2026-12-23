@@ -1,0 +1,252 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL" xmlns:bioc="http://bpmn.io/schema/bpmn/biocolor/1.0" xmlns:color="http://www.omg.org/spec/BPMN/non-normative/color/1.0" xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI" xmlns:dc="http://www.omg.org/spec/DD/20100524/DC" xmlns:di="http://www.omg.org/spec/DD/20100524/DI" id="definitions" targetNamespace="http://bpmn.io/schema/bpmn">
+  <bpmn:collaboration id="c_1">
+    <bpmn:participant id="o_0" name="A" processRef="p_0" />
+    <bpmn:participant id="o_1" name="B" processRef="p_1" />
+    <bpmn:participant id="o_2" name="C" processRef="p_2" />
+    <bpmn:messageFlow id="m_1" name="Past the middle" sourceRef="s_a2" targetRef="s_c2" />
+    <bpmn:messageFlow id="m_2" name="One" sourceRef="s_a2" targetRef="s_b2" />
+    <bpmn:messageFlow id="m_3" name="Two" sourceRef="s_b3" targetRef="s_c3" />
+    <bpmn:messageFlow id="m_4" name="Back" sourceRef="s_c2" targetRef="s_b2" />
+  </bpmn:collaboration>
+  <bpmn:process id="p_0" isExecutable="false">
+    <bpmn:startEvent id="s_a1">
+      <bpmn:outgoing>f_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="s_a2" name="Do it">
+      <bpmn:incoming>f_1</bpmn:incoming>
+      <bpmn:outgoing>f_2</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="s_a3" name="Do more">
+      <bpmn:incoming>f_2</bpmn:incoming>
+      <bpmn:outgoing>f_3</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="s_a4">
+      <bpmn:incoming>f_3</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f_1" sourceRef="s_a1" targetRef="s_a2" />
+    <bpmn:sequenceFlow id="f_2" sourceRef="s_a2" targetRef="s_a3" />
+    <bpmn:sequenceFlow id="f_3" sourceRef="s_a3" targetRef="s_a4" />
+    <bpmn:textAnnotation id="n_a2">
+      <bpmn:text>A note</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="a_a2" associationDirection="None" sourceRef="s_a2" targetRef="n_a2" />
+    <bpmn:textAnnotation id="n_a3">
+      <bpmn:text>Another note</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="a_a3" associationDirection="None" sourceRef="s_a3" targetRef="n_a3" />
+  </bpmn:process>
+  <bpmn:process id="p_1" isExecutable="false">
+    <bpmn:startEvent id="s_b1">
+      <bpmn:outgoing>f_4</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="s_b2" name="Do it">
+      <bpmn:incoming>f_4</bpmn:incoming>
+      <bpmn:outgoing>f_5</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="s_b3" name="Do more">
+      <bpmn:incoming>f_5</bpmn:incoming>
+      <bpmn:outgoing>f_6</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="s_b4">
+      <bpmn:incoming>f_6</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f_4" sourceRef="s_b1" targetRef="s_b2" />
+    <bpmn:sequenceFlow id="f_5" sourceRef="s_b2" targetRef="s_b3" />
+    <bpmn:sequenceFlow id="f_6" sourceRef="s_b3" targetRef="s_b4" />
+    <bpmn:textAnnotation id="n_b2">
+      <bpmn:text>A note</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="a_b2" associationDirection="None" sourceRef="s_b2" targetRef="n_b2" />
+    <bpmn:textAnnotation id="n_b3">
+      <bpmn:text>Another note</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="a_b3" associationDirection="None" sourceRef="s_b3" targetRef="n_b3" />
+  </bpmn:process>
+  <bpmn:process id="p_2" isExecutable="false">
+    <bpmn:startEvent id="s_c1">
+      <bpmn:outgoing>f_7</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:task id="s_c2" name="Do it">
+      <bpmn:incoming>f_7</bpmn:incoming>
+      <bpmn:outgoing>f_8</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:task id="s_c3" name="Do more">
+      <bpmn:incoming>f_8</bpmn:incoming>
+      <bpmn:outgoing>f_9</bpmn:outgoing>
+    </bpmn:task>
+    <bpmn:endEvent id="s_c4">
+      <bpmn:incoming>f_9</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="f_7" sourceRef="s_c1" targetRef="s_c2" />
+    <bpmn:sequenceFlow id="f_8" sourceRef="s_c2" targetRef="s_c3" />
+    <bpmn:sequenceFlow id="f_9" sourceRef="s_c3" targetRef="s_c4" />
+    <bpmn:textAnnotation id="n_c2">
+      <bpmn:text>A note</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="a_c2" associationDirection="None" sourceRef="s_c2" targetRef="n_c2" />
+    <bpmn:textAnnotation id="n_c3">
+      <bpmn:text>Another note</bpmn:text>
+    </bpmn:textAnnotation>
+    <bpmn:association id="a_c3" associationDirection="None" sourceRef="s_c3" targetRef="n_c3" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_c_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_c_1" bpmnElement="c_1">
+      <bpmndi:BPMNShape id="BPMNShape_o_0" bpmnElement="o_0" isHorizontal="true">
+        <dc:Bounds x="80" y="80" width="682" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_o_1" bpmnElement="o_1" isHorizontal="true">
+        <dc:Bounds x="80" y="358" width="682" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_o_2" bpmnElement="o_2" isHorizontal="true">
+        <dc:Bounds x="80" y="670" width="682" height="160" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_m_1" bpmnElement="m_1">
+        <di:waypoint x="354" y="200" />
+        <di:waypoint x="354" y="299" />
+        <di:waypoint x="398" y="299" />
+        <di:waypoint x="398" y="594" />
+        <di:waypoint x="354" y="594" />
+        <di:waypoint x="354" y="710" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="359" y="206" width="59" height="28" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_m_2" bpmnElement="m_2">
+        <di:waypoint x="336" y="200" />
+        <di:waypoint x="336" y="398" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="304" y="206" width="27" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_m_3" bpmnElement="m_3">
+        <di:waypoint x="536" y="478" />
+        <di:waypoint x="536" y="710" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="541" y="484" width="30" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_m_4" bpmnElement="m_4">
+        <di:waypoint x="336" y="710" />
+        <di:waypoint x="336" y="478" />
+        <bpmndi:BPMNLabel>
+          <dc:Bounds x="297" y="690" width="34" height="14" />
+        </bpmndi:BPMNLabel>
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="BPMNShape_s_a1" bpmnElement="s_a1" color:background-color="#E3EBF5" bioc:fill="#E3EBF5" color:border-color="#4A6A96" bioc:stroke="#4A6A96">
+        <dc:Bounds x="150" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_a2" bpmnElement="s_a2" color:background-color="#E3EBF5" bioc:fill="#E3EBF5" color:border-color="#4A6A96" bioc:stroke="#4A6A96">
+        <dc:Bounds x="286" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_a3" bpmnElement="s_a3" color:background-color="#E3EBF5" bioc:fill="#E3EBF5" color:border-color="#4A6A96" bioc:stroke="#4A6A96">
+        <dc:Bounds x="486" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_a4" bpmnElement="s_a4" color:background-color="#E3EBF5" bioc:fill="#E3EBF5" color:border-color="#4A6A96" bioc:stroke="#4A6A96">
+        <dc:Bounds x="686" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_n_a3" bpmnElement="n_a3">
+        <dc:Bounds x="606" y="100" width="140" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_n_a2" bpmnElement="n_a2">
+        <dc:Bounds x="166" y="80" width="100" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_1" bpmnElement="f_1">
+        <di:waypoint x="186" y="160" />
+        <di:waypoint x="286" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_2" bpmnElement="f_2">
+        <di:waypoint x="386" y="160" />
+        <di:waypoint x="486" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_3" bpmnElement="f_3">
+        <di:waypoint x="586" y="160" />
+        <di:waypoint x="686" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_a_a3" bpmnElement="a_a3">
+        <di:waypoint x="586" y="160" />
+        <di:waypoint x="606" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_a_a2" bpmnElement="a_a2">
+        <di:waypoint x="286" y="120" />
+        <di:waypoint x="266" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="BPMNShape_s_b1" bpmnElement="s_b1" color:background-color="#F5E9D8" bioc:fill="#F5E9D8" color:border-color="#7D5A26" bioc:stroke="#7D5A26">
+        <dc:Bounds x="150" y="420" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_b2" bpmnElement="s_b2" color:background-color="#F5E9D8" bioc:fill="#F5E9D8" color:border-color="#7D5A26" bioc:stroke="#7D5A26">
+        <dc:Bounds x="286" y="398" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_b3" bpmnElement="s_b3" color:background-color="#F5E9D8" bioc:fill="#F5E9D8" color:border-color="#7D5A26" bioc:stroke="#7D5A26">
+        <dc:Bounds x="486" y="398" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_b4" bpmnElement="s_b4" color:background-color="#F5E9D8" bioc:fill="#F5E9D8" color:border-color="#7D5A26" bioc:stroke="#7D5A26">
+        <dc:Bounds x="686" y="420" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_n_b3" bpmnElement="n_b3">
+        <dc:Bounds x="606" y="378" width="140" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_n_b2" bpmnElement="n_b2">
+        <dc:Bounds x="166" y="358" width="100" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_4" bpmnElement="f_4">
+        <di:waypoint x="186" y="438" />
+        <di:waypoint x="286" y="438" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_5" bpmnElement="f_5">
+        <di:waypoint x="386" y="438" />
+        <di:waypoint x="486" y="438" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_6" bpmnElement="f_6">
+        <di:waypoint x="586" y="438" />
+        <di:waypoint x="686" y="438" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_a_b3" bpmnElement="a_b3">
+        <di:waypoint x="586" y="438" />
+        <di:waypoint x="606" y="398" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_a_b2" bpmnElement="a_b2">
+        <di:waypoint x="286" y="398" />
+        <di:waypoint x="266" y="398" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNShape id="BPMNShape_s_c1" bpmnElement="s_c1" color:background-color="#E2EEDF" bioc:fill="#E2EEDF" color:border-color="#44703F" bioc:stroke="#44703F">
+        <dc:Bounds x="150" y="732" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_c2" bpmnElement="s_c2" color:background-color="#E2EEDF" bioc:fill="#E2EEDF" color:border-color="#44703F" bioc:stroke="#44703F">
+        <dc:Bounds x="286" y="710" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_c3" bpmnElement="s_c3" color:background-color="#E2EEDF" bioc:fill="#E2EEDF" color:border-color="#44703F" bioc:stroke="#44703F">
+        <dc:Bounds x="486" y="710" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_s_c4" bpmnElement="s_c4" color:background-color="#E2EEDF" bioc:fill="#E2EEDF" color:border-color="#44703F" bioc:stroke="#44703F">
+        <dc:Bounds x="686" y="732" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_n_c3" bpmnElement="n_c3">
+        <dc:Bounds x="606" y="690" width="140" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="BPMNShape_n_c2" bpmnElement="n_c2">
+        <dc:Bounds x="166" y="670" width="100" height="40" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_7" bpmnElement="f_7">
+        <di:waypoint x="186" y="750" />
+        <di:waypoint x="286" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_8" bpmnElement="f_8">
+        <di:waypoint x="386" y="750" />
+        <di:waypoint x="486" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_f_9" bpmnElement="f_9">
+        <di:waypoint x="586" y="750" />
+        <di:waypoint x="686" y="750" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_a_c3" bpmnElement="a_c3">
+        <di:waypoint x="586" y="750" />
+        <di:waypoint x="606" y="710" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="BPMNEdge_a_c2" bpmnElement="a_c2">
+        <di:waypoint x="286" y="710" />
+        <di:waypoint x="266" y="710" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

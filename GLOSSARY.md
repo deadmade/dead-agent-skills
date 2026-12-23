@@ -43,13 +43,18 @@ _Avoid_: entry skill, hub
 An upstream skill vendored into a language plugin's unscanned library, reached only through a router skill.
 _Avoid_: sub-skill
 
+**Drawing library**:
+An npm package whose files the build copies into the diagrams plugin's `lib/`, so that they ship with it.
+_Avoid_: library skill (a vendored skill)
+
 **Bundle**:
-The default plugin `dead-skills`: the global rules, Context7 and the `bpmn` skill, plus web-mcp as its dependency, on every machine.
+The default plugin `dead-skills`: the global rules and Context7, plus web-mcp and diagrams as its dependencies, on every
+machine.
 _Avoid_: default set, core plugin
 
 **Shared plugin**:
-A plugin that other plugins here bring along as a dependency. Today that is only web-mcp, which the **Bundle**, flows and
-shop need.
+A plugin that other plugins here bring along as a dependency: web-mcp, which the **Bundle**, flows and shop need, and
+diagrams, which the **Bundle** and flows need.
 _Avoid_: included plugin, building block
 
 **Opt-in**:
@@ -107,7 +112,8 @@ _Avoid_: run (alone), which names other things here
 
 **Tool**:
 A program a plugin runs that its text doesn't hold: one of our release binaries or an upstream binary pinned by hash.
-Each is one entry in the tool manifest, and a **Shipped tool** of the plugin that runs it.
+Each is one entry in the tool manifest, and a **Shipped tool** of the plugin that runs it. In /evaluate, "tool" means any
+product the user asks about.
 _Avoid_: dependency, package (alone)
 
 **Tool manifest**:
@@ -130,8 +136,8 @@ _Avoid_: deprecated plugin, removed plugin
 
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
-build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two, an
-evaluation page, the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
+build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two; for
+/evaluate an **Evaluation page** for a tool or an idea about this project, else the chat; the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
 /factory is not one: it runs conductors in **Workers**.
 _Avoid_: workflow, flow (alone; one execution of a flow is a run)
@@ -149,12 +155,23 @@ sessions by those files.
 _Avoid_: conversation, chat, transcript (the file that records a session)
 
 **Evaluation page**:
-The one page /evaluate writes, opening with an **Adoption verdict**; with the `prior-art.md` beside it, it is that run's
-whole record.
+The one page /evaluate writes about a tool, or an idea about this project, opening with the **Answer (evaluate)**; with
+the `prior-art.md` beside it, it is that run's whole record. A claim gets none.
 _Avoid_: report, radar entry
 
+**Answer (evaluate)**:
+The first line of what /evaluate returns: yes, no, yes-if or can't tell; for a text with several claims, how many hold.
+For a tool it gives the **Adoption verdict**.
+_Avoid_: score, rating
+
+**Challenger**:
+The fresh agent that looks for what is wrong with an idea or a close tool before /evaluate answers. It knows neither what
+the user hopes for nor any drafted answer.
+_Avoid_: reviewer, critic, debate
+
 **Adoption verdict**:
-Adopt, try or skip, for one tool in one project.
+Adopt, try or skip, for one tool in one project. The **Answer (evaluate)** says them as "Yes, adopt it", "Not yet, try it
+first" and "No, skip it".
 _Avoid_: ring, rating, score, run verdict
 
 **Run verdict**:
@@ -170,8 +187,14 @@ _Avoid_: changelog, archive, run log
 
 **Flow step**:
 A piece of conductor text written once, in `plugins/flows/steps/<name>.toml`, and copied word for word into every
-conductor that names it. It reads the same in each.
+conductor or **Stage file** that names it. It reads the same in each.
 _Avoid_: step (alone; a pipeline step is something else), partial, include, snippet
+
+**Stage file**:
+A file that several **Conductors** open at the same stage of a run (planning, building, running a plan, finishing,
+deciding), put together from **Flow steps** by the build. The rules for the whole run stay in each conductor's own
+SKILL.md.
+_Avoid_: shared rules file, phase file (a phase belongs to one conductor), reference (alone)
 
 **Naming rubric**:
 The one file, `plugins/flows/references/naming.md`, that says what makes a new name bad (domain, pattern, meaning,
@@ -204,7 +227,13 @@ _Avoid_: Flow block, flow fence (that is its notation), graph (alone), flow (alo
 **Gate page**:
 The read-only page a /design-feature gate shows, built from spec.md and plan.md: the flow graph first, then what you
 get, what must not change and what is decided. Its decisions are asked in chat, never on the page.
-_Avoid_: diagrams page (that is /flows:diagrams' page, still used by other conductors), review page
+_Avoid_: diagrams page, review page
+
+**Document page**:
+A spec, a plan or another document shown as one page, with its diagrams drawn and its file maps to click through. Every
+gate that shows a spec or a plan shows one, except /design-feature's, which show the **Gate page**; only an older
+/design-feature run still gets a document page.
+_Avoid_: diagrams page, rendered page
 
 **Instruction file**:
 A file a coding agent loads as instructions for a project: CLAUDE.md, CLAUDE.local.md, AGENTS.md, the rules, skills,
@@ -342,7 +371,8 @@ _Avoid_: ban, suspension, cooldown
 ## Harness compiler
 
 **Owned generated output**:
-The native distribution, `.claude-plugin/` with its marketplace. Author sources, rebuild and review the output; it is gitignored, and only the release branch commits it.
+The native distributions, `.claude-plugin/` for Claude Code and, in `.agents/`, `plugins/` and `opencode/` for the other
+harnesses. Author sources, rebuild and review the output; it is gitignored, and only the release branch commits it.
 
 ## Azure DevOps (mcp-azure)
 

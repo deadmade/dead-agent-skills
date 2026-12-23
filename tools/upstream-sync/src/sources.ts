@@ -287,6 +287,14 @@ export function sources(ROOT: string): Source[] {
         const d = 'plugins/flows/packs/tob-picks';
         json();
         count('tob-picks skills', skillCount(`${d}/skills`), 4);
+        const checker = read('plugins/flows/agents/spec-compliance-checker.md').split(/\r?\n/);
+        const at = ['## The verdict is the whole job', '## Grounding', '## What you produce'].map((h) =>
+          checker.indexOf(h),
+        );
+        assert(
+          at[0] >= 0 && at[0] < at[1] && at[1] < at[2],
+          "spec-compliance-checker.md's headings moved: /evaluate's references/claim.md follows it by them, so fit claim.md",
+        );
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('tob-picks', 'the curated skills', 'trailofbits/skills'),

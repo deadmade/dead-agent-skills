@@ -1,9 +1,10 @@
 // The shapes shared by the loader, the schemas and the target emitters.
-export type TargetId = 'claude-code';
+export type TargetId = 'claude-code' | 'codex-antigravity';
 
 // Neutral hook events. A target maps each to a native event.
 export const HOOK_EVENTS = [
   'session.started',
+  'session.compacted',
   'session.ended',
   'prompt.submitted',
   'turn.finished',

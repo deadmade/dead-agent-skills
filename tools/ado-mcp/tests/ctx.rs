@@ -3,8 +3,9 @@ mod common;
 use std::path::Path;
 use std::time::Duration;
 
-use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
+use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote, tempdir};
 use serde_json::{Value, json};
+use url::Url;
 
 const PROJ_ID: &str = "b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455";
 const ME_ID: &str = "7c1e4d52-93ab-4f06-b1d8-5a2f6e0c9d13";
@@ -16,10 +17,20 @@ const DEFS: &str = "/tfs/Coll/b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455/_apis/build/d
 const BUILDS: &str = "/tfs/Coll/b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455/_apis/build/builds";
 /// `repo.json`'s project and repo, by name.
 const BY_NAME: &str = "/tfs/Coll/P/_apis/git/repositories/R";
-const NO_PROJECT: &str = "no project: pass project (project_list names them), or open Claude Code in a clone of an Azure DevOps repo";
+const NO_PROJECT: &str = "no project: pass project (project_list names them), or work in a clone of an Azure DevOps repo";
 
 fn in_clone(fx: &Fixture, dir: &Path) -> Mcp {
     ado(fx, &[("ADO_PROJECT_DIR", dir.to_str().unwrap())])
+}
+
+fn file_url(dir: &Path) -> String {
+    Url::from_file_path(dir).unwrap().into()
+}
+
+/// A call of `tool` as Codex sends it, from the folder `cwd`.
+fn from_codex(tool: &str, cwd: &str) -> Value {
+    json!({"name": tool, "arguments": {},
+           "_meta": {"codex/sandbox-state": {"sandboxCwd": cwd}}})
 }
 
 fn scripted(fx: &Fixture) {
@@ -89,6 +100,57 @@ fn resolves_from_remote() {
     assert_eq!(text, "no active PR for branch main");
     let q = only(&fx, PRS).path;
     assert!(q.contains("sourceRefName=refs%2Fheads%2Fmain"), "{q}");
+}
+
+#[test]
+fn the_folder_codex_names_decides_the_project_and_branch() {
+    let fx = Fixture::start();
+    fx.route(INFO, vec![fixture("vsts-info.json")]);
+    fx.route(PRS, vec![no_prs()]);
+    let clone = file_url(&clone_of(&own_remote(&fx)));
+    // `ado` sets `ADO_PROJECT_DIR` to an empty folder.
+    let mut mcp = ado(&fx, &[]);
+    // `pr_view` without an id also reads the clone's branch.
+    let r = mcp.request("tools/call", from_codex("pr_view", &clone));
+    let text = &r["content"][0]["text"];
+    assert_eq!(text, "no active PR for branch main", "{r}");
+    only(&fx, INFO);
+    // Codex sends the folder only to a server that names this capability.
+    let experimental = &mcp.init["capabilities"]["experimental"];
+    assert!(
+        experimental["codex/sandbox-state"].is_object(),
+        "{}",
+        mcp.init
+    );
+}
+
+#[test]
+fn an_unusable_folder_is_skipped() {
+    let fx = Fixture::start();
+    scripted(&fx);
+    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let other = tempdir();
+    let not_a_file = file_url(&other).replace("file://", "http://localhost");
+    for cwd in ["nonsense", &file_url(&other.join("gone")), &not_a_file] {
+        let r = mcp.request("tools/call", from_codex("pr_list", cwd));
+        assert_ne!(r["isError"], true, "{cwd}: {r}");
+    }
+    only(&fx, INFO);
+}
+
+#[test]
+fn the_folder_it_started_in_decides_when_nothing_names_one() {
+    let fx = Fixture::start();
+    scripted(&fx);
+    let org = fx.url("/tfs/Coll/");
+    // As opencode starts it: no `ADO_PROJECT_DIR`.
+    let mut mcp = Mcp::start_with(
+        clone_of(&own_remote(&fx)),
+        &[("ADO_ORG_URL", &org), ("ADO_PAT", "test-pat")],
+    );
+    let (err, text) = mcp.call("pr_list", json!({}));
+    assert!(!err, "{text}");
+    only(&fx, INFO);
 }
 
 #[test]
@@ -186,7 +248,7 @@ fn no_default_project_outside_clone() {
         mcp.call("pr_list", json!({"project": "Fallback"})),
         (
             true,
-            "no repo: pass repo, or open Claude Code in a clone of an Azure DevOps repo".into()
+            "no repo: pass repo, or work in a clone of an Azure DevOps repo".into()
         )
     );
     assert_eq!(

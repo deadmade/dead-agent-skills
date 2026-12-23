@@ -2,14 +2,14 @@
   {
     "name": "dead-skills",
     "source": "plugins/default",
-    "resources": ["rules.md", "skills"],
-    "dependencies": ["web-mcp"]
+    "resources": ["rules.md"],
+    "dependencies": ["web-mcp", "diagrams"]
   },
   {
     "name": "flows",
     "source": "plugins/flows",
-    "resources": ["skills", "references", "scripts", "packs", "agents"],
-    "dependencies": ["dead-skills", "web-mcp"]
+    "resources": ["skills", "references", "scripts", "packs", "agents", "hooks"],
+    "dependencies": ["dead-skills", "diagrams", "web-mcp"]
   },
   {
     "name": "rust-skills",
@@ -33,6 +33,12 @@
     "name": "web-mcp",
     "source": "plugins/shared/web-mcp",
     "resources": [],
+    "dependencies": []
+  },
+  {
+    "name": "diagrams",
+    "source": "plugins/shared/diagrams",
+    "resources": ["skills", "scripts", "lib", "licences.txt"],
     "dependencies": []
   },
   {

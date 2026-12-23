@@ -118,9 +118,7 @@ fn ids(s: &Scope) -> Result<(String, String), ApiError> {
 
 fn repo_id(s: &Scope) -> Result<&str, ApiError> {
     s.repo_id.as_deref().ok_or_else(|| {
-        ApiError::local(
-            "no repo: pass repo, or open Claude Code in a clone of an Azure DevOps repo",
-        )
+        ApiError::local("no repo: pass repo, or work in a clone of an Azure DevOps repo")
     })
 }
 

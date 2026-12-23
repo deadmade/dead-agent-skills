@@ -1,0 +1,30 @@
+{
+  "pools": [
+    {
+      "name": "P",
+      "steps": {
+        "s": "start",
+        "ask": "task: Ask for details",
+        "late": "continuing timer on ask: 1 day",
+        "told": "end: Reminder sent",
+        "ok": "xor: Complete?",
+        "fix": "task: Name the gaps",
+        "ship": "task: Ship goods",
+        "w": "wait",
+        "paid": "message: Payment received",
+        "tmo": "timer: 30 days",
+        "e": "end"
+      },
+      "arrows": [
+        "s > ask > ok",
+        "late > told",
+        "ok > fix: No",
+        "fix > ask: Try again",
+        "ok > ship: Yes",
+        "ship > w",
+        "w > paid > e",
+        "w > tmo > e"
+      ]
+    }
+  ]
+}

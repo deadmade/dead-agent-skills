@@ -1,10 +1,15 @@
 #:schema ./step.schema.json
-writes = ["Skipped", "Run verdict"]
+writes = [
+  "Tasks",
+  "Rulings",
+  "Parking lot",
+  "Deviations",
+  "Skipped",
+  "Run verdict",
+]
 
 text = '''
 ### Decide
-
-Without a flow.md, the audit file stands in for it below.
 
 The verdict, one row each, with the evidence:
 
@@ -16,8 +21,8 @@ The verdict, one row each, with the evidence:
 | Skipped: <what> | one row per skipped check or step: why, and whether the user accepted it              |
 | Not checked     | the footer line every report ends with                                                |
 
-A skipped check never counts as passed. The Skipped rows come from **Skipped** in flow.md and from this run's own
-skips (no subagents, a phase the user skipped); write any that is missing under **Skipped**.
+The Skipped rows are the lines under **Skipped** in flow.md; first write any skip of this run that is missing there (no
+subagents, a phase the user skipped).
 
 **Decisions** are what the run decided without the user, lettered so the user can reopen one by its letter:
 
@@ -28,22 +33,23 @@ skips (no subagents, a phase the user skipped); write any that is missing under 
   the untracked files.
 
 **Gate:** the user confirms or reopens each decision (`all`, or the letters to reopen) and accepts or refuses each
-Skipped row. A reopened decision is handled as a deviation and goes back to the phase that built the code, with
-`phase:` set to that phase's key where the run keeps one. It goes as the next free task number in plan.md or, when the
-run has no plan.md, as the next numbered line under **Tasks** (in an audit file, the next free `Fix` number above its
-findings' numbers). Then the checks re-run and Decide starts again.
+Skipped row. A reopened decision is handled as a deviation, and goes back to the phase that built the code: set `phase:`
+to its key where the run keeps one, and add the decision under the next free task number in plan.md or, without a
+plan.md, as the next numbered line under **Tasks** (in an audit file, the next free `Fix` number above its findings'
+numbers). Then the checks re-run and Decide starts again.
 
 **Ready** means every row is green or the user accepted it in so many words; a Skipped row is never green. If the tree
 changed since the last run (a fix, /learn's files), re-run the checks first; committing the same files doesn't change
 it.
 
-Once Ready, write the gate's outcome into flow.md, so the commits carry it: after each decision's line, `confirmed` or
-`reopened <date>: <why>`; each Parking-lot line's pick (do now, a follow-up, or drop); each Skipped row's acceptance
-under **Skipped**; and `now:` set to Close's waiting line (`Waiting for you: pick how the branch ends.`).
+Once Ready, write the outcome into flow.md, so the commits carry it: `confirmed` or `reopened <date>: <why>` after each
+decision's line, the pick on each Parking-lot line, each acceptance under **Skipped**, this gate's own line under
+**Gates** (`- Gate <n>, decisions approved: <date>`), and in `now:` Close's waiting line, `Waiting for you: pick how the
+branch ends.`
 
-Then write the **Run verdict** line under **Run verdict**, before any commit is made. Nobody is asked for it; it
-follows these rules over Decide's table above and the run's record (flow.md and the audit file its **Review** links,
-or the audit file alone):
+Then, before any commit, write the **Run verdict** line, under that heading. Nobody is asked for it; it follows these
+rules over the table above and the run's record (flow.md and the audit file its **Review** links, or the audit file
+alone):
 
 - worked as a whole, the first that fits: no when a check this branch broke is red (accepted or not), or the review's
   Verdict starts with `blocked:` for a reason other than the review not being done; not checked when the review was
@@ -59,9 +65,8 @@ or the audit file alone):
 The line: `Worked as a whole: <yes | no | not checked: …>; clean: <yes | no | not checked: …> (<the facts that set
 each no or not checked, and any pre-existing red check>). By Decide's rules, <date>.`
 
-Then ask one question, with the Run verdict line shown above it: the commits for everything uncommitted
-(`git status --short`: the code, flow.md, the audit file, what /learn wrote), each shown with its message and files,
-made as the run rules say on the user's yes. A correction of the Run verdict line in the answer replaces it, ending
-`By the user, <date>.` instead; an answer that corrects it without a yes to the commits gets the commits question
-again. Nothing is merged, pushed or kept before the commits are made.
+Then ask one question, with that line shown above it: the commits for everything uncommitted (`git status --short`),
+each with its message and files, made on the user's yes. A correction of the line in the answer replaces
+it, ending `By the user, <date>.` instead; when that answer has no yes to the commits, ask for them again. Nothing is
+merged, pushed or kept before the commits are made.
 '''

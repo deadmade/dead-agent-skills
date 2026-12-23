@@ -22,8 +22,7 @@ again, and drops the rest.
 This flow adds:
 
 - **Written here, without asking.** /learn writes AGENTS.md or CLAUDE.md lines, glossary entries, solutions notes
-  and memory itself; the user sees each in the closing list and can revert it. The host adapter's instruction-file
-  review, which only proposes, is /review-code's and doesn't apply here. An ADR, a check, or a fix to a skill or
+  and memory itself; the user sees each in the closing list and can revert it. An ADR, a check, or a fix to a skill or
   conductor is never written here: it becomes a **Parking lot** line for the caller's Decide (standalone: for the
   user). After `/review-code pr`, nothing is written here (Start).
 
@@ -48,11 +47,12 @@ This flow adds:
 
 <!-- runs: the caller's file, else this conversation or pstack `recall` · output: candidate lessons -->
 
-From a caller: its file (**Rulings**, deviations, rejected options, plan-review findings, the review verdict with the
-decisions the user reopened) and the branch's commits. Each ruling is a candidate: one that cost a wrong turn, or that
-the user reopened at /review-code, usually is a lesson. Standalone: the flow.md named in the argument, else this
-conversation, which you read yourself. pstack `recall` (`<packs>/pstack-picks/skills/recall/SKILL.md`) is only for a
-past topic the user names, since it skips the current chat.
+From a caller: its file (**Rulings**, deviations, rejected options, plan-review findings, the review verdict, the
+decisions the user has reopened so far) and the branch's commits. Each ruling is a candidate: one that cost a wrong
+turn, or that the user reopened (after a review's report, or at the Decide of a finished run), usually is a lesson.
+Standalone: the flow.md named in the argument, else this conversation, which you read yourself. pstack `recall`
+(`<packs>/pstack-picks/skills/recall/SKILL.md`) is only for a past topic the user names, since it skips the current
+chat.
 
 A lesson is something that cost time or a wrong turn and isn't obvious from the code: a root cause, a constraint
 found the hard way, a convention the code follows that nobody wrote down, a decision and what it gave up, a tool or
@@ -76,9 +76,10 @@ Each lesson gets one home:
 | host memory (when available) | about the user or how they like to work, not about the repo                          | written here, in the memory directory                                    |
 
 Prefer the home that makes the mistake impossible over the one that asks someone to remember it: a structural fix
-first, then a type, a check, a test, and a line of prose last. A proposed check names the past mistake it must fail
-on and how that was shown (run against the code as it was, it fails). A rule already in an AGENTS.md or CLAUDE.md
-that this run shows nobody followed is offered for removal, or for turning into a check.
+first, then a type, a check, a test, and a line of prose last. A proposed check names the past mistake it must fail on
+and where that is (a commit, a `file:line`, a run). It isn't built here, so never write that it ran; its line ends with
+"first show it fails there", for whoever builds it. A rule already in an AGENTS.md or CLAUDE.md that this run shows
+nobody followed is offered for removal, or for turning into a check.
 
 Don't ask the user; you decide. Keep a lesson only when the next session would otherwise pay for it again (a wrong
 turn, a broken tool, a rule found the hard way) and drop the rest. Usually that is zero to three entries, and zero is a

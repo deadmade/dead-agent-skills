@@ -1,6 +1,6 @@
 // Compiles the neutral sources into one output tree with its marketplace.
 import { mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import { checkBuilt, composeFlows } from '../flows/compose.ts';
 import { loadPlugins } from '../load.ts';
 import { renderSkillHooks } from '../targets/hooks.ts';
@@ -8,12 +8,13 @@ import { TARGETS } from '../targets/index.ts';
 import { TOKENS } from '../templates/hosts/claude-code.ts';
 import { transformMarkdown } from '../transforms/text.ts';
 import { copy, json } from './fs.ts';
+import { opencodeSettings } from './opencode.ts';
 
 export interface Build {
   // What checkBuilt finds in the built flows, as `[target] file:line: what`.
   problems: string[];
-  // Each flows conductor's rules-plus-Start tokens, keyed `<target>/<conductor>`.
-  estimates: Record<string, number>;
+  // Each flows conductor's built SKILL.md in characters, keyed `<target>/<conductor>`.
+  lengths: Record<string, number>;
 }
 // Writes each target's generated packages and marketplace into <output>, laid out like the repository.
 export function buildTree(root: string, output: string): Build {
@@ -21,7 +22,7 @@ export function buildTree(root: string, output: string): Build {
   const { version, repository }: { version: string; repository: string } = JSON.parse(
     readFileSync(join(root, 'package.json'), 'utf8'),
   );
-  const built: Build = { problems: [], estimates: {} };
+  const built: Build = { problems: [], lengths: {} };
   for (const target of TARGETS) {
     for (const plugin of plugins) {
       const { dir, hooks, manifest } = plugin;
@@ -38,23 +39,29 @@ export function buildTree(root: string, output: string): Build {
       const composed = plugin.name === 'flows' ? composeFlows(dir, TOKENS) : undefined;
       for (const [file, text] of composed?.files ?? []) {
         // The resources are copied into dest by now, so a skill hook's script can be checked there.
-        const skill = /^skills\/[^/]+\/SKILL\.md$/.test(file) ? renderSkillHooks(text, target, dest) : text;
+        const skill = /^skills\/[^/]+\/SKILL\.md$/.test(file)
+          ? (target.renderSkillHooks?.(text) ?? renderSkillHooks(text, target, dest))
+          : text;
         writeFileSync(join(dest, file), skill);
       }
       for (const file of readdirSync(dest, { recursive: true, encoding: 'utf8' }))
         if (file.endsWith('.md')) {
           const path = join(dest, file);
-          writeFileSync(path, transformMarkdown(readFileSync(path, 'utf8'), path, dest));
+          writeFileSync(
+            path,
+            transformMarkdown(readFileSync(path, 'utf8'), path, dest, target.pluginRootIn?.(file.split(sep).join('/'))),
+          );
         }
       if (composed) {
         const found = checkBuilt(dest, target.id, composed);
         built.problems.push(...found.problems);
-        for (const [conductor, tokens] of Object.entries(found.estimates))
-          built.estimates[`${target.id}/${conductor}`] = tokens;
+        for (const [conductor, length] of Object.entries(found.lengths))
+          built.lengths[`${target.id}/${conductor}`] = length;
       }
     }
     json(join(output, target.marketplaceFile), target.marketplace(plugins, version, target.marketplacePrefix));
   }
+  json(join(output, '.agents/opencode/opencode.json'), opencodeSettings(plugins, join(output, '.agents/plugins')));
   for (const entry of readdirSync(output, { recursive: true, withFileTypes: true }))
     if (entry.isFile()) {
       const path = join(entry.parentPath, entry.name),

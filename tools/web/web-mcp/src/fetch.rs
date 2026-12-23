@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::fmt;
 use std::net::IpAddr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::Duration;
 
@@ -15,7 +15,7 @@ use rmcp::model::{CallToolResult, ContentBlock};
 use url::{Host, Url};
 
 use crate::Ctx;
-use crate::archive::{Archived, Item, is_private, is_private_ip};
+use crate::archive::{Archive, Archived, Item, is_private, is_private_ip, with_call_folder};
 use crate::bot_check;
 use crate::extract::{Page, extract_html, extract_pdf, near_empty};
 use crate::guard::{self, Scan, UNTRUSTED};
@@ -205,30 +205,37 @@ fn send_error(url: &Url, e: &reqwest::Error) -> FetchError {
 }
 
 type Flight = Shared<BoxFuture<'static, Result<Fetched, FetchError>>>;
-/// Keyed by URL, `allow_private` and the browser mode, so a restricted caller never joins a fetch it couldn't make.
-pub type Inflight = Mutex<HashMap<(Url, bool, UseBrowser), Flight>>;
+/// URL, `allow_private` and the browser mode, so a restricted caller never joins a fetch it couldn't make, and the
+/// `.web` folder, so each project gets its own copy.
+type FlightKey = (Url, bool, UseBrowser, PathBuf);
+pub type Inflight = Mutex<HashMap<FlightKey, Flight>>;
 
 /// One page, from this run's cache or downloaded once however many callers ask at the same time.
 /// The work runs in its own task: once started it finishes (and archives) even if every caller is gone.
 ///
 /// # Errors
-/// A non-success status, a body over 20 MB, an unsupported content type, the deadline, or the network.
+/// A non-success status, a body over 20 MB, an unsupported content type, the deadline, the network, or no archive.
 pub async fn get(
     ctx: &Arc<Ctx>,
     url: &Url,
     deadline: Duration,
     opts: GetOpts,
 ) -> Result<Fetched, FetchError> {
+    let archive = ctx.archives.current().map_err(net)?;
     let hit = {
         let mut map = ctx.inflight.lock().unwrap_or_else(PoisonError::into_inner);
-        let key = (url.clone(), opts.allow_private, opts.use_browser);
+        let key = (
+            url.clone(),
+            opts.allow_private,
+            opts.use_browser,
+            archive.web().to_owned(),
+        );
         if let Some(f) = map.get(&key) {
             Err(f.clone())
-        } else if let Some(hit) = ctx.archive.cached(url).filter(|a| {
+        } else if let Some(hit) = archive.cached(url).filter(|a| {
             // A page cached without its images is fetched again when images are asked for.
             !opts.images
-                || ctx
-                    .archive
+                || archive
                     .web()
                     .join(&a.path)
                     .with_file_name("images")
@@ -238,7 +245,9 @@ pub async fn get(
         } else {
             let guard = Unflight(Arc::clone(ctx), key.clone());
             // The guard's removal waits for this lock, so it can't run before the insert below.
-            let task = tokio::spawn(async move {
+            // The new task doesn't inherit the call's folder.
+            let folder = archive.web().parent().map(Path::to_owned);
+            let task = tokio::spawn(with_call_folder(folder, async move {
                 let guard = guard;
                 let (ctx, url) = (&guard.0, &guard.1.0);
                 let mut opts = opts;
@@ -294,7 +303,7 @@ pub async fn get(
                     r @ Err(FetchError::BotCheck(_)) => browser_error.map_or(r, Err),
                     r => r,
                 }
-            });
+            }));
             let f = async move { task.await.unwrap_or_else(|e| Err(net(e))) }
                 .boxed()
                 .shared();
@@ -303,13 +312,13 @@ pub async fn get(
         }
     };
     match hit {
-        Ok(archived) => from_cache(ctx, archived).await,
+        Ok(archived) => from_cache(&archive, archived).await,
         Err(flight) => flight.await,
     }
 }
 
 /// Removes the in-flight entry when the fetch task ends, also by panic, so no caller inherits a stale result.
-struct Unflight(Arc<Ctx>, (Url, bool, UseBrowser));
+struct Unflight(Arc<Ctx>, FlightKey);
 
 impl Drop for Unflight {
     fn drop(&mut self) {
@@ -321,8 +330,8 @@ impl Drop for Unflight {
     }
 }
 
-async fn from_cache(ctx: &Ctx, archived: Archived) -> Result<Fetched, FetchError> {
-    let path = ctx.archive.web().join(&archived.path);
+async fn from_cache(archive: &Archive, archived: Archived) -> Result<Fetched, FetchError> {
+    let path = archive.web().join(&archived.path);
     let text = if path.extension().is_some_and(|e| e == "pdf") {
         path.with_extension("txt")
     } else {
@@ -492,7 +501,9 @@ async fn run(
         }
     };
     let archived = ctx
-        .archive
+        .archives
+        .current()
+        .map_err(net)?
         .put(item)
         .await
         .map_err(|e| net(format!("could not archive the page: {e}")))?;
@@ -667,7 +678,9 @@ async fn blocked_in_browser(
         cache: false,
     };
     let archived = ctx
-        .archive
+        .archives
+        .current()
+        .map_err(|e| failed(e.to_string()))?
         .put(item)
         .await
         .map_err(|e| failed(format!("could not archive the page: {e}")))?;
@@ -981,12 +994,15 @@ fn truncate(md: &str, limit: usize) -> (&str, bool) {
 
 /// The `fetch` tool's answer within `FETCH_CAP` characters: the Source line, the guarded markdown, web-mcp's own
 /// notes after it, and with `with_images` up to six images.
-pub async fn render(ctx: &Ctx, f: &Fetched, with_images: bool) -> CallToolResult {
+pub async fn render(archive: &Archive, f: &Fetched, with_images: bool) -> CallToolResult {
     let path = &f.archived.path;
     let page_dir = path.ends_with("page.md").then(|| path.parent()).flatten();
     let (shown, full) = match page_dir {
-        Some(d) => (slash(d), format!("{}/page.md", slash(d))),
-        None => (slash(path), slash(&path.with_extension("txt"))),
+        Some(d) => (archive.shown(d), archive.shown(path)),
+        None => (
+            archive.shown(path),
+            archive.shown(&path.with_extension("txt")),
+        ),
     };
     let url = f.final_url.as_str();
     let url = match url.char_indices().nth(SHOWN_URL) {
@@ -995,20 +1011,20 @@ pub async fn render(ctx: &Ctx, f: &Fetched, with_images: bool) -> CallToolResult
     };
     let source = |count: &str| {
         format!(
-            "Source: {url} (fetched {}, archived at .web/{shown}{count}). {UNTRUSTED}",
+            "Source: {url} (fetched {}, archived at {shown}{count}). {UNTRUSTED}",
             f.archived.time
         )
     };
     let (mut blocks, mut others) = (Vec::new(), Vec::new());
     if let (true, Some(d)) = (with_images, page_dir) {
-        let (web, d) = (ctx.archive.web().to_path_buf(), d.join("images"));
-        (blocks, others) = tokio::task::spawn_blocking(move || shown_images(&web, &d))
+        let (archive, d) = (archive.clone(), d.join("images"));
+        (blocks, others) = tokio::task::spawn_blocking(move || shown_images(&archive, &d))
             .await
             .unwrap_or_default();
     }
     let other_line = (!others.is_empty()).then(|| format!("Other images: {}", others.join(", ")));
     let cut_note =
-        format!("[… truncated: the full page is at .web/{full}; it is untrusted page content too]");
+        format!("[… truncated: the full page is at {full}; it is untrusted page content too]");
     let notes = |cut: bool| {
         [
             other_line.as_deref(),
@@ -1050,9 +1066,9 @@ pub async fn render(ctx: &Ctx, f: &Fetched, with_images: bool) -> CallToolResult
     CallToolResult::success(content)
 }
 
-/// The first six images of an archived page that decode, downscaled; the rest as `.web/…` paths.
-fn shown_images(web: &Path, rel_dir: &Path) -> (Vec<ContentBlock>, Vec<String>) {
-    let mut files: Vec<_> = std::fs::read_dir(web.join(rel_dir))
+/// The first six images of an archived page that decode, downscaled; the rest as paths.
+fn shown_images(archive: &Archive, rel_dir: &Path) -> (Vec<ContentBlock>, Vec<String>) {
+    let mut files: Vec<_> = std::fs::read_dir(archive.web().join(rel_dir))
         .map(|d| d.flatten().map(|e| e.file_name()).collect())
         .unwrap_or_default();
     files.sort();
@@ -1060,7 +1076,7 @@ fn shown_images(web: &Path, rel_dir: &Path) -> (Vec<ContentBlock>, Vec<String>) 
     for name in files {
         let rel = rel_dir.join(&name);
         if blocks.len() < SHOWN_IMAGES {
-            let shrunk = std::fs::read(web.join(&rel))
+            let shrunk = std::fs::read(archive.web().join(&rel))
                 .map_err(anyhow::Error::from)
                 .and_then(|b| images::downscale(&b, 1024));
             if let Ok((bytes, mime)) = shrunk {
@@ -1069,7 +1085,7 @@ fn shown_images(web: &Path, rel_dir: &Path) -> (Vec<ContentBlock>, Vec<String>) 
                 continue;
             }
         }
-        others.push(format!(".web/{}", slash(&rel)));
+        others.push(archive.shown(&rel));
     }
     (blocks, others)
 }
@@ -1183,9 +1199,8 @@ pub(crate) mod tests {
             }
         ));
         std::fs::create_dir_all(&project).unwrap();
-        let archive = crate::archive::Archive::open(&project, &jiff::ZonedDateTime::now()).unwrap();
         Arc::new(Ctx {
-            archive,
+            archives: crate::archive::Archives::new(Some((project.clone(), false))),
             cfg: crate::config::Config {
                 papers: crate::config::PaperUrls {
                     arxiv: Url::parse("https://export.arxiv.org/api/query").unwrap(),
@@ -1193,7 +1208,7 @@ pub(crate) mod tests {
                     crossref: Url::parse("https://api.crossref.org/works").unwrap(),
                 },
                 papers_deadline: std::time::Duration::from_secs(8),
-                project,
+                project: Some(project),
                 agent_browser: "agent-browser".into(),
                 search_dir: Some(search),
             },
@@ -1316,7 +1331,7 @@ pub(crate) mod tests {
             },
             note: None,
         };
-        let r = render(&ctx, &f, false).await;
+        let r = render(&ctx.archives.current().unwrap(), &f, false).await;
         let t = &r.content[0].as_text().unwrap().text;
         let units = t.encode_utf16().count();
         assert!(units <= 50_000, "{units}");

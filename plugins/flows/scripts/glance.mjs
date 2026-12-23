@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // Draws a plan's task graph and task table as plain text between `<!-- glance -->` markers at the top of plan.md.
 // With `--check` it prints the block and writes nothing, for a plan the run was given and must not change.
-// The field, `Depends` and comment rules below are this script's own; the diagrams skill reads a plan's Files lists
-// through the same parser. An optional `**Delivers:**` line is parsed for the gate page and not drawn.
+// The field, `Depends` and comment rules below are this script's own; the diagrams plugin's pages skill reads a plan's
+// Files lists through the same parser. An optional `**Delivers:**` line is parsed for the gate page and not drawn.
 import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 

@@ -7,13 +7,11 @@ Which checks run is decided by path rules in the workflows, not by a script:
 - `test.yml` has none. Every pull request and every push to main runs all its steps: repo checks, Node tests, typecheck and
   installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
   rule skips stays pending and blocks the merge.
-  What kept the Windows job short: the skill packages and npm's cache are restored from the Actions cache (only main
-  saves it, key `skill-packages-<os>-<hash of the skill package files>`), because the diagrams install alone took
-  74-128 s there (test job 299 to 164 s); and the Node suite runs `--test-concurrency=6` (304 to 299 s). The lock test
-  holds its file with `pwsh` where it is on PATH, which cut that one test from about 10 s to 2 s, not the job.
-  The Node suite starts with `scripts/install-skill-packages.mjs`, which installs the bpmn and diagrams packages one
-  after the other and prints `install <name>  <s> s`; on CI a failed install fails the job with
-  `install <name> failed: …`, locally it reports and goes on, and the tests that need the packages skip.
+  npm's own cache (`npm config get cache`) is restored before `npm ci`; only main saves it, under
+  `npm-<os>-<hash of package-lock.json>`. `npm ci` brings about 450 MB, mostly the diagrams plugin's drawing libraries.
+  The Node suite runs `--test-concurrency=6`. The lock test holds its file with `pwsh` where
+  it is on PATH, which cut that one test from about 10 s to 2 s. The tests that draw use the Chrome or Edge on the
+  runner image and don't skip on CI.
 - `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
   three servers for both. On pull requests and pushes to main they start only when a path under `paths:` changes:
   the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself (`crates.yml` also on `deny.toml`). Both use the newest stable Rust; nothing
@@ -43,6 +41,14 @@ Which checks run is decided by path rules in the workflows, not by a script:
 - On a pull request, `crates-build.yml` builds for Windows only when a `Cargo.toml`, `Cargo.lock`, `.cargo/` or the
   workflow changes (its `plan` job); `crates.yml` already compiles and tests every Rust change there. Every other run
   builds both platforms.
+
+`harnesses.yml` tries the built packages in the newest Codex, opencode and Antigravity every Tuesday, or when started by
+hand; no pull request runs it. It calls `npm run check:harnesses -- --strict` (`scripts/check-harnesses.mjs`): each
+harness gets the packages in a throwaway home and runs one prompt against a fake model in the script, without an
+account. A change on their side shows as a failed run; how a real model follows a flow doesn't show. Locally the command
+skips a harness that isn't on PATH, and `node scripts/check-harnesses.mjs codex` tries one, once `target/debug/` and
+`.agents/` are built. When Antigravity no longer saves the page in the home folder, README.md, `web-mcp.md` and
+`mcp-azure.md` are out of date.
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
@@ -109,12 +115,13 @@ The run's jobs, all from the tag:
 
 - `binaries` (`crates-build.yml`) makes web-mcp, ado-mcp and http-runner for both platforms.
 - `publish` packs the installer (`installer.tgz`, without binaries), then `scripts/place-binaries.mjs` writes each
-  binary into the `libexec/` of the package that carries it (ADR 0018): our three servers from this run, agent-browser
-  downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a mismatch fails the release.
-  Then it attaches the installer and the servers to the draft and publishes it.
+  binary into the `libexec/` of the plugin that carries it, in both packages (ADR 0018, 0027): our three servers from
+  this run, agent-browser downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a
+  mismatch fails the release. Then it attaches the installer and the servers to the draft and publishes it.
 - `release-branch` moves the `release` branch, never back: the tag plus one `Distribution vX.Y.Z` commit, which adds
-  `.claude-plugin/` as `publish` built it and removes `.github/workflows`, because GitHub refuses the workflow's token a
-  push that brings other workflow files than main's. It holds the write token, so it runs no `npm ci`.
+  `.claude-plugin/` and `.agents/` as `publish` built them and removes `.github/workflows`, because GitHub refuses the
+  workflow's token a push that brings other workflow files than main's. It holds the write token, so it runs no
+  `npm ci`.
 
 The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so Claude Code's marketplace
 auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin from the marketplace is enough
@@ -143,6 +150,7 @@ machine gets from the `release` branch, serve the packages from git:
 ## The skill scan
 
 `npm run scan-skills` runs Cisco's skill-scanner, at the version `package.json` names, through `pipx`. It reads every
-skill under `plugins/`, the built conductors in `.claude-plugin/flows/skills/` (so build first) and
-`tools/installer/assets/`, and fails on a high or critical finding. A finding you judge harmless gets an entry with its
-reason in `.github/skill-scanner.yaml`, limited to its skill and file.
+skill under `plugins/`, the built conductors in `.claude-plugin/flows/skills/` and the files they open in
+`.claude-plugin/flows/references/` (so build first), and `tools/installer/assets/`, and fails on a high or critical
+finding. `references/` holds no SKILL.md, which `scan-all` skips, so it is read with `scan --lenient`. A finding you
+judge harmless gets an entry with its reason in `.github/skill-scanner.yaml`, limited to its skill and file.

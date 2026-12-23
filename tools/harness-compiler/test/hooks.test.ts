@@ -51,6 +51,11 @@ test('tool hooks map neutral tool names', () => {
   );
 });
 
+test('session.compacted runs only after a compaction, not at every session start', () => {
+  const c = nativeHooks([hook({ event: 'session.compacted' })], claude, 'R') as any;
+  assert.equal(c.SessionStart[0].matcher, 'compact');
+});
+
 const dir = mkdtempSync(join(tmpdir(), 'skill-hooks-'));
 mkdirSync(join(dir, 'skills/t/scripts'), { recursive: true });
 writeFileSync(join(dir, 'skills/t/scripts/w.mjs'), '');

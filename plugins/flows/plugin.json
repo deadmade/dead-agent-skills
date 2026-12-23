@@ -4,5 +4,6 @@
     "name": "deadmade",
     "url": "https://github.com/deadmade"
   },
+  "hooks": "hooks/hooks.json",
   "dependencies": []
 }
