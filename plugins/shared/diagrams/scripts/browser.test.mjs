@@ -1,0 +1,108 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { promisify } from 'node:util';
+import { withBrowser } from './browser.mjs';
+
+const temp = () => mkdtempSync(join(tmpdir(), 'browser-'));
+const NO_SCRIPTS = process.platform === 'win32' && 'the fake browsers are shell scripts';
+
+// Runs `withBrowser(<use>)` for a user who has only `fakes`: the shell script of each chrome-<number>, builtins only.
+// Returns { result } or { error }, the message.
+async function run(use, { fakes = {}, env } = {}) {
+  const home = temp();
+  for (const [number, script] of Object.entries(fakes)) {
+    const folder = join(home, '.agent-browser', 'browsers', `chrome-${number}`);
+    mkdirSync(folder, { recursive: true });
+    writeFileSync(join(folder, 'chrome'), `#!/bin/sh\n${script}\n`, { mode: 0o755 });
+  }
+  const code = `import { withBrowser } from ${JSON.stringify(new URL('browser.mjs', import.meta.url))};
+const said = await withBrowser(${use}).then((result) => ({ result }), (e) => ({ error: e.message }));
+console.log(JSON.stringify(said));`;
+  const { stdout } = await promisify(execFile)(process.execPath, ['--input-type=module', '-e', code], {
+    env: { HOME: home, USERPROFILE: home, PATH: temp(), ...env },
+  });
+  return JSON.parse(stdout);
+}
+
+test('a WEB_MCP_CHROME that is no file', async () => {
+  const { error } = await run(`(load) => load('')`, { env: { WEB_MCP_CHROME: join(temp(), 'missing') } });
+  assert.match(error, /WEB_MCP_CHROME names .* which is not a file/);
+});
+
+test('no browser', { skip: process.platform === 'darwin' && '/Applications is always searched' }, async () => {
+  const { error } = await run(`(load) => load('')`);
+  assert.match(error, /^No browser was found\. Install Chrome, Chromium or Edge/);
+});
+
+test('a broken browser is followed by the next, which is kept', { skip: NO_SCRIPTS }, async () => {
+  const log = join(temp(), 'log');
+  const fakes = { 2: `echo broken >> '${log}'; exit 1`, 1: `echo works >> '${log}'; printf '<p>ok</p>'` };
+  const { result } = await run(`async (load) => [await load(''), await load('')]`, { fakes });
+  assert.deepEqual(result, ['<p>ok</p>', '<p>ok</p>']);
+  assert.equal(readFileSync(log, 'utf8'), 'broken\nworks\nworks\n');
+});
+
+test('only broken browsers: the first one is named', { skip: NO_SCRIPTS }, async () => {
+  const { error } = await run(`(load) => load('')`, { fakes: { 2: 'exit 3', 1: 'exit 4' } });
+  assert.match(
+    error,
+    /chrome-2\S* did not start \(exit code 3, no page\)\. Either it is broken: .* outside the sandbox\.$/,
+  );
+});
+
+test('a browser that gives no page is followed by the next', { skip: NO_SCRIPTS }, async () => {
+  const { result } = await run(`(load) => load('')`, { fakes: { 2: 'exit 0', 1: 'echo one' } });
+  assert.equal(result, 'one\n');
+});
+
+test('a browser that takes no picture is followed by the next', { skip: NO_SCRIPTS }, async () => {
+  const picture = join(temp(), 'a.png');
+  writeFileSync(picture, 'an older picture');
+  const shoots = 'for a; do case $a in --screenshot=*) printf new > "${a#*=}";; esac; done; echo one';
+  const use = `(load) => load('', { picture: ${JSON.stringify(picture)} })`;
+  const { result } = await run(use, { fakes: { 2: 'echo two', 1: shoots } });
+  assert.equal(result, 'one\n');
+  assert.equal(readFileSync(picture, 'utf8'), 'new');
+});
+
+test('a stuck browser is named with its time, and no other is tried', { skip: NO_SCRIPTS }, async () => {
+  const started = join(temp(), 'started');
+  const fakes = { 2: `trap 'exit 0' TERM; while :; do :; done`, 1: `echo one > '${started}'; echo one` };
+  const { error } = await run(`(load) => load('', { until: performance.now() + 500 })`, { fakes });
+  assert.match(error, /chrome-2\S* got stuck \(it took over \d.* outside the sandbox\.$/);
+  assert.ok(!existsSync(started));
+});
+
+test('no browser is started when the time is up', { skip: NO_SCRIPTS }, async () => {
+  const started = join(temp(), 'started');
+  const { error } = await run(`(load) => load('', { until: performance.now() })`, {
+    fakes: { 1: `echo one > '${started}'; echo one` },
+  });
+  assert.equal(error, 'no time was left to start a browser');
+  assert.ok(!existsSync(started));
+});
+
+test('the temporary folder is gone', { skip: NO_SCRIPTS }, async () => {
+  // Prints its profile's folder, if that lies beside the page.
+  const fake =
+    'for a; do case $a in --user-data-dir=*) p=${a#*=};; esac; done; [ -f "${p%/*}/page.html" ] && printf %s "$p"';
+  const { result, error } = await run(`(load) => load('')`, { fakes: { 1: fake } });
+  assert.ok(result, error);
+  assert.ok(!existsSync(dirname(result)));
+});
+
+test('a real browser returns the page after its scripts', async (t) => {
+  const page = `<!doctype html><title>no</title><script>setTimeout(() => (document.title = 'done'), 200)</script>`;
+  let dom;
+  try {
+    dom = await withBrowser((load) => load(page));
+  } catch (e) {
+    if (process.env.CI || !e.message.startsWith('No browser was found')) throw e;
+    return t.skip('no browser on this machine');
+  }
+  assert.match(dom, /<title>done<\/title>/);
+});

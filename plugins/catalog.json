@@ -38,7 +38,7 @@
   {
     "name": "diagrams",
     "source": "plugins/shared/diagrams",
-    "resources": ["lib", "licences.txt"],
+    "resources": ["scripts", "lib", "licences.txt"],
     "dependencies": []
   },
   {
