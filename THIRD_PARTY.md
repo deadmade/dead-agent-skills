@@ -32,10 +32,6 @@ line linking the plugin's `CONNECTORS.md` (not vendored). `/design-feature` read
 it by path to shape a run's spec; its override markers drop the interview, the connector step, the follow-up offers
 and the sections the spec doesn't keep.
 
-## MCP servers (dead-skills)
-
-- **Context7**: hosted service by Upstash (https://context7.com), used over HTTP; nothing vendored.
-
 ## mattpocock-picks
 
 `plugins/flows/packs/mattpocock-picks/skills/` vendors a picked set of skills from [mattpocock/skills](https://github.com/mattpocock/skills)

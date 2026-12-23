@@ -5,7 +5,7 @@
 // Every entry is one headless process in a fresh scratch folder that holds the user's own output style (i-have-adhd),
 // on a copy of the built flows plugin. The copy is renamed `flows-live` (in the copy's .claude-plugin/plugin.json only):
 // an installed plugin named `flows` hides a --plugin-dir copy of the same name, so the run would test the old flows.
-// The tutor is `/flows-live:tutor`. The copy brings no Context7; web-mcp may still load (the installed dead-skills
+// The tutor is `/flows-live:tutor`. The copy brings no dependencies; web-mcp may still load (the installed dead-skills
 // bundle brings it), but its tools aren't in --allowedTools and are refused, so sources come from the built-in web
 // search. A flagged reply is not a leak: a person reads it and decides.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';

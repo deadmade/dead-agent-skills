@@ -9,7 +9,7 @@
     "name": "flows",
     "source": "plugins/flows",
     "resources": ["skills", "references", "scripts", "packs", "agents", "hooks"],
-    "dependencies": ["dead-skills", "diagrams", "web-mcp"]
+    "dependencies": ["diagrams", "web-mcp"]
   },
   {
     "name": "rust-skills",

@@ -1,16 +1,16 @@
 #!/usr/bin/env node
 // Claude Code runs this before every tool call while /tutor is on (a skill-scoped PreToolUse hook).
 // It denies by default: a denylist of writing tools let a subagent create a file (measured),
-// so only reading, docs and web search, and question tools, one read-only search and the learner record pass (docs/components/flows.md).
+// so only reading, web search and question tools, one read-only search and the learner record pass (docs/components/flows.md).
 // Bad input (empty, not JSON, null) denies. A crash at load time, or `node` missing from PATH, still fails open.
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ALLOWED_TOOLS = new Set(['Read', 'Grep', 'Glob', 'WebFetch', 'WebSearch', 'ToolSearch', 'AskUserQuestion']);
-// Docs and web search tools by name, as web-mcp and context7 name theirs: one server (no `__` in its name), then the tool. Any
+// Web search tools by name, as web-mcp names its own: one server (no `__` in its name), then the tool. Any
 // server's tool called `search` passes too.
-const ALLOWED_MCP_TOOL = /^mcp__(?:(?!__).)+__(search|fetch|resolve-library-id|query-docs)$/;
+const ALLOWED_MCP_TOOL = /^mcp__(?:(?!__).)+__(search|fetch)$/;
 const UNREADABLE = 'tutor write block: unreadable hook input';
 
 // The options each search tool may carry. Everything else starting with `-` is refused: a list of known-bad options

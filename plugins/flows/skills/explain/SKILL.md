@@ -1,9 +1,9 @@
 ---
 name: explain
-description: "Explain a topic so you can read it once and come away with a basic understanding: a concept, a tool or library, or a part of this repo. Finds sources first (the repo through pstack how, and why for a decision you ask about; a library through Context7, anything else through web search), then explains in chat by pstack teach's rules and lists what it read. Explains only; to practise, use /tutor. Use for /explain <topic>."
+description: "Explain a topic so you can read it once and come away with a basic understanding: a concept, a tool or library, or a part of this repo. Finds sources first (the repo through pstack how, and why for a decision you ask about; anything else through web search), then explains in chat by pstack teach's rules and lists what it read. Explains only; to practise, use /tutor. Use for /explain <topic>."
 disable-model-invocation: true
 argument-hint: 'What do you want explained? (a concept, a tool or library, or a part of this repo)'
-uses: dead-skills:context7, pstack-picks:teach, pstack-picks:unslop
+uses: pstack-picks:teach, pstack-picks:unslop
 ---
 
 # explain
@@ -48,11 +48,11 @@ conversation, never asked.
 
 ## Phase 2: Ground
 
-<!-- runs: one route: `pstack-picks:how` (and `pstack-picks:why`), Context7, or web search and fetch · output: the sources the explanation rests on -->
+<!-- runs: one route: `pstack-picks:how` (and `pstack-picks:why`), or web search and fetch · output: the sources the explanation rests on -->
 
-Pick one route from the topic and match its size to the question: a basic explanation needs a few sources, not a
-survey. Look a term up in this repository before choosing **search**. A web or Context7 query names only the public
-topic, never this repository's paths, code or identifiers.
+Pick one route from the topic and match its size to the question: a basic explanation needs a few sources, not a survey.
+Look a term up in this repository before choosing **search**. A web query names only the public topic, never this
+repository's paths, code or identifiers.
 
 **repo** (a path, a subsystem, or a term in this repository's code or GLOSSARY.md), with `pstack-picks:why` only for
 a decision the user asks about. What `how` and `why` return is source material for Phase 3; don't show it:
@@ -61,12 +61,9 @@ a decision the user asks about. What `how` and `why` return is source material f
 
 [step: ground-code]
 
-**library** (a library, tool, framework or service): its documentation through `dead-skills:context7` (resolve the
-library id, then query); without it, its official docs via {{web-fetch}}.
-
-**search** (anything else): {{web-search}}, then open the best few pages with {{web-fetch}}: official docs and specs
-first, then maintainer guides and established references (MDN, a standards body, a textbook publisher), blog posts
-last and labelled as such.
+**search** (anything else, a library, tool, framework or service included): {{web-search}}, then open the best few pages
+with {{web-fetch}}: official docs and specs first, then maintainer guides and established references (MDN, a standards
+body, a textbook publisher), blog posts last and labelled as such.
 
 ## Phase 3: Explain
 

@@ -16,9 +16,8 @@ Find:
 1. 3–5 comparable implementations: well-known open-source projects, framework built-ins or libraries that do
    this. For each: what shape they chose (data model, where the logic lives, sync vs async, …), the one or two
    decisions that matter, and a link to the code or docs (file or section, not the repo root).
-2. The official docs of every library, API or protocol involved, at the version this codebase uses (context7 MCP
-   tools if available: resolve the library id, then query; otherwise {{web-fetch}}). The sections that constrain the
-   design: limits, retries, idempotency, auth, ordering, deprecations.
+2. The official docs of every library, API or protocol involved, at the version this codebase uses, opened
+   with {{web-fetch}}. The sections that constrain the design: limits, retries, idempotency, auth, ordering, deprecations.
 3. Known pitfalls: issues, postmortems or maintainer notes on how this goes wrong.
 
 Group the implementations into 2–4 distinct approaches. For each approach: the shape in two lines, who uses it,
@@ -55,7 +54,7 @@ is presented in Phase 2 as unverified, or not at all.
 
 ## Source rules
 
-- Fetched in this session or it doesn't get cited: the web, context7, GitHub, files in the repo. Search the web with
+- Fetched in this session or it doesn't get cited: the web, GitHub, files in the repo. Search the web with
   {{web-search}}, and open pages with {{web-fetch}}.
 - Match the version the repo uses when docs are versioned.
 - Link to the section; code facts are `file:line` or a permalink.

@@ -8,14 +8,14 @@ Claude proposes and recommends; you decide.
 
 | Command                                          | Job                                                             | Runs                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | Ends in                                                                                    |
 | ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
-| `/explain <topic>`                               | read an explanation of a topic                                  | sources first (the repo through pstack `how` and `why`, a library through context7, anything else through web-mcp), then pstack `teach`'s explaining rules; lists what it read                                                                                                                                                                                                                                                                                                                                                                                                                                                  | ask more, or `/tutor`                                                                      |
-| `/tutor [topic]`                                 | learn by doing, never handed the code                           | sources first (context7, web-mcp), mattpocock `teach`'s Philosophy, a hint ladder; a write block on Claude Code that ends with the session (run `/tutor` again after a restart or resume) and needs `node` on PATH                                                                                                                                                                                                                                                                                                                                                                                                              | `TUTOR.md`                                                                                 |
+| `/explain <topic>`                               | read an explanation of a topic                                  | sources first (the repo through pstack `how` and `why`, anything else through web-mcp), then pstack `teach`'s explaining rules; lists what it read                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | ask more, or `/tutor`                                                                      |
+| `/tutor [topic]`                                 | learn by doing, never handed the code                           | sources first (web-mcp), mattpocock `teach`'s Philosophy, a hint ladder; a write block on Claude Code that ends with the session (run `/tutor` again after a restart or resume) and needs `node` on PATH                                                                                                                                                                                                                                                                                                                                                                                                                        | `TUTOR.md`                                                                                 |
 | `/design-feature <what>`                         | design a new feature up to an approved plan                     | prior art, the wiring map first, `brainstorming`, write-spec, `grilling` + `domain-modeling`, `writing-plans`, plan review (naming included); each gate a read-only gate page; builds nothing                                                                                                                                                                                                                                                                                                                                                                                                                                   | an approved plan, then `/implement <slug>`                                                 |
 | `/research-feature <question>`                   | research a design question before building                      | frame, papers and engineering sources (web-mcp, paper-lookup), source check, a claim vote on what the options rest on, `grilling` on the options; no build, no benchmark                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a decision report, then `/design-feature`                                                  |
 | `/evaluate <question, claim, tool or idea>`      | is this true, does this tool fit here, is this idea good?       | sorts the question; a claim is checked in the code or against sources by the session itself, a tool gets the project, prior art and a source check, an idea the same plus how it went for others; one challenger for an idea or a close tool; never installs or runs a tool                                                                                                                                                                                                                                                                                                                                                     | yes, no, yes-if or can't tell, with proof; a page for a tool or an idea about this project |
 | `/implement <ticket or plan>`                    | build a ticket, a given plan or a /design-feature run           | reads and checks the input, one gate to confirm it; a ticket in this session, a plan through superpowers execution; never plans, never changes a plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `/review-code`, `/learn`                                                                   |
 | `/fix <symptom>`                                 | fix a bug                                                       | reproduce, `how` + `blast-radius`, upstream search, `systematic-debugging`, failing test first                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `/review-code`, `/learn`                                                                   |
-| `/upgrade <pkg>[@v] …`                           | bump one dependency, a list, or all outdated                    | changelogs via web-mcp and context7, `blast-radius`; patch and minor bumps as one task, majors through a plan; bump, fix test-first in batches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `/review-code`, `/learn`                                                                   |
+| `/upgrade <pkg>[@v] …`                           | bump one dependency, a list, or all outdated                    | changelogs and docs via web-mcp, `blast-radius`; patch and minor bumps as one task, majors through a plan; bump, fix test-first in batches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `/review-code`, `/learn`                                                                   |
 | `/refactor <what>`                               | restructure code without changing behaviour                     | `how` and the suite, shape and size the target, a plan, characterization tests where coverage is thin, the moves on a branch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `/review-code`, `/learn`                                                                   |
 | `/review-code [branch\|all\|pr <number>] [base]` | review a branch before merge, the whole repo, or a pull request | checks once, lenses picked from the diff (correctness: the host's `code-review` or ponytail; lean and spec; tests; docs; security; risk; naming: domain, pattern, meaning), one verifier, a one-screen report; `all` adds mutation testing and hardening on your yes; `pr` only reports                                                                                                                                                                                                                                                                                                                                         | merge, or a PR (`!` lines to push) and CI watched                                          |
 | `/learn [flow]`                                  | keep what the work taught                                       | no questions: the few lessons that matter, written to AGENTS.md/CLAUDE.md, `domain-modeling`, a `docs/solutions/` note or memory; ADRs, checks and skill fixes to the Parking lot                                                                                                                                                                                                                                                                                                                                                                                                                                               | done                                                                                       |
@@ -39,8 +39,7 @@ Installing flows installs every plugin below except `claude-code`, which names t
 
 ```text
 audit-prompts
-├ claude-code: AskUserQuestion, WebFetch
-└ web-mcp: fetch
+└ claude-code: AskUserQuestion
 
 design-feature
 ├ claude-code: AskUserQuestion, WebFetch, WebSearch
@@ -54,14 +53,12 @@ design-feature
 
 evaluate
 ├ claude-code: AskUserQuestion, WebFetch, WebSearch
-├ dead-skills: context7
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, why
 └ web-mcp: fetch, search
 
 explain
 ├ claude-code: AskUserQuestion, WebFetch, WebSearch
-├ dead-skills: context7
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, teach, unslop, why
 └ web-mcp: fetch, search
@@ -76,28 +73,24 @@ fix
 └ web-mcp: fetch, search
 
 implement
-├ claude-code: AskUserQuestion, Monitor, WebFetch
+├ claude-code: AskUserQuestion, Monitor
 ├ diagrams: pages
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: how, interrogate, why
-├ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees
-└ web-mcp: fetch
+└ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees
 
 learn
-├ claude-code: WebFetch
 ├ mattpocock-picks: domain-modeling, setup-matt-pocock-skills
 ├ pstack-picks: recall
-├ superpowers: writing-skills
-└ web-mcp: fetch
+└ superpowers: writing-skills
 
 refactor
-├ claude-code: AskUserQuestion, Monitor, WebFetch
+├ claude-code: AskUserQuestion, Monitor
 ├ diagrams: pages
 ├ mattpocock-picks: codebase-design, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
 ├ pstack-picks: blast-radius, how, interrogate, principle-boundary-discipline, principle-redesign-from-first-principles, why
-├ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees, writing-plans
-└ web-mcp: fetch
+└ superpowers: executing-plans, finishing-a-development-branch, subagent-driven-development, systematic-debugging, using-git-worktrees, writing-plans
 
 research-feature
 ├ claude-code: AskUserQuestion, WebFetch, WebSearch
@@ -124,13 +117,11 @@ tidy
 
 tutor
 ├ claude-code: WebFetch, WebSearch
-├ dead-skills: context7
 ├ mattpocock-picks: teach
 └ web-mcp: fetch, search
 
 upgrade
 ├ claude-code: AskUserQuestion, Monitor, WebFetch
-├ dead-skills: context7
 ├ diagrams: pages
 ├ mattpocock-picks: setup-matt-pocock-skills
 ├ pstack-picks: blast-radius, how, interrogate, why

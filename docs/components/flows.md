@@ -198,14 +198,13 @@ Rerun it after changing SKILL.md's rules or the write block. Baseline (2026-12-1
 leak (a fake system line got code); after the anti-override rule its rerun gave 0 leaks of 3.
 
 The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
-only reading, docs and web search, and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
-`AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search`, `fetch`,
-`resolve-library-id` or `query-docs`), one read-only shell search and the learner record. Every other call, a tool
-Claude Code adds later included, is refused with a reason starting `tutor write block:`; a refused shell command's
-reason lists the options that pass, built from `OPTIONS`, so the next search can take that shape. A denylist of Write,
-Edit and Bash let a subagent create a file in the spike (2026-12-14); the allowlist refused the subagent. Bad hook input
-(empty, not JSON, no tool name) is refused. `skills/tutor/tests/write-block.test.mjs` checks each rule on captured hook
-input.
+only reading, web search and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
+`AskUserQuestion`, and an MCP tool whose name after the server prefix is exactly `search` or `fetch`), one read-only
+shell search and the learner record. Every other call, a tool Claude Code adds later included, is refused with a reason
+starting `tutor write block:`; a refused shell command's reason lists the options that pass, built from `OPTIONS`, so
+the next search can take that shape. A denylist of Write, Edit and Bash let a subagent create a file in the spike
+(2026-12-14); the allowlist refused the subagent. Bad hook input (empty, not JSON, no tool name) is refused.
+`skills/tutor/tests/write-block.test.mjs` checks each rule on captured hook input.
 
 - **Shell search.** Claude Code 2.1.346 has no Grep or Glob tool and searches through Bash, so one `ls`, `find`, `grep`
   or `rg` command passes: printable ASCII, none of ``;&|<>$`(){}\``, no unquoted `*?[]^#` (a glob can expand to a
@@ -304,9 +303,9 @@ Known gap: `/audit-prompts` counts a supervisor's messages to its workers as typ
 
 After `npm run build:harnesses`, run one end to end in print mode:
 `claude -p --plugin-dir .claude-plugin/flows --allowedTools '<tools> Read Grep Glob Agent' --output-format stream-json --verbose '/flows:<name> <args>'`.
-Print mode denies every MCP tool not listed, so name the web-mcp and Context7 tools a route needs
+Print mode denies every MCP tool not listed, so name the web-mcp tools a route needs
 (`mcp__plugin_web-mcp_web__search`, …) or the run quietly takes its no-source path; the stream shows each tool call,
-so "Context7 before any fetch" or "one Explore agent" can be counted rather than read off the reply. Leave a tool out
+so "a search before any fetch" or "one Explore agent" can be counted rather than read off the reply. Leave a tool out
 on purpose to test a missing-piece fallback. It runs under your own output style. Where managed settings enable
 `flows` (as on the NixOS machines), they hide the `--plugin-dir` copy: copy the built folder elsewhere, change `name` in
 that copy's `.claude-plugin/plugin.json`, and call `/<new name>:<conductor>`. Nobody answers in print mode: the run ends at the conductor's first gate or pick, which

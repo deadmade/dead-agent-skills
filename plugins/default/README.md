@@ -3,7 +3,6 @@
 The default bundle, on every machine:
 
 - **Global rules**: `rules.md`, added to the context at session start.
-- **Context7**: up-to-date library docs.
 - **diagrams**: the plugin that draws, as a dependency. Its [bpmn](../shared/diagrams/skills/bpmn/SKILL.md) skill draws a
   business process as a BPMN diagram.
 - **[web-mcp](../shared/web-mcp/README.md)**: web search, fetch, rows and a browser, as a dependency. It is

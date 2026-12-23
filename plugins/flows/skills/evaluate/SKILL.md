@@ -4,7 +4,6 @@ description: "Answer a yes or no question with proof: is this claim true, does t
 disable-model-invocation: true
 argument-hint: 'A yes or no question, or a claim, a tool or an idea to judge'
 template: skills/evaluate/references/evaluation-template.md
-uses: dead-skills:context7
 ---
 
 # evaluate

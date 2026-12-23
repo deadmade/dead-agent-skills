@@ -3,7 +3,7 @@ name: upgrade
 description: 'Upgrade dependencies safely: one package, a list, or everything outdated. Read each changelog and migration guide, map what the breaking changes hit, approve one task or a plan, bump on a branch, fix and test in batches, then /review-code and /learn. Resumable. Use for /upgrade [package[@version] …, or outdated]; no argument resumes.'
 disable-model-invocation: true
 argument-hint: '<package>[@version] …, or outdated'
-uses: dead-skills:context7, pstack-picks:blast-radius, superpowers:test-driven-development
+uses: pstack-picks:blast-radius, superpowers:test-driven-development
 template: references/build-template.md
 ---
 
@@ -32,7 +32,7 @@ given as `outdated@<version>`. The slug is `upgrade-<package>`, or `upgrade-<YYY
 
 ## Phase 1: Research
 
-<!-- runs: each manifest's outdated command, the changelogs and migration guides, context7 · output: the confirmed bump list, breaking changes -->
+<!-- runs: each manifest's outdated command, the changelogs and migration guides, the new API's docs · output: the confirmed bump list, breaking changes -->
 
 **The bump list.** Each package's current version comes from its manifest and lockfile, the target from the input,
 else the latest stable release. `outdated` means each manifest's own outdated command (`npm outdated`,
@@ -45,8 +45,9 @@ user's words.
 **The changelogs.** Patch and minor bumps are read as one group: the release notes for every version in between,
 for breaking changes, deprecations and changed defaults. A bump whose release notes call it breaking is marked a
 major in the bump list from then on, and takes the plan path. Each major gets its own read: the release notes for
-every version in between (the changelog, GitHub releases, the migration guide) with {{web-fetch}}, and the new API
-with context7. List under **Findings** each breaking change, deprecation and changed default, with its source link.
+every version in between (the changelog, GitHub releases, the migration guide) and the new API's
+docs, with {{web-fetch}}. List under **Findings** each breaking change, deprecation and changed default, with its
+source link.
 
 ## Phase 2: Impact
 
