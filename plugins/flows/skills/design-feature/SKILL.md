@@ -46,7 +46,7 @@ argument, skip it like a `done` one.
 
 A run resumed after `ground` whose plan.md is missing or has no `## Design` section writes that section (Phase 1's form)
 from its **Grounding** before its next gate; past Gate 1, it also records `Reopened <date>: Design section added` on that
-gate's line. Without `## Requirements` in its spec.md, its gates show the diagrams page.
+gate's line. Without `## Requirements` in its spec.md, its gates show the document page.
 
 ## Phase 1: Ground
 
@@ -58,13 +58,14 @@ Ask nothing yet. In one message, start both:
 
 As they land, sum up each briefly in flow.md under **Grounding** and **Prior art**, with the source check's counts.
 
-**Design section.** Once the codebase grounding is in (the prior-art report may still be running) and before
-brainstorming asks anything, write `plan.md` with only its `## Design` section, from the code you read, not from memory.
-`### Wiring map` (what the work touches and what must not change), `### Flow` and `### Files` take the forms in
-`<flow-root>/skills/diagrams/references/gate-page.md`; `### Seams` and `### Decisions` start empty, and Phases 2 and 3
-fill them. Link it in flow.md under **Artifacts** as `Plan: plan.md (Design section only until Gate 1)`.
-Never recreate a plan.md that already exists (a reopened Gate 1, or a resumed run): edit its `## Design` section in
-place, since it may hold tasks that are not committed. glance runs only once plan.md has tasks (Phase 4).
+**Design section.** Once the codebase grounding is in (prior art may still be running) and before brainstorming asks
+anything, write `plan.md` with only its `## Design` section, from the code you read, not from memory. `### Wiring map`
+(what the work touches and what must not change), `### Flow` and `### Files` take the forms in
+`references/gate-page.md` of `diagrams:pages` (without it, the headings are enough); `### Seams` and
+`### Decisions` start empty, and Phases 2 and 3 fill them. Link it in flow.md under **Artifacts** as
+`Plan: plan.md (Design section only until Gate 1)`.
+Never recreate an existing plan.md (a reopened Gate 1, or a resumed run): edit its `## Design` section in place, since
+it may hold uncommitted tasks. glance runs only once plan.md has tasks (Phase 4).
 
 ## Phase 2: Brainstorm
 

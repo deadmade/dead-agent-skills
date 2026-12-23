@@ -32,11 +32,11 @@ suppressions:
     paths: [SKILL.md]
     reason: MAUI Preferences.Set storing the user's theme choice.
   - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
-    skills: [diagrams]
+    skills: [pages]
     paths: [scripts/check.mjs]
-    reason: execFile of `npm ci --ignore-scripts` (Mermaid, jsdom, web-tree-sitter and its grammars) and of node on the skill's own parse.mjs and outline.mjs in the cache folder, with fixed argument arrays and no shell.
+    reason: execFile of node on the skill's own parse.mjs and outline.mjs, with fixed argument arrays and no shell.
   - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
-    skills: [diagrams]
+    skills: [pages]
     paths: [tests/check.test.mjs, tests/render.test.mjs]
     reason: The tests spawnSync node on the skill's own scripts, or a temp copy of them, with argument arrays and no shell.
   - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
@@ -48,14 +48,14 @@ suppressions:
     paths: [scripts/prompts.mjs]
     reason: execFileSync of `git rev-parse` and `git worktree list` to find this project's worktrees, with fixed argument arrays and no shell.
   - rule_id: COMMAND_INJECTION_JS_FUNCTION_CONSTRUCTOR
-    skills: [diagrams]
+    skills: [pages]
     paths: [tests/render.test.mjs]
     reason: The tests run the page's own sanitising functions, cut from the rendered HTML, against hostile markup in jsdom.
   - rule_id: YARA_script_injection_generic
-    skills: [diagrams]
+    skills: [pages]
     paths: [tests/render.test.mjs]
     reason: The tests hold hostile markup (script tags, handlers, javascript addresses) as input to prove the page strips it.
   - rule_id: COMMAND_INJECTION_JS_CHILD_PROCESS
     skills: [bpmn]
-    paths: [scripts/draw.mjs, scripts/picture.mjs, tests/draw.test.mjs, tests/arrows.test.mjs]
-    reason: execFile of `npm ci --ignore-scripts` (the pinned drawing libraries) in the cache folder, of a browser that is already installed, and the tests' spawn of node on the skill's own draw.mjs, with argument arrays and no shell.
+    paths: [tests/draw.test.mjs, tests/arrows.test.mjs]
+    reason: The tests spawn node on the skill's own draw.mjs, with argument arrays and no shell.

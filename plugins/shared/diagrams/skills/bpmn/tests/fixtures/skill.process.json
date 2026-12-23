@@ -1,0 +1,39 @@
+{
+  "pools": [
+    {
+      "name": "Customer",
+      "steps": {
+        "need": "start: Goods needed",
+        "send": "send: Order",
+        "got": "receive: Goods",
+        "done": "end"
+      },
+      "arrows": ["need > send > got > done"]
+    },
+    {
+      "name": "Supplier",
+      "lanes": {
+        "Sales": {
+          "in": "message start: Order received",
+          "check": "user: Check order",
+          "ok": "xor: Order complete?",
+          "ask": "user: Clarify missing details",
+          "late": "continuing timer on ask: 2 days",
+          "told": "end: Customer reminded"
+        },
+        "Warehouse": {
+          "ship": "send: Ship goods",
+          "out": "end: Order shipped"
+        }
+      },
+      "arrows": ["in > check > ok", "ok > ship: Yes", "ok > ask: No", "ask > check", "late > told", "ship > out"],
+      "notes": {
+        "ship": "Express orders go first"
+      },
+      "colours": {
+        "ask": "red"
+      }
+    }
+  ],
+  "messages": ["send > in: Order", "ship > got: Goods"]
+}

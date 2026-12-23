@@ -42,5 +42,5 @@ is asked in chat. The page holds no controls, because nothing the reader writes 
   without an Execute or Finish phase; the shared state rule stays as it is.
 - /implement resumes a feature run at `execute` and at `finish`; /design-feature sends such a run there.
 - Only /design-feature's gates use the gate page. /implement, /refactor and /upgrade keep the diagrams page, which
-  loads from a CDN and starts node processes.
+  loads from a CDN (replaced by [ADR 0028](0028-the-diagrams-plugin-ships-its-libraries.md)) and starts node processes.
 - The gate page drops the diagrams page's tree-sitter symbol check and Mermaid check; its path checks run in-process.

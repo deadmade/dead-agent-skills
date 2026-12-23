@@ -4,10 +4,8 @@ The default bundle, on every machine:
 
 - **Global rules**: `rules.md`, added to the context at session start.
 - **Context7**: up-to-date library docs.
-- **[bpmn](skills/bpmn/SKILL.md)**: draws a business process as a BPMN diagram. The agent writes a short
-  `<name>.process.json`; the skill's script writes `<name>.bpmn` and `<name>.png` beside it, and the agent looks at the
-  picture and fixes the process file. The first run downloads its libraries from npm into the user's cache folder
-  (`dead-agent-skills/bpmn-node`, about 15 MB); the picture needs an installed Chrome, Chromium or Edge.
+- **diagrams**: the plugin that draws, as a dependency. Its [bpmn](../shared/diagrams/skills/bpmn/SKILL.md) skill draws a
+  business process as a BPMN diagram.
 - **[web-mcp](../shared/web-mcp/README.md)**: web search, fetch, rows and a browser, as a dependency. It is
   built for Windows and Linux x64 only; on other platforms its server can't start.
 

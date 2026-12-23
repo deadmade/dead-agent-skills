@@ -60,9 +60,9 @@ test('isConductor reads only frontmatter and trims values across line endings', 
   assert.equal(isConductor('---\nname: plain\n---\ndisable-model-invocation: true\n'), false);
 });
 
-test('every flows skill but diagrams is a conductor, so none starts on its own', () => {
+test('every flows skill is a conductor, so none starts on its own', () => {
   const dir = join(ROOT, FLOWS, 'skills');
-  for (const name of readdirSync(dir).filter((n) => n !== 'diagrams'))
+  for (const name of readdirSync(dir))
     assert.equal(isConductor(readFileSync(join(dir, name, 'SKILL.md'), 'utf8')), true, name);
 });
 
@@ -85,19 +85,14 @@ test("an MCP server of a plugin that also has skills counts as that plugin's", (
 
 test('each kind of problem is reported', () => {
   assert.match(fixture('nope:how')[0], /nope is not a plugin/);
-  assert.match(fixture('flows:fix')[0], /fix is a conductor/);
   assert.match(fixture('picks:gone')[0], /picks has no skill, agent or workflow gone/);
 });
 
-test("uses may list flows' non-conductor skills", () => {
-  // The plain skill's frontmatter is CRLF, as a Windows checkout writes it.
-  const files = {
-    'plugins/flows/skills/writing/SKILL.md': '---\r\nname: writing\r\ndescription: x\r\n---\r\nbody\r\n',
-  };
-  assert.deepEqual(fixture('flows:writing', files), []);
-  assert.match(fixture('flows:fix', files)[0], /fix is a conductor/);
-  assert.match(fixture('flows:nope', files)[0], /flows has no skill nope/);
-  assert.ok(!expectedDeps({ fix: { flows: ['writing'], picks: ['how'] } }, []).includes('flows'));
+test("uses names none of flows' own skills, existing or not", () => {
+  assert.deepEqual(fixture('flows:fix, flows:nope'), [
+    "plugins/flows/skills/fix/SKILL.md: flows:fix: flows' own skills aren't listed in uses",
+    "plugins/flows/skills/fix/SKILL.md: flows:nope: flows' own skills aren't listed in uses",
+  ]);
 });
 
 test('a conductor that still has a uses.json is reported', () => {

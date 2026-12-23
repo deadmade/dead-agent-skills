@@ -14,5 +14,7 @@ tools/installer/**/*.js
 /.claude-plugin/
 /.agents/plugins/
 /.agents/opencode/
+# The drawing libraries, which the build copies from node_modules.
+/plugins/shared/diagrams/lib/
 # The old Rust build folder.
 /crates/

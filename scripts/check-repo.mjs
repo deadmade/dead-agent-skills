@@ -8,6 +8,7 @@ import { join } from 'node:path';
 import { parse as parseToml } from 'smol-toml';
 import { build } from '../tools/harness-compiler/src/emit/commands.ts';
 import { composeFlows } from '../tools/harness-compiler/src/flows/compose.ts';
+import { copyLibraries } from '../tools/harness-compiler/src/libraries.ts';
 import { loadPlugins } from '../tools/harness-compiler/src/load.ts';
 import { TOKENS } from '../tools/harness-compiler/src/templates/hosts/claude-code.ts';
 import { startSync, which } from '../tools/installer/system/proc.ts';
@@ -34,6 +35,14 @@ process.chdir(join(import.meta.dirname, '..'));
 
 const MARKETPLACE = '.claude-plugin/marketplace.json';
 const problems = [];
+
+// --- the diagrams plugin's libraries, which loading the plugins needs. Without them nothing below can run. ---
+try {
+  copyLibraries(process.cwd());
+} catch (error) {
+  console.error(`✗ ${error.message}`);
+  process.exit(1);
+}
 
 // --- neutral definitions: catalog, plugin.json and hooks parse, and every dependency exists ---
 let plugins = [];
@@ -110,6 +119,12 @@ if (uses && JSON.stringify(currentDeps('.')) !== JSON.stringify(expectedDeps(use
 const flowsReadme = readFileSync(`${FLOWS}/README.md`, 'utf8').replace(/\r\n/g, '\n');
 if (uses && withTree(flowsReadme, renderTree(uses)) !== flowsReadme)
   problems.push(`${FLOWS}/README.md: uses tree is stale: ${regen}`);
+
+// --- the diagrams plugin's copy of the plan parser: no plugin can import another's file ---
+const GLANCE = `${FLOWS}/scripts/glance.mjs`;
+const GLANCE_COPY = 'plugins/shared/diagrams/scripts/glance.mjs';
+const [glance, glanceCopy] = [GLANCE, GLANCE_COPY].map((f) => readFileSync(f, 'utf8').replace(/\r\n/g, '\n'));
+if (glance !== glanceCopy) problems.push(`${GLANCE_COPY} differs from ${GLANCE}: cp the second over the first`);
 
 // --- the Theme: its contrast floors and the copy each part reads (scripts/theme-copies.mjs) ---
 try {

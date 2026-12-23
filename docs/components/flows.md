@@ -20,7 +20,8 @@ own session (`steps/call-conductor.toml`). /review-code it starts as an agent ([
 
 Each conductor's `uses:` frontmatter (`/tidy` and `/audit-prompts` have none), plus the `uses` of its steps, its host
 wording and the stage files it opens, names what it may run; `scripts/flows-uses.mjs` generates flows' `dependencies`
-and the README tree from them, and check-repo fails when a listed skill is gone or the generated parts are stale.
+and the README tree from them, and check-repo fails when a listed skill is gone, when one of
+flows' own is listed, or when the generated parts are stale.
 
 ## Stage files
 
@@ -314,32 +315,6 @@ what comes before it. On Windows, add `PowerShell` to `--allowedTools` or the mo
 
 ## Diagrams
 
-flows also holds `skills/diagrams/` (`flows:diagrams`, the one flows skill Claude may load on its own; `flows-uses.mjs` treats only
-`disable-model-invocation: true` skills as conductors, so a `uses:` line may list it): `check.mjs` checks the `mermaid`
-and `files` blocks of a spec or plan, `render.mjs` writes it and its pictures as one HTML page, and `steps/gate.toml`
-has every gate that shows a spec or plan run both, except /design-feature's. The checker installs Mermaid, jsdom, web-tree-sitter and the
-grammars (JavaScript, TypeScript, Rust, C#, Python) from one `package.json` and `package-lock.json` beside `SKILL.md`
-into the user's cache folder (`dead-agent-skills/diagrams-node`), never into the plugin; tests that need them skip
-offline. All checkouts share that folder: running the tests in a worktree whose `package.json` or `outline.mjs` differs
-installs it again (minutes, about 350 MB), and so does the next run elsewhere. `outline.mjs` reads each mapped
-file's real symbols with them. When the outlines can't be read at all (no npm,
-offline, install or parse failure) the checker warns `not outlined: <reason>` once, never an error; a file type with no
-grammar gets no warning, only a note in its pane. The page's script is a template literal in `render.mjs`, so each
-backslash in its regexes is written twice (`/^[\\\\/]{2}/` produces `/^[\\/]{2}/`); the tests run the produced page's
-`safe` and `clean` source, so check the output, not the template. A Dependabot Mermaid bump fails CI until
-`MERMAID_URL` is bumped by hand and `cardFor`'s id format rechecked
-(`docs/solutions/dependabot-mermaid-bump-fails-page-must-load-mermaid.md`).
-
-/design-feature's gates show the gate page instead: `gate-page.mjs` reads spec.md and plan.md's Design section and
-writes one self-contained HTML file, with no CDN, web font, npm install or child process. It shares the `files` fence
-parser and the verb-to-marker map with `check.mjs` through `files-block.mjs`, which imports nothing, and loads neither
-`check.mjs` nor `render.mjs`; a test follows every module it loads and fails on `node:child_process` or an npm
-package. It fails, naming the line (or the task), on a flow graph line it can't parse, an arrow through a box, an arrow
-label on a box, a requirement, goal, decision or must-not-change row the page would leave out, an id given twice, a
-wiring row of an unknown kind, and a wiring, files or task path that doesn't exist (or a new file or a move's new path
-that does). It is used only when spec.md has `## Requirements` and plan.md has `## Design`; an older run keeps the
-diagrams page. It has no symbol or Mermaid check; `/flows:diagrams` still runs both on request. Its input forms live
-once, in `skills/diagrams/references/gate-page.md`.
-
-Both pages take their colours and fonts from their generated theme copy, `skills/diagrams/scripts/theme.mjs`, changed
-only through `tools/theme/theme.json` and `node scripts/theme-copies.mjs` (ADR 0024).
+Every gate that shows a spec or a plan loads the `pages` skill of the diagrams plugin (`steps/gate.toml`); without that
+plugin a flow names it and shows the document as text (`steps/missing-piece.toml`). How the pages are made is in
+[diagrams.md](diagrams.md).

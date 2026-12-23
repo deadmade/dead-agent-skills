@@ -21,7 +21,8 @@
     "tools/installer/**/*.js",
     "!tools/installer/**/*.test.js",
     "tools/installer/assets/",
-    ".claude-plugin/"
+    ".claude-plugin/",
+    "!.claude-plugin/diagrams/lib/"
   ],
   "engines": {
     "node": ">=26"
@@ -40,6 +41,14 @@
   },
   "workspaces": [
     "tools/upstream-sync",
-    "tools/harness-compiler"
-  ]
+    "tools/harness-compiler",
+    "plugins/shared/diagrams"
+  ],
+  "allowScripts": {
+    "tree-sitter-c-sharp": false,
+    "tree-sitter-javascript": false,
+    "tree-sitter-python": false,
+    "tree-sitter-rust": false,
+    "tree-sitter-typescript": false
+  }
 }

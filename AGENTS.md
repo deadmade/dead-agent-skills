@@ -12,13 +12,15 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 
 **Before you change a part, read its page in `docs/components/`** (after the arrow).
 
-- `plugins/default/`: dead-skills, the bundle every machine gets: the global rules (`rules.md`, a SessionStart hook),
-  Context7 and the `bpmn` skill (ADR 0020).
-- `plugins/flows/`: the conductors (`/design-feature`, `/fix`, …) and `flows:diagrams`. The rules they share are in
-  `steps/*.toml` → `flows.md`
+- `plugins/default/`: dead-skills, the bundle every machine gets: the global rules (`rules.md`, a SessionStart hook) and
+  Context7.
+- `plugins/flows/`: the conductors (`/design-feature`, `/fix`, …). The rules they share are in `steps/*.toml` →
+  `flows.md`
 - `plugins/flows/packs/`: vendored skill packs that the conductors read by path → `packs.md`
 - `plugins/shared/web-mcp/` and `tools/web/web-mcp/`: MCP server (Rust) with `search`, `fetch`, `browser` and `rows`.
   The bundle, flows and shop depend on it → `web-mcp.md`
+- `plugins/shared/diagrams/`: everything that draws, with the libraries it ships: BPMN pictures (`diagrams:bpmn`), spec,
+  plan and gate pages (`diagrams:pages`). The bundle and flows depend on it → `diagrams.md`
 - `tools/web/browser-core/`: Rust library, web-mcp's browser window and profiles → `browser-core.md`
 - `plugins/opt-in/mcp/mcp-azure/` and `tools/ado-mcp/`: MCP server (Rust) for one Azure DevOps Server collection →
   `mcp-azure.md`
@@ -81,8 +83,10 @@ Dependabot and the weekly sync open pull requests for most things. Update these 
 
 - the Nix inputs (`flake.lock`)
 - `reqwest` and `azure_core`, only together with `azure_devops_rust_api` (`mcp-azure.md`)
-- `bpmn-auto-layout` of the bpmn skill: an alpha, so look at sample diagrams before and after
-- the Mermaid and marked versions in `plugins/flows/skills/diagrams/scripts/render.mjs`
+- `bpmn-auto-layout` of the diagrams plugin: an alpha, so look at sample diagrams before and after
+- Mermaid 13 and tree-sitter-c-sharp 0.25, which need other code first (`diagrams.md`)
+- `plugins/shared/diagrams/licences.txt`, after every update of `mermaid`, `bpmn-js` or `bpmn-auto-layout`: no check
+  says that it is stale
 - the `cisco-ai-skill-scanner` version in `package.json`, the Claude Code version in `test.yml` and the
   `cargo-nextest` version in `crates.yml`
 - the cookie extension in `tools/web/browser-core/src/profile.rs` (address and sha256)
@@ -118,6 +122,8 @@ Traps:
 - Build before you run `tools/installer/install.ts` or a single test that reads `.claude-plugin/` (the installer's
   `core/*.test.ts`, `tools/harness-compiler/test/build.test.ts`: that one needs a fresh build, without placed
   binaries), and after checking out an old commit that still tracked the folder: git deletes it on the way back.
+- `lib/` is made by the build: after `npm ci` and before a single test of the diagrams plugin or `lint.test.ts`, run
+  `npm run build:harnesses`.
 - A local build has no binaries, so its MCP servers don't start (ADR 0018).
 - `nix develop` gives the tools and installs the commit hook. Start it only from the repository root: from a subfolder
   it uninstalls the hook. Run it once in a new worktree, where a commit fails without it, and after changing `flake.nix`
@@ -125,16 +131,14 @@ Traps:
 - Format only the files you changed: `treefmt <files>`, never a folder. Without a file it formats the whole repository,
   so check that a list built by a script isn't empty. Without Nix: `cargo fmt` for Rust,
   `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` for JS, TS, JSON, Markdown and YAML.
-- Never edit `plugins/flows/skills/diagrams/scripts/theme.mjs`, `plugins/default/skills/bpmn/scripts/theme.mjs` or
-  `tools/http-runner/src/theme.css`: change `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.
+- Never edit `plugins/shared/diagrams/scripts/theme.mjs` or `tools/http-runner/src/theme.css`: change
+  `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.
+- Never edit the diagrams plugin's `scripts/glance.mjs`: change `plugins/flows/scripts/glance.mjs` and copy it over.
 - The commit hook sets `GIT_DIR` and `GIT_INDEX_FILE` for the tests. Code that runs git on a repository of its own must
   drop every `GIT_*` variable, or it commits to this one.
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
-- A machine whose only browser is `WEB_MCP_CHROME` (Nix): put it on PATH before `npm test` or a commit,
-  `export PATH="$PATH:$(dirname $WEB_MCP_CHROME)"`. Otherwise `draw.test.mjs`'s "a broken browser" fails: it blanks
-  that variable and falls back to a `chromium` on PATH.
 - Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
   `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it. `writeDeps … byte for byte` fails there too (CRLF
   working copy against LF output, also on `main`): the machine, not your change.

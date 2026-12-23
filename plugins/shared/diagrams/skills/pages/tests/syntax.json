@@ -1,0 +1,447 @@
+[
+  {
+    "text": "---\nconfig:\n  layout: elk\n---\nflowchart LR\n  agent[\"Agent<br/>Claude Code\"] -- \"6 fixed tools (MCP stdio)\" --> mcp[\"api-mcp<br/>NEW\"]\n  mcp -- \"sandbox only\" --> api[\"Sandbox API<br/>DHL REST / DPD SOAP\"]\n  human([\"You\"]) -- \"api-mcp setup\" --> page[\"Setup page<br/>local web server\"]\n  page --> store[(\"Keychain + registry<br/>on disk\")]\n  mcp --> store\n  classDef new fill:#7c4a1a,stroke:#f59e0b,color:#fff\n  class mcp,page new",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 6,
+      "edges": 5,
+      "orphans": []
+    }
+  },
+  {
+    "text": "---\nconfig:\n  layout: elk\n---\nflowchart LR\n  a[\"1 Find API<br/>+ operation\"] --> b[\"2 Validate<br/>all problems at once\"] --> c[\"3 Build request<br/>JSON or XML envelope\"] --> d{\"dry_run?\"}\n  d -- yes --> p[\"Show request<br/>secrets as «secret:name»\"]\n  d -- no --> g[\"4 Guard<br/>sandbox URL only\"] --> s[\"5 Add auth + send\"] --> r[\"6 Read reply<br/>redact secrets, cap 40k\"]\n  classDef stop fill:#1f4d3a,stroke:#34d399,color:#fff\n  class p stop",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 8,
+      "edges": 7,
+      "orphans": []
+    }
+  },
+  {
+    "text": "---\nconfig:\n  layout: elk\n---\nflowchart TB\n  tools[\"tools<br/>fixed list of 6\"] --> callTool[\"call<br/>validate, build, dry run\"]\n  callTool --> codec[\"codec<br/>JSON ⇄ XML\"]\n  callTool --> guard[\"guard<br/>sandbox only\"]\n  callTool --> auth[\"auth<br/>key, bearer, basic, login-token\"]\n  tools --> store[(\"registry + credentials\")]\n  auth --> store\n  spec[\"spec reader<br/>OpenAPI kept, WSDL/XSD new\"] --> store\n  setup[\"setup<br/>page + terminal commands\"] --> store\n  classDef new fill:#7c4a1a,stroke:#f59e0b,color:#fff\n  classDef old fill:#1e3a5f,stroke:#60a5fa,color:#fff\n  class tools,callTool,codec,guard,auth,setup new\n  class spec old",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 8,
+      "edges": 8,
+      "orphans": []
+    }
+  },
+  {
+    "text": "sequenceDiagram\n  participant A as Agent\n  participant M as api-mcp\n  participant H as You (terminal)\n  participant P as Setup page\n  participant K as Keychain\n  A->>M: setup_api\n  M-->>A: command \"api-mcp setup dhl\" (no address)\n  A-->>H: \"please run this\"\n  H->>P: run it (needs a real terminal)\n  P-->>H: prints one-time address\n  H->>P: enter sandbox URL, login, key\n  P->>K: store secrets\n  A->>M: call (dry_run, then real)\n  M->>K: read secrets at send time",
+    "result": {
+      "ok": true,
+      "type": "sequence",
+      "participants": 5
+    }
+  },
+  {
+    "text": "flowchart TD\n  A[Start] --> B{Ok?}\n  B -->|yes| C[Done]\n  B -->|no| A",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 3,
+      "edges": 3,
+      "orphans": []
+    }
+  },
+  {
+    "text": "flowchart TD\n  A[Start --> B",
+    "result": {
+      "ok": false,
+      "line": 3
+    }
+  },
+  {
+    "text": "sequenceDiagram\n  participant A\n  participant B\n  A->>B: Hello\n  B-->>A: Hi",
+    "result": {
+      "ok": true,
+      "type": "sequence",
+      "participants": 2
+    }
+  },
+  {
+    "text": "sequenceDiagram\n  A->>B Hello\n  loop\n  A->>",
+    "result": {
+      "ok": false,
+      "line": 2
+    }
+  },
+  {
+    "text": "classDiagram\n  class Animal {\n    +String name\n    +eat() void\n  }\n  Animal <|-- Dog",
+    "result": {
+      "ok": true,
+      "type": "classDiagram"
+    }
+  },
+  {
+    "text": "classDiagram\n  class Animal {\n    +String name\n  Animal <|-- ",
+    "result": {
+      "ok": false,
+      "line": 4
+    }
+  },
+  {
+    "text": "stateDiagram-v2\n  [*] --> Idle\n  Idle --> Busy: start\n  Busy --> [*]",
+    "result": {
+      "ok": true,
+      "type": "stateDiagram"
+    }
+  },
+  {
+    "text": "stateDiagram-v2\n  [*] --> \n  Idle --> --> Busy",
+    "result": {
+      "ok": false,
+      "line": 3
+    }
+  },
+  {
+    "text": "erDiagram\n  CUSTOMER ||--o{ ORDER : places\n  ORDER ||--|{ ITEM : contains",
+    "result": {
+      "ok": true,
+      "type": "er"
+    }
+  },
+  {
+    "text": "erDiagram\n  CUSTOMER ||--o{ : places\n  ORDER {{ ITEM",
+    "result": {
+      "ok": false,
+      "line": 2
+    }
+  },
+  {
+    "text": "gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section A\n  Task one :a1, 2024-01-01, 3d\n  Task two :after a1, 2d",
+    "result": {
+      "ok": true,
+      "type": "gantt"
+    }
+  },
+  {
+    "text": "gantt\n  title Plan\n  dateFormat YYYY-MM-DD\n  section A\n  Task one :a1, 2024-01-01, 3d\n  Task two :after a1, 2d\n  weekday sometime",
+    "result": {
+      "ok": false,
+      "line": 7
+    }
+  },
+  {
+    "text": "pie title Pets\n  \"Dogs\" : 10\n  \"Cats\" : 5",
+    "result": {
+      "ok": true,
+      "type": "pie"
+    }
+  },
+  {
+    "text": "pie title Pets\n  \"Dogs\" : ten\n  Cats 5",
+    "result": {
+      "ok": false,
+      "line": 2
+    }
+  },
+  {
+    "text": "mindmap\n  root((Plan))\n    Branch one\n      Leaf\n    Branch two",
+    "result": {
+      "ok": true,
+      "type": "mindmap"
+    }
+  },
+  {
+    "text": "mindmap\n      Leaf without root\n  root((Plan\n    Branch",
+    "result": {
+      "ok": false,
+      "line": 5
+    }
+  },
+  {
+    "text": "timeline\n  title History\n  2020 : Start\n  2021 : Growth",
+    "result": {
+      "ok": true,
+      "type": "timeline"
+    }
+  },
+  {
+    "text": "timeline\n  title History\n  : : :\n  2021 Growth ::",
+    "result": {
+      "ok": false,
+      "line": 3
+    }
+  },
+  {
+    "text": "gitGraph\n  commit\n  branch dev\n  checkout dev\n  commit\n  checkout main\n  merge dev",
+    "result": {
+      "ok": true,
+      "type": "gitGraph"
+    }
+  },
+  {
+    "text": "gitGraph\n  commit\n  checkout nowhere\n  merge nothing",
+    "result": {
+      "ok": false,
+      "line": null
+    }
+  },
+  {
+    "text": "journey\n  title My day\n  section Work\n    Write code: 5: Me\n    Review: 3: Me, You",
+    "result": {
+      "ok": true,
+      "type": "journey"
+    }
+  },
+  {
+    "text": "journey\n  title My day\n  section Work\n    Write code: five: Me\n    Review 3 Me",
+    "result": {
+      "ok": false,
+      "line": 5
+    }
+  },
+  {
+    "text": "quadrantChart\n  title Reach\n  x-axis Low --> High\n  y-axis Low --> High\n  quadrant-1 Win\n  A: [0.3, 0.6]",
+    "result": {
+      "ok": true,
+      "type": "quadrantChart"
+    }
+  },
+  {
+    "text": "quadrantChart\n  title Reach\n  x-axis Low -->\n  A: [0.3, ]",
+    "result": {
+      "ok": false,
+      "line": 4
+    }
+  },
+  {
+    "text": "xychart-beta\n  title \"Sales\"\n  x-axis [jan, feb, mar]\n  y-axis \"Revenue\" 0 --> 100\n  bar [10, 40, 70]",
+    "result": {
+      "ok": true,
+      "type": "xychart"
+    }
+  },
+  {
+    "text": "xychart-beta\n  title \"Sales\"\n  x-axis [jan, feb\n  bar [10, 40,",
+    "result": {
+      "ok": false,
+      "line": 3
+    }
+  },
+  {
+    "text": "sankey-beta\n\nA,B,10\nB,C,5",
+    "result": {
+      "ok": true,
+      "type": "sankey"
+    }
+  },
+  {
+    "text": "sankey-beta\n\nA,B\nB,C,5,6,7",
+    "result": {
+      "ok": false,
+      "line": 2
+    }
+  },
+  {
+    "text": "block-beta\n  columns 2\n  a[\"A\"] b[\"B\"]\n  c[\"C\"]:2",
+    "result": {
+      "ok": true,
+      "type": "block"
+    }
+  },
+  {
+    "text": "block-beta\n  columns two\n  a[\"A\" b[\"B\n  c:",
+    "result": {
+      "ok": false,
+      "line": 3
+    }
+  },
+  {
+    "text": "packet-beta\n  0-15: \"Source Port\"\n  16-31: \"Destination Port\"",
+    "result": {
+      "ok": true,
+      "type": "packet"
+    }
+  },
+  {
+    "text": "packet-beta\n  0-15 \"Source Port\"\n  x-y: Destination",
+    "result": {
+      "ok": false,
+      "line": 3
+    }
+  },
+  {
+    "text": "architecture-beta\n  group api(cloud)[API]\n  service db(database)[DB] in api\n  service srv(server)[Server] in api\n  db:L -- R:srv",
+    "result": {
+      "ok": true,
+      "type": "architecture"
+    }
+  },
+  {
+    "text": "architecture-beta\n  group api(cloud)[API\n  service db(database)[DB] in nowhere\n  db:L -- ",
+    "result": {
+      "ok": false,
+      "line": 2
+    }
+  },
+  {
+    "text": "C4Context\n  title System\n  Person(user, \"User\")\n  System(app, \"App\")\n  Rel(user, app, \"Uses\")",
+    "result": {
+      "ok": true,
+      "type": "c4"
+    }
+  },
+  {
+    "text": "C4Context\n  title System\n  Person(user, \"User\"\n  Rel(user",
+    "result": {
+      "ok": false,
+      "line": 5
+    }
+  },
+  {
+    "text": "requirementDiagram\n  requirement r1 {\n    id: 1\n    text: the text\n    risk: high\n    verifymethod: test\n  }\n  element e1 {\n    type: simulation\n  }\n  e1 - satisfies -> r1",
+    "result": {
+      "ok": true,
+      "type": "requirement"
+    }
+  },
+  {
+    "text": "requirementDiagram\n  requirement r1 {\n    id: 1\n    risk: huge\n  e1 - satisfies ->",
+    "result": {
+      "ok": false,
+      "line": 4
+    }
+  },
+  {
+    "text": "kanban\n  Todo\n    task1[Write tests]\n  Done\n    task2[Ship it]",
+    "result": {
+      "ok": true,
+      "type": "kanban"
+    }
+  },
+  {
+    "text": "kanban\n  Todo\n    task1[Write tests\n  Done\n      [",
+    "result": {
+      "ok": false,
+      "line": 6
+    }
+  },
+  {
+    "text": "sequenceDiagram\n  box Aqua Team\n    participant A\n    participant B\n  end\n  A->>B: Hello",
+    "result": {
+      "ok": true,
+      "type": "sequence",
+      "participants": 2
+    }
+  },
+  {
+    "text": "sequenceDiagram\n  box rgb(1,2,3) Team\n    participant A\n    participant B\n  end\n  A->>B: Hello",
+    "result": {
+      "ok": true,
+      "type": "sequence",
+      "participants": 2
+    }
+  },
+  {
+    "text": "sequenceDiagram\n  box Team\n    participant A\n    participant B\n  end\n  A->>B: Hello",
+    "result": {
+      "ok": true,
+      "type": "sequence",
+      "participants": 2
+    }
+  },
+  {
+    "text": "sequenceDiagram\n  participant A\n  details A: foo\n  A->>B: hi",
+    "result": {
+      "ok": true,
+      "type": "sequence",
+      "participants": 2
+    }
+  },
+  {
+    "text": "flowchart LR\n  call --> B",
+    "result": {
+      "ok": false,
+      "line": 2
+    }
+  },
+  {
+    "text": "flowchart LR\n  A --> end",
+    "result": {
+      "ok": false,
+      "line": 2
+    }
+  },
+  {
+    "text": "flowchart LR\n  A[One<br/>two] --> B[<b>bold</b> text]",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 2,
+      "edges": 1,
+      "orphans": []
+    }
+  },
+  {
+    "text": "flowchart LR\n  A[\"Grüße Müller\"] --> B[Äpfel]",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 2,
+      "edges": 1,
+      "orphans": []
+    }
+  },
+  {
+    "text": "flowchart LR\n  A[\"<script>x</script>\"] --> B",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 2,
+      "edges": 1,
+      "orphans": []
+    }
+  },
+  {
+    "text": "---\nconfig:\n  layout: elk\n---\nflowchart LR\n  A --> B",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 2,
+      "edges": 1,
+      "orphans": []
+    }
+  },
+  {
+    "text": "%%{init: {bad json}%%\nflowchart LR\n  A --> B",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 2,
+      "edges": 1,
+      "orphans": []
+    }
+  },
+  {
+    "text": "flowchart LR\n  a --> b\n  click a href \"javascript:alert(1)\"",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 2,
+      "edges": 1,
+      "orphans": []
+    }
+  },
+  {
+    "text": "flowchart TD\r\n  A --> B\r\n  B --> C\r\n",
+    "result": {
+      "ok": true,
+      "type": "flowchart-v2",
+      "nodes": 3,
+      "edges": 2,
+      "orphans": []
+    }
+  },
+  {
+    "text": "",
+    "result": {
+      "ok": false,
+      "line": null
+    }
+  }
+]
