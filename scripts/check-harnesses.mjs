@@ -70,7 +70,12 @@ const HARNESSES = {
   opencode: {
     command: 'opencode',
     plugins: shipped,
-    env: () => ({ ...AZURE, OPENCODE_CONFIG: join(home, CLONE, '.agents/opencode/opencode.json') }),
+    env: () => ({
+      ...AZURE,
+      OPENCODE_CONFIG: join(home, CLONE, '.agents/opencode/opencode.json'),
+      // The throwaway home is inside the real one, and opencode reads the settings and skills of every parent folder.
+      OPENCODE_DISABLE_PROJECT_CONFIG: '1',
+    }),
     async prepare(run) {
       const provider = {
         npm: '@opencode/ai/providers/openai-compatible',
