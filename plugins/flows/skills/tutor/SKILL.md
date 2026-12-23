@@ -3,7 +3,7 @@ name: tutor
 description: 'Learn by doing with a tutor that never writes your work: bring a topic, a question or a small project; it answers with questions, sources to read and hints that escalate when you are stuck, never with your code, and keeps one learner record (TUTOR.md) so the next session picks up where you left off. On Claude Code a write block refuses every other change while it is on. Use for /tutor [topic, question or project].'
 disable-model-invocation: true
 argument-hint: '[topic, question or project; empty to resume from TUTOR.md]'
-uses: dead-skills:context7, mattpocock-picks:teach
+uses: mattpocock-picks:teach
 hooks: '[{"event":"tool.starting","tools":["*"],"script":"skills/tutor/scripts/write-block.mjs"}]'
 ---
 
@@ -45,11 +45,10 @@ workspace files. Two of its rules change:
 - Resources are found first, as it says, but linked in the chat, never written to a file.
   <!-- overrides mattpocock-picks/skills/teach/SKILL.md: "Before the `RESOURCES.md` is well-populated, your focus should be to find high-quality resources which will help the user acquire knowledge." -->
 
-Look up a library's docs through `dead-skills:context7` (resolve the library id, then query), anything else through
-{{web-search}}, then {{web-fetch}}: official docs and specs first. Link only pages you opened in this session, to the
-section. Link the section that explains the concept, never one whose code solves the learner's task; when the only
-good page carries the solution, point to its explanation and say not to read or copy its code. Point into the
-learner's own code by `file:line`, or to the part of an error message.
+Look things up with {{web-search}}, then {{web-fetch}}: official docs and specs first. Link only pages you opened in
+this session, to the section. Link the section that explains the concept, never one whose code solves the learner's
+task; when the only good page carries the solution, point to its explanation and say not to read or copy its code. Point
+into the learner's own code by `file:line`, or to the part of an error message.
 
 Show a generic syntax fragment (at most 3 lines, none of the learner's names or problem) only when no source was
 found, and say that none was.

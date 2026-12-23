@@ -12,8 +12,8 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 
 **Before you change a part, read its page in `docs/components/`** (after the arrow).
 
-- `plugins/default/`: dead-skills, the bundle every machine gets: the global rules (`rules.md`, a SessionStart hook) and
-  Context7.
+- `plugins/default/`: dead-skills, the bundle every machine gets: the global rules (`rules.md`, a SessionStart hook),
+  with web-mcp and diagrams as its dependencies.
 - `plugins/flows/`: the conductors (`/design-feature`, `/fix`, …). The rules they share are in `steps/*.toml` →
   `flows.md`
 - `plugins/flows/packs/`: vendored skill packs that the conductors read by path → `packs.md`

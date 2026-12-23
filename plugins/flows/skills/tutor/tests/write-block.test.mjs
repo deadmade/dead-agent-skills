@@ -37,7 +37,7 @@ const record = (dir) => {
 const write = (file_path) => ({ tool_name: 'Write', tool_input: { file_path, content: '' } });
 const REFUSED = /only file it may write is .*TUTOR\.md/;
 
-test('lets reading, docs and web searches and the record through', () => {
+test('lets reading, web searches and the record through', () => {
   for (const tool_name of [
     'Read',
     'Grep',
@@ -48,8 +48,6 @@ test('lets reading, docs and web searches and the record through', () => {
     'AskUserQuestion',
     'mcp__plugin_web-mcp_web__search',
     'mcp__plugin_web-mcp_web__fetch',
-    'mcp__plugin_dead-skills_context7__resolve-library-id',
-    'mcp__plugin_dead-skills_context7__query-docs',
   ])
     assert.equal(denyReason({ tool_name, tool_input: {} }, P), undefined);
   assert.equal(denyReason({ tool_name: 'Read', tool_input: { file_path: join(P, 'x.py') } }, P), undefined);

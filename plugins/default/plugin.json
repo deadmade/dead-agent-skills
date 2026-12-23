@@ -1,13 +1,8 @@
 {
-  "description": "Default bundle: global instructions and Context7. It brings along web-mcp and the diagrams plugin, which draws BPMN diagrams.",
+  "description": "Default bundle: global instructions. It brings along web-mcp and the diagrams plugin, which draws BPMN diagrams.",
   "author": {
     "name": "deadmade",
     "url": "https://github.com/deadmade"
-  },
-  "mcpServers": {
-    "context7": {
-      "url": "https://mcp.context7.com/mcp"
-    }
   },
   "hooks": "hooks/hooks.json"
 }

@@ -48,8 +48,7 @@ An npm package whose files the build copies into the diagrams plugin's `lib/`, s
 _Avoid_: library skill (a vendored skill)
 
 **Bundle**:
-The default plugin `dead-skills`: the global rules and Context7, plus web-mcp and diagrams as its dependencies, on every
-machine.
+The default plugin `dead-skills`: the global rules, plus web-mcp and diagrams as its dependencies, on every machine.
 _Avoid_: default set, core plugin
 
 **Shared plugin**:

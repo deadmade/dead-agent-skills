@@ -39,6 +39,11 @@ loads neither dead-skills nor flows. This repairs it:
 In Codex and Antigravity you add the plugin yourself, as their update steps below say. Drawing no longer downloads
 anything: [one command](plugins/shared/diagrams/README.md#remove-the-old-downloads) removes the old downloads.
 
+Context7 is gone from `dead-skills`: the flows now read a library's documentation on the web, through web-mcp. To keep
+Context7 in Claude Code, add it yourself:
+
+    claude mcp add --scope user --transport http context7 https://mcp.context7.com/mcp
+
 ## Codex, Antigravity and opencode
 
 A release also holds these plugins for Codex, Antigravity and opencode. The installer doesn't set them up, so you run
@@ -227,7 +232,7 @@ token as plain text in `~/.gemini/config/config.json`.
 
 | Plugin                                                    | What you get                                                                                                                                                                                         |
 | --------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [dead-skills](plugins/default/README.md)                  | The bundle for every machine: my global rules at session start, Context7, web-mcp, and diagrams, which draws business processes as BPMN.                                                             |
+| [dead-skills](plugins/default/README.md)                  | The bundle for every machine: my global rules at session start, web-mcp, and diagrams, which draws business processes as BPMN.                                                                       |
 | [web-mcp](plugins/shared/web-mcp/README.md)               | Web search, page fetching, a browser, and the repeating items of a page as numbered rows. It uses one browser window of its own and keeps everything it read in the project. Comes with dead-skills. |
 | [diagrams](plugins/shared/diagrams/README.md)             | Draws business processes as BPMN pictures and shows specs and plans as pages with their diagrams, with an installed Chrome, Chromium or Edge. Comes with dead-skills and flows.                      |
 | [flows](plugins/flows/README.md)                          | Conductor skills such as `/design-feature`, `/fix`, `/review-code` and `/learn`. They run other skills in order, most with approval gates, and bring the skill packs they need.                      |

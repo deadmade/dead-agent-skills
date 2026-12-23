@@ -5,7 +5,6 @@ Say which plugin provides it, then use the fallback:
 - a pack file (`<packs>/…`): none; flows is broken, reinstall it
 - web-mcp (`search`, `fetch`, papers): paper-lookup for papers, the host's own web search and fetch for the rest, marked
   weaker provenance
-- Context7 (dead-skills): the library's docs via {{web-fetch}}
 - `diagrams:pages`: the document as text, no page
 - a stack skill (its plugin): go on without it
 '''

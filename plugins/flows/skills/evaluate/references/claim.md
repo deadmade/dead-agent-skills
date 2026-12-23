@@ -31,7 +31,7 @@ the text says so.
 
 ## A claim about the world
 
-- A library: its documentation through `dead-skills:context7`, else {{web-fetch}}, at the version the project uses.
+- A library: its official documentation, opened with {{web-fetch}}, at the version the project uses.
 - Anything else: {{web-search}}, then the SIFT method: who is behind the source, is there better coverage, and what does
   the original say.
 
