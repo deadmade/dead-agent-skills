@@ -133,6 +133,21 @@ fn the_clients_workspace_decides_it_too() {
 }
 
 #[test]
+fn the_folder_it_started_in_decides_when_nothing_names_one() {
+    let fx = Fixture::start();
+    scripted(&fx);
+    let org = fx.url("/tfs/Coll/");
+    // As opencode starts it: no `ADO_PROJECT_DIR`, and a client without a workspace.
+    let mut mcp = Mcp::start_with(
+        clone_of(&own_remote(&fx)),
+        &[("ADO_ORG_URL", &org), ("ADO_PAT", "test-pat")],
+    );
+    let (err, text) = mcp.call("pr_list", json!({}));
+    assert!(!err, "{text}");
+    only(&fx, INFO);
+}
+
+#[test]
 fn ctx_uses_ids_not_names() {
     let fx = Fixture::start();
     scripted(&fx);
