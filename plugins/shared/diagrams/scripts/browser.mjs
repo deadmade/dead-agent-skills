@@ -1,6 +1,7 @@
 // Opens pages in a browser that is already on the machine. The BPMN pictures and the pages both use it.
 import { execFile } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { rm } from 'node:fs/promises';
 import { homedir, tmpdir } from 'node:os';
 import { delimiter, isAbsolute, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -63,7 +64,8 @@ export async function withBrowser(use) {
     return await use(load);
   } finally {
     try {
-      rmSync(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+      // Not rmSync: after a killed browser it can leave the folder and report no error.
+      await rm(temp, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
     } catch {}
   }
 
@@ -94,9 +96,10 @@ export async function withBrowser(use) {
       let stuck = false;
       try {
         const dom = await new Promise((resolve, reject) => {
-          const child = execFile(browser, flags, { timeout, maxBuffer: 2 ** 28 }, (e, out) => {
+          // A hung browser can ignore SIGTERM, and execFile waits until it is gone.
+          const options = { timeout, killSignal: 'SIGKILL', maxBuffer: 2 ** 28 };
+          const child = execFile(browser, flags, options, (e, out) => {
             const missing = picture && !isFile(picture) ? 'picture' : 'page';
-            // Chromium exits with 0 when it is told to stop, so the error doesn't show a time-out.
             stuck = child.killed;
             if (!e && !stuck && out && missing === 'page') resolve(out);
             else reject(new Error(`exit code ${e?.code ?? 0}, no ${missing}`));

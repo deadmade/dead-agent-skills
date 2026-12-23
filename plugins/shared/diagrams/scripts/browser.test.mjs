@@ -9,6 +9,7 @@ import { withBrowser } from './browser.mjs';
 
 const temp = () => mkdtempSync(join(tmpdir(), 'browser-'));
 const NO_SCRIPTS = process.platform === 'win32' && 'the fake browsers are shell scripts';
+const ALWAYS_SEARCHED = process.platform === 'darwin' && '/Applications is always searched';
 
 // Runs `withBrowser(<use>)` for a user who has only `fakes`: the shell script of each chrome-<number>, builtins only.
 // Returns { result } or { error }, the message.
@@ -33,7 +34,7 @@ test('a WEB_MCP_CHROME that is no file', async () => {
   assert.match(error, /WEB_MCP_CHROME names .* which is not a file/);
 });
 
-test('no browser', { skip: process.platform === 'darwin' && '/Applications is always searched' }, async () => {
+test('no browser', { skip: ALWAYS_SEARCHED }, async () => {
   const { error } = await run(`(load) => load('')`);
   assert.match(error, /^No browser was found\. Install Chrome, Chromium or Edge/);
 });
@@ -46,7 +47,7 @@ test('a broken browser is followed by the next, which is kept', { skip: NO_SCRIP
   assert.equal(readFileSync(log, 'utf8'), 'broken\nworks\nworks\n');
 });
 
-test('only broken browsers: the first one is named', { skip: NO_SCRIPTS }, async () => {
+test('only broken browsers: the first one is named', { skip: NO_SCRIPTS || ALWAYS_SEARCHED }, async () => {
   const { error } = await run(`(load) => load('')`, { fakes: { 2: 'exit 3', 1: 'exit 4' } });
   assert.match(
     error,
@@ -71,7 +72,7 @@ test('a browser that takes no picture is followed by the next', { skip: NO_SCRIP
 
 test('a stuck browser is named with its time, and no other is tried', { skip: NO_SCRIPTS }, async () => {
   const started = join(temp(), 'started');
-  const fakes = { 2: `trap 'exit 0' TERM; while :; do :; done`, 1: `echo one > '${started}'; echo one` };
+  const fakes = { 2: `trap '' TERM; while :; do :; done`, 1: `echo one > '${started}'; echo one` };
   const { error } = await run(`(load) => load('', { until: performance.now() + 500 })`, { fakes });
   assert.match(error, /chrome-2\S* got stuck \(it took over \d.* outside the sandbox\.$/);
   assert.ok(!existsSync(started));
