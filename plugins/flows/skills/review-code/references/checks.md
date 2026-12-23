@@ -25,5 +25,5 @@ Keep its output, the commit (`git rev-parse HEAD`) and `git status --short`. Fix
 before the run is used again.
 <!-- overrides superpowers/skills/verification-before-completion/SKILL.md: "If you haven't run the verification command in this message, you cannot claim it passes." -->
 
-In a flow whose code got no per-task reviews (built natively, or as one task), also offer pstack `interrogate`, before
-its review agent starts.
+In a flow whose code got no per-task reviews (built natively, or as one task), also offer `interrogate`
+before its review agent starts, from the path the flow's finishing step gives.
