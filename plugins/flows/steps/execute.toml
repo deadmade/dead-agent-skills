@@ -59,8 +59,8 @@ workspace stays:
   review's. A finding that names no file gets its task's heading in place of the file, or "final review" when it is the
   final review's. Leave out a minor the final review's fixes resolved.
 
-If the ledger is already gone, copy both lists from the executor's final message ("Rulings I made", "Deferred minors").
-When they aren't there either, write `rulings and deferred minors not copied: ledger gone` under **Skipped**.
+If the ledger is already gone, copy the rulings and the deferred minors from the executor's final message. When they
+aren't there either, write `rulings and deferred minors not copied: ledger gone` under **Skipped**.
 <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "delete this plan's workspace (`rm -rf <workspace>`)" -->
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "When the final review is clean and its fixes are committed, delete this plan's workspace directory" -->
 <!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Record Minor findings in the progress ledger as you go (`Task <N>: minor (deferred): <one-liner>`)" -->

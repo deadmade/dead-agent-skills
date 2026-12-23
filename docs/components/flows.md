@@ -136,6 +136,9 @@ it is an agent that only reports (`steps/finish.toml`, and **Started by a flow**
 3. The session shows the report, the user picks, and the session fixes the picks by `references/fix.md`. A fresh agent
    checks the fixes.
 
+In steps 1 and 3 the session opens `checks.md`, `fix.md` and `docs.md` without review-code's SKILL.md. A rule for every
+agent of the review has to stand in each of these files whose agents it is for, not only in SKILL.md.
+
 The review agent starts the lens agents and one that verifies. Where an agent can't start agents, it runs the lenses
 itself, one after another, and returns `combined, not verified`; the session then starts a second agent that verifies the
 findings (`references/lenses.md`). Where the session can't start agents either, there is no review: the verdict is

@@ -97,7 +97,8 @@ don't run under `all`: with no change there are no new names to judge, and the L
 
 There is no diff here: where their briefs name ponytail-review, correctness and lean follow
 `<packs>/ponytail/skills/ponytail-audit/SKILL.md`, written for a whole repository. Correctness also takes its **Speed**
-item, lean its section 3 rule for calling code unused. Files they didn't read go on the report's "Not checked" line.
+item, lean its section 3 rule for calling code unused. Both also return which files they didn't read, for the report's
+"Not checked" line.
 
 | Pass        | Follows                                                                                    |
 | ----------- | ------------------------------------------------------------------------------------------ |
