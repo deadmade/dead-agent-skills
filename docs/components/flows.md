@@ -37,8 +37,8 @@ each program cuts from a long file: `docs/adr/0026-flows-open-stage-files.md`.
 | `deciding.md`  | Decide and Close: decisions, commits, the pull request   | /fix, /implement, /refactor, /upgrade, /review-code                                         |
 
 `supervised.md` beside them holds the rules for a run /factory started ([/factory](#factory)). It has no steps, so it is
-no stage file. Three files belong to one conductor and are read the same way: /design-feature's `evaluate.md` (the plan
-review), and /review-code's `fix.md` (fixing the findings the user picked) and `pr.md` (pull requests). `fix.md` is also
+no stage file. Some files belong to one conductor and are read the same way: /design-feature's `evaluate.md` (the plan
+review), /evaluate's `claim.md`, `tool.md` and `idea.md` ([/evaluate](#evaluate)), and /review-code's `fix.md` (fixing the findings the user picked) and `pr.md` (pull requests). `fix.md` is also
 opened by /fix, /implement, /refactor and /upgrade, through `finishing.md`, so a change to it changes those too.
 
 **The pointer.** A pointer that opens a whole stage file is always this sentence:
@@ -115,6 +115,32 @@ shared rule that `phase:` is a key from that line holds without an Execute or Fi
 `finish` names `/implement <slug>` and stops. glance, plan-review.md, prior-art.md and flow-template.md, which other
 conductors use too, live in `scripts/` and `references/` at flows' root, and the build (checkBuilt in compose.ts)
 fails on a backticked `<flow-root>/…` path that doesn't resolve in a built package.
+
+## /evaluate
+
+`/evaluate` (`skills/evaluate/SKILL.md`) sorts a yes or no question into one of three kinds and opens that kind's file
+under its `references/`:
+
+- **claim** (`claim.md`): the session checks it itself, by the rules of `agents/spec-compliance-checker.md` for the code.
+  No agent, because that was measured on 2026-12-01 (`docs/history.md`): a plain prompt scored 39 to 40 of 40, and one
+  agent per claim cost about eight times as much for the same score. The answer is in the chat only.
+- **tool** (`tool.md`): the project, prior art and a source check, and the rules that limit an answer to "try".
+- **idea** (`idea.md`): the same research plus how it went for others, judged on three criteria.
+
+**One challenger, no debate.** An idea, or a tool that is close, goes to one fresh agent that looks for what is wrong. In
+Zhang (<https://arxiv.org/pdf/2502.08788>) debate rarely beat one careful answer. In Elasky
+(<https://arxiv.org/pdf/2605.27483>) one critique gave most of the gain, and only when the critic was better than the
+judge and the judge checked its claims. That is why the session checks each objection before it counts. Neither paper
+tested ideas, and the challenger's text is our own.
+
+What a change can break:
+
+- `claim.md` follows the vendored checker from one of its headings to another. The weekly sync fails when they move
+  (`tob-picks` in `tools/upstream-sync/src/sources.ts`); a changed meaning under the same heading goes unnoticed.
+- `tool.md` and `idea.md` hold step lines. In a reference file, a step line must stand alone at the start of its line:
+  inside a bullet or a sentence it ships as plain text, and no check notices.
+- What the user hopes for, whose idea it is and any drafted answer reach no agent, and a tool's purpose reaches only the
+  challenger. Only the text holds this.
 
 ## /review-code
 
