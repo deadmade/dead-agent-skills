@@ -58,7 +58,10 @@ sentence around a Markdown link.
 conductor's SKILL.md and only the paths of the files it had read. Of 24 compactions in real runs, 4 brought the skill
 back cut like that, 5 whole and 15 not at all. So the first rule in `steps/run-rules.toml` tells the agent to open the
 SKILL.md again and then the files its current phase names, before it acts. Where nothing came back, that rule is gone
-too: start the flow again with the run's name.
+too, so a hook (`hooks/after-compaction.mjs`, on `session.compacted`) says it again right after every compaction. In
+trial runs of /implement with forced compactions on 2026-12-23, the agent went back to its SKILL.md first after 26 of 28
+with that reminder and after 0 of 10 without. The hook doesn't know whether a flow is running, so its text says when to
+ignore it.
 
 **The length limit.** The build fails when a composed file, any `.md` under `skills/` or `references/`, is longer than
 19,000 characters, and names the file and its length. Every build prints the length of each conductor. The limit is

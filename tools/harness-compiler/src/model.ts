@@ -4,6 +4,7 @@ export type TargetId = 'claude-code';
 // Neutral hook events. A target maps each to a native event.
 export const HOOK_EVENTS = [
   'session.started',
+  'session.compacted',
   'session.ended',
   'prompt.submitted',
   'turn.finished',

@@ -1,0 +1,11 @@
+{
+  "description": "After a compaction, tells the agent to open the running flow's files again.",
+  "hooks": [
+    {
+      "event": "session.compacted",
+      "script": "hooks/after-compaction.mjs",
+      "background": false,
+      "timeoutSeconds": 10
+    }
+  ]
+}

@@ -32,6 +32,9 @@ So the flows are trimmed and split:
 - The first rule of every conductor built from steps is to open its SKILL.md and the current phase's files again after a
   compaction. The old flows had such a rule further down. In real runs agents followed it within five tool calls after 2
   of 22 compactions.
+- A hook repeats that rule right after every compaction, because the rule is lost with the file it stands in. In trial
+  runs with forced compactions, agents went back to the SKILL.md first after 26 of 28 with the reminder and 0 of 10
+  without.
 - The build fails when a composed file, any `.md` under `skills/` or `references/`, is longer than 19,000 characters. That
   is just under where Claude Code cut.
 - Inside another flow, /review-code runs as an agent that only reports. Before, the flow read all of /review-code into
@@ -51,8 +54,10 @@ So the flows are trimmed and split:
 
 ## Consequences
 
-- **Nobody has checked yet whether agents follow the shorter flows as well as the old ones.** The programs were measured
-  with a fake model. Agents compared the old and new text rule by rule, but no run was compared.
+- **The shorter flows were tried in a few small runs only.** On 2026-12-23 one /fix and one /implement of a small ticket
+  ran to their end in a throwaway project, and kept their gates, the test-first build and the fresh review. The /fix cost
+  about as much as the same bug with the old flow ($2.17 and $1.95 up to the question how the branch ends, one run
+  each). /design-feature, /refactor, /upgrade and plans of several tasks were not run.
 - A pointer nobody follows loses its rules. The build notices a stage file that no flow opens, and a flow that lacks a
   step another one needs. It doesn't reliably notice a pointer in another form, a mistyped step line in a stage file, or
   a lost pointer to a flow's own reference (`docs/components/flows.md`).
@@ -61,7 +66,7 @@ So the flows are trimmed and split:
 - /design-feature's SKILL.md is the one exception to the limit, with a ceiling of 19,545 characters of its own. The user
   decided on 2026-12-23 to leave it there and look at it later.
 - The limit doesn't help where a compaction leaves nothing of the skill: in the other three programs, and after 15 of the
-  24 compactions counted in Claude Code. The rule to open the files again is gone then too. The user starts the flow
-  again with the run's name, and it goes on from its flow.md. /review-code keeps no flow.md and starts over with its
-  target.
+  24 compactions counted in Claude Code. In Claude Code the hook covers most of that. In the others the rule to open the files
+  again is gone too: the user starts the flow again with the run's name, and it goes on from its flow.md. /review-code
+  keeps no flow.md and starts over with its target.
 - Reviewing a rule change means reading the built conductor and the stage files it opens.

@@ -64,6 +64,7 @@ export const claudeCode: Target = {
   pluginRoot: ROOT,
   events: {
     'session.started': { event: 'SessionStart' },
+    'session.compacted': { event: 'SessionStart', matcher: 'compact' },
     'session.ended': { event: 'SessionEnd' },
     'prompt.submitted': { event: 'UserPromptSubmit' },
     'turn.finished': { event: 'Stop' },
