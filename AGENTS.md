@@ -120,7 +120,8 @@ Traps:
 - `nix develop` gives the tools and installs the commit hook. Start it only from the repository root: from a subfolder
   it uninstalls the hook. Run it once in a new worktree, where a commit fails without it, and after changing `flake.nix`
   or `treefmt.toml`'s `excludes`.
-- Format only the files you changed: `treefmt <files>`, never a folder. Without Nix: `cargo fmt` for Rust,
+- Format only the files you changed: `treefmt <files>`, never a folder. Without a file it formats the whole repository,
+  so check that a list built by a script isn't empty. Without Nix: `cargo fmt` for Rust,
   `npx -y prettier@3 --write --no-config --print-width 120 --single-quote <files>` for JS, TS, JSON, Markdown and YAML.
 - Never edit `plugins/flows/skills/diagrams/scripts/theme.mjs`, `plugins/default/skills/bpmn/scripts/theme.mjs` or
   `tools/http-runner/src/theme.css`: change `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.
