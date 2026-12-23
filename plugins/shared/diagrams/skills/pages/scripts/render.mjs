@@ -478,8 +478,13 @@ const pres = [...doc.querySelectorAll('.diagram > pre.source')];
 ${ending}`;
 
 // Fills in the diagrams from the page's `drawn` JSON: { light, dark } for each, or { why } when none was drawn. Their
-// SVGs come from Mermaid, which sanitises them at its strict level.
+// SVGs come from Mermaid, which sanitises them at its strict level but keeps every address in a label, so those must pass
+// safe() too, as in the text; pictures embedded as data: stay.
+// shortcut: a url() in a diagram's own styles is not checked, which needs a CSS parser; add it when that must be closed too.
 const FILL = `const drawn = JSON.parse(document.getElementById('drawn').textContent);
+const ADDRESS = /^(src|(xlink:)?href)$/;
+// More attributes that load something. Mermaid writes none of them, and clean() drops them from the text.
+const UNUSED = /^(srcset|poster|background)$/;
 for (const [n, pre] of pres.entries()) {
   if (drawn.why) {
     pre.insertAdjacentHTML('beforebegin', '<p class="undrawn">Shown as text: ' + esc(drawn.why) + '</p>');
@@ -488,7 +493,14 @@ for (const [n, pre] of pres.entries()) {
   for (const scheme of ['light', 'dark']) {
     const copy = document.createElement('div');
     copy.className = scheme;
-    copy.innerHTML = drawn[n][scheme];
+    // A template loads nothing, so an unsafe address is gone before the browser can ask for it.
+    const t = document.createElement('template');
+    t.innerHTML = drawn[n][scheme];
+    for (const el of t.content.querySelectorAll('*'))
+      for (const { name, value } of [...el.attributes])
+        if (UNUSED.test(name) || (ADDRESS.test(name) && !safe(value) && !/^data:image\\//i.test(value)))
+          el.removeAttribute(name);
+    copy.append(t.content);
     pre.before(copy);
   }
   pre.remove();

@@ -93,6 +93,9 @@ browser.
 - Mermaid runs at its `strict` level. Its text and edge limits are off, because over the first it draws a box with an
   error and reports none. A diagram's own settings can't set `arrowMarkerAbsolute`, which would put the temporary file's
   address into the user's page.
+- Mermaid keeps every address in a label, so the user's page passes each `src` and `href` of a drawing through its
+  `safe()`, as it does with the text's, and keeps pictures embedded as `data:`. It doesn't check a `url()` in a diagram's
+  styles (`themeCSS`, `fontFamily`, a label's `style`).
 - The layout is elk. What elk can't draw, such as a mindmap, gets dagre.
 - A diagram that Mermaid can't draw stops the command: no page, exit 1, and the message names the block. One in a quote,
   where the checker doesn't look, is named by its number on the page. When no browser can draw, the page is written with

@@ -667,7 +667,7 @@ test('every diagram is in the page, in both colour schemes', (t) => {
 });
 
 const PIXEL = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==';
-// One document for seven tests, so that they share one start of the browser.
+// One document for eight tests, so that they share one start of the browser.
 const MIXED = [
   '# Mixed\n\nText </script> <!-- $& ]]> \u2028 <script>globalThis.ran = 1</script> end.\n',
   fence('files', '+ src/a.ts\n+ src/b.ts\nsrc/a.ts uses src/b.ts'),
@@ -678,6 +678,10 @@ const MIXED = [
   fence('mermaid', `flowchart LR\n  long --> b\n${'  style b color:#123456\n'.repeat(2500)}`),
   fence('mermaid', `flowchart LR\n  a@{ img: "data:image/png;base64,${PIXEL}", label: "pixel", w: 40, h: 40 } --> b`),
   fence('mermaid', '%%{init: {"arrowMarkerAbsolute": true}}%%\nflowchart LR\n  a --> b'),
+  fence(
+    'mermaid',
+    `flowchart LR\n  a["<img src='//host/a.png' srcset='//host/b.png 2x'>"] --> b["<img src='https://host/c.png'>"] --> c\n  click c "//host/d"`,
+  ),
 ].join('\n');
 
 test('a click on a drawn overview node opens its file', (t) => {
@@ -753,6 +757,23 @@ test('a picture embedded in a diagram is drawn', (t) => {
   const diagram = open(r.html).document.querySelectorAll('.diagram')[5];
   for (const scheme of ['light', 'dark'])
     assert.equal(diagram.querySelector(`.${scheme} image`).getAttribute('href'), `data:image/png;base64,${PIXEL}`);
+});
+
+// From a page opened as a file on Windows, two leading slashes name a network share.
+test('a diagram’s label and link name no host but by http or https', (t) => {
+  const r = draw(t, MIXED);
+  if (!r) return;
+  assert.equal(r.code, 0, r.text);
+  const diagram = open(r.html).document.querySelectorAll('.diagram')[7];
+  for (const scheme of ['light', 'dark']) {
+    const copy = diagram.querySelector(`.${scheme}`);
+    assert.deepEqual(copy.innerHTML.match(/\S+="\/\/[^"]*/g), null);
+    assert.deepEqual(
+      [...copy.querySelectorAll('img')].map((img) => img.getAttribute('src')),
+      [null, 'https://host/c.png'],
+    );
+    assert.ok(copy.querySelector('[marker-end^="url(#"]'));
+  }
 });
 
 test('a diagram’s own settings can’t put the drawing page’s address into the page', (t) => {
