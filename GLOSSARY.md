@@ -317,7 +317,8 @@ _Avoid_: ban, suspension, cooldown
 ## Harness compiler
 
 **Owned generated output**:
-The native distribution, `.claude-plugin/` with its marketplace. Author sources, rebuild and review the output; it is gitignored, and only the release branch commits it.
+The native distributions, `.claude-plugin/` for Claude Code and, in `.agents/`, `plugins/` and `opencode/` for the other
+harnesses. Author sources, rebuild and review the output; it is gitignored, and only the release branch commits it.
 
 ## Azure DevOps (mcp-azure)
 

@@ -267,8 +267,9 @@ serves a result page for an engine host and, for any other host, `<last path seg
 each paper source's deadline.
 
 Variables: `WEB_MCP_CHROME` picks the browser binary; `WEB_MCP_SEARCH_DIR` picks where profile slots live (no temp
-fallback); `WEB_MCP_AGENT_BROWSER` picks agent-browser, and when it is unset or
-empty web-mcp runs the one beside its own executable, then the one on PATH (`agent_browser` in `config.rs`).
+fallback); `WEB_MCP_AGENT_BROWSER` picks agent-browser, and when it is unset or empty web-mcp runs the one beside its
+own executable, then the one on PATH (`agent_browser` in `config.rs`). In Codex only `WEB_MCP_CHROME` of these reaches
+the server: Codex passes on what the plugin's manifest names (`harness-compiler.md`).
 
 `fetch` runs with `allow_private: true` (`tools.rs`, for the user's own localhost sites), so a conductor that follows
 links from untrusted pages, as /evaluate does, has only a text rule on the URL: a hostname resolving to a private

@@ -30,7 +30,8 @@ A release also holds these plugins for Codex, Antigravity and opencode. The inst
 the commands below. Only Linux was tried.
 
 In Codex and Antigravity, install `dead-skills`, `web-mcp` and `flows` together: neither installs what a plugin needs,
-as Claude Code does. Every other plugin in the table below installs the same way, by its name.
+as Claude Code does. Every other plugin in the table below installs the same way, by its name. In all three, the web
+tools also need [a browser](#a-browser-for-the-web-tools).
 
 ### Codex
 
@@ -76,11 +77,11 @@ Antigravity never tells the servers which project you are in:
 To update, update the clone and run the `agy plugin install` commands again, because Antigravity copies the plugins:
 
 ```sh
-cd ~/.local/share/dead-agent-skills
-git fetch origin release && git reset --hard origin/release
+git -C ~/.local/share/dead-agent-skills fetch origin release &&
+  git -C ~/.local/share/dead-agent-skills reset --hard origin/release
 ```
 
-Don't use `git pull`: every release rewrites that branch.
+This discards anything you changed in that folder. Don't use `git pull`: every release rewrites that branch.
 
 ### opencode
 
@@ -145,6 +146,20 @@ the file already has a `skills` list or `mcp.servers`, add the entry there.
 { "mcp": { "servers": { "second-brain": { "type": "remote", "url": "https://brain.deadmade.de/mcp" } } } }
 ```
 
+### A browser for the web tools
+
+`search`, `browser` and `rows` open a browser window, and `fetch` does when a page needs it. Without a browser only
+plain `fetch` works. web-mcp uses `chromium` or `helium` from your PATH, or the browser that `WEB_MCP_CHROME` names; it
+never picks Google Chrome by itself. If you have none of these, download one with the program that web-mcp brings:
+
+```sh
+~/.local/share/dead-agent-skills/.agents/plugins/web-mcp/libexec/agent-browser install
+```
+
+With only Codex you have no clone. The same program is then in `~/.codex/plugins/cache/dead-agent-skills/web-mcp/`,
+under the version's `libexec/`. If the browser misses system libraries, add `--with-deps`, which uses `sudo`. A Linux
+without a display also needs Xvfb.
+
 ### Azure DevOps
 
 For `mcp-azure` in Codex and opencode, set `ADO_ORG_URL` (the collection's URL) and `ADO_PAT` (your access token) in the
@@ -162,8 +177,9 @@ token as plain text in `~/.gemini/config/config.json`.
 - `/tutor` says that edits are blocked. Only Claude Code blocks them.
 - `/audit-prompts` reads Claude Code's transcripts, and `/factory` is untested.
 - Signing in to `second-brain` is untested.
-- Of the three, only Antigravity loads the flows' helper agents. In Codex and opencode, `/tidy` and `/review-code` have
-  to do without them, which is untested.
+- Of the three, only Antigravity loads the flows' helper agents. In Codex and opencode, `/review-code` gives the spec
+  checker's instructions to a general agent, but its test checker and the two agents of `/tidy` are missing. How the
+  flows cope with that is untested.
 
 ## Plugins
 

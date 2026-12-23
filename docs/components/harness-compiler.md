@@ -36,10 +36,12 @@ through the `run-workers` token in `claude-code.ts`.
 - **No `plugin.json` at a plugin's top**: with an Agent Plugins file there, Codex sends only the first 8,000 bytes of a
   skill (ADR 0026).
 
-A header or `env` value the target can't pass on stops the build.
+An `env` value that is neither a setting nor the project folder stops the build, and so does a header without a setting.
+A header with one is left out without an error, because the user signs in to such a server in the harness.
 
 `emit/opencode.ts` lists the skill folders, rules and servers of the plugins outside `plugins/opt-in/`, and one command
 per conductor. Its paths assume the clone in `~/.local/share/dead-agent-skills` that README.md names.
+It leaves out every header and `env` value without an error, so a server that needs one can't ship there as it is.
 
 Both sets get Claude Code's wording for flows. A further harness takes a new `Target` in `targets/`, listed in
 `TARGETS`, and, for wording of its own, a file in `templates/hosts/` and `build.ts` picking it per target. After a

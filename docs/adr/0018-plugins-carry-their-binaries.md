@@ -5,7 +5,8 @@ settings. The shim had made `node` on Claude Code's PATH a requirement, and on a
 failed to start.
 
 Amended by [ADR 0023](0023-claude-code-only-with-neutral-sources.md): since 0.7.0 nothing is built or installed for
-Codex.
+Codex. Amended by [ADR 0026](0026-a-second-package-for-other-harnesses.md): the `release` branch holds a second
+package, for Codex, Antigravity and opencode, and its plugins carry their binaries too.
 
 Every merge cut a release then (ADR 0022 ended that), and the marketplace's auto-update brings each plugin's text to
 every machine on its own. Until now, the binaries those plugins run came only from the interactive installer, pinned to the
