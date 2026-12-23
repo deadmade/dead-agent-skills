@@ -1,24 +1,19 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { basename, dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { inflateSync } from 'node:zlib';
-import { findNpm, packagesFolder, triesFor } from '../scripts/draw.mjs';
+import { BpmnModdle } from '../../../lib/bpmn-moddle.mjs';
+import { COLOURS } from '../../../scripts/theme.mjs';
+import { triesFor } from '../scripts/draw.mjs';
 import { takePictures } from '../scripts/picture.mjs';
-import { COLOURS } from '../scripts/theme.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
 const temp = () => mkdtempSync(join(tmpdir(), 'bpmn-'));
-
-// The first run downloads the libraries; offline it cannot, and the tests that need them stand down, but never in CI.
-const PACKAGES = await packagesFolder().catch((e) => {
-  if (process.env.CI) throw e;
-});
-const NEEDS_PACKAGES = PACKAGES ? false : 'the drawing libraries cannot be downloaded (offline)';
 
 const ORDER = {
   pools: [
@@ -87,19 +82,13 @@ async function draw(content, { name = 'order', folder = temp(), env } = {}) {
   const bpmn = join(folder, `${name}.bpmn`);
   return { ...(await run(join(folder, `${name}.process.json`), env)), folder, bpmn };
 }
-// The environment of a user whose cache is empty.
-const emptyCache = () => {
-  const cache = temp();
-  return { HOME: cache, USERPROFILE: cache, XDG_CACHE_HOME: cache, LOCALAPPDATA: cache };
-};
 async function read(file) {
-  const { BpmnModdle } = await import(pathToFileURL(join(PACKAGES, 'node_modules/bpmn-moddle/dist/index.js')));
   const { rootElement, warnings } = await new BpmnModdle().fromXML(readFileSync(file, 'utf8'));
   const drawn = rootElement.diagrams[0].plane.planeElement;
   return { root: rootElement, warnings, drawn, ids: drawn.map((d) => d.bpmnElement.id) };
 }
 
-test('draws', { skip: NEEDS_PACKAGES }, async () => {
+test('draws', async () => {
   const { code, err, bpmn } = await draw(ORDER);
   assert.equal(code, 0, err);
   const { root, warnings, drawn, ids } = await read(bpmn);
@@ -122,7 +111,7 @@ test('draws', { skip: NEEDS_PACKAGES }, async () => {
   }
 });
 
-test('every step has the colour of its department or its own', { skip: NEEDS_PACKAGES }, async () => {
+test('every step has the colour of its department or its own', async () => {
   const file = structuredClone(ORDER);
   file.pools[1].colours = { fix: 'red' };
   const { drawn } = await read((await draw(file)).bpmn);
@@ -132,7 +121,7 @@ test('every step has the colour of its department or its own', { skip: NEEDS_PAC
   assert.equal(fill('fix'), COLOURS.red.fill);
 });
 
-test('five organisations: neighbours in the picture differ in colour', { skip: NEEDS_PACKAGES }, async () => {
+test('five organisations: neighbours in the picture differ in colour', async () => {
   const pools = [...'abcde'].map((p) => ({
     name: p.toUpperCase(),
     steps: { [`${p}1`]: 'start', [`${p}2`]: 'task: Work', [`${p}3`]: 'end' },
@@ -146,7 +135,7 @@ test('five organisations: neighbours in the picture differ in colour', { skip: N
   for (let i = 1; i < fills.length; i++) assert.notEqual(fills[i], fills[i - 1], fills.join());
 });
 
-test('a very large process is drawn', { skip: NEEDS_PACKAGES }, async () => {
+test('a very large process is drawn', async () => {
   const ids = Array.from({ length: 120 }, (_, i) => `t${i}`);
   const lane = (n) => Object.fromEntries(ids.filter((_, i) => i % 3 === n).map((id) => [id, 'task: Work']));
   const lanes = { One: { s: 'start', ...lane(0) }, Two: lane(1), Three: { ...lane(2), e: 'end' } };
@@ -164,12 +153,26 @@ test('more than 100 steps get one try, up to 100 get ten', () => {
   assert.equal(triesFor(100), 10);
 });
 
-test('same file, same diagram', { skip: NEEDS_PACKAGES }, async () => {
+test('draws each fixture byte for byte', async () => {
+  const fixtures = join(import.meta.dirname, 'fixtures');
+  const text = (file) => readFileSync(file, 'utf8').replaceAll('\r\n', '\n');
+  const names = readdirSync(fixtures).flatMap((file) => /^(.+)\.process\.json$/.exec(file)?.[1] ?? []);
+  assert.ok(names.length);
+  for (const name of names) {
+    const content = JSON.parse(text(join(fixtures, `${name}.process.json`)));
+    // No browser: the pictures are not compared.
+    const { code, err, bpmn } = await draw(content, { env: { WEB_MCP_CHROME: join(temp(), 'missing') } });
+    assert.equal(code, 0, err);
+    assert.ok(text(bpmn) === text(join(fixtures, `${name}.bpmn`)), `${name}.bpmn has changed`);
+  }
+});
+
+test('same file, same diagram', async () => {
   const [one, two] = [await draw(ORDER), await draw(ORDER)];
   assert.equal(readFileSync(one.bpmn, 'utf8'), readFileSync(two.bpmn, 'utf8'));
 });
 
-test('the tidiest of ten', { skip: NEEDS_PACKAGES }, async () => {
+test('the tidiest of ten', async () => {
   // Drawn in this order, three pairs of arrows cross; in another order none do.
   const steps = {
     letter: 'task: Write',
@@ -189,7 +192,7 @@ test('the tidiest of ten', { skip: NEEDS_PACKAGES }, async () => {
   assert.doesNotMatch(out, /crosses/);
 });
 
-test('an organisation without steps or arrows', { skip: NEEDS_PACKAGES }, async () => {
+test('an organisation without steps or arrows', async () => {
   const file = {
     pools: [
       { name: 'Us', steps: { a: 'start', b: 'end' }, arrows: ['a > b'] },
@@ -220,7 +223,7 @@ test('mistakes', async () => {
   assert.equal(readFileSync(bpmn, 'utf8'), 'before');
 });
 
-test('warnings', { skip: NEEDS_PACKAGES }, async () => {
+test('warnings', async () => {
   const { code, out, bpmn } = await draw({ ...ORDER, messages: ORDER.messages.slice(0, 2) });
   assert.equal(code, 0);
   assert.match(out, /^Warning: .*goods/m);
@@ -238,44 +241,14 @@ test('not a process file', async () => {
   }
 });
 
-test('no npm', async () => {
-  const { code, err } = await draw(ORDER, { env: { ...emptyCache(), PATH: '', Path: '' } });
-  assert.equal(code, 1);
-  assert.match(err, /npm was not found/);
-});
-
-test('failed download', async () => {
-  const env = emptyCache();
-  const npm = {
-    npm_config_cache: temp(),
-    npm_config_registry: 'http://127.0.0.1:9/',
-    // npm's default retry waits 10 s
-    npm_config_fetch_retry_mintimeout: '100',
-    npm_config_fetch_retry_maxtimeout: '200',
-  };
-  const { code, out, err, bpmn } = await draw(ORDER, { env: { ...env, ...npm } });
-  assert.equal(code, 1);
-  assert.match(out, /^First use: downloading the drawing libraries\.$/m);
-  assert.match(err, /no network/);
-  assert.match(err, /sandbox/);
-  assert.ok(!existsSync(bpmn));
-  const left = readdirSync(env.HOME, { recursive: true, withFileTypes: true });
-  assert.deepEqual(
-    left.filter((entry) => entry.isFile()).map((entry) => entry.name),
-    [],
-  );
-});
-
-test('two first runs at once', { skip: NEEDS_PACKAGES }, async () => {
-  // Read before emptyCache() moves HOME; npm's own cache stays warm, the skill's cache is empty.
-  const npm = findNpm();
-  const npmCache = execFileSync(npm[0], [...npm.slice(1), 'config', 'get', 'cache'], { encoding: 'utf8' }).trim();
-  const env = { ...emptyCache(), npm_config_cache: npmCache };
-  const runs = await Promise.all([draw(ORDER, { env }), draw(ORDER, { env })]);
-  for (const { code, err, bpmn } of runs) {
-    assert.equal(code, 0, err);
-    assert.ok(existsSync(bpmn));
-  }
+test('needs no npm and writes no cache', async () => {
+  const home = temp();
+  const folders = { HOME: home, USERPROFILE: home, XDG_CACHE_HOME: home, LOCALAPPDATA: home };
+  const { code, err, bpmn } = await draw(ORDER, { env: { ...folders, PATH: '', Path: '' } });
+  assert.equal(code, 0, err);
+  assert.ok(existsSync(bpmn));
+  const left = readdirSync(home, { recursive: true }).map((path) => basename(path));
+  assert.ok(!left.includes('package.json') && !left.includes('dead-agent-skills'), left.join('\n'));
 });
 
 // The width, height and bytes of a PNG's pixels.
@@ -289,8 +262,7 @@ function png(file) {
   return { width: data.readUInt32BE(16), height: data.readUInt32BE(20), bytes: inflateSync(Buffer.concat(pixels)) };
 }
 const SHORT = { pools: [{ name: 'P', steps: { a: 'start', b: 'task: Work', c: 'end' }, arrows: ['a > b > c'] }] };
-const first = PACKAGES && (await draw(SHORT));
-const NEEDS_BROWSER = NEEDS_PACKAGES || (first.out.includes('No picture: No browser') && 'no browser on this machine');
+const NEEDS_BROWSER = (await draw(SHORT)).out.includes('No picture: No browser') && 'no browser on this machine';
 
 test('a picture', { skip: NEEDS_BROWSER }, async () => {
   const { code, out, folder } = await draw(ORDER);
@@ -327,7 +299,7 @@ test('every step is drawn', { skip: NEEDS_BROWSER }, async () => {
   const steps = { constructor: 'start', toString: 'task: Work', e: 'end' };
   const { out, bpmn, folder } = await draw({ pools: [{ name: 'P', steps, arrows: ['constructor > toString > e'] }] });
   assert.ok(existsSync(join(folder, 'order.png')), out);
-  const viewer = join(PACKAGES, 'node_modules/bpmn-js/dist/bpmn-navigated-viewer.production.min.js');
+  const viewer = join(dirname(DRAW), '../../../lib/bpmn-navigated-viewer.production.min.js');
   const bare = readFileSync(bpmn, 'utf8').replaceAll('s_constructor', 'constructor');
   await assert.rejects(takePictures(bare, viewer, join(folder, 'bare')), /missing/);
   assert.ok(!existsSync(join(folder, 'bare.png')));
@@ -342,8 +314,7 @@ test('a broken browser', { skip: NEEDS_BROWSER }, async () => {
   const real = join(homedir(), '.agent-browser', 'browsers');
   for (const folder of existsSync(real) ? readdirSync(real) : [])
     symlinkSync(join(real, folder), join(browsers, folder), 'junction');
-  const cache = process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache');
-  const env = { HOME: home, USERPROFILE: home, XDG_CACHE_HOME: cache, WEB_MCP_CHROME: '' };
+  const env = { HOME: home, USERPROFILE: home, WEB_MCP_CHROME: '' };
   const { out, folder } = await draw(SHORT, { env });
   assert.ok(existsSync(join(folder, 'order.png')), out);
 });
@@ -355,7 +326,7 @@ test('spaces and umlauts in the folder', { skip: NEEDS_BROWSER }, async () => {
   assert.ok(existsSync(join(folder, 'order.bpmn')) && existsSync(join(folder, 'order.png')), out);
 });
 
-test('no browser', { skip: NEEDS_PACKAGES }, async () => {
+test('no browser', async () => {
   const folder = temp();
   writeFileSync(join(folder, 'order.png'), 'an older picture');
   const env = { WEB_MCP_CHROME: join(folder, 'missing') };

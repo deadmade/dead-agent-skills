@@ -6,8 +6,7 @@ import { dirname, join } from 'node:path';
 import { contrastProblems, expectedCopies, readTheme, staleCopies } from './theme-copies.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
-const FLOWS_COPY = 'plugins/flows/skills/diagrams/scripts/theme.mjs';
-const BPMN_COPY = 'plugins/default/skills/bpmn/scripts/theme.mjs';
+const DIAGRAMS_COPY = 'plugins/shared/diagrams/scripts/theme.mjs';
 const CSS_COPY = 'tools/http-runner/src/theme.css';
 
 // A fresh copy of the repository's theme file, to break one value at a time.
@@ -97,7 +96,7 @@ test('bad theme files are refused', () => {
 test('every part gets its copy', () => {
   const theme = readTheme(ROOT);
   const copies = expectedCopies(theme);
-  assert.deepEqual(Object.keys(copies).sort(), [BPMN_COPY, FLOWS_COPY, CSS_COPY].sort());
+  assert.deepEqual(Object.keys(copies).sort(), [DIAGRAMS_COPY, CSS_COPY].sort());
   for (const [path, text] of Object.entries(copies)) {
     assert.match(
       text,
@@ -106,9 +105,11 @@ test('every part gets its copy', () => {
     );
     assert.ok(text.endsWith('\n') && !text.endsWith('\n\n'), `${path} ends in exactly one newline`);
   }
-  assert.ok(copies[FLOWS_COPY].includes(`--accent-soft: ${theme.light.accentSoft};`));
-  assert.ok(copies[FLOWS_COPY].includes('@media (prefers-color-scheme: dark)'));
-  assert.ok(copies[BPMN_COPY].includes(`fill: '${theme.bpmnColours.blue.fill.toUpperCase()}'`));
+  const exported = [...copies[DIAGRAMS_COPY].matchAll(/^export const (\w+)/gm)].map((m) => m[1]);
+  assert.deepEqual(exported, ['THEME', 'ROOT_CSS', 'COLOURS', 'LIGHT']);
+  assert.ok(copies[DIAGRAMS_COPY].includes(`--accent-soft: ${theme.light.accentSoft};`));
+  assert.ok(copies[DIAGRAMS_COPY].includes('@media (prefers-color-scheme: dark)'));
+  assert.ok(copies[DIAGRAMS_COPY].includes(`fill: '${theme.bpmnColours.blue.fill.toUpperCase()}'`));
   assert.ok(copies[CSS_COPY].includes('color-scheme: light dark;'));
 });
 

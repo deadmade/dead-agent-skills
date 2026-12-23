@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { convert } from '../scripts/convert.mjs';
-import { COLOURS } from '../scripts/theme.mjs';
+import { COLOURS } from '../../../scripts/theme.mjs';
 
 // Uses every kind. `slow` is listed under Store, but its step `check` is in Office.
 const BASE = {

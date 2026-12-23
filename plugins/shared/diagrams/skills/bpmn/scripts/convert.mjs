@@ -1,6 +1,6 @@
 // Checks a process file and turns it into BPMN without positions. SKILL.md describes the format.
 
-import { COLOURS } from './theme.mjs';
+import { COLOURS } from '../../../scripts/theme.mjs';
 
 const MESSAGE = 'messageEventDefinition';
 const TIMER = 'timerEventDefinition';

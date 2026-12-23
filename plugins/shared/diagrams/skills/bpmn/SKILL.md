@@ -54,15 +54,19 @@ the picture and fix the process file until a reader who does not know the proces
 - **Colours**: departments get four colours in turn, so neighbours differ. `colours` is for single steps: blue, orange,
   green, purple, red.
 
+## Where its files are
+
+`<skill-dir>` below is the folder this SKILL.md sits in; it holds `scripts/`. The host gives its full path when it
+loads the skill (a "Base directory" line or the path in the skill list): use that, never the working directory.
+
 ## Draw it
 
 ```sh
-node "<skill-folder>/scripts/draw.mjs" <name>.process.json
+node "<skill-dir>/scripts/draw.mjs" <name>.process.json
 ```
 
-`<skill-folder>` is the absolute path of the folder that holds this file. The command writes `<name>.bpmn` and `<name>.png`
-beside the process file. It needs the network once, the user's cache folder and an installed Chrome, Chromium or Edge. If a
-sandbox blocks one of them, ask to run it outside the sandbox. Mistakes come all at once, each with its step.
+The command writes `<name>.bpmn` and `<name>.png` beside the process file. The picture needs an installed Chrome, Chromium
+or Edge. If a sandbox blocks it, ask to run it outside the sandbox. Mistakes come all at once, each with its step.
 
 1. Open every picture the command names.
 2. Compare it with the description, step by step: is everything there, in the right department and order?

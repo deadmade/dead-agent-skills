@@ -2,7 +2,7 @@
   {
     "name": "dead-skills",
     "source": "plugins/default",
-    "resources": ["rules.md", "skills"],
+    "resources": ["rules.md"],
     "dependencies": ["web-mcp", "diagrams"]
   },
   {
@@ -38,7 +38,7 @@
   {
     "name": "diagrams",
     "source": "plugins/shared/diagrams",
-    "resources": ["scripts", "lib", "licences.txt"],
+    "resources": ["skills/bpmn", "scripts", "lib", "licences.txt"],
     "dependencies": []
   },
   {

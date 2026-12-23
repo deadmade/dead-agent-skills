@@ -1,101 +1,22 @@
 #!/usr/bin/env node
 // Draws a process file: node draw.mjs <name>.process.json writes <name>.bpmn and <name>.png beside it.
-// The libraries run from a cache folder, never from the plugin folder.
-import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  statSync,
-  writeFileSync,
-} from 'node:fs';
-import { homedir } from 'node:os';
-import { delimiter, isAbsolute, join } from 'node:path';
-import { setTimeout as sleep } from 'node:timers/promises';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { promisify } from 'node:util';
+import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { layoutProcess } from '../../../lib/bpmn-auto-layout.mjs';
+import { BpmnModdle } from '../../../lib/bpmn-moddle.mjs';
+import { AvoidLib } from '../../../lib/libavoid.mjs';
 import { routeArrows } from './arrows.mjs';
 import { convert } from './convert.mjs';
 import { takePictures } from './picture.mjs';
 
-const SKILL = join(import.meta.dirname, '..');
-const WIN = process.platform === 'win32';
+const VIEWER = join(import.meta.dirname, '../../../lib/bpmn-navigated-viewer.production.min.js');
 const SUFFIX = '.process.json';
 const ARRANGEMENTS = 10;
 
 // shortcut: over 100 steps get one try, because another can take the layout library over a minute, and close to 100 can
 // get fewer than ten, depending on the machine's speed; matters once the library is faster or such diagrams are common.
 export const triesFor = (steps) => (steps > 100 ? 1 : ARRANGEMENTS);
-
-// An npm that can be started without a shell: `npm` on a POSIX PATH, npm-cli.js beside npm.cmd on Windows, where a
-// .cmd cannot be spawned directly. Returns [command, ...leading args], or nothing.
-export function findNpm() {
-  const isFile = (f) => statSync(f, { throwIfNoEntry: false })?.isFile() ?? false;
-  for (const dir of (process.env.PATH ?? '').split(delimiter)) {
-    if (!dir || !isAbsolute(dir)) continue;
-    if (!WIN && isFile(join(dir, 'npm'))) return [join(dir, 'npm')];
-    const cli = join(dir, 'node_modules', 'npm', 'bin', 'npm-cli.js');
-    if (WIN && isFile(join(dir, 'npm.cmd')) && isFile(cli)) return [process.execPath, cli];
-  }
-}
-
-// An empty or relative value is unset, so the cache can never resolve against the working directory.
-const absolute = (value) => (value && isAbsolute(value) ? value : undefined);
-const cacheDir = () => {
-  const base = WIN
-    ? (absolute(process.env.LOCALAPPDATA) ?? join(homedir(), 'AppData', 'Local'))
-    : (absolute(process.env.XDG_CACHE_HOME) ?? join(homedir(), '.cache'));
-  return join(base, 'dead-agent-skills', 'bpmn-node');
-};
-
-// The folder that holds node_modules with the pinned packages, downloaded on first use. Its name is the hash of the two
-// package files, and it only appears once its install is complete, so a run never sees half of one.
-export async function packagesFolder() {
-  const files = ['package.json', 'package-lock.json'];
-  const hash = createHash('sha256');
-  for (const name of files) hash.update(`${name}\0`).update(readFileSync(join(SKILL, name)));
-  const folder = join(cacheDir(), hash.digest('hex'));
-  const installed = () => existsSync(join(folder, 'node_modules'));
-  if (installed()) return folder;
-  const npm = findNpm();
-  if (!npm) throw new Error('npm was not found on PATH. It is needed once, to download the drawing libraries.');
-  console.log('First use: downloading the drawing libraries.');
-  mkdirSync(cacheDir(), { recursive: true });
-  const fresh = mkdtempSync(join(cacheDir(), 'new-'));
-  try {
-    for (const name of files) copyFileSync(join(SKILL, name), join(fresh, name));
-    const flags = ['--ignore-scripts', '--no-audit', '--no-fund', '--fetch-retries=1'];
-    try {
-      await promisify(execFile)(npm[0], [...npm.slice(1), 'ci', ...flags], { cwd: fresh, timeout: 300_000 });
-    } catch (e) {
-      const why = e.killed ? 'it took over 5 minutes' : (e.stderr || e.message).trim().split('\n')[0];
-      throw new Error(
-        `The download of the drawing libraries failed: ${why}. Either there is no network, or a sandbox blocks it: then run this command outside the sandbox.`,
-      );
-    }
-    for (let attempt = 1; ; attempt++) {
-      try {
-        renameSync(fresh, folder);
-        return folder;
-      } catch (e) {
-        // Another run finished first, or Windows still has a file of the new folder open.
-        if (installed()) return folder;
-        if (attempt === 5) throw e;
-        await sleep(200);
-      }
-    }
-  } finally {
-    try {
-      rmSync(fresh, { recursive: true, force: true });
-    } catch {}
-  }
-}
 
 // The process file with the steps inside each department and the arrows in another order, which the layout library
 // draws differently. Organisations and departments keep their order, and with it the ids convert gives them.
@@ -124,11 +45,6 @@ async function draw(path) {
   if (mistakes.length) throw new Error(mistakes.join('\n'));
   for (const warning of warnings) console.log(`Warning: ${warning}`);
 
-  const packages = await packagesFolder();
-  const load = (file) => import(pathToFileURL(join(packages, 'node_modules', file)));
-  const { layoutProcess } = await load('bpmn-auto-layout/dist/index.js');
-  const { BpmnModdle } = await load('bpmn-moddle/dist/index.js');
-  const { AvoidLib } = await load('libavoid-js/dist/index-node.mjs');
   await AvoidLib.load();
   const moddle = new BpmnModdle();
   const arrange = async (unplaced) => {
@@ -198,8 +114,7 @@ async function draw(path) {
   console.log(`Wrote ${base}.bpmn`);
   if (messy.length) console.log(['Look at these arrows:', ...messy].join('\n  '));
   try {
-    const viewer = join(packages, 'node_modules/bpmn-js/dist/bpmn-navigated-viewer.production.min.js');
-    console.log(['Open and look at:', ...(await takePictures(bpmn, viewer, base))].join('\n  '));
+    console.log(['Open and look at:', ...(await takePictures(bpmn, VIEWER, base))].join('\n  '));
   } catch (e) {
     console.log(`No picture: ${e.message}\nNobody has seen this diagram.`);
   }

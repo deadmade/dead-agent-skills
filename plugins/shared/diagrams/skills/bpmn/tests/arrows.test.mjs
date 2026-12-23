@@ -4,14 +4,10 @@ import { spawnSync } from 'node:child_process';
 import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
-import { packagesFolder } from '../scripts/draw.mjs';
+import { fileURLToPath } from 'node:url';
+import { BpmnModdle } from '../../../lib/bpmn-moddle.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
-const PACKAGES = await packagesFolder().catch((e) => {
-  if (process.env.CI) throw e;
-});
-const skip = PACKAGES ? false : 'the drawing libraries cannot be downloaded (offline)';
 
 const ORDER = {
   pools: [
@@ -184,7 +180,6 @@ async function draw(content) {
   writeFileSync(file, JSON.stringify(content));
   const r = spawnSync(process.execPath, [DRAW, file], { encoding: 'utf8' });
   assert.equal(r.status, 0, r.stderr);
-  const { BpmnModdle } = await import(pathToFileURL(join(PACKAGES, 'node_modules/bpmn-moddle/dist/index.js')));
   const { rootElement } = await new BpmnModdle().fromXML(readFileSync(file.replace('.process.json', '.bpmn'), 'utf8'));
   const bare = (element) => element?.id.replace(/^s_/, '');
   const all = rootElement.diagrams[0].plane.planeElement.map((di) => {
@@ -225,7 +220,7 @@ const named = ({ from, to }) => `${from} > ${to}`;
 const SAMPLES = { order: ORDER, leave: LEAVE, ticket: TICKET };
 const eachSample = (what, check) => {
   for (const [name, content] of Object.entries(SAMPLES))
-    test(`${what}: ${name}`, { skip }, async () => check(await drawOnce(content)));
+    test(`${what}: ${name}`, async () => check(await drawOnce(content)));
 };
 
 eachSample('no two arrows share a stretch', ({ arrows }) => {
@@ -246,7 +241,7 @@ const isStraight = ({ arrows }) => {
 };
 eachSample('every part of every arrow is horizontal or vertical', isStraight);
 
-test('every part is horizontal or vertical: four arrows into one step', { skip }, async () => {
+test('every part is horizontal or vertical: four arrows into one step', async () => {
   const branches = ['a', 'b', 'c', 'd'];
   const tasks = Object.fromEntries(branches.map((id) => [id, `task: Do ${id}`]));
   const steps = { s: 'start', x: 'xor: Which?', ...tasks, all: 'task: Collect', e: 'end' };
@@ -254,7 +249,7 @@ test('every part is horizontal or vertical: four arrows into one step', { skip }
   isStraight(await draw({ pools: [{ name: 'P', steps, arrows }] }));
 });
 
-test('every part is horizontal or vertical: a timer on a step with three incoming arrows', { skip }, async () => {
+test('every part is horizontal or vertical: a timer on a step with three incoming arrows', async () => {
   const steps = {
     s: 'start',
     check: 'task: Check',
@@ -268,7 +263,7 @@ test('every part is horizontal or vertical: a timer on a step with three incomin
   isStraight(await draw({ pools: [{ name: 'P', steps, arrows }] }));
 });
 
-test('every part is horizontal or vertical: a note beside a step with three incoming arrows', { skip }, async () => {
+test('every part is horizontal or vertical: a note beside a step with three incoming arrows', async () => {
   const lanes = {
     Clerk: { s: 'start', fix: 'task: Fix', more: 'task: Add details' },
     Checker: { check: 'task: Check' },
@@ -287,7 +282,7 @@ test('every part is horizontal or vertical: a note beside a step with three inco
 });
 
 // The layout library refuses this process: it finds no way for the arrow from fix back to ask.
-test('a way back under a step with a timer', { skip }, async () => {
+test('a way back under a step with a timer', async () => {
   const steps = {
     s: 'start',
     ask: 'task: Ask for details',
@@ -325,7 +320,7 @@ eachSample('no arrow runs through a step, or through a label', ({ steps, arrows 
 });
 
 for (const name of ['order', 'ticket'])
-  test(`a message enters an event from above or below: ${name}`, { skip }, async () => {
+  test(`a message enters an event from above or below: ${name}`, async () => {
     const { all, arrows } = await drawOnce(SAMPLES[name]);
     const into = arrows.filter((a) => a.type === 'bpmn:MessageFlow' && /Event$/.test(all.get(a.to).type));
     assert.ok(into.length > 1);
@@ -350,7 +345,7 @@ eachSample("a label sits by its arrow's start", ({ arrows }) => {
   }
 });
 
-test('three pools', { skip }, async () => {
+test('three pools', async () => {
   const pool = (p) => ({
     name: p.toUpperCase(),
     steps: { [`${p}1`]: 'start', [`${p}2`]: 'task: Do it', [`${p}3`]: 'task: Do more', [`${p}4`]: 'end' },
@@ -371,7 +366,7 @@ test('three pools', { skip }, async () => {
   }
 });
 
-test('three answers leave a decision by three tips', { skip }, async () => {
+test('three answers leave a decision by three tips', async () => {
   const lanes = {
     Employee: {
       s: 'start',
@@ -399,7 +394,7 @@ test('three answers leave a decision by three tips', { skip }, async () => {
   assert.deepEqual(tips.map(String).sort(), ['0,-25', '0,25', '25,0']);
 });
 
-test('messy names the steps', { skip }, async () => {
+test('messy names the steps', async () => {
   // Three steps that each write to three others cannot be drawn without a crossing.
   const trio = (p, what) => {
     const tasks = Object.fromEntries([1, 2, 3].map((n) => [p + n, `task: ${what} ${n}`]));
