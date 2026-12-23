@@ -1,0 +1,35 @@
+# A second package for other harnesses
+
+The user wants to try OpenAI's, Google's and other providers' models without giving up the flows, web tools and rules.
+So releases carry the plugins a second time, in `.agents/`: one folder per plugin that Codex and Antigravity each
+install with their own small files, and a settings file that points opencode at the same folders.
+
+This replaces "Claude Code only" in [ADR 0023](0023-claude-code-only-with-neutral-sources.md). The rest of it stays: the
+sources in `plugins/` name no harness and a check enforces it. Claude Code's package comes out byte for byte as before.
+
+The new package is built from `plugins/` with the same build code, never from Claude Code's package. The flows keep
+Claude's wording in it. Cutting the long flows is a step of its own.
+
+## Considered options
+
+- **Agent Plugins files, the shared format.** Rejected: with them Codex 0.179.0 sends only the first 8,000 bytes of a
+  skill, without them all of it, and Antigravity 1.5.13 reads them only behind a setting (measured).
+- **Build the package by copying and rewriting Claude Code's.** Rejected by the user: the two should not depend on each
+  other.
+- **opencode alone, for all other models.** Rejected by the user, who picked the vendors' own programs beside it.
+- **Make Antigravity name the project.** It never does today. It picks MCP 2026-07-28, in which a server can't ask for
+  the workspace; without that version on offer it falls back to an older one and names the project (measured with a
+  scratch build). The user chose on 2026-12-23 to leave the servers as they are.
+
+## Consequences
+
+- In Antigravity, fetched pages are saved in `~/.local/share/web-mcp/.web/` (measured), and the reply gives the full
+  path. An Azure DevOps question has to name the project and repository there (inferred: `ado-mcp` asks the same way and
+  was not run).
+- The three harnesses change on their own schedule. A weekly run tries the package in their newest versions against a
+  fake model and fails when one stops taking it, or when Antigravity starts to name the project. How a real model
+  follows a flow stays untested.
+- The programs are in both packages, so a checkout of the `release` branch grows by about 140 MB on every machine, those
+  with only Claude Code included. The download barely grows, because git stores identical files once (inferred).
+- Codex shows the marketplace as `dead-agent-skills`, the name it had in 0.6, so an old install updates to this package.
+- opencode's settings file expects the clone in `~/.local/share/dead-agent-skills`.

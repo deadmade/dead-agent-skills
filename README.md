@@ -1,7 +1,8 @@
 # dead-agent-skills
 
-My personal skills, flows and MCP servers for **Claude Code**, so every machine (Linux, Windows) gets the same setup. It's
-built for me. Use it if it fits, but expect it to change without notice.
+My personal skills, flows and MCP servers for **Claude Code**, so every machine (Linux, Windows) gets the same setup.
+They also work, with some limits, in Codex, Antigravity and opencode. It's built for me. Use it if it fits, but expect
+it to change without notice.
 
 ## Install
 
@@ -22,6 +23,147 @@ The repository was renamed, but the marketplace is still called `dead-claude-ski
 
 The plugins' hooks are Node scripts, so Claude Code needs `node` on its PATH. The MCP servers don't need it. They run on
 Windows and Linux x64 only.
+
+## Codex, Antigravity and opencode
+
+A release also holds these plugins for Codex, Antigravity and opencode. The installer doesn't set them up, so you run
+the commands below. Only Linux was tried.
+
+In Codex and Antigravity, install `dead-skills`, `web-mcp` and `flows` together: neither installs what a plugin needs,
+as Claude Code does. Every other plugin in the table below installs the same way, by its name.
+
+### Codex
+
+```sh
+codex plugin marketplace add deadmade/dead-agent-skills@release
+codex plugin add dead-skills@dead-agent-skills
+codex plugin add web-mcp@dead-agent-skills
+codex plugin add flows@dead-agent-skills
+```
+
+At the next start, Codex asks you to review a hook. It loads my global rules, so without your trust they don't apply. It
+needs `node` on your PATH. Start a flow with `$flows:fix`.
+
+To update, run `codex plugin marketplace upgrade`, which also updates the installed plugins, and restart open sessions.
+This works for an install from 0.6 too.
+
+If `codex plugin marketplace list` shows `dead-claude-skills`, Codex has Claude Code's packages. Remove each plugin you
+installed from there, then that marketplace, and start again with the commands above:
+
+```sh
+codex plugin remove <name>@dead-claude-skills
+codex plugin marketplace remove dead-claude-skills
+```
+
+### Antigravity
+
+Clone the `release` branch and install the plugins from it:
+
+```sh
+git clone -b release https://github.com/deadmade/dead-agent-skills ~/.local/share/dead-agent-skills
+agy plugin install ~/.local/share/dead-agent-skills/.agents/plugins/dead-skills
+agy plugin install ~/.local/share/dead-agent-skills/.agents/plugins/web-mcp
+agy plugin install ~/.local/share/dead-agent-skills/.agents/plugins/flows
+```
+
+Start a flow with `/flows:fix`. In `agy -p`, `/fix` alone loads nothing.
+
+Antigravity never tells the servers which project you are in:
+
+- Fetched pages are saved in `~/.local/share/web-mcp/.web/`, not in the project. The reply gives the full path.
+- A question about Azure DevOps has to name the project and the repository.
+
+To update, update the clone and run the `agy plugin install` commands again, because Antigravity copies the plugins:
+
+```sh
+cd ~/.local/share/dead-agent-skills
+git fetch origin release && git reset --hard origin/release
+```
+
+Don't use `git pull`: every release rewrites that branch.
+
+### opencode
+
+Install opencode, clone the `release` branch to exactly this folder (Antigravity uses the same clone), and add the
+`export` line to your shell profile:
+
+```sh
+npm install -g @opencode/cli
+git clone -b release https://github.com/deadmade/dead-agent-skills ~/.local/share/dead-agent-skills
+export OPENCODE_CONFIG=~/.local/share/dead-agent-skills/.agents/opencode/opencode.json
+```
+
+That file brings `dead-skills`, `web-mcp` and `flows`, and your own settings still apply. Start a flow with `/fix`. To
+update, update the clone as for Antigravity and restart opencode.
+
+The other plugins go into your own file, `~/.config/opencode/opencode.json`. Paste the block of each one you want. If
+the file already has a `skills` list or `mcp.servers`, add the entry there.
+
+`rust-skills`, and the same with `csharp-skills`, `postgres` or `shop` in its place:
+
+```json
+{ "skills": ["~/.local/share/dead-agent-skills/.agents/plugins/rust-skills/skills"] }
+```
+
+`mcp-azure`:
+
+```json
+{
+  "mcp": {
+    "servers": {
+      "ado": {
+        "type": "local",
+        "command": ["{env:HOME}/.local/share/dead-agent-skills/.agents/plugins/mcp-azure/libexec/ado-mcp"],
+        "codemode": false,
+        "environment": { "ADO_ORG_URL": "{env:ADO_ORG_URL}", "ADO_PAT": "{env:ADO_PAT}" }
+      }
+    }
+  }
+}
+```
+
+`http-runner`:
+
+```json
+{
+  "skills": ["~/.local/share/dead-agent-skills/.agents/plugins/http-runner/skills"],
+  "mcp": {
+    "servers": {
+      "http": {
+        "type": "local",
+        "command": ["{env:HOME}/.local/share/dead-agent-skills/.agents/plugins/http-runner/libexec/http-runner"],
+        "codemode": false
+      }
+    }
+  }
+}
+```
+
+`second-brain`:
+
+```json
+{ "mcp": { "servers": { "second-brain": { "type": "remote", "url": "https://brain.deadmade.de/mcp" } } } }
+```
+
+### Azure DevOps
+
+For `mcp-azure` in Codex and opencode, set `ADO_ORG_URL` (the collection's URL) and `ADO_PAT` (your access token) in the
+shell you start them from. Commands the agent runs may be able to read both.
+
+Antigravity keeps the plugin off until you turn it on under `/plugin`, where it asks for the two values. It saves the
+token as plain text in `~/.gemini/config/config.json`.
+
+### What doesn't work yet
+
+- Antigravity cuts a long flow after 24,000 bytes: `/flows:fix` arrives with 23,980 of its 43,498 characters.
+  `/flows:design-feature`, `/flows:implement`, `/flows:refactor`, `/flows:review-code` and `/flows:upgrade` are too long
+  as well. Codex and opencode get them whole.
+- The flows still name Claude's tools and models. How well another model follows them is untested.
+- `/tutor` says that edits are blocked. Only Claude Code blocks them.
+- `/audit-prompts` reads Claude Code's transcripts, and `/factory` is untested.
+- Signing in to `second-brain` is untested.
+- Of the three, only Antigravity loads the flows' helper agents. In Codex and opencode, `/tidy` and `/review-code` have
+  to do without them, which is untested.
 
 ## Plugins
 

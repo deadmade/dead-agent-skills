@@ -30,6 +30,26 @@ stay in order. Adding the hint would reorder them.
 agent-browser's `--allowed-domains` rejects `--cdp` (its `--help`, 0.43.0), and every web-mcp tab attaches through
 `--cdp`, so a domain or address limit on `browser` has to be written in web-mcp, not passed as that flag.
 
+## Where pages are saved
+
+Each call's `.web/` goes into the first of these folders that is known (`call_folder` in `tools.rs`, `default_folder` in
+`config.rs`):
+
+1. The folder the harness names. Codex sends it with every call (`_meta["codex/sandbox-state"].sandboxCwd`) because the
+   server names that key among its experimental capabilities. When `CLAUDE_PROJECT_DIR` is unset, a client with the
+   `roots` capability is asked for its workspace, for at most 2 s per call. Only a `file://` address of an existing
+   folder counts.
+2. `CLAUDE_PROJECT_DIR`, which only Claude Code sets.
+3. The folder the server started in, unless that is `/` or the plugin's own. opencode starts it in the project.
+4. The search folder, `~/.local/share/web-mcp/` by default. Replies then give the whole path. Without a home folder
+   either, the call fails.
+
+Antigravity always ends at 4 (measured on 1.5.13; the user's decision, ADR 0026): it starts the server in the plugin's
+folder and speaks MCP 2026-07-28, in which a server can't ask for the workspace.
+
+There is one archive per folder, opened on first use (`Archives` in `archive.rs`). The folder of a call is a task-local
+value, so a task that `fetch` spawns has to be wrapped in `with_call_folder` again.
+
 ## The reply guard
 
 Every reply that carries page text goes through `guard::reply` (`src/guard.rs`; the decision is

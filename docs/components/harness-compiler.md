@@ -1,24 +1,47 @@
 # The harness compiler
 
-`tools/harness-compiler/` turns `plugins/` into `.claude-plugin/`, the Claude Code packages and their marketplace, and
-writes `package.json`'s version into them. The rules for writing plugins are in AGENTS.md, under Neutral sources.
+`tools/harness-compiler/` turns `plugins/` into two sets of packages, each with its marketplace, and writes
+`package.json`'s version into them: `.claude-plugin/` for Claude Code, and `.agents/plugins/` for Codex and Antigravity,
+which opencode reads too (ADR 0026). It also writes `.agents/opencode/opencode.json`. A build replaces these three
+folders and leaves anything else in `.agents/` alone. The rules for writing plugins are in AGENTS.md, under Neutral
+sources.
 
 - `npm run build:harnesses` builds. A problem in the built text fails the run, but the tree is written.
 - `npx harness-compiler validate` checks the sources, `npx harness-compiler lint` looks for harness names in `plugins/`
   (`src/lint-allowlist.json` holds the exceptions). `npm test` runs both.
 
-In `src/`: `schema/` validates, `load.ts` builds the plugin list and checks its dependencies, `targets/claude-code.ts`
-writes the packages (event and tool names, manifest, MCP, marketplace), `transforms/` rewrites shipped Markdown
-(`rules.ts` holds the per-file edits for vendored text), `templates/hosts/` holds the wording flows' tokens get, and
-`lint.ts` keeps harness names out of `plugins/`.
+In `src/`: `schema/` validates, `load.ts` builds the plugin list and checks its dependencies, `targets/` has one file
+per set of packages (event and tool names, manifest, MCP, marketplace), `emit/opencode.ts` writes opencode's settings,
+`transforms/` rewrites shipped Markdown (`rules.ts` holds the per-file edits for vendored text), `templates/hosts/`
+holds the wording flows' tokens get, and `lint.ts` keeps harness names out of `plugins/`.
 
 `templates/hosts/t3-code.md` is T3 Code's wording for /factory. T3 Code is no build target: the text reaches the skill
 through the `run-workers` token in `claude-code.ts`.
 
-Claude Code is the only harness (ADR 0023, which also names the last commit that built for a second one). Adding one
-takes at least a new `Target` in `targets/`, listed in `TARGETS`, its wording in `templates/hosts/`, `build.ts` picking
-the wording per target, and `transforms/` deciding per target: `text.ts` writes Claude Code's root variable, `rules.ts`
-drops the text meant for other hosts.
+## Codex, Antigravity and opencode
+
+`targets/codex-antigravity.ts` writes one folder per plugin with both harnesses' own files in it:
+
+- **Codex**: `.codex-plugin/plugin.json` with the servers inside, the session hook, and an `agents/openai.yaml` beside
+  each conductor, so that only the user starts it. A server gets none of the user's variables unless `env_vars` names
+  them.
+- **Antigravity**: `.antigravity-plugin/plugin.json`, `mcp_config.json` (its `variables` are what it asks the user for)
+  and `rules/AGENTS.md`, a copy of `rules.md`. The helper agents get Antigravity's tool names, and `run_command` for
+  `Grep` and `Glob`, because it has no search tool. A tool without a name there stops the build: an unknown one can hang
+  the agent.
+- **Neither** fills a variable in Markdown, so the plugin's folder becomes a relative path, and `<flow-root>` in an
+  agent.
+- **No `plugin.json` at a plugin's top**: with an Agent Plugins file there, Codex sends only the first 8,000 bytes of a
+  skill (ADR 0026).
+
+A header or `env` value the target can't pass on stops the build.
+
+`emit/opencode.ts` lists the skill folders, rules and servers of the plugins outside `plugins/opt-in/`, and one command
+per conductor. Its paths assume the clone in `~/.local/share/dead-agent-skills` that README.md names.
+
+Both sets get Claude Code's wording for flows. A further harness takes a new `Target` in `targets/`, listed in
+`TARGETS`, and, for wording of its own, a file in `templates/hosts/` and `build.ts` picking it per target. After a
+change here, run `npm run check:harnesses` (`ci.md`).
 
 ## The neutral form
 
@@ -36,7 +59,11 @@ Tokens in `mcpServers` strings (`command`, `args`, `env`, `headers`):
 - `${project.dir}`: the project folder, `${CLAUDE_PROJECT_DIR}` on Claude Code.
 - `${plugin.root}`: the installed plugin's folder, `${CLAUDE_PLUGIN_ROOT}` on Claude Code.
 
-A `url` server can name a pre-registered OAuth client, `oauth: { clientId, callbackPort, scopes? }`, which ships as is.
+For Codex and Antigravity a setting goes by its variable's name (`ADO_PAT`), and the project folder is left out: the
+servers look for it themselves (`web-mcp.md`). They get no `oauth`.
+
+A `url` server can name a pre-registered OAuth client, `oauth: { clientId, callbackPort, scopes? }`, which ships as is
+to Claude Code.
 
 ## Hooks in a skill
 
@@ -46,4 +73,5 @@ each composed `skills/<name>/SKILL.md` by `build.ts`). It becomes the native ski
 skill is invoked. A skill hook takes script
 hooks only, foreground: a `command` or `http` hook, a `background` one or one with `timeoutSeconds` (neither can deny), or a second `hooks` line fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
 `*.test.*` don't ship), because each would let every tool run.
+The Codex and Antigravity package leaves the line out: nothing blocks edits there.
 The host token `{{write-block}}` carries the per-host sentence about what a refused call means.
