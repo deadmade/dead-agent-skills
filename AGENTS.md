@@ -96,6 +96,8 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
   (`cargo install --locked cargo-nextest` without Nix), and `claude plugin validate` without `claude`.
 - `npm run typecheck`
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
+  stdout is the MCP channel, so `print!`/`println!` are denied (`print_stdout`); `unsafe` needs an `#[expect]` with its
+  reason. Dependencies: `cargo deny check` (`deny.toml`; a new licence in the tree fails it).
 - One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. For browser-core, add
   `-p web-mcp`: that build makes web-mcp's fake-agent-browser.
 - After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`). `nix develop` doesn't have it:

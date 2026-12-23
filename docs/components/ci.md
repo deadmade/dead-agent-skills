@@ -16,7 +16,7 @@ Which checks run is decided by path rules in the workflows, not by a script:
   `install <name> failed: …`, locally it reports and goes on, and the tests that need the packages skip.
 - `crates.yml` formats, lints and tests the whole Rust workspace on Linux and Windows, and `crates-build.yml` builds the
   three servers for both. On pull requests and pushes to main they start only when a path under `paths:` changes:
-  the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself. Both use the newest stable Rust; nothing
+  the crates, the root Cargo files, `scripts/test.mjs` or the workflow itself (`crates.yml` also on `deny.toml`). Both use the newest stable Rust; nothing
   checks the `rust-version` that `Cargo.toml` declares. Neither is required, so a pull request
   they skip can merge; one where they fail can too, so look at them before merging. A crate in a new folder needs its
   path in all four lists.
@@ -31,9 +31,18 @@ Which checks run is decided by path rules in the workflows, not by a script:
 - `crates.yml` installs a pinned `cargo-nextest` before the cache step. `scripts/test.mjs rust` runs the workspace
   tests with `cargo nextest run` and the doctests with `cargo test --doc`; without nextest the suite is NOT RUN, which
   fails under `--strict`. Nextest builds web-mcp's fake-agent-browser with the tests.
-- `crates.yml` sets `CARGO_PROFILE_DEV_DEBUG: line-tables-only` and the cache `prefix-key: v1-rust`; the new prefix
-  keeps the older, larger entries from being restored. `crates-build.yml` sets neither (a debug setting would change its
-  release caches' key), and its `v0-rust` entries are the current ones.
+- The root `Cargo.toml`'s `[profile.dev]` keeps line tables for our crates and no debug info for dependencies (a
+  clean dev build -31 %, `target/` 10.6 to 3.9 GB, measured locally). `crates.yml` sets the cache `prefix-key: v1-rust`;
+  the new prefix keeps the older, larger entries from being restored. `crates-build.yml`'s `v0-rust` entries are the
+  current ones.
+- `crates.yml`'s `deny` job runs `cargo deny check` (`deny.toml`: licences, RustSec advisories and yanked crates,
+  sources). A new licence in the tree fails it until `deny.toml`'s `allow` names it. Locally: `cargo deny check`, with
+  `cargo-deny` installed.
+- `crates.yml`, `crates-build.yml` and `test.yml` cancel a pull request's older run when it gets a new push; every other
+  run has a concurrency group of its own, so runs on main and release.yml's call are never cancelled.
+- On a pull request, `crates-build.yml` builds for Windows only when a `Cargo.toml`, `Cargo.lock`, `.cargo/` or the
+  workflow changes (its `plan` job); `crates.yml` already compiles and tests every Rust change there. Every other run
+  builds both platforms.
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests

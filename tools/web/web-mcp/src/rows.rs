@@ -101,37 +101,29 @@ pub async fn run(
         Ok(path) => format!("archived at {path}"),
         Err(not_archived) => not_archived,
     };
-    let groups = find_groups(&html, &landed, item)?;
+    // Both parses on the blocking pool: a big page would hold up the runtime's other requests.
+    let (landed, groups, empty) = {
+        let item = item.map(str::to_owned);
+        tokio::task::spawn_blocking(move || {
+            let groups = find_groups(&html, &landed, item.as_deref());
+            let empty = matches!(&groups, Ok(g) if g.is_empty()).then(|| no_groups(&html));
+            (landed, groups, empty)
+        })
+        .await
+        .map_err(|e| format!("{url} could not be read: {e}"))?
+    };
+    let groups = groups?;
     let now = jiff::Timestamp::now();
     let source =
         |count: &str| format!("Source: {landed} (fetched {now}, {at}{count}). {UNTRUSTED}");
-    if groups.is_empty() {
-        let doc = Document::from(html.as_str());
-        doc.select(NOT_SHOWN).remove();
-        // The browser read is the body, so a page has no `<title>` here: the first heading names it.
-        let heading: String = doc
-            .select("h1")
-            .nodes()
-            .first()
-            .map(|h| collapse(&h.text()))
-            .unwrap_or_default()
-            .chars()
-            .take(ROW_CHARS)
-            .collect();
-        let heading = if heading.is_empty() {
-            "No heading".to_owned()
-        } else {
-            format!("Heading: {heading:?}")
-        };
+    if let Some((heading, chars)) = empty {
         let hint = match item {
             Some(sel) => format!("Your `item` selector {sel:?} matched nothing; check it, and whether the page is still loading."),
             None => "Try `item`, a CSS selector for the repeating element, or check whether the page is still loading.".into(),
         };
         // It quotes the page's heading, so it is guarded like the rows.
-        let found = format!(
-            "No repeating group found. {heading}. Page text: {} characters. {hint}",
-            collapse(&doc.select("body").text()).chars().count()
-        );
+        let found =
+            format!("No repeating group found. {heading}. Page text: {chars} characters. {hint}");
         return Ok(guard::reply(&source, &found, "", Scan::Remove));
     }
     if let Some(g) = group.filter(|g| *g > groups.len()) {
@@ -153,6 +145,31 @@ pub async fn run(
 
 fn matcher(sel: &str) -> Result<Matcher, String> {
     Matcher::new(sel).map_err(|_| format!("invalid item selector {sel:?}"))
+}
+
+/// What a page without groups shows instead: its first heading and the length of its visible text.
+fn no_groups(html: &str) -> (String, usize) {
+    let doc = Document::from(html);
+    doc.select(NOT_SHOWN).remove();
+    // The browser read is the body, so a page has no `<title>` here: the first heading names it.
+    let heading: String = doc
+        .select("h1")
+        .nodes()
+        .first()
+        .map(|h| collapse(&h.text()))
+        .unwrap_or_default()
+        .chars()
+        .take(ROW_CHARS)
+        .collect();
+    let heading = if heading.is_empty() {
+        "No heading".to_owned()
+    } else {
+        format!("Heading: {heading:?}")
+    };
+    (
+        heading,
+        collapse(&doc.select("body").text()).chars().count(),
+    )
 }
 
 /// The two largest repeating groups of `html`, largest first; with `item`, the matches of that selector alone.
