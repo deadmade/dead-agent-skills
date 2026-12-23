@@ -56,6 +56,7 @@ const cacheDir = () => {
 
 // The folder that holds node_modules with the pinned packages, downloaded on first use. Its name is the hash of the two
 // package files, and it only appears once its install is complete, so a run never sees half of one.
+// Stryker disable all: a mutant here downloads the libraries again into the shared cache other test runners read.
 export async function packagesFolder() {
   const files = ['package.json', 'package-lock.json'];
   const hash = createHash('sha256');
@@ -96,6 +97,7 @@ export async function packagesFolder() {
     } catch {}
   }
 }
+// Stryker restore all
 
 // The process file with the steps inside each department and the arrows in another order, which the layout library
 // draws differently. Organisations and departments keep their order, and with it the ids convert gives them.
@@ -206,6 +208,7 @@ async function draw(path) {
 }
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     await draw(process.argv[2]);

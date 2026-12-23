@@ -4,7 +4,7 @@ import { execFileSync, spawn } from 'node:child_process';
 import { once } from 'node:events';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { delimiter, dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inflateSync } from 'node:zlib';
 import { findNpm, packagesFolder, triesFor } from '../scripts/draw.mjs';
@@ -344,6 +344,9 @@ test('a broken browser', { skip: NEEDS_BROWSER }, async () => {
     symlinkSync(join(real, folder), join(browsers, folder), 'junction');
   const cache = process.env.XDG_CACHE_HOME ?? join(homedir(), '.cache');
   const env = { HOME: home, USERPROFILE: home, XDG_CACHE_HOME: cache, WEB_MCP_CHROME: '' };
+  // The broken browser comes first; a machine whose only browser is the one WEB_MCP_CHROME names finds it on PATH.
+  const named = process.env.WEB_MCP_CHROME;
+  if (named && isAbsolute(named)) env.PATH = `${dirname(named)}${delimiter}${process.env.PATH ?? ''}`;
   const { out, folder } = await draw(SHORT, { env });
   assert.ok(existsSync(join(folder, 'order.png')), out);
 });

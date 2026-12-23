@@ -74,7 +74,7 @@ When what is vendored or its license changes, update THIRD_PARTY.md. For a new p
 
 Dependabot and the weekly sync open pull requests for most things. Update these by hand:
 
-- the Nix inputs (`flake.lock`)
+- the Nix inputs (`flake.lock`), which also update cargo-mutants
 - `reqwest` and `azure_core`, only together with `azure_devops_rust_api` (`mcp-azure.md`)
 - `bpmn-auto-layout` of the bpmn skill: an alpha, so look at sample diagrams before and after
 - the Mermaid and marked versions in `plugins/flows/skills/diagrams/scripts/render.mjs`
@@ -102,6 +102,7 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
   `-p web-mcp`: that build makes web-mcp's fake-agent-browser.
 - After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`). `nix develop` doesn't have it:
   `nix shell nixpkgs#pipx -c npm run scan-skills`.
+- Mutation testing, on demand only: `npm run mutate:node` and `npm run mutate:rust` → `mutation-testing.md`.
 - A test for a bug that isn't fixed yet is marked `todo`.
 
 Traps:
@@ -124,9 +125,6 @@ Traps:
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
-- A machine whose only browser is `WEB_MCP_CHROME` (Nix): put it on PATH before `npm test` or a commit,
-  `export PATH="$PATH:$(dirname $WEB_MCP_CHROME)"`. Otherwise `draw.test.mjs`'s "a broken browser" fails: it blanks
-  that variable and falls back to a `chromium` on PATH.
 - Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
   `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it. `writeDeps … byte for byte` fails there too (CRLF
   working copy against LF output, also on `main`): the machine, not your change.

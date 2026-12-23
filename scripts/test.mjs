@@ -12,7 +12,7 @@ const GLOBS = {
 };
 
 // Whether a repo-relative `/` path is vendored: treefmt.toml's excludes name every vendored path.
-function vendoredPath(root) {
+export function vendoredPath(root) {
   const toml = readFileSync(join(root, 'treefmt.toml'), 'utf8').replaceAll('\r\n', '\n');
   const excludes = /^excludes = \[([\s\S]*?)^\]/m.exec(toml);
   if (!excludes) throw new Error('treefmt.toml has no excludes list');
@@ -21,7 +21,7 @@ function vendoredPath(root) {
 }
 
 // Sorted repo-relative `/` paths. `**` does not skip node_modules, so exclude lists them.
-function suiteFiles(root) {
+export function suiteFiles(root) {
   const vendored = vendoredPath(root);
   const files = (globs) =>
     globSync(globs, { cwd: root, exclude: ['**/node_modules/**', '**/target/**'] })
@@ -162,6 +162,7 @@ function main(argv) {
 }
 
 // import.meta.main, not a comparison with argv[1], which keeps a symlinked path: the door would then run nothing and pass.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (import.meta.main) {
   // Importing proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers never run in this synchronous script and replace
   // the default terminate, so a kill or a timeout would not stop the run. Only the CLI drops them: an importer keeps its own.

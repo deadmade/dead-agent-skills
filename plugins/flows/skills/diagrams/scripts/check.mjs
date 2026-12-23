@@ -156,11 +156,12 @@ const cacheDir = () => {
 };
 
 // The cache folder holding parse.mjs, outline.mjs and an install of the pinned packages. The install is redone when
-// the hash of the four files differs from the stamp, and never touches the plugin folder. The four files are copied
-// afresh on every run, so a stale or planted copy in the cache is never what runs.
+// the hash of the four files differs from the stamp, and never touches the plugin folder. The four files are compared
+// with the sources each time and replaced when they differ, so a stale or planted copy never runs.
 // One install per run: the diagrams and the outlines share it, and a failed install is not tried twice.
 let folder;
 export const parserFolder = () => (folder ??= installParser());
+// Stryker disable all: a mutant here reinstalls the shared cache while other test runners read it.
 async function installParser() {
   const files = [
     [join(SKILL, 'package.json'), 'package.json'],
@@ -174,7 +175,11 @@ async function installParser() {
   const dir = cacheDir();
   const stampFile = join(dir, 'stamp');
   mkdirSync(dir, { recursive: true });
-  for (const [from, name] of files) copyFileSync(from, join(dir, name));
+  for (const [from, name] of files) {
+    const to = join(dir, name);
+    // Skipped when identical: a rewrite could be read half-written by a parallel runner.
+    if (!existsSync(to) || !readFileSync(from).equals(readFileSync(to))) copyFileSync(from, to);
+  }
   const current = existsSync(stampFile) && readFileSync(stampFile, 'utf8') === stamp;
   if (current && existsSync(join(dir, 'node_modules'))) return dir;
   const npm = findNpm();
@@ -190,6 +195,7 @@ async function installParser() {
   writeFileSync(stampFile, stamp);
   return dir;
 }
+// Stryker restore all
 
 // Runs `script` of the cache folder with `input` as JSON on stdin; resolves with the JSON it prints.
 async function runInCache(script, input) {
@@ -343,6 +349,7 @@ export async function checkMarkdown(markdown, root) {
 }
 
 // realpath: argv[1] keeps a symlinked folder while import.meta.url resolves it.
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const args = process.argv.slice(2);
   const at = args.indexOf('--root');

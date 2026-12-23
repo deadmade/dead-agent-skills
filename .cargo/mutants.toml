@@ -1,0 +1,8 @@
+# Test helpers and the fake binaries are not code to mutate.
+exclude_globs = ["**/tests/**"]
+# Test-only code in browser-core.
+exclude_re = ["fake_agent_browser", "with_chrome"]
+# The copies leave out node_modules, .claude-plugin/, reports/ and target/.
+gitignore = true
+# Direct runs, browser-core's quick ones included, never overwrite npm run mutate:rust's reports.
+output = "reports/mutants/quick"

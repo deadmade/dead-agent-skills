@@ -73,6 +73,7 @@ export function main(args = process.argv.slice(2)): void {
   else if (parsed.command === 'failed') failed(gh, name, url);
   else if (parsed.command === 'passed') passed(gh, name, url);
 }
+// Stryker disable next-line all: a mutant here would run the script's main() inside a test.
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   try {
     main();
