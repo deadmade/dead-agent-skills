@@ -1,17 +1,17 @@
 #:schema ./step.schema.json
 text = '''
 A run's folder is `docs/features/<slug>/` in any worktree `git worktree list` names; outside a repository, in the
-current folder. Of several copies the run's is the one whose flow.md was worked on last: by the file's time when git
-shows it as changed or untracked, or can't look into that worktree, else by its last commit. On a tie it is the one in
-this worktree. Never create a flow.md over an existing one.
+current folder. Copies with the same flow.md count as one, this worktree's when it has one. Of copies that differ, the
+run's is the one worked on last: by the file's time when git shows it as changed or untracked, or can't look there, else
+by its last commit. Still several: ask which. Never create a flow.md over an existing one.
 
 - **With an argument, an existing run's slug:** read the run's copy.
   - A `flow:` other than this conductor's → say which conductor it belongs to and stop.
   - `phase: done` → say it's done and ask what to do.
   - Then resume it, as below.
-- **With an argument, anything else:** derive a kebab-case slug (`checkout-webhooks`; a scoped package flattened,
-  `@types/node` → `types-node`), create its flow.md, then Phase 1. If that slug already has a run in one of those
-  places, ask before choosing another.
+- **Any other argument:** derive a kebab-case slug (`checkout-webhooks`; a scoped package flattened,
+  `@types/node` → `types-node`), create its flow.md, then Phase 1. If that slug already has a run, ask before choosing
+  another.
 - **Without one:** find the runs in those places whose `phase:` isn't `done` and whose `flow:` is this conductor's.
   - Exactly one in this worktree, without a `Supervised:` line: resume it, also when others are open elsewhere.
   - Only one at all, in another worktree or with a `Supervised:` line: ask before taking it over, since another session
