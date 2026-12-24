@@ -360,17 +360,17 @@ async function cite([extractFile, findingsFile, outFile], io) {
   }
   const byId = new Map(prompts.map((prompt) => [prompt.id, prompt]));
   const notChecked = [];
-  const say = (text) =>
+  const oneLineMasked = (text) =>
     maskSecrets(String(text ?? ''))
       .replace(/\s+/g, ' ')
       .trim();
-  const quotes = (cites, where) =>
-    cites.flatMap((ref) => {
-      const [id, field] = String(ref).split('.');
+  const resolveCites = (cites, where) =>
+    [...new Set(cites.map(String))].flatMap((ref) => {
+      const [id, field, ...extra] = ref.split('.');
       const prompt = byId.get(id);
-      const text = FIELDS.includes(field) ? prompt?.[field] : undefined;
+      const text = !extra.length && FIELDS.includes(field) ? prompt?.[field] : undefined;
       if (!text) {
-        notChecked.push(`- \`${say(ref)}\` (${where}): no such prompt or text in the extract.`);
+        notChecked.push(`- \`${oneLineMasked(ref)}\` (${where}): no such prompt or text in the extract.`);
         return [];
       }
       return [
@@ -379,20 +379,23 @@ async function cite([extractFile, findingsFile, outFile], io) {
     });
   const count = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
   const habits = findings.habits.flatMap(({ habit, cites, instead }) => {
-    const found = quotes(cites, `habit "${say(habit)}"`);
+    const found = resolveCites(cites, `habit "${oneLineMasked(habit)}"`);
     const promptCount = new Set(found.map((quote) => quote.id)).size;
-    if (!promptCount) return [];
+    if (!promptCount) {
+      notChecked.push(`- Habit "${oneLineMasked(habit)}": no citation gives a prompt text.`);
+      return [];
+    }
     return [
-      `### ${say(habit)} (${count(promptCount, 'prompt')})`,
+      `### ${oneLineMasked(habit)} (${count(promptCount, 'prompt')})`,
       '',
       ...found.map((q) => q.line),
       '',
-      `Instead: ${say(instead)}`,
+      `Instead: ${oneLineMasked(instead)}`,
       '',
     ];
   });
   const rewrites = findings.rewrites.flatMap(({ cite: ref, rewrite }) => {
-    const [found] = quotes([ref], 'rewrite');
+    const [found] = resolveCites([ref], 'rewrite');
     if (!found) return [];
     // Each line of the rewrite is quoted, so it keeps its structure and no line can start a heading.
     const lines = maskSecrets(String(rewrite ?? '').trim())
@@ -401,22 +404,29 @@ async function cite([extractFile, findingsFile, outFile], io) {
     return [`### ${found.id}`, '', found.line, '', 'Rewrite:', '', ...lines, ''];
   });
   const repeats = findings.repeats.flatMap(({ instruction, cites, home, inInstructions }) => {
-    const found = quotes(cites, `repeat "${say(instruction)}"`);
+    const found = resolveCites(cites, `repeat "${oneLineMasked(instruction)}"`);
     const sessionCount = new Set(found.map((quote) => quote.session)).size;
     if (sessionCount < 2) {
-      notChecked.push(`- Repeat "${say(instruction)}": cited from ${count(sessionCount, 'session')}, fewer than two.`);
+      notChecked.push(
+        `- Repeat "${oneLineMasked(instruction)}": cited from ${count(sessionCount, 'session')}, fewer than two.`,
+      );
       return [];
     }
-    const already =
-      inInstructions === true
-        ? `Already in the project's instructions, typed anyway in ${count(sessionCount, 'session')}: the rule isn't being followed.`
-        : "Not in the project's instructions yet.";
+    if (typeof inInstructions !== 'boolean') {
+      notChecked.push(
+        `- Repeat "${oneLineMasked(instruction)}": the judge didn't say whether the project's instructions already hold it.`,
+      );
+      return [];
+    }
+    const already = inInstructions
+      ? `Already in the project's instructions, typed anyway in ${count(sessionCount, 'session')}: the rule isn't being followed.`
+      : "Not in the project's instructions yet.";
     return [
-      `### ${say(instruction)} (${count(sessionCount, 'session')})`,
+      `### ${oneLineMasked(instruction)} (${count(sessionCount, 'session')})`,
       '',
       ...found.map((q) => q.line),
       '',
-      `Home: ${say(home)}. ${already}`,
+      `Home: ${oneLineMasked(home)}. ${already}`,
       '',
     ];
   });

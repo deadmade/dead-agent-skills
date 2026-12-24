@@ -74,5 +74,6 @@ Write the findings file the conductor names, as JSON in exactly this shape:
   least two sessions.
 - A repeat's home: AGENTS.md or CLAUDE.md for what a future session must follow in this project, memory for how the
   person likes to work anywhere, a skill when a skill or conductor keeps needing the same correction.
-  `inInstructions` is true when AGENTS.md or CLAUDE.md already says it.
+  `inInstructions` is true when AGENTS.md or CLAUDE.md already says it, else false; a repeat without a plain true or
+  false is set aside.
 - Keep to the findings that cost the most rounds. An empty list is a fine result.

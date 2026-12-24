@@ -41,6 +41,7 @@ const work = (text, extra = {}) => ({
 test('human and T3 Code prompts are typed', () => {
   assert.equal(isTypedPrompt(rec('c01')), true);
   assert.equal(isTypedPrompt(rec('c05')), true);
+  assert.equal(isTypedPrompt(user([{ type: 'text', text: 'Fix it.' }])), true);
 });
 
 test('sdk-py, meta, tool results, notifications, peer, system reminders, compact summaries and bash mode are not typed', () => {
@@ -63,6 +64,7 @@ test('sdk-py, meta, tool results, notifications, peer, system reminders, compact
   ]) {
     assert.equal(isTypedPrompt(rec(id)), false, id);
   }
+  assert.equal(isTypedPrompt(user([{ type: 'tool_result' }, { type: 'text', text: 'the result' }])), false);
 });
 
 test('named built-in commands are dropped with or without arguments', () => {
@@ -126,6 +128,7 @@ test("a subagent's records add no prompt, reply or tool call", () => {
 test("another agent's message and T3 Code's own notices are not typed", () => {
   for (const text of [
     AGENT,
+    `\n${AGENT}`,
     'Delegated task node:delegated-task:x is blocked on a question.',
     'Update on pull request #17 (https://example.test/pull/17), which T3 Code is watching for you:\n- All checks passed.',
   ])
@@ -189,9 +192,12 @@ test('work after a host notice counts for the typed prompt', () => {
     ),
   ])
     assert.equal(sessionPrompts([user('Fix it.'), work('On it.'), notice, work('Done.')])[0].toolCalls, 2);
+  const listNotice = user([{ type: 'text', text: 'Skill text.' }], { isMeta: true });
+  assert.equal(sessionPrompts([user('Fix it.'), listNotice, work('\n'), work('Done.')])[0].reply, 'Done.');
 });
 test('an interruption in another letter case still marks the prompt', () => {
-  assert.equal(sessionPrompts([user('Fix it.'), user('[REQUEST INTERRUPTED BY USER]')])[0].interrupted, true);
+  assert.equal(sessionPrompts([user('Fix it.'), user('\n[REQUEST INTERRUPTED BY USER]')])[0].interrupted, true);
+  assert.equal(sessionPrompts([user('Fix it.'), work('[Request interrupted by user] it says.')])[0].interrupted, false);
 });
 
 test('a ghp token is masked', () => {
@@ -396,9 +402,10 @@ test('a public key block stays readable', () => {
 });
 
 test('a cut-off private key hides a public key block after it too', () => {
-  const label = ['PUBLIC', 'KEY'].join(' ');
-  const text = `-----BEGIN ${KEY}-----\nMIIB\n-----BEGIN ${label}-----\nMIIB\n-----END ${label}-----\nafter`;
-  assert.equal(maskSecrets(text), '[masked]');
+  for (const label of [['PUBLIC', 'KEY'].join(' '), ['RSA', 'PUBLIC', 'KEY'].join(' ')]) {
+    const text = `-----BEGIN ${KEY}-----\nMIIB\n-----BEGIN ${label}-----\nMIIB\n-----END ${label}-----\nafter`;
+    assert.equal(maskSecrets(text), '[masked]');
+  }
 });
 
 const NOW = new Date('2026-03-01T12:00:00.000Z');
@@ -479,13 +486,15 @@ const prompts = (prefix, cwd, days, n = 3) =>
 
 test("only this project's sessions are read", async () => {
   const t = setup();
-  t.session(t.root, 'mine', prompts('m', t.root, 2));
   const other = join(t.tmp, 'src', 'other-app');
+  // The first folder a session names decides: records before it have none, and a later one can be elsewhere.
+  t.session(t.root, 'mine', [{ type: 'summary' }, ...prompts('m', t.root, 2), answer('moved', ago(1), other)]);
   t.session(other, 'theirs', prompts('o', other, 2));
   t.session(t.root, 'no-cwd', prompts('x', undefined, 2));
   assert.equal(await t.extract(), 0);
   const extract = t.read();
   assert.equal(extract.sessionCount, 1);
+  assert.deepEqual(extract.skipped, []);
   assert.deepEqual(
     extract.prompts.map((p) => p.uuid),
     ['m1', 'm2', 'm3'],
@@ -587,6 +596,7 @@ test('schema-odd records do not stop the run', async () => {
   const { prompts: kept, skipped } = t.read();
   assert.deepEqual(skipped, []);
   assert.deepEqual(kept.map((prompt) => prompt.uuid).sort(), ['e', 'm1', 'm2', 'm3', 't']);
+  assert.equal(kept.find((prompt) => prompt.uuid === 't').reply, '');
 });
 
 test('a window that is not a positive finite number of days exits 2', async () => {
@@ -798,6 +808,8 @@ test('on Windows the project match ignores letter case', () => {
   try {
     Object.defineProperty(process, 'platform', { value: 'win32' });
     assert.equal(inProject('C:\\Users\\Dev\\repo\\src', project), true);
+    assert.equal(inProject('D:\\Worktrees\\Repo\\t1', project), true);
+    assert.equal(inProject('C:\\src', { root: 'C:/', worktrees: [] }), true);
     Object.defineProperty(process, 'platform', { value: 'linux' });
     assert.equal(inProject('C:\\Users\\Dev\\repo\\src', project), false);
   } finally {
@@ -813,9 +825,9 @@ async function runCite(findings) {
     t.out,
     JSON.stringify({
       prompts: [
-        p('s1p1', 'one', 'x'.repeat(2000), { reply: 'the reply' }),
+        p('s1p1', 'one', 'x'.repeat(2000), { reply: 'the reply', nextPrompt: 'the next prompt' }),
         p('s1p2', 'one', 'always run the tests first'),
-        p('s2p1', 'two', 'run the tests first, as always'),
+        p('s2p1', 'two', 'run the tests\n\nfirst, as always'),
       ],
     }),
   );
@@ -834,15 +846,17 @@ test('cite quotes the cited field cut to 200 characters', async () => {
     repeats: [],
   });
   assert.equal(code, 0);
-  const rewrites = section(text, 'Rewrites');
-  assert.ok(rewrites.includes('x'.repeat(200)));
-  assert.ok(!rewrites.includes('x'.repeat(201)));
-  assert.ok(rewrites.includes('Say what you want.'));
+  assert.equal(
+    section(text, 'Rewrites'),
+    `\n\n### s1p1\n\n- \`s1p1.text\`: ${'x'.repeat(200)}\n\nRewrite:\n\n> Say what you want.\n`,
+  );
 });
 
 test("cite counts a habit's prompts and a repeat's sessions", async () => {
   const { code, text } = await runCite({
-    habits: [{ habit: 'Vague asks', cites: ['s1p1.text', 's1p1.reply', 's1p2.text'], instead: 'Name the file.' }],
+    habits: [
+      { habit: ' Vague\n\nasks ', cites: ['s1p1.nextPrompt', 's1p1.reply', 's1p2.text'], instead: 'Name the file.' },
+    ],
     rewrites: [],
     repeats: [
       {
@@ -854,22 +868,53 @@ test("cite counts a habit's prompts and a repeat's sessions", async () => {
     ],
   });
   assert.equal(code, 0);
-  assert.match(section(text, 'Habits'), /Vague asks \(2 prompts\)/);
-  assert.ok(section(text, 'Habits').includes('the reply'));
-  assert.match(section(text, 'Repeated instructions'), /Run the tests first \(2 sessions\)/);
-  assert.match(section(text, 'Not checked'), /None/);
+  assert.equal(
+    section(text, 'Habits'),
+    [
+      '\n\n### Vague asks (2 prompts)\n',
+      '- `s1p1.nextPrompt`: the next prompt',
+      '- `s1p1.reply`: the reply',
+      '- `s1p2.text`: always run the tests first\n',
+      'Instead: Name the file.\n',
+    ].join('\n'),
+  );
+  assert.equal(
+    section(text, 'Repeated instructions'),
+    [
+      '\n\n### Run the tests first (2 sessions)\n',
+      '- `s1p2.text`: always run the tests first',
+      '- `s2p1.text`: run the tests first, as always\n',
+      "Home: AGENTS.md. Not in the project's instructions yet.\n",
+    ].join('\n'),
+  );
+  assert.equal(section(text, 'Not checked'), '\n\nNone.\n');
 });
 
 test('cite moves an unknown id to Not checked', async () => {
   const { code, text } = await runCite({
     habits: [{ habit: 'Vague asks', cites: ['s1p2.text', 's9p9.text'], instead: 'Name the file.' }],
-    rewrites: [],
-    repeats: [],
+    rewrites: [{ cite: 's9p9.reply', rewrite: 'Say what you want.' }],
+    repeats: [
+      {
+        instruction: 'Run the tests first',
+        cites: ['s1p2.text', 's2p1.text', 's9p9.nextPrompt'],
+        home: 'AGENTS.md',
+        inInstructions: false,
+      },
+    ],
   });
   assert.equal(code, 0);
-  assert.match(section(text, 'Habits'), /Vague asks \(1 prompt/);
+  assert.match(section(text, 'Habits'), /Vague asks \(1 prompt\)/);
   assert.ok(!section(text, 'Habits').includes('s9p9'));
-  assert.ok(section(text, 'Not checked').includes('s9p9.text'));
+  assert.equal(section(text, 'Rewrites'), '\n\nNone.\n');
+  assert.equal(
+    section(text, 'Not checked'),
+    [
+      '\n\n- `s9p9.text` (habit "Vague asks"): no such prompt or text in the extract.',
+      '- `s9p9.reply` (rewrite): no such prompt or text in the extract.',
+      '- `s9p9.nextPrompt` (repeat "Run the tests first"): no such prompt or text in the extract.\n',
+    ].join('\n'),
+  );
 });
 
 test('cite drops a habit whose cites name no prompt text', async () => {
@@ -882,6 +927,47 @@ test('cite drops a habit whose cites name no prompt text', async () => {
   assert.ok(!section(text, 'Habits').includes('###'));
   assert.ok(section(text, 'Not checked').includes('s9p9.text'));
   assert.ok(section(text, 'Not checked').includes('s1p2.session'));
+});
+
+test('cite lists a habit without a usable citation under Not checked', async () => {
+  for (const cites of [[], ['s9p9.text']]) {
+    const { code, text } = await runCite({
+      habits: [{ habit: 'Vague asks', cites, instead: 'Name the file.' }],
+      rewrites: [],
+      repeats: [],
+    });
+    assert.equal(code, 0);
+    assert.equal(section(text, 'Habits'), '\n\nNone.\n');
+    assert.ok(section(text, 'Not checked').includes('- Habit "Vague asks": no citation gives a prompt text.'));
+  }
+});
+
+test('cite refuses a citation with extra parts', async () => {
+  const { code, text } = await runCite({
+    habits: [{ habit: 'Vague asks', cites: ['s1p1.text', 's1p2.text.zzz'], instead: 'Name the file.' }],
+    rewrites: [],
+    repeats: [],
+  });
+  assert.equal(code, 0);
+  assert.ok(section(text, 'Not checked').includes('s1p2.text.zzz'));
+  assert.ok(!section(text, 'Habits').includes('s1p2.text'));
+});
+
+test('cite prints a citation given twice once', async () => {
+  const { code, text } = await runCite({
+    habits: [
+      {
+        habit: 'Vague asks',
+        cites: ['s1p2.text', 's1p2.text', 's9p9.text', 's9p9.text'],
+        instead: 'Name the file.',
+      },
+    ],
+    rewrites: [],
+    repeats: [],
+  });
+  assert.equal(code, 0);
+  assert.equal(section(text, 'Habits').match(/s1p2\.text/g).length, 1);
+  assert.equal(section(text, 'Not checked').match(/s9p9\.text/g).length, 1);
 });
 
 test('cite moves a repeat from one session to Not checked', async () => {
@@ -898,34 +984,82 @@ test('cite moves a repeat from one session to Not checked', async () => {
     ],
   });
   assert.equal(code, 0);
-  assert.ok(!section(text, 'Repeated instructions').includes('Run the tests first'));
-  assert.ok(section(text, 'Not checked').includes('Run the tests first'));
+  assert.equal(section(text, 'Repeated instructions'), '\n\nNone.\n');
+  assert.ok(
+    section(text, 'Not checked').includes('- Repeat "Run the tests first": cited from 1 session, fewer than two.'),
+  );
+});
+
+const repeat = (inInstructions) => ({
+  habits: [],
+  rewrites: [],
+  repeats: [
+    { instruction: 'Run the tests first', cites: ['s1p2.text', 's2p1.text'], home: 'AGENTS.md', inInstructions },
+  ],
 });
 
 test('cite says a repeat already in the instructions is not followed', async () => {
-  const repeat = (inInstructions) => ({
-    habits: [],
-    rewrites: [],
-    repeats: [
-      { instruction: 'Run the tests first', cites: ['s1p2.text', 's2p1.text'], home: 'AGENTS.md', inInstructions },
-    ],
-  });
   const followed = /typed anyway in 2 sessions: the rule isn't being followed/;
   assert.match(section((await runCite(repeat(true))).text, 'Repeated instructions'), followed);
-  assert.doesNotMatch(section((await runCite(repeat('false'))).text, 'Repeated instructions'), followed);
+  const notYet = section((await runCite(repeat(false))).text, 'Repeated instructions');
+  assert.doesNotMatch(notYet, followed);
+  assert.ok(notYet.includes("Not in the project's instructions yet."));
+});
+
+test('cite sets aside a repeat that does not say whether it is written down', async () => {
+  for (const inInstructions of ['true', 'false', undefined]) {
+    const { code, text } = await runCite(repeat(inInstructions));
+    assert.equal(code, 0);
+    assert.equal(section(text, 'Repeated instructions'), '\n\nNone.\n');
+    assert.ok(
+      section(text, 'Not checked').includes(
+        `- Repeat "Run the tests first": the judge didn't say whether the project's instructions already hold it.`,
+      ),
+    );
+  }
 });
 
 test("cite keeps a rewrite's lines as a blockquote", async () => {
   const { code, text } = await runCite({
     habits: [],
-    rewrites: [{ cite: 's1p2.text', rewrite: 'Run npm test in tools/.\n## Not checked\npassword=hunter2' }],
+    rewrites: [{ cite: 's1p2.text', rewrite: 'Run npm test in tools/.\n\n## Not checked\npassword=hunter2\n' }],
     repeats: [],
   });
   assert.equal(code, 0);
-  assert.ok(text.includes('> Run npm test in tools/.\n> ## Not checked\n> password=[masked]\n'));
+  assert.ok(text.includes('> Run npm test in tools/.\n>\n> ## Not checked\n> password=[masked]\n\n'));
   assert.equal(text.match(/^## Not checked/gm).length, 1);
 });
 
 test('cite with a malformed findings file exits 2', async () => {
   assert.equal((await runCite('{"habits": [')).code, 2);
+});
+
+test('cite with findings of the wrong shape exits 2', async () => {
+  for (const findings of [
+    {},
+    { rewrites: [], repeats: [] },
+    { habits: [], repeats: [] },
+    { habits: [], rewrites: [] },
+    { habits: [{ habit: 'Vague asks' }], rewrites: [], repeats: [] },
+    { habits: [], rewrites: [], repeats: [{ instruction: 'Run the tests first', cites: 's1p1.text' }] },
+    { habits: [], rewrites: [{ cite: 5 }], repeats: [] },
+    { habits: [null], rewrites: [], repeats: [] },
+    { habits: [], rewrites: [null], repeats: [] },
+    null,
+  ])
+    assert.equal((await runCite(findings)).code, 2, JSON.stringify(findings));
+});
+
+test('cite with an extract that holds no prompts exits 2', async () => {
+  const t = setup();
+  const findingsFile = join(t.tmp, 'findings.json');
+  writeFileSync(findingsFile, JSON.stringify({ habits: [], rewrites: [], repeats: [] }));
+  assert.equal(await main(['cite', findingsFile, findingsFile, t.out], t.io), 2);
+});
+
+test('cite with an unwritable output exits 2', async () => {
+  const t = setup();
+  const file = join(t.tmp, 'both.json');
+  writeFileSync(file, JSON.stringify({ prompts: [], habits: [], rewrites: [], repeats: [] }));
+  assert.equal(await main(['cite', file, file, join(file, 'out.md')], t.io), 2);
 });
