@@ -233,6 +233,8 @@ test('a long hyphen-joined run is masked quickly', () => {
     'token is ' + 'a'.repeat(100_000),
     'bearer ' + 'A\u0301-'.repeat(30_000) + '1',
     'token:' + '\n'.repeat(100_000),
+    'bearer '.repeat(30_000),
+    'token: "' + 'token="'.repeat(30_000),
   ]) {
     const began = performance.now();
     maskSecrets(text);
@@ -328,16 +330,39 @@ test('a secret after a name without a value of its own is masked', () => {
     ['accessKey:\n$env:PASSWORD="hunter2x"', 'accessKey:\n[masked][masked]'],
     ['api_key:\ntoken:\nspring.datasource.password: hunter2x', 'api_key:\n[masked]\n[masked] [masked]'],
     ['secret =\n  hunter2secret=', 'secret =\n  [masked]'],
+    ['echo "accessKey: "; PASSWORD="hunter2x"', 'echo "accessKey: "; PASSWORD=[masked]'],
+    [
+      'URL="https://h.test/?access_key="; export PASSWORD="hunter2x"',
+      'URL="https://h.test/?access_key="; export PASSWORD=[masked]',
+    ],
+    ['accessKey: "password: "hunter2x"', 'accessKey: "password: [masked]'],
+    ['echo "db password": "; PASSWORD="hunter2x"', 'echo "db password": "; PASSWORD=[masked]'],
+    ['password: "abcTOKEN="', 'password: [masked]'],
+    ['password="hunter2x="', 'password=[masked]'],
   ])
     assert.equal(maskSecrets(text), masked);
+  readable('"@inquirer/password": "^5.3.2"');
 });
 
 test('the word after Bearer is masked behind a name whose value is hidden', () => {
-  assert.equal(maskSecrets('token: Bearer mysecrettoken'), 'token: [masked]');
-  assert.equal(maskSecrets('token: Bearer "mysecrettoken"'), 'token: [masked]');
-  assert.equal(maskSecrets('password: bearer JWT-based'), 'password: [masked]');
-  assert.equal(maskSecrets('token: Bearer password: hunter2x'), 'token: [masked] [masked]');
+  for (const [text, masked] of [
+    ['token: Bearer mysecrettoken', 'token: [masked]'],
+    ['token: Bearer "mysecrettoken"', 'token: [masked]'],
+    ['token: Bearer "my secret words"', 'token: [masked]'],
+    ['password: bearer JWT-based', 'password: [masked]'],
+    ['token: Bearer password: hunter2x', 'token: [masked] password: [masked]'],
+    ['token: `Bearer mysecrettoken`', 'token: [masked]'],
+    ['token: (Bearer mysecrettoken)', 'token: [masked]'],
+    ['token: "Bearer mysecrettoken', 'token: "[masked]'],
+    ['token := "Bearer mysecrettoken"', 'token :[masked] "[masked]'],
+    ["token => 'Bearer mysecrettoken'", "token =[masked] '[masked]"],
+    ['const token: string = "Bearer mysecrettoken"', 'const token: [masked] = "[masked]'],
+    ['**token**: Bearer mysecrettoken', '**token**: [masked]'],
+    ['{"token":"Bearer mysecrettoken","password":"hunter2x"}', '{"token":"[masked]'],
+  ])
+    assert.equal(maskSecrets(text), masked);
   readable('Authorization: Bearer mysecrettoken');
+  readable('the token is new: a bearer token helps');
 });
 
 test('pat and pwd need a break before them, longer names do not', () => {

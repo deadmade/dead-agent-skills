@@ -58,6 +58,12 @@ const PLAIN_WORD = new RegExp(
 );
 const PASSWORD_LIKE = /\p{N}|[\p{L}\p{M}][^\p{L}\p{M}\p{N}]+\p{L}/u;
 
+// A quoted value. A quote right after a secret name's separator, with a value behind it, opens that value: it doesn't
+// close this one, which began at a stray quote.
+const QUOTED = ['"', "'"]
+  .map((q) => `${q}[^${q}]*${q}(?!(?<=\\b(?:${SECRET_NAME})["']?\\s*[:=]\\s*${q})[^\\s"',;&)}\\]])`)
+  .join('|');
+
 const MASKS = [
   // A public key is no secret; a private key cut off before its END line hides the rest of the text.
   [
@@ -72,6 +78,15 @@ const MASKS = [
   [/\bsk-[A-Za-z0-9_-]{20,}/g, '[masked]'],
   [/\bxox[abpr]-[A-Za-z0-9-]{10,}/g, '[masked]'],
   [/\bAKIA[0-9A-Z]{16}\b/g, '[masked]'],
+  // Behind a secret name on the same line even a plain word is hidden (the user's decision). The 40 keeps it fast.
+  [
+    new RegExp(
+      `\\bbearer (?<=\\b(?:${SECRET_NAME})[^\\w\\s]*\\s*[:=]\\s*[^\\n,;]{0,40}bearer )` +
+        `(?!["']?(?:${SECRET_NAME})["']?\\s*[:=])(?:${QUOTED}|\\S+)`,
+      'gi',
+    ),
+    '[masked]',
+  ],
   [/\bbearer (\S+)/gi, (match, word) => (PLAIN_WORD.test(word) ? match : '[masked]')],
   // shortcut: a credential that reads as one plain word stays readable, so prose like "Basic authentication" does too.
   [/\b(?:[Bb]asic|BASIC) (?![A-Z]?[a-z]+(?![A-Za-z0-9+/=]))[A-Za-z0-9+/=]{8,}/g, '[masked]'],
@@ -79,10 +94,8 @@ const MASKS = [
   [/(\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1[masked]@'],
   // Looks back at the name instead of matching it, so a name masked as an empty name's value still hides its own value.
   // Without (?=\S) it would look back from every line break of a long run, which takes seconds.
-  [
-    new RegExp(`(?=\\S)(?<=\\b(?:${SECRET_NAME})["']?\\s*[:=]\\s*)(?:bearer )?(?:"[^"]*"|'[^']*'|[^\\s"',;&]+)`, 'gi'),
-    '[masked]',
-  ],
+  // \1 stands before its group because a look-back is read from right to left.
+  [new RegExp(`(?=\\S)(?<=\\1\\b(?:${SECRET_NAME})(["']?)\\s*[:=]\\s*)(?:${QUOTED}|[^\\s"',;&]+)`, 'gi'), '[masked]'],
   [
     new RegExp(`\\b((?:${SECRET_NAME})\\s+(?:is|ist|lautet)\\s+)(\\S+)`, 'gi'),
     (match, head, word) => (PASSWORD_LIKE.test(word) && !PLAIN_WORD.test(word) ? `${head}[masked]` : match),
