@@ -172,16 +172,16 @@ export function sessionPrompts(records) {
   return prompts;
 }
 
-const normalize = (path) => {
+const comparablePath = (path) => {
   const slashed = path.replace(/\\/g, '/').replace(/\/+$/, '');
   return process.platform === 'win32' ? slashed.toLowerCase() : slashed;
 };
 const isAtOrBelow = (path, base) => path === base || path.startsWith(`${base}/`);
 
 export function inProject(cwd, project) {
-  const path = normalize(cwd);
-  const root = normalize(project.root);
-  if ([root, ...project.worktrees.map(normalize)].some((base) => isAtOrBelow(path, base))) return true;
+  const path = comparablePath(cwd);
+  const root = comparablePath(project.root);
+  if ([root, ...project.worktrees.map(comparablePath)].some((base) => isAtOrBelow(path, base))) return true;
   return path.includes(`/worktrees/${basename(root)}/`);
 }
 
@@ -231,6 +231,7 @@ async function readSession(file, from, project) {
       if (!record || typeof record !== 'object') continue;
       firstAt ??= record.timestamp;
       if (cwd === undefined && record.cwd) {
+        if (typeof record.cwd !== 'string') throw new Error('its working folder is not text');
         cwd = record.cwd;
         if (!inProject(cwd, project)) return null;
       }
@@ -295,13 +296,15 @@ async function extract([outFile, days = '30'], io) {
       }
     }
   }
-  sessions.sort((a, b) => a.firstAt.localeCompare(b.firstAt));
+  sessions.sort((a, b) => a.firstAt.localeCompare(b.firstAt) || a.session.localeCompare(b.session));
   const seen = new Set();
   const prompts = [];
+  const counted = new Set();
   let sessionCount = 0;
-  for (const { session, prompts: found } of sessions) {
-    const fresh = found.filter((prompt) => !seen.has(prompt.uuid) && seen.add(prompt.uuid));
+  for (const { session, cwd, prompts: found } of sessions) {
+    const fresh = found.filter((prompt) => !prompt.uuid || (!seen.has(prompt.uuid) && seen.add(prompt.uuid)));
     if (!fresh.length) continue;
+    counted.add(cwd);
     sessionCount++;
     fresh.forEach((prompt, i) => prompts.push({ id: `s${sessionCount}p${i + 1}`, session, ...prompt }));
   }
@@ -317,9 +320,9 @@ async function extract([outFile, days = '30'], io) {
     project: project.root,
     windowFrom: new Date(from).toISOString(),
     firstPromptAt: prompts.map((prompt) => prompt.at).sort()[0],
-    to: io.now.toISOString(),
+    windowTo: io.now.toISOString(),
     sessionCount,
-    folders: [...new Set(sessions.map((session) => session.cwd))],
+    folders: [...counted],
     prompts,
     skipped,
   };
@@ -448,7 +451,6 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   process.exitCode = await main(process.argv.slice(2), {
     home: homedir(),
     env: process.env,
-    cwd,
     git: (args) => execFileSync('git', args, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }),
     now: new Date(),
     out: (line) => console.log(line),

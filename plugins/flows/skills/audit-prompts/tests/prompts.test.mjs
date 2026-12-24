@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { isTypedPrompt, recordText, maskSecrets, sessionPrompts, main } from '../scripts/prompts.mjs';
+import { isTypedPrompt, recordText, maskSecrets, sessionPrompts, inProject, main } from '../scripts/prompts.mjs';
 
 // The PEM label is joined at run time, so the test file holds no key-shaped literal.
 const KEY = ['RSA', 'PRIVATE', 'KEY'].join(' ');
@@ -418,7 +418,6 @@ function setup() {
   const io = {
     home,
     env: {},
-    cwd: root,
     now: NOW,
     out: (line) => lines.push(line),
     git: (args) =>
@@ -715,7 +714,7 @@ test('the extract gives ids, sessions, folders and both dates', async () => {
   assert.equal(extract.project, t.root);
   assert.equal(extract.windowFrom, ago(30));
   assert.equal(extract.firstPromptAt, ago(3));
-  assert.equal(extract.to, NOW.toISOString());
+  assert.equal(extract.windowTo, NOW.toISOString());
   assert.equal(extract.sessionCount, 2);
   assert.deepEqual(extract.folders, [t.root, wt]);
   assert.deepEqual(extract.skipped, []);
@@ -728,6 +727,82 @@ test('the extract gives ids, sessions, folders and both dates', async () => {
   assert.equal(extract.prompts[0].reply, 'o reply 1');
   assert.equal(extract.prompts[0].toolCalls, 1);
   assert.match(t.lines.at(-1), /2 sessions, 4 prompts/);
+});
+
+test('a session without a counted prompt adds no folder', async () => {
+  const t = setup();
+  const old = join(t.tmp, '.t3', 'worktrees', 'dead-claude-skills', 't3-old');
+  const copy = join(t.tmp, '.t3', 'worktrees', 'dead-claude-skills', 't3-copy');
+  const mine = prompts('m', t.root, 2);
+  t.session(t.root, 'mine', mine);
+  t.session(old, 'old', [typed('o1', 'too old', ago(40), old)]);
+  t.session(copy, 'copy', [answer('resumed', ago(1), copy), ...mine.map((r) => ({ ...r, cwd: copy }))]);
+  assert.equal(await t.extract(), 0);
+  assert.deepEqual(t.read().folders, [t.root]);
+});
+
+test('prompts without a uuid all count', async () => {
+  const t = setup();
+  t.session(
+    t.root,
+    'mine',
+    [0, 1, 2].map((i) => typed(undefined, `prompt ${i}`, ago(2, i), t.root)),
+  );
+  assert.equal(await t.extract(), 0);
+  assert.equal(t.read().prompts.length, 3);
+});
+
+test('sessions that start at the same moment are ordered by name', async () => {
+  for (const [a, b] of [
+    ['one', 'two'],
+    ['two', 'one'],
+  ]) {
+    const t = setup();
+    const dir = (name) => join(t.tmp, '.t3', 'worktrees', 'dead-claude-skills', name);
+    t.session(dir(a), 'a', prompts('a', dir(a), 2));
+    t.session(dir(b), 'b', prompts('b', dir(b), 2));
+    assert.equal(await t.extract(), 0);
+    assert.deepEqual([...new Set(t.read().prompts.map((p) => p.session))], ['a', 'b']);
+  }
+});
+
+test('a session whose working folder is not text is skipped with a readable reason', async () => {
+  const t = setup();
+  t.session(t.root, 'mine', prompts('m', t.root, 2));
+  t.session(t.root, 'odd', [{ type: 'user', timestamp: ago(2), cwd: 7 }]);
+  assert.equal(await t.extract(), 0);
+  const { skipped } = t.read();
+  assert.equal(skipped.length, 1);
+  assert.equal(skipped[0].reason, 'its working folder is not text');
+});
+
+test('the extract drops what the fixtures mark as not typed', async () => {
+  const t = setup();
+  const extra = [
+    { isSidechain: true, uuid: 'x1' },
+    { turnOrigin: 'peer', uuid: 'x2' },
+    { origin: { kind: 'peer' }, uuid: 'x3' },
+  ].map((mark) => ({ ...typed(mark.uuid, 'looks typed', '', t.root), ...mark }));
+  const records = [...current, ...extra].map((r, i) => ({ ...r, cwd: t.root, timestamp: ago(2, i) }));
+  t.session(t.root, 'fixture', records);
+  assert.equal(await t.extract(), 0);
+  assert.deepEqual(
+    t.read().prompts.map((p) => p.uuid),
+    ['c01', 'c05', 'c16', 'c17'],
+  );
+});
+
+test('on Windows the project match ignores letter case', () => {
+  const project = { root: 'c:/users/dev/repo', worktrees: [] };
+  const platform = Object.getOwnPropertyDescriptor(process, 'platform');
+  try {
+    Object.defineProperty(process, 'platform', { value: 'win32' });
+    assert.equal(inProject('C:\\Users\\Dev\\repo\\src', project), true);
+    Object.defineProperty(process, 'platform', { value: 'linux' });
+    assert.equal(inProject('C:\\Users\\Dev\\repo\\src', project), false);
+  } finally {
+    Object.defineProperty(process, 'platform', platform);
+  }
 });
 
 // Runs cite over a hand-written extract and findings; returns the exit code and the Markdown written.
