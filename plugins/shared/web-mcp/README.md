@@ -10,7 +10,7 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   embeddings. `engines` (comma-separated: `google`, `bing`, `duckduckgo`, `brave`) and `since` (`day`, `week`, `month`,
   `year`) narrow it; Brave runs only when `engines` names it. With `papers: true` it queries OpenAlex, arXiv and
   Crossref plus Google Scholar and Semantic Scholar (`engines` picks among those two; the paper APIs always run), merged
-  by DOI or arXiv id, one record per paper with its abstract. When the browser window takes longer than 10 s to open, a
+  by DOI or arXiv id, one record per paper with its abstract (or, for a paper Semantic Scholar alone has without one, its `TLDR:`). When the browser window takes longer than 10 s to open, a
   paper search answers without those two and says so; the window goes on opening in the background, and the next paper
   search tries again if that failed. One engine failing never fails the search; if none answers, the call says why. Up
   to two of the fetched pages that answered with a recognised bot check are loaded in the browser, about 12 s at most;

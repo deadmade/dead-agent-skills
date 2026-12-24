@@ -292,6 +292,9 @@ fn papers_merge_scholar_with_openalex_by_title() {
     assert!(t.contains("Scholar only study of zebra stripes"), "{t}");
     assert!(t.contains("DOI 10.5555/zebra.1"), "{t}");
     assert!(t.contains("Semantic only study of zebra stripes"), "{t}");
+    // OpenAlex's abstract wins for the shared paper, so only the Semantic-only paper shows a TLDR.
+    assert_eq!(t.matches("TLDR: Another study.").count(), 1, "{t}");
+    assert_eq!(t.matches("TLDR:").count(), 1, "{t}");
 }
 
 #[cfg(debug_assertions)]
