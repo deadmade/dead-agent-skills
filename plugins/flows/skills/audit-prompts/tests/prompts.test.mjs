@@ -303,11 +303,15 @@ test('GitLab, GitHub OAuth and npm tokens are masked', () => {
     assert.equal(maskSecrets(`use ${prefix + 'a'.repeat(n)} now`), 'use [masked] now');
 });
 
-test('account and access key assignments are masked', () => {
+test('account, access key and long client_secret assignments are masked', () => {
   assert.equal(maskSecrets('AccountKey=' + 'q'.repeat(40) + ';x'), 'AccountKey=[masked];x');
   assert.equal(maskSecrets('AWS_SECRET_ACCESS_KEY=' + 'q'.repeat(40)), 'AWS_SECRET_ACCESS_KEY=[masked]');
   for (const name of ['accesskey', 'access-key', 'access_key', 'accountkey', 'account-key', 'account_key'])
     assert.equal(maskSecrets(`${name}=q1`), `${name}=[masked]`);
+  assert.equal(
+    maskSecrets('AZURE_KEYVAULT_PRODUCTION_WEBAPP_OAUTH_CLIENT_SECRET=hunter2'),
+    'AZURE_KEYVAULT_PRODUCTION_WEBAPP_OAUTH_CLIENT_SECRET=[masked]',
+  );
   readable('primary key = id');
 });
 

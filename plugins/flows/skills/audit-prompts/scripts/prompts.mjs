@@ -43,7 +43,9 @@ const GENERATED_PREFIXES = [
 // Another T3 Code agent's message has the fields of a typed prompt; only this first line marks it (measured).
 const AGENT_MARK = '[T3 Code: the agent in T3 thread';
 const PULL_REQUEST_NOTICE = /^Update on pull request #\d+ \(\S+\), which T3 Code is watching for you:/;
-const KEY = 'password|passwd|passwort|kennwort|secret|credential|token|api[-_]?key|access[-_]?key|account[-_]?key';
+// client_secret is listed although secret is: SECRET_NAME's 40-character prefix cap would let a long name ending in it through.
+const KEY =
+  'password|passwd|passwort|kennwort|client[-_]?secret|secret|credential|token|api[-_]?key|access[-_]?key|account[-_]?key';
 // These two are common inside words ("compat", "dbPwd"), so they count only alone or after _ or -.
 const STANDALONE_KEY = 'pat|pwd';
 const SECRET_NAME = `[\\w-]{0,40}(?:${KEY})|(?:[\\w-]{0,40}[-_])?(?:${STANDALONE_KEY})`;
