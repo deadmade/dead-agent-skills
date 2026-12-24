@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for web-mcp-follow-ups.'
 ---
 
 # web-mcp follow-ups: flow
@@ -34,6 +34,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 - Gate 2, plan approved: 2026-12-24, by the supervisor (design-feature/gate-2), execution: subagent-driven
 - Gate 3, /review-code's findings: 2026-12-24, by the supervisor (review-code/findings), picks 1, 2, 3, 4, 6, 7
 - Gate 4, decisions approved: 2026-12-24, by the supervisor (decide/decisions, decide/parking-lot)
+- Gate 5, pull request approved: 2026-12-24, by the supervisor (close/menu, close/pr-text, close/closing-commit)
 
 ## Skipped
 
