@@ -148,18 +148,18 @@ host's browser-first load failed (`Never`).
 ### A search's checked pages
 
 `search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
-whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (8 s) as each
-fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
-`READ_MARGIN`, halved). That is often too short for the first visit to a host: in a live run Cloudflare's check cleared
-about 12 s after the page was opened (2026-12-14). `Only` is one browser load as above, under the host's check lock,
+whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (12 s) as each
+fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 5 s (the deadline less
+`READ_MARGIN`, halved). It was 8 s until 2026-12-24; the block log of 2026-12-21 to 12-24 showed 106 checks cleared,
+102 of them under 8 s and all under 11 s. `Only` is one browser load as above, under the host's check lock,
 with no plain request and no plain fallback; a private address, before the load or where the browser landed, is
 `FetchError::Blocked` and goes in the search's "Refused (private address)" note. The landing check runs after the load,
 so a result's redirect or script has already sent its requests, private addresses included: an accepted risk (ADR 0021).
 A read that cleared joins the passages and marks the host as passed, so the `fetch` tool's later loads of it go to the
-browser first. Those whose check didn't clear, that ran out of the 8 s, or beyond the two are named in a "Not fetched, a
+browser first. Those whose check didn't clear, that ran out of the 12 s, or beyond the two are named in a "Not fetched, a
 bot check:" note; one whose load failed otherwise (the browser failed, or the page read after its check cleared was 400
 or more, near-empty or not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two
-checked pages on one host wait one after the other: the second loads once the first passed, or is named when the 8 s run
+checked pages on one host wait one after the other: the second loads once the first passed, or is named when the 12 s run
 out. `Only` writes no block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose
 check cleared, also when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
 

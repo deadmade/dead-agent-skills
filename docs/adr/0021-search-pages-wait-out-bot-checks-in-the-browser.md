@@ -8,7 +8,7 @@ refused the plain request whatever its user agent (9 of 9 measured), and the bro
 retries.
 
 Now a search's page fetch that meets a **recognised** bot check (Cloudflare's `cf-mitigated: challenge`, or a known
-check page) loads that page in the browser too: at most two pages a search, within about 8 s, behind both of today's
+check page) loads that page in the browser too: at most two pages a search, within about 12 s, behind both of today's
 private-address checks (before the load, and on the address the browser landed on). "May use the browser" is its own
 setting, apart from `allow_private`; search's fetches still refuse private addresses.
 
@@ -30,5 +30,6 @@ setting, apart from `allow_private`; search's fetches still refuse private addre
   web-mcp refuses the page. web-mcp keeps the page it landed on out of the reply, though a script could still carry an
   answer that allows it into the public page. A person's browser visiting that page would send them too. Accepted by the
   user at the branch's review (2026-12-19).
-- A search that meets a bot check gets about 6–8 s slower.
+- A search that meets a bot check gets up to about 12 s slower. The limit was 8 s until 2026-12-24; the block log of
+  2026-12-21 to 12-24 then showed 106 checks cleared, 102 of them under 8 s and all under 11 s.
 - A bot check that doesn't clear is named as one in the search's "Not fetched" note, never returned as the page.

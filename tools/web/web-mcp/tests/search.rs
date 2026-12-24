@@ -1654,7 +1654,7 @@ fn checked_page_that_does_not_clear_is_named() {
         let started = Instant::now();
         let t = google_search(&mut mcp);
         assert!(
-            started.elapsed() < Duration::from_secs(15),
+            started.elapsed() < Duration::from_secs(20),
             "{path}: {:?}",
             started.elapsed()
         );
@@ -1679,7 +1679,7 @@ fn checked_page_that_does_not_clear_is_named() {
             })
             .collect();
         assert_eq!(waits.len(), 2, "{path}: {waits:?}");
-        assert!(waits.iter().all(|&ms| ms <= 3_000), "{path}: {waits:?}");
+        assert!(waits.iter().all(|&ms| ms <= 5_000), "{path}: {waits:?}");
     }
 }
 
@@ -1732,8 +1732,8 @@ fn checked_page_landing_private_is_refused() {
 #[cfg(debug_assertions)]
 #[test]
 fn two_checked_pages_on_one_host() {
-    // Each wait sleeps `ms`: 1.5 s leaves the second page time once the first passed; 3 s doesn't.
-    for ms in ["1500", "3000"] {
+    // Each wait sleeps `ms`: 1.5 s leaves the second page time once the first passed; 4.5 s (9 s for the first) doesn't.
+    for ms in ["1500", "4500"] {
         let (fx, pages) = setup();
         let paths = ["/check/one", "/check/two"];
         for p in paths {
@@ -1765,6 +1765,7 @@ fn two_checked_pages_on_one_host() {
             assert!(body.contains(AFTER_CHECK), "{t}");
             assert_eq!((named, cleared), (0, 2), "{t}");
         } else {
+            assert!(body.contains(AFTER_CHECK), "{t}");
             assert!(after.contains("Not fetched, a bot check: "), "{t}");
             assert_eq!((named, cleared), (1, 1), "{t}");
         }

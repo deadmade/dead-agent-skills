@@ -12,7 +12,7 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   Crossref plus Google Scholar and Semantic Scholar (`engines` picks among those two; the paper APIs always run), merged
   by DOI or arXiv id, one record per paper with its abstract. One engine failing never fails the search; if none
   answers, the call says why. Up to two of the fetched pages that answered with a recognised bot check are loaded in the
-  browser, about 8 s at most; those whose check doesn't clear in time, and any beyond two, are named in a "Not fetched,
+  browser, about 12 s at most; those whose check doesn't clear in time, and any beyond two, are named in a "Not fetched,
   a bot check" note; one that fails otherwise is listed with its error like any page that failed. See "How search reads
   engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up
