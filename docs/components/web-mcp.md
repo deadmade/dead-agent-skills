@@ -85,7 +85,9 @@ then by the excess, and after that the page is left out and only the notes remai
 ## fetch
 
 The plain request sends `Accept-Language: en-US,en;q=0.9`, matching the browser's `--lang=en-US`. A 429 or 503 is
-retried once after its `Retry-After` (at most 10 s). A public site's 403 or 503 that remains, when its Content-Type is
+retried once after its `Retry-After` (at most 10 s). A 406 to the Markdown request is asked again once, for HTML
+(`text/html, */*;q=0.8`), starting at the first URL and not at the redirect that answered 406: doi.org's own redirect
+depends on the `Accept` header. A search's pages get this too. A second 406 is the answer. A public site's 403 or 503 that remains, when its Content-Type is
 HTML, is then loaded once in the browser, for the `fetch` tool (a search's pages: only a recognised bot check, see
 below): after the host's request slot and within what is left of the fetch's 30 s. A JSON, PDF or other non-HTML refusal
 keeps its error without a browser load. The reply names the URL the browser landed on, says it is the browser's

@@ -16,7 +16,7 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   a bot check" note; one that fails otherwise is listed with its error like any page that failed. See "How search reads
   engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up
-  to six content images come back downscaled. A page that is empty without JavaScript is re-fetched through the browser,
+  to six content images come back downscaled. A server that refuses the request for Markdown with a 406 is asked again for HTML. A page that is empty without JavaScript is re-fetched through the browser,
   and so is a public site's HTTP 403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled
   "Just a moment..."): once, waiting up to 15 s for a check to clear, never clicking or reloading it. A check page is
   never returned or cached; one that doesn't clear is an error that says so. Once a host's check has cleared, that
