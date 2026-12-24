@@ -236,30 +236,38 @@ refused; web-mcp's allowed tools archive into the project's `.web/` folder (`fet
 
 `/audit-prompts [days]` (`skills/audit-prompts/SKILL.md`) runs a script and one agent instead of other skills. Three
 things stay inside `scripts/prompts.mjs` and never reach SKILL.md, the judge agent or the report: the transcript
-format, which sessions belong to this project, and secrets (masked by named shapes before the extract is written). The
-judge cites prompts by `<id>.<field>` and `prompts.mjs cite` turns the citations into the report's quotes and counts,
-so it can't misquote or miscount.
+format, which sessions belong to this project, and secrets (masked by named shapes, and in sentences like "the
+password is …" by how the word looks, before the extract is written). The judge cites prompts by `<id>.<field>` and
+`prompts.mjs cite` turns the citations into the report's quotes and counts, so it can't misquote or miscount.
 
 A typed prompt is decided per record (`isTypedPrompt`): records the harness writes (meta, sidechain, compact summary,
 tool results, system reminders, local command output, errors and caveats, bash-mode input and output, task
-notifications, interruption markers) and the built-in commands in `BUILT_IN_COMMANDS` drop first; then `turnOrigin`
-(or `origin.kind`) `human` counts, and `sdk` counts unless `entrypoint` starts `sdk-`; a record with neither counts
-unless `entrypoint` starts `sdk-`. The bash-mode and local-command error and caveat shapes were added from their
-known record shapes, not measured on this machine (T3 Code has no bash mode). The rule was
-measured on 90 days of the author's transcripts; the extract of this repository's last 30 days, taken while
-building it, held 17 sessions and 40 typed prompts.
+notifications, interruption markers), other agents' messages, T3 Code's own notices (a child's report, a pull request
+update) and the built-in commands in `BUILT_IN_COMMANDS` drop first; then `turnOrigin` (or `origin.kind`) `human`
+counts, and `sdk` counts unless `entrypoint` starts `sdk-`; a record with neither counts unless `entrypoint` starts
+`sdk-`. The work that follows a typed prompt (its tool calls and first reply) is credited to it until the next typed
+prompt. Work after another agent's, a peer's or a script's message isn't credited; work after a background task's
+report or one of those notices still counts for the typed prompt before it.
 
-A T3 Code thread another agent started probably passes as typed: no field was found that marks one (every T3 Code
-prompt carries `turnOrigin: sdk` and `entrypoint: t3-code`, and `promptSource` and `rowSource` vary only with the
-build). That is assumed, not measured: no agent-started thread was on the machine to compare. So
-`references/criteria.md` tells the judge to leave out a first prompt that reads as another agent's brief; a captured
-agent-started thread would settle it.
+What was measured: on 2026-12-24, on one machine, 640 transcripts with 14,309 `user` records (T3 Code, print mode and
+one terminal session, builds up to 2.1.353) were grouped by origin, entry point and first tag. The caveat's shape was
+measured there (35 records, all `isMeta`); bash mode (T3 Code has none) and the local-command error were not, their
+shapes come from known records, and fixture `c22` is a guard without `isMeta`.
+
+A T3 Code thread another agent started is told apart from a typed prompt by its first line: 16 messages from another
+agent, none with a field that differs from a typed prompt, all with the same first line, which is what the script goes
+by. Other hosts' agent messages were not measured, so `references/criteria.md` still tells the judge to leave out a
+first prompt that reads as a brief. T3 Code 0.1.14 was installed on the day of the measurement (flow.md,
+**Grounding**); the transcripts can hold texts of older versions. The three texts are matched word for word at their
+start: when T3 Code rewords one, those messages count as typed again and no test fails.
 
 The skill reads Claude Code transcripts by design (`~/.claude/projects`, or `CLAUDE_CONFIG_DIR`), so it has a scoped
 entry in `tools/harness-compiler/src/lint-allowlist.json`. On a machine without that folder the extract
 exits 3 with one line and the command stops without a report. The test fixtures in `skills/audit-prompts/tests/fixtures/` are
-records captured from three kinds of build (current, without origin fields, tagging only notifications), cut to the
-fields `prompts.mjs` reads and with invented text, ids and paths; token-shaped test strings are built at run time.
+captured records from three kinds of build (current, without origin fields, tagging only notifications), cut to the
+fields `prompts.mjs` reads and a few it doesn't (such as `promptSource` and `rowSource`), except `c19` to `c22`, which
+are invented from known record shapes; text, ids and paths are invented in all of them. Token-shaped test strings are
+built at run time.
 
 ## /factory
 
@@ -297,8 +305,6 @@ to its build.
 - **Untested:** a T3 restart while a worker waits, a research run's ending, tasks that share a file, a new table line, the
   third repeat of a stop, a fourth task over the limit, a red check on the pull request.
 
-Known gap: `/audit-prompts` counts a supervisor's messages to its workers as typed prompts.
-
 ## Trying a conductor
 
 After `npm run build:harnesses`, run one end to end in print mode:
@@ -309,8 +315,8 @@ so "a search before any fetch" or "one Explore agent" can be counted rather than
 on purpose to test a missing-piece fallback. It runs under your own output style. Where managed settings enable
 `flows` (as on the NixOS machines), they hide the `--plugin-dir` copy: copy the built folder elsewhere, change `name` in
 that copy's `.claude-plugin/plugin.json`, and call `/<new name>:<conductor>`. Nobody answers in print mode: the run ends at the conductor's first gate or pick, which
-the model asks as plain text, so what follows the ask (an **Applied** section, a gate's line) stays pending; check only
-what comes before it. On Windows, add `PowerShell` to `--allowedTools` or the model's first shell calls are denied.
+the model asks as plain text, so what follows the ask (a gate's line) stays pending; /audit-prompts' report already says
+"none" under **Applied** and **Parking lot**; check only what comes before it. On Windows, add `PowerShell` to `--allowedTools` or the model's first shell calls are denied.
 
 ## Diagrams
 
