@@ -257,9 +257,10 @@ shapes come from known records, and fixture `c22` is a guard without `isMeta`.
 A T3 Code thread another agent started is told apart from a typed prompt by its first line: 16 messages from another
 agent, none with a field that differs from a typed prompt, all with the same first line, which is what the script goes
 by. Other hosts' agent messages were not measured, so `references/criteria.md` still tells the judge to leave out a
-first prompt that reads as a brief. T3 Code 0.1.14 was installed on the day of the measurement (flow.md,
-**Grounding**); the transcripts can hold texts of older versions. The three texts are matched word for word at their
-start: when T3 Code rewords one, those messages count as typed again and no test fails.
+first prompt that reads as a brief. T3 Code 0.1.14 was installed on the day of the measurement (T3 Code's server gave
+that version on 2026-12-24); the transcripts can hold texts of older versions. The three texts (an agent's message, a
+child's report and the update on a pull request) are matched word for word at their start: when T3 Code rewords one,
+those messages count as typed again and no test fails.
 
 The skill reads Claude Code transcripts by design (`~/.claude/projects`, or `CLAUDE_CONFIG_DIR`), so it has a scoped
 entry in `tools/harness-compiler/src/lint-allowlist.json`. On a machine without that folder the extract
