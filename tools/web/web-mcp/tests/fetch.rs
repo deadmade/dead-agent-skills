@@ -1109,13 +1109,12 @@ fn passed_host_falls_back_when_the_browser_fails() {
     }
 }
 
-/// How many fetch tabs the fake was asked to close.
-fn closes(log: &std::path::Path) -> usize {
+/// How many fetch sessions the fake got `command` for.
+fn count(log: &std::path::Path, command: &str) -> usize {
     common::logged(log)
         .iter()
         .filter(|c| {
-            common::command_of(c) == "tab close"
-                && common::session_of(c).starts_with("web-mcp-fetch-")
+            common::command_of(c) == command && common::session_of(c).starts_with("web-mcp-fetch-")
         })
         .count()
 }
@@ -1130,8 +1129,8 @@ fn passed_host_keeps_time_for_the_plain_request() {
         let page = Resp::html(long_html(3_000, &[])).delay(Duration::from_secs(7));
         fx.route(path, vec![page]);
     }
-    let (mut mcp, log) = passed_check(&fx, &[], &[("FAKE_AB_CLOSE_DELAY_MS", "5000".to_owned())]);
-    let closes_before = closes(&log);
+    let (mut mcp, log) = passed_check(&fx, &[], &[("FAKE_AB_CLOSE_DELAY_MS", "4000".to_owned())]);
+    let before = ["tab close", "close"].map(|c| (c, count(&log, c)));
     let started = Instant::now();
     let all = mcp.calls(
         paths
@@ -1152,8 +1151,25 @@ fn passed_host_keeps_time_for_the_plain_request() {
         );
         assert_eq!(fx.hits(p), 1);
     }
-    // The tabs are closed all the same.
-    assert_eq!(closes(&log) - closes_before, 4);
+    // The tabs are closed all the same, and then their sessions.
+    for (command, n) in before {
+        assert_eq!(count(&log, command) - n, 4, "{command}");
+    }
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn check_load_that_was_read_in_time_survives_a_slow_tab_close() {
+    let fx = Fixture::start(PUBLIC);
+    // The close ends after the load's limit; `passed_check` asserts that its fetch succeeds.
+    passed_check(
+        &fx,
+        &[],
+        &[
+            ("WEB_MCP_FALLBACK_MS", "2000".to_owned()),
+            ("FAKE_AB_CLOSE_DELAY_MS", "3000".to_owned()),
+        ],
+    );
 }
 
 #[cfg(debug_assertions)]

@@ -290,6 +290,7 @@ fn nothing_gone_is_not_said() {
     assert_eq!(after_snapshot(&mut mcp, "s"), "");
     // The agent closed the session itself.
     mcp.call("browser", json!({"action": "close", "session": "s"}));
+    gone(&mcp, "s");
     assert_eq!(after_snapshot(&mut mcp, "s"), "");
 }
 
