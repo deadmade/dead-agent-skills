@@ -43,23 +43,42 @@ const GENERATED_PREFIXES = [
 // Another T3 Code agent's message has the fields of a typed prompt; only this first line marks it (measured).
 const AGENT_MARK = '[T3 Code: the agent in T3 thread';
 const PULL_REQUEST_NOTICE = /^Update on pull request #\d+ \(\S+\), which T3 Code is watching for you:/;
-const KEY = 'password|passwd|passwort|kennwort|pwd|pat|secret|client_secret|credential|token|api[-_]?key';
+const KEY = 'password|passwd|passwort|kennwort|secret|credential|token|api[-_]?key|access[-_]?key|account[-_]?key';
+// These two are common inside words ("compat", "dbPwd"), so they count only alone or after _ or -.
+const STANDALONE_KEY = 'pat|pwd';
+const SECRET_NAME = `[\\w-]{0,40}(?:${KEY})|(?:[\\w-]{0,40}[-_])?(?:${STANDALONE_KEY})`;
+// One ordinary word, and hyphenated ones with quotes or brackets around: these stay readable. The two halves of WORD
+// share no text on purpose: overlapping ones make the match take exponential time.
+const WORD = String.raw`(?:[\p{Lu}\p{Lt}]?\p{M}*[\p{Ll}\p{Lo}\p{Lm}][\p{Ll}\p{Lo}\p{Lm}\p{M}]*|\p{Lu}[\p{Lu}\p{M}]*)`;
+const PLAIN_WORD = new RegExp(
+  String.raw`^[\p{Ps}\p{Pi}\p{Pf}"'\x60<]*${WORD}(?:-${WORD})*[\p{Pe}\p{Pi}\p{Pf}"'\x60>.,;:!?…。、，；：！？]*$`,
+  'u',
+);
+const PASSWORD_LIKE = /\p{N}|[\p{L}\p{M}][^\p{L}\p{M}\p{N}]+\p{L}/u;
 
 const MASKS = [
-  [/-----BEGIN [A-Z ]*KEY-----[\s\S]*?(?:-----END [A-Z ]*KEY-----|$)/g, '[masked]'],
+  // A public key is no secret; a private key cut off before its END line hides the rest of the text.
+  [
+    /-----BEGIN (?![A-Z ]*PUBLIC KEY)[A-Z ]*KEY-----[\s\S]*?(?:-----END (?![A-Z ]*PUBLIC KEY)[A-Z ]*KEY-----|$)/g,
+    '[masked]',
+  ],
   [/\bghp_[A-Za-z0-9]{20,}/g, '[masked]'],
+  [/\bglpat-[\w-]{20,}/g, '[masked]'],
+  [/\bgho_[A-Za-z0-9]{20,}/g, '[masked]'],
+  [/\bnpm_[A-Za-z0-9]{20,}/g, '[masked]'],
   [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, '[masked]'],
   [/\bsk-[A-Za-z0-9_-]{20,}/g, '[masked]'],
   [/\bxox[abpr]-[A-Za-z0-9-]{10,}/g, '[masked]'],
   [/\bAKIA[0-9A-Z]{16}\b/g, '[masked]'],
-  [/\bbearer \S+/gi, '[masked]'],
+  [/\bbearer (\S+)/gi, (match, word) => (PLAIN_WORD.test(word) ? match : '[masked]')],
   // shortcut: a credential that reads as one plain word stays readable, so prose like "Basic authentication" does too.
   [/\b(?:[Bb]asic|BASIC) (?![A-Z]?[a-z]+(?![A-Za-z0-9+/=]))[A-Za-z0-9+/=]{8,}/g, '[masked]'],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[masked]'],
   [/(\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1[masked]@'],
+  [new RegExp(`(["']?)\\b(${SECRET_NAME})\\1(\\s*[:=]\\s*)("[^"]*"|'[^']*'|[^\\s"',;&]+)`, 'gi'), '$1$2$1$3[masked]'],
   [
-    new RegExp(`(["']?)\\b([\\w-]{0,40}(?:${KEY}))\\1(\\s*[:=]\\s*)("[^"]*"|'[^']*'|[^\\s"',;&]+)`, 'gi'),
-    '$1$2$1$3[masked]',
+    new RegExp(`\\b((?:${SECRET_NAME})\\s+(?:is|ist|lautet)\\s+)(\\S+)`, 'gi'),
+    (match, head, word) => (PASSWORD_LIKE.test(word) && !PLAIN_WORD.test(word) ? `${head}[masked]` : match),
   ],
 ];
 

@@ -9,6 +9,7 @@ import { isTypedPrompt, recordText, maskSecrets, sessionPrompts, main } from '..
 
 // The PEM label is joined at run time, so the test file holds no key-shaped literal.
 const KEY = ['RSA', 'PRIVATE', 'KEY'].join(' ');
+const readable = (text) => assert.equal(maskSecrets(text), text);
 const load = (name) =>
   readFileSync(fileURLToPath(new URL(`./fixtures/${name}.jsonl`, import.meta.url)), 'utf8')
     .split('\n')
@@ -219,9 +220,17 @@ test('a prefix-less PAT assignment is masked', () => {
 });
 
 test('a long hyphen-joined run is masked quickly', () => {
-  const start = performance.now();
-  maskSecrets('a-'.repeat(50_000));
-  assert.ok(performance.now() - start < 500, `took ${Math.round(performance.now() - start)} ms`);
+  for (const text of [
+    'a-'.repeat(50_000),
+    'token is '.repeat(12_000),
+    'pat '.repeat(25_000),
+    'token is ' + 'a'.repeat(100_000),
+    'bearer ' + 'A\u0301-'.repeat(30_000) + '1',
+  ]) {
+    const began = performance.now();
+    maskSecrets(text);
+    assert.ok(performance.now() - began < 500, `took ${Math.round(performance.now() - began)} ms`);
+  }
   assert.equal(maskSecrets('ADO_PAT=' + 'q'.repeat(52)), 'ADO_PAT=[masked]');
 });
 
@@ -275,8 +284,121 @@ test('a lowercase bearer token is masked', () => {
 });
 
 test('a PEM block cut off before its END line is masked', () => {
-  const pem = `-----BEGIN ${KEY}-----\nMIIB` + 'c'.repeat(20);
+  const pem = `-----BEGIN ${KEY}-----\nMIIB` + 'c'.repeat(20) + '\nand then this';
   assert.equal(maskSecrets(`key:\n${pem}`), 'key:\n[masked]');
+});
+
+test('GitLab, GitHub OAuth and npm tokens are masked', () => {
+  for (const [prefix, n] of [
+    ['glpat-', 20],
+    ['gho_', 36],
+    ['npm_', 36],
+  ])
+    assert.equal(maskSecrets(`use ${prefix + 'a'.repeat(n)} now`), 'use [masked] now');
+});
+
+test('account and access key assignments are masked', () => {
+  assert.equal(maskSecrets('AccountKey=' + 'q'.repeat(40) + ';x'), 'AccountKey=[masked];x');
+  assert.equal(maskSecrets('AWS_SECRET_ACCESS_KEY=' + 'q'.repeat(40)), 'AWS_SECRET_ACCESS_KEY=[masked]');
+  for (const name of ['accesskey', 'access-key', 'access_key', 'accountkey', 'account-key', 'account_key'])
+    assert.equal(maskSecrets(`${name}=q1`), `${name}=[masked]`);
+  readable('primary key = id');
+});
+
+test('pat and pwd need a break before them, longer names do not', () => {
+  readable('compat: true');
+  readable('dbPwd=q1 adoPat=q2 ADOPAT=q3');
+  assert.equal(maskSecrets('pat=q1 my-pwd: q2 dbpassword=q3'), 'pat=[masked] my-pwd: [masked] dbpassword=[masked]');
+});
+
+test('a password written in a sentence is masked when it looks like one', () => {
+  assert.equal(maskSecrets('the password is hunter2.'), 'the password is [masked]');
+  assert.equal(maskSecrets('the token is `ab$cd` now'), 'the token is [masked] now');
+  for (const word of ['über-secure', 'zeit-abhängig', '`read-only`', '"read-only"', '(read-only)', 'la\u0308uft'])
+    readable(`the password is ${word}`);
+  for (const word of ['Read-Only', 'JWT-based', 'E-Mail-gebunden', 'Correct-Horse-Battery'])
+    readable(`the password is ${word}`);
+  assert.equal(maskSecrets('the password is GitHub-hosted'), 'the password is [masked]');
+  assert.equal(maskSecrets('the password is a\u0308$b'), 'the password is [masked]');
+  readable('the password is McLa\u0308uft');
+  readable('the token is OAuth');
+  assert.equal(maskSecrets('the password is a$$b'), 'the password is [masked]');
+  readable('the password is <read-only>');
+  // a symbol only before the first letter or only after the last one is no password, though no plain word either
+  for (const word of ['$word', '$$word', 'word$', 'word$$']) readable(`the password is ${word}`);
+  assert.equal(maskSecrets('das Passwort lautet hunter2'), 'das Passwort lautet [masked]');
+  assert.equal(maskSecrets('das Passwort ist hunter2'), 'das Passwort ist [masked]');
+  for (const name of ['client_secret', 'db_password', 'access_token', 'ADO_PAT', 'AWS_SECRET_ACCESS_KEY'])
+    assert.equal(maskSecrets(`the ${name} is hunter2`), `the ${name} is [masked]`);
+  readable('the compat is es5');
+  for (const text of [
+    'the password is wrong.',
+    'the token is expired, right',
+    'das Passwort ist gültig',
+    'The password is case-sensitive.',
+  ])
+    readable(text);
+});
+
+test('the word after bearer stays readable when it is a plain word', () => {
+  for (const text of [
+    'the bearer of bad news',
+    'Bearer token rotation',
+    'use bearer authentication. Then',
+    'bearer token-based login',
+  ])
+    readable(text);
+  for (const word of ['läuft', 'für', 'gültig', '`authentication`', '"token-based"']) readable(`der Bearer ${word} ab`);
+  for (const text of [
+    'BEARER TOKEN',
+    'Bearer <token>',
+    'bearer „gültig“',
+    'bearer »gültig«',
+    'bearer [token]',
+    'bearer {token}',
+  ])
+    readable(text);
+  for (const word of ['Token', 'JWT-based', 'URL-encoded', 'Read-Only', 'Token-Header', 'E-Mail-gebunden'])
+    readable(`bearer ${word}`);
+  // no letter case, a letter mark, a titlecase letter, combining marks, brackets of another script, a leading letter mark, curly quotes
+  for (const word of [
+    '認証',
+    'データ',
+    '\u01c5ep',
+    'la\u0308uft',
+    'U\u0308BER',
+    'U\u0308ber',
+    '「認証」。',
+    'ʻokina',
+    '“token”',
+  ])
+    readable(`bearer ${word}`);
+  // a single quote, repeated opening marks, a capital with two accents, every closing mark
+  for (const word of [`'word'`, '("word")', 'U\u0308\u0301ber']) readable(`bearer ${word}`);
+  for (const mark of [...',;:!?…、，；：！？']) readable(`bearer word${mark}`);
+  readable('Bearer Q' + 'q'.repeat(20)); // D16: one capital, then lower case
+  assert.equal(maskSecrets('bearer GitHub-hosted'), '[masked]');
+  assert.equal(maskSecrets('bearer a--b'), '[masked]');
+  assert.equal(maskSecrets('Bearer `hunter2`'), '[masked]');
+  assert.equal(maskSecrets('Bearer <abc123>'), '[masked]');
+  // an asterisk is no quote
+  assert.equal(maskSecrets('bearer **word**'), '[masked]');
+  assert.equal(maskSecrets('bearer **word'), '[masked]');
+  assert.equal(maskSecrets('bearer word**'), '[masked]');
+  readable('Bearer ' + 'q'.repeat(30)); // D16: a one-case word stays readable, however long
+  assert.equal(maskSecrets('Bearer ' + 'q'.repeat(20) + '=='), '[masked]');
+  assert.equal(maskSecrets('bearer aB' + 'cD'.repeat(9)), '[masked]');
+});
+
+test('a public key block stays readable', () => {
+  for (const label of [['PUBLIC', 'KEY'].join(' '), ['RSA', 'PUBLIC', 'KEY'].join(' ')])
+    readable(`-----BEGIN ${label}-----\nMIIB\n-----END ${label}-----\nfix this`);
+});
+
+test('a cut-off private key hides a public key block after it too', () => {
+  const label = ['PUBLIC', 'KEY'].join(' ');
+  const text = `-----BEGIN ${KEY}-----\nMIIB\n-----BEGIN ${label}-----\nMIIB\n-----END ${label}-----\nafter`;
+  assert.equal(maskSecrets(text), '[masked]');
 });
 
 const NOW = new Date('2026-03-01T12:00:00.000Z');
