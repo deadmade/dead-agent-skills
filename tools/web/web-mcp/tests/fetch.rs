@@ -1,7 +1,7 @@
 mod common;
 
 use std::fmt::Write as _;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use common::{Fixture, Mcp, PUBLIC, Resp, guarded, images, is_error, text};
 use serde_json::json;
@@ -575,19 +575,22 @@ fn sends_accept_language() {
 
 /// A server started with the fake agent-browser logging to the returned file; `pages` go in `$FAKE_AB_PAGES`.
 fn with_browser(pages: &[(&str, &str)]) -> (Mcp, std::path::PathBuf) {
+    with_browser_env(pages, &[])
+}
+
+/// `with_browser`, with more environment variables for the server and the fake.
+fn with_browser_env(pages: &[(&str, &str)], more: &[(&str, String)]) -> (Mcp, std::path::PathBuf) {
     let dir = common::tempdir();
     for (name, html) in pages {
         std::fs::write(dir.join(name), html).unwrap();
     }
     let log = common::tempdir().join("calls.jsonl");
-    let mcp = Mcp::start_with(
-        common::tempdir(),
-        &[
-            ("FAKE_AB_PAGES", dir.display().to_string()),
-            ("FAKE_AB_LOG", log.display().to_string()),
-        ],
-    );
-    (mcp, log)
+    let mut envs = vec![
+        ("FAKE_AB_PAGES", dir.display().to_string()),
+        ("FAKE_AB_LOG", log.display().to_string()),
+    ];
+    envs.extend_from_slice(more);
+    (Mcp::start_with(common::tempdir(), &envs), log)
 }
 
 /// Whether the fake was asked to `open` a URL containing `url`.
@@ -1013,13 +1016,17 @@ fn check_that_clears_onto_a_private_address_is_dropped() {
 }
 
 /// A server whose `fx` host has passed a check: `/guarded` answered Cloudflare's check and cleared in the browser.
-/// `pages` go in `$FAKE_AB_PAGES` too.
-fn passed_check(fx: &Fixture, pages: &[(&str, &str)]) -> (Mcp, std::path::PathBuf) {
+/// `pages` go in `$FAKE_AB_PAGES` too, `more` in the environment.
+fn passed_check(
+    fx: &Fixture,
+    pages: &[(&str, &str)],
+    more: &[(&str, String)],
+) -> (Mcp, std::path::PathBuf) {
     cf_challenge(fx, "/guarded", 403);
     let cleared = cleared_page();
     let mut all = vec![("guarded.cleared.html", cleared.as_str())];
     all.extend_from_slice(pages);
-    let (mut mcp, log) = with_browser(&all);
+    let (mut mcp, log) = with_browser_env(&all, more);
     let r = fetch(&mut mcp, &fx.url("/guarded"));
     assert!(!is_error(&r), "{r}");
     (mcp, log)
@@ -1037,7 +1044,7 @@ fn passed_host_goes_to_the_browser_first() {
     for path in ["/other", "/paper.pdf", "/pics"] {
         fx.route(path, vec![Resp::html(long_html(3_000, &[]))]);
     }
-    let (mut mcp, log) = passed_check(&fx, &[]);
+    let (mut mcp, log) = passed_check(&fx, &[], &[]);
     let other = fx.url("/other");
     let r = fetch(&mut mcp, &other);
     assert!(!is_error(&r), "{r}");
@@ -1084,6 +1091,7 @@ fn passed_host_falls_back_when_the_browser_fails() {
             ("empty.html", "<html><body><p>Hi</p></body></html>"),
             ("refused.status", "403"),
         ],
+        &[],
     );
     for (i, path) in ["/empty", "/refused"].into_iter().enumerate() {
         let url = fx.url(path);
@@ -1101,12 +1109,84 @@ fn passed_host_falls_back_when_the_browser_fails() {
     }
 }
 
+/// How many fetch tabs the fake was asked to close.
+fn closes(log: &std::path::Path) -> usize {
+    common::logged(log)
+        .iter()
+        .filter(|c| {
+            common::command_of(c) == "tab close"
+                && common::session_of(c).starts_with("web-mcp-fetch-")
+        })
+        .count()
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn passed_host_keeps_time_for_the_plain_request() {
+    let fx = Fixture::start(PUBLIC);
+    // The fake's browser hangs on `/slow`; four, because a site has four request slots.
+    let paths = ["/slow-1", "/slow-2", "/slow-3", "/slow-4"];
+    for path in paths {
+        let page = Resp::html(long_html(3_000, &[])).delay(Duration::from_secs(7));
+        fx.route(path, vec![page]);
+    }
+    let (mut mcp, log) = passed_check(&fx, &[], &[("FAKE_AB_CLOSE_DELAY_MS", "5000".to_owned())]);
+    let closes_before = closes(&log);
+    let started = Instant::now();
+    let all = mcp.calls(
+        paths
+            .iter()
+            .map(|p| ("fetch", json!({"url": fx.url(p)})))
+            .collect(),
+    );
+    // 20 s of browser and 7 s of plain answer; waiting for a tab to close too would pass the 30 s.
+    assert!(
+        started.elapsed() < Duration::from_secs(30),
+        "{:?}",
+        started.elapsed()
+    );
+    for (p, r) in paths.iter().zip(&all) {
+        assert!(
+            !is_error(r) && guarded(text(r)).0.contains("Lorem ipsum"),
+            "{p}: {r}"
+        );
+        assert_eq!(fx.hits(p), 1);
+    }
+    // The tabs are closed all the same.
+    assert_eq!(closes(&log) - closes_before, 4);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn passed_host_waits_for_a_check_that_shows_again() {
+    let fx = Fixture::start(PUBLIC);
+    let (mut mcp, log) = passed_check(&fx, &[], &[]);
+    let url = fx.url("/wait-fail");
+    let r = fetch(&mut mcp, &url);
+    assert!(!is_error(&r), "{r}");
+    let calls = common::logged(&log);
+    let batch = calls
+        .iter()
+        .filter_map(|c| c["stdin"].as_str())
+        .find(|stdin| stdin.contains(&url))
+        .unwrap_or_else(|| panic!("no batch for {url}: {calls:?}"));
+    let commands: Vec<Vec<String>> = serde_json::from_str(batch).unwrap();
+    let waits: Vec<_> = commands.iter().filter(|c| c[0] == "wait").collect();
+    assert_eq!(waits.len(), 2, "{commands:?}");
+    for wait in waits {
+        assert!(
+            wait.ends_with(&["--timeout".into(), "7500".into()]),
+            "{wait:?}"
+        );
+    }
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn passed_host_whose_browser_read_fails_names_that_not_the_plain_check() {
     let fx = Fixture::start(PUBLIC);
     cf_challenge(&fx, "/missing", 403);
-    let (mut mcp, log) = passed_check(&fx, &[("missing.status", "404")]);
+    let (mut mcp, log) = passed_check(&fx, &[("missing.status", "404")], &[]);
     let url = fx.url("/missing");
     let r = fetch(&mut mcp, &url);
     assert!(is_error(&r), "{r}");

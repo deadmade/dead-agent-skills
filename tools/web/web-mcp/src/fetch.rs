@@ -40,6 +40,8 @@ const GUARD_MARGIN: usize = 2_000;
 const SHOWN_URL: usize = 300;
 /// How long a bot check may take to clear in the browser: two waits of half each, inside the fetch's deadline.
 const CHECK_WAIT: Duration = Duration::from_secs(15);
+/// What a browser-first load leaves of the fetch's deadline for the plain request that follows when it fails.
+const PLAIN_RESERVE: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Copy, Default)]
 pub struct GetOpts {
@@ -253,7 +255,8 @@ pub async fn get(
                 let guard = guard;
                 let (ctx, url) = (&guard.0, &guard.1.0);
                 let mut opts = opts;
-                let until = tokio::time::Instant::now() + deadline;
+                let now = tokio::time::Instant::now();
+                let until = now + deadline;
                 let ms = |since: tokio::time::Instant| {
                     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
                 };
@@ -268,6 +271,7 @@ pub async fn get(
                     && passed(ctx, url)
                 {
                     let started = tokio::time::Instant::now();
+                    let until = now + deadline.saturating_sub(PLAIN_RESERVE);
                     match blocked_in_browser(ctx, url, Reason::Passed, until).await {
                         Ok(f) => return Ok(f),
                         Err(e) => {
@@ -561,10 +565,11 @@ enum Reason {
 /// plain answer, with the browser's reason, and so does a load the browser got 400 or more for too; a status the
 /// browser can't tell counts as passed. A private or loopback host's answer is its real one and stays as it is; for
 /// `Only`, which has no plain answer, a private address before the load or where it landed is `Blocked`. The browser
-/// gets what is left of the fetch's deadline (`until`); with nothing left the plain answer stays too.
+/// gets what is left until `until`; with nothing left the plain answer stays too. A `Passed` load answers `NotCleared`
+/// at `until` even when its tab is still closing, because a plain request follows it.
 #[allow(clippy::too_many_lines)] // one pass: take the turn, load, judge the read, archive
 async fn blocked_in_browser(
-    ctx: &Ctx,
+    ctx: &Arc<Ctx>,
     url: &Url,
     reason: Reason,
     until: tokio::time::Instant,
@@ -623,7 +628,20 @@ async fn blocked_in_browser(
         if left.is_zero() {
             return Err(refused);
         }
-        match browser_page(ctx, url, false, &why, left).await {
+        let read = if reason == Reason::Passed {
+            // A task, not a plain timeout: a dropped load would never close its tab.
+            let load = tokio::spawn({
+                let (ctx, url, why) = (Arc::clone(ctx), url.clone(), why.clone());
+                async move { browser_page(&ctx, &url, false, &why, left).await }
+            });
+            match tokio::time::timeout(left, load).await {
+                Ok(read) => read.map_err(net)?,
+                Err(_) => return Err(FetchError::NotCleared(host(url))),
+            }
+        } else {
+            browser_page(ctx, url, false, &why, left).await
+        };
+        match read {
             Ok(read) => read,
             Err(NoPage {
                 timed_out: true, ..
