@@ -232,6 +232,7 @@ test('a long hyphen-joined run is masked quickly', () => {
     'pat '.repeat(25_000),
     'token is ' + 'a'.repeat(100_000),
     'bearer ' + 'A\u0301-'.repeat(30_000) + '1',
+    'token:' + '\n'.repeat(100_000),
   ]) {
     const began = performance.now();
     maskSecrets(text);
@@ -301,6 +302,7 @@ test('GitLab, GitHub OAuth and npm tokens are masked', () => {
     ['npm_', 36],
   ])
     assert.equal(maskSecrets(`use ${prefix + 'a'.repeat(n)} now`), 'use [masked] now');
+  assert.equal(maskSecrets(`use ${'glpat-' + 'aB3_x-'.repeat(4)} now`), 'use [masked] now');
 });
 
 test('account, access key and long client_secret assignments are masked', () => {
@@ -313,6 +315,29 @@ test('account, access key and long client_secret assignments are masked', () => 
     'AZURE_KEYVAULT_PRODUCTION_WEBAPP_OAUTH_CLIENT_SECRET=[masked]',
   );
   readable('primary key = id');
+});
+
+test('a secret after a name without a value of its own is masked', () => {
+  for (const [text, masked] of [
+    ['accessKey:\nsecret: "hunter2x"', 'accessKey:\n[masked] [masked]'],
+    ['AWS_ACCESS_KEY=\nAWS_SECRET_ACCESS_KEY=hunter2x', 'AWS_ACCESS_KEY=\n[masked]'],
+    ['accessKey: secret: "hunter2x"', 'accessKey: [masked] [masked]'],
+    ['accessKey: {secret: "hunter2x"}', 'accessKey: [masked] [masked]}'],
+    ['accessKey:\n#AWS_SECRET="hunter2x"', 'accessKey:\n[masked][masked]'],
+    ['accessKey:\ndb.password: hunter2x', 'accessKey:\n[masked] [masked]'],
+    ['accessKey:\n$env:PASSWORD="hunter2x"', 'accessKey:\n[masked][masked]'],
+    ['api_key:\ntoken:\nspring.datasource.password: hunter2x', 'api_key:\n[masked]\n[masked] [masked]'],
+    ['secret =\n  hunter2secret=', 'secret =\n  [masked]'],
+  ])
+    assert.equal(maskSecrets(text), masked);
+});
+
+test('the word after Bearer is masked behind a name whose value is hidden', () => {
+  assert.equal(maskSecrets('token: Bearer mysecrettoken'), 'token: [masked]');
+  assert.equal(maskSecrets('token: Bearer "mysecrettoken"'), 'token: [masked]');
+  assert.equal(maskSecrets('password: bearer JWT-based'), 'password: [masked]');
+  assert.equal(maskSecrets('token: Bearer password: hunter2x'), 'token: [masked] [masked]');
+  readable('Authorization: Bearer mysecrettoken');
 });
 
 test('pat and pwd need a break before them, longer names do not', () => {
@@ -944,6 +969,18 @@ test('cite lists a habit without a usable citation under Not checked', async () 
     assert.equal(section(text, 'Habits'), '\n\nNone.\n');
     assert.ok(section(text, 'Not checked').includes('- Habit "Vague asks": no citation gives a prompt text.'));
   }
+});
+
+test('cite moves a citation that is not text to Not checked', async () => {
+  const { code, text } = await runCite({
+    habits: [{ habit: 'Vague asks', cites: [5], instead: 'Name the file.' }],
+    rewrites: [],
+    repeats: [],
+  });
+  assert.equal(code, 0);
+  assert.ok(
+    section(text, 'Not checked').includes('- `5` (habit "Vague asks"): no such prompt or text in the extract.'),
+  );
 });
 
 test('cite refuses a citation with extra parts', async () => {

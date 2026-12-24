@@ -77,7 +77,12 @@ const MASKS = [
   [/\b(?:[Bb]asic|BASIC) (?![A-Z]?[a-z]+(?![A-Za-z0-9+/=]))[A-Za-z0-9+/=]{8,}/g, '[masked]'],
   [/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '[masked]'],
   [/(\/\/)[^/\s:@]+:[^/\s@]+@/g, '$1[masked]@'],
-  [new RegExp(`(["']?)\\b(${SECRET_NAME})\\1(\\s*[:=]\\s*)("[^"]*"|'[^']*'|[^\\s"',;&]+)`, 'gi'), '$1$2$1$3[masked]'],
+  // Looks back at the name instead of matching it, so a name masked as an empty name's value still hides its own value.
+  // Without (?=\S) it would look back from every line break of a long run, which takes seconds.
+  [
+    new RegExp(`(?=\\S)(?<=\\b(?:${SECRET_NAME})["']?\\s*[:=]\\s*)(?:bearer )?(?:"[^"]*"|'[^']*'|[^\\s"',;&]+)`, 'gi'),
+    '[masked]',
+  ],
   [
     new RegExp(`\\b((?:${SECRET_NAME})\\s+(?:is|ist|lautet)\\s+)(\\S+)`, 'gi'),
     (match, head, word) => (PASSWORD_LIKE.test(word) && !PLAIN_WORD.test(word) ? `${head}[masked]` : match),
@@ -139,11 +144,12 @@ const maskedExcerpt = (text, max) => maskSecrets(text).slice(0, max);
 export function sessionPrompts(records) {
   const prompts = [];
   let current = null;
-  let others = false; // another agent's or a script's message started the work after it, up to the next typed prompt
+  // Another agent's or a script's message started the work after it, up to the next typed prompt.
+  let startedByOther = false;
   for (const record of records) {
     const sender = senderOf(record);
     if (sender === 'user') {
-      others = false;
+      startedByOther = false;
       const masked = maskSecrets(recordText(record));
       if (current) current.nextPrompt = masked.slice(0, 200);
       current = {
@@ -158,8 +164,8 @@ export function sessionPrompts(records) {
       };
       prompts.push(current);
     } else if (sender === 'other') {
-      others = true;
-    } else if (!current || others || record.isSidechain) {
+      startedByOther = true;
+    } else if (!current || startedByOther || record.isSidechain) {
       continue;
     } else if (record.type === 'user' && startsWith(contentText(record).trim(), INTERRUPTED)) {
       current.interrupted = true;
@@ -301,12 +307,12 @@ async function extract([outFile, days = '30'], io) {
   sessions.sort((a, b) => a.firstAt.localeCompare(b.firstAt) || a.session.localeCompare(b.session));
   const seen = new Set();
   const prompts = [];
-  const counted = new Set();
+  const workingFolders = new Set();
   let sessionCount = 0;
   for (const { session, cwd, prompts: found } of sessions) {
     const fresh = found.filter((prompt) => !prompt.uuid || (!seen.has(prompt.uuid) && seen.add(prompt.uuid)));
     if (!fresh.length) continue;
-    counted.add(cwd);
+    workingFolders.add(cwd);
     sessionCount++;
     fresh.forEach((prompt, i) => prompts.push({ id: `s${sessionCount}p${i + 1}`, session, ...prompt }));
   }
@@ -324,7 +330,7 @@ async function extract([outFile, days = '30'], io) {
     firstPromptAt: prompts.map((prompt) => prompt.at).sort()[0],
     windowTo: io.now.toISOString(),
     sessionCount,
-    folders: [...counted],
+    folders: [...workingFolders],
     prompts,
     skipped,
   };

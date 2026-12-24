@@ -7,8 +7,9 @@
 - **Working folders:** <every folder in the extract's folders>.
 - **Skipped files:** <each skipped file and its reason, or none>.
 - **Grading:** <one fresh agent graded the extract | not independently graded: the main session graded it>.
-- **Masking:** secrets are masked by named shapes (tokens, keys, passwords in assignments, and words with a digit or
-  symbol after "password is" and the like); read the quotes below before committing this file.
+- **Masking:** secrets are masked by named shapes (tokens, keys, passwords in assignments, and the first word after
+  "password is" and the like when it has a digit or a symbol inside; hyphens between ordinary words don't count); read
+  the quotes below before committing this file.
 
 ## Habits
 
