@@ -10,25 +10,27 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   embeddings. `engines` (comma-separated: `google`, `bing`, `duckduckgo`, `brave`) and `since` (`day`, `week`, `month`,
   `year`) narrow it; Brave runs only when `engines` names it. With `papers: true` it queries OpenAlex, arXiv and
   Crossref plus Google Scholar and Semantic Scholar (`engines` picks among those two; the paper APIs always run), merged
-  by DOI or arXiv id, one record per paper with its abstract (or, for a paper Semantic Scholar alone has without one, its `TLDR:`). When the browser window takes longer than 10 s to open, a
-  paper search answers without those two and says so; the window goes on opening in the background, and the next paper
-  search tries again if that failed. One engine failing never fails the search; if none answers, the call says why. Up
-  to two of the fetched pages that answered with a recognised bot check are loaded in the browser, about 12 s at most;
-  those whose check doesn't clear in time, and any beyond two, are named in a "Not fetched, a bot check" note; one that
-  fails otherwise is listed with its error like any page that failed. See "How search reads engines" below.
+  by DOI or arXiv id, one record per paper with its abstract (when no source has one and Semantic Scholar shows a short
+  summary, that comes instead, marked `TLDR:`). When the browser window takes longer than 10 s to open, a paper search
+  answers without those two and says so; the window goes on opening in the background, and the next paper search tries
+  again if that failed. One engine failing never fails the search; if none answers, the call says why. Up to two of the
+  fetched pages that answered with a recognised bot check are loaded in the browser, about 12 s at most; those whose
+  check doesn't clear in time, and any beyond two, are named in a "Not fetched, a bot check" note; one that fails
+  otherwise is listed with its error like any page that failed. See "How search reads engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up
-  to six content images come back downscaled. A server that refuses the request for Markdown with a 406 is asked again for HTML. A page that is empty without JavaScript is re-fetched through the browser,
-  and so is a public site's HTTP 403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled
-  "Just a moment..."): once, waiting up to 15 s for a check to clear, never clicking or reloading it. A check page is
-  never returned or cached; one that doesn't clear is an error that says so. Once a host's check has cleared, that
-  server process loads the host's later HTML pages in the browser first (not with `images: true`, nor a `.pdf`, `.json`
-  or `.md` path); a load that fails or is still a check goes back to the plain request; if that meets the check again,
-  the error is the browser's (its 404, say). The browser's copy comes without images and is not reused by a later fetch.
-  A 403 or 503 that isn't HTML (JSON, a PDF) stays an error, and so does one the browser's own load gets 400 or more for
-  too. The reply's text is capped at 50,000 characters, counted in UTF-16 code units; a longer page ends with the
-  archive path of the whole page. An error names a server's content type by its plain characters only, and a refused
-  redirect by its scheme or host, not its full URL. A URL fetched earlier in the run comes from the archive, except
-  localhost, private-network addresses and JSON.
+  to six content images come back downscaled. A server that refuses the request for Markdown with a 406 is asked again
+  for HTML. A page that is empty without JavaScript is re-fetched through the browser, and so is a public site's HTTP
+  403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled "Just a moment..."): once,
+  waiting up to 15 s for a check to clear, never clicking or reloading it. A check page is never returned or cached; one
+  that doesn't clear is an error that says so. Once a host's check has cleared, that server process loads the host's
+  later HTML pages in the browser first (not with `images: true`, nor a `.pdf`, `.json` or `.md` path); a load that
+  fails or is still a check goes back to the plain request; if that meets the check again, the error is the browser's
+  (its 404, say). The browser's copy comes without images and is not reused by a later fetch. A 403 or 503 that isn't
+  HTML (JSON, a PDF) stays an error, and so does one the browser's own load gets 400 or more for too. The reply's text
+  is capped at 50,000 characters, counted in UTF-16 code units; a longer page ends with the archive path of the whole
+  page. An error names a server's content type by its plain characters only, and a refused redirect by its scheme or
+  host, not its full URL. A URL fetched earlier in the run comes from the archive, except localhost, private-network
+  addresses and JSON.
 - `browser { action, session, url?, ref?, text?, key?, js? }`: drives agent-browser. `session` is required, and each
   session is a tab of web-mcp's browser window (named per server process, and closed again when the server exits). Actions: `open`, `snapshot`, `click`, `fill`, `type`, `press`, `scroll`, `screenshot`,
   `console`, `network`, `eval`, `close`. `type` inserts one character every 30 to 60 ms, faster for a long text so it

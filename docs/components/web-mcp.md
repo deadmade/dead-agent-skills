@@ -88,12 +88,13 @@ then by the excess, and after that the page is left out and only the notes remai
 The plain request sends `Accept-Language: en-US,en;q=0.9`, matching the browser's `--lang=en-US`. A 429 or 503 is
 retried once after its `Retry-After` (at most 10 s). A 406 to the Markdown request is asked again once, for HTML
 (`text/html, */*;q=0.8`), starting at the first URL and not at the redirect that answered 406: doi.org's own redirect
-depends on the `Accept` header. A search's pages get this too. A second 406 is the answer. A public site's 403 or 503 that remains, when its Content-Type is
-HTML, is then loaded once in the browser, for the `fetch` tool (a search's pages: only a recognised bot check, see
-below): after the host's request slot and within what is left of the fetch's 30 s. A JSON, PDF or other non-HTML refusal
-keeps its error without a browser load. The reply names the URL the browser landed on, says it is the browser's
-rendering, and carries no images. A private or loopback host's status is its real answer and is not retried. A failed or near-empty rendering keeps the
-status with the browser's reason. The same batch that reads the rendering reads the browser's own navigation status
+depends on the `Accept` header. A search's pages get this too. A second 406 is the answer. A public site's 403 or 503
+that remains, when its Content-Type is HTML, is then loaded once in the browser, for the `fetch` tool (a search's pages:
+only a recognised bot check, see below): after the host's request slot and within what is left of the fetch's 30 s. A
+JSON, PDF or other non-HTML refusal keeps its error without a browser load. The reply names the URL the browser landed
+on, says it is the browser's rendering, and carries no images. A private or loopback host's status is its real answer
+and is not retried. A failed or near-empty rendering keeps the status with the browser's reason. The same batch that
+reads the rendering reads the browser's own navigation status
 (`performance.getEntriesByType('navigation')[0]?.responseStatus`, `STATUS_JS` in browser-core; agent-browser 0.43.0
 answered 403 for a 403 page, 200 for a 200 and a `data:` page): 400 or more keeps the error, naming both statuses,
 because the browser was refused too and the rendering is the refusal page. A status the browser can't tell (0,
@@ -131,7 +132,9 @@ or 503 the browser rescued without a check marker doesn't). Its later `OnRefusal
 `.pdf`, `.json` or `.md` path go to the browser first, with no plain request, the note saying the host's check cleared
 earlier; the rendering is not cached. That load gets at most 20 s of the fetch's 30 s, which still hold the 15 s wait
 for a check; the other 10 s (`PLAIN_RESERVE`) are kept for the plain request. At the 20 s the fetch goes on without
-waiting for the tab, which closes in the background: closing a hanging tab took 5 s (measured 2026-12-24). A window that
+waiting for the tab, which closes in the background: closing a hanging tab took 5 s (measured 2026-12-24). The 10 s
+for the plain request stay whatever the load does before it: the host's check lock and a request slot have no limit of
+their own, so waiting for them eats into the 20 s. A window that
 opens so slowly that the 20 s end is logged as a check that didn't clear, like a page that hangs. When that load fails,
 is refused (400 or more), reads near-empty or is still a check, the host is forgotten and the fetch makes the plain
 request at once as a `Never` fetch, so one fetch never waits on a check twice. When that plain request meets the check
@@ -149,20 +152,20 @@ host's browser-first load failed (`Never`).
 ### A search's checked pages
 
 `search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
-whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (12 s) as each
-fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 5 s (the deadline less
-`READ_MARGIN`, halved). It was 8 s until 2026-12-24; the block log of 2026-12-21 to 12-24 showed 106 checks cleared,
-102 of them under 8 s and all under 11 s. `Only` is one browser load as above, under the host's check lock,
-with no plain request and no plain fallback; a private address, before the load or where the browser landed, is
-`FetchError::Blocked` and goes in the search's "Refused (private address)" note. The landing check runs after the load,
-so a result's redirect or script has already sent its requests, private addresses included: an accepted risk (ADR 0021).
-A read that cleared joins the passages and marks the host as passed, so the `fetch` tool's later loads of it go to the
-browser first. Those whose check didn't clear, that ran out of the 12 s, or beyond the two are named in a "Not fetched, a
-bot check:" note; one whose load failed otherwise (the browser failed, or the page read after its check cleared was 400
-or more, near-empty or not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two
-checked pages on one host wait one after the other: the second loads once the first passed, or is named when the 12 s run
-out. `Only` writes no block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose
-check cleared, also when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
+whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (12 s) as
+each fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 5 s (the deadline less
+`READ_MARGIN`, halved). It was 8 s until 2026-12-24; the block log of 2026-12-21 to 12-24 showed 106 checks cleared, 102
+of them under 8 s and all under 11 s. `Only` is one browser load as above, under the host's check lock, with no plain
+request and no plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked`
+and goes in the search's "Refused (private address)" note. The landing check runs after the load, so a result's redirect
+or script has already sent its requests, private addresses included: an accepted risk (ADR 0021). A read that cleared
+joins the passages and marks the host as passed, so the `fetch` tool's later loads of it go to the browser first. Those
+whose check didn't clear, that ran out of the 12 s, or beyond the two are named in a "Not fetched, a bot check:" note;
+one whose load failed otherwise (the browser failed, or the page read after its check cleared was 400 or more,
+near-empty or not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two checked pages
+on one host wait one after the other: the second loads once the first passed, or is named when the 12 s run out. `Only`
+writes no block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose check
+cleared, also when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
 
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, and

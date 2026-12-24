@@ -169,7 +169,8 @@ built-in ad blocker fits "a normal user" is for the user; nothing here depends o
 | semanticscholar | `sort=relevance`      | page captured on 2026-12-24       |
 
 Bing, DuckDuckGo, Brave and Scholar were checked on their live result pages. `sort=relevance` is not a language
-setting: Semantic Scholar has no language parameter in its URL, and its result page was captured on 2026-12-24 (after the challenge runs below).
+setting: Semantic Scholar has no language parameter in its URL, and its result page was captured on 2026-12-24 (after
+the challenge runs below).
 
 Brave: `&lang=de` turned the page German (`<html lang="de-de">`, tabs "Fragen, Alles, Bilder…"); `ui_lang` and
 `country` changed nothing visible. Without `lang` the page was English already, from `Accept-Language`.
@@ -202,8 +203,11 @@ queries about 1 s apart, persistent profile per engine (fresh for the residentia
 - **Semantic Scholar** answered every request on both networks, headless and headed, with its "Human Verification"
   challenge; no request ever reached a result page. The same burst caveat may apply: all residential requests came
   within minutes, ~1 s apart.
-- Per R8 the Google result-page parser is written from current markup and its fixture test is ignored until a result
-  page is captured. A Semantic Scholar result page was captured on 2026-12-24 and its parser is tested on it.
+- Per R8 the Google result-page parser was written from current markup, with its fixture test ignored until a result
+  page was captured. That page is now `tests/fixtures/engines/google.html`, and `google_parses_fixture` in
+  `src/engines/google.rs` runs on it, ignored no more: it checks that the rows are there and that each links to a
+  `/goto?url=…` redirect on Google's own host, which `search::resolve_goto` reads.
+  A Semantic Scholar result page was captured on 2026-12-24 and its parser is tested on it.
 - **Live runs must space their queries like a person** (seconds to minutes apart, not ~1 s), or they measure their
   own rate limit.
 - DuckDuckGo's CAPTCHA (`anomaly-modal`) came on the 10th query after ~10 s of back-to-back searching; the product
@@ -284,7 +288,8 @@ from a capture.
   );
   ```
 
-- **semanticscholar**: block checked (both challenge stages); results checked on a page captured on 2026-12-24; no-results unverified.
+- **semanticscholar**: block checked (both challenge stages); results checked on a page captured on 2026-12-24;
+  no-results unverified.
 
   ```js
   !!(
