@@ -358,6 +358,45 @@ fn slow_window_start_still_answers_from_apis() {
 
 #[cfg(debug_assertions)]
 #[test]
+fn hanging_window_start_is_shared() {
+    let fx = Fixture::start(PUBLIC);
+    route_attention(&fx);
+    let pages = pages(&fx);
+    let mut mcp = start_browser(&fx, &pages, &[("FAKE_AB_OWNER_DELAY_MS", "70000".into())]);
+    let opens = || {
+        logged(&pages.join("calls.jsonl"))
+            .iter()
+            .filter(|c| command_of(c) == "open about:blank")
+            .count()
+    };
+    let search_gives_up = |mcp: &mut Mcp| {
+        let asked = Instant::now();
+        let r = papers(mcp, "attention");
+        assert!(
+            asked.elapsed() < Duration::from_secs(13),
+            "{:?}",
+            asked.elapsed()
+        );
+        assert!(
+            text(&r).contains("skipped: scholar: the browser window did not open within 10 s"),
+            "{r}"
+        );
+    };
+    let started = Instant::now();
+    for _ in 0..3 {
+        search_gives_up(&mut mcp);
+    }
+    assert_eq!(opens(), 1);
+    // agent-browser's call is cut after 60 s. No start was queued behind it.
+    std::thread::sleep(Duration::from_secs(63).saturating_sub(started.elapsed()));
+    assert_eq!(opens(), 1);
+    // Nobody waited for that failure: the next search tries again instead of answering it.
+    search_gives_up(&mut mcp);
+    assert_eq!(opens(), 2);
+}
+
+#[cfg(debug_assertions)]
+#[test]
 fn scholar_blocked_still_answers_from_apis() {
     let fx = Fixture::start(PUBLIC);
     route_attention(&fx);

@@ -11,11 +11,11 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   `year`) narrow it; Brave runs only when `engines` names it. With `papers: true` it queries OpenAlex, arXiv and
   Crossref plus Google Scholar and Semantic Scholar (`engines` picks among those two; the paper APIs always run), merged
   by DOI or arXiv id, one record per paper with its abstract. When the browser window takes longer than 10 s to open, a
-  paper search answers without those two and says so; the window goes on opening for the next call. One engine failing
-  never fails the search; if none answers, the call says why. Up to two of the fetched pages that answered with a
-  recognised bot check are loaded in the browser, about 12 s at most; those whose check doesn't clear in time, and any
-  beyond two, are named in a "Not fetched, a bot check" note; one that fails otherwise is listed with its error like any
-  page that failed. See "How search reads engines" below.
+  paper search answers without those two and says so; the window goes on opening in the background, and the next paper
+  search tries again if that failed. One engine failing never fails the search; if none answers, the call says why. Up
+  to two of the fetched pages that answered with a recognised bot check are loaded in the browser, about 12 s at most;
+  those whose check doesn't clear in time, and any beyond two, are named in a "Not fetched, a bot check" note; one that
+  fails otherwise is listed with its error like any page that failed. See "How search reads engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up
   to six content images come back downscaled. A server that refuses the request for Markdown with a 406 is asked again for HTML. A page that is empty without JavaScript is re-fetched through the browser,
   and so is a public site's HTTP 403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled
