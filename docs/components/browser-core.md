@@ -60,8 +60,8 @@ What web-mcp uses, and nothing else:
   be gone in three ways: its tab was closed, which this call finds; Chrome came back, which this call finds; or Chrome
   came back and another call found it first. A session has a page from its first `open` through `run` on, also a failed
   one, because the page may have loaded. The mark is set once per loss, whether the call succeeds or not, and never on
-  an `open`: one that succeeds brings a new page, and after one that fails the next command has the mark. `close`
-  forgets the session's page. `batch_once` and the `render` functions never tell.
+  an `open`: one that succeeds brings a new page, and after one that fails, the next command has the mark if the page
+  was already gone. `close` forgets the session's page. `batch_once` and the `render` functions never tell.
 - Session names that start with `search-`, `web-mcp-search-` or `web-mcp-fetch-`, and the name `window`, are reserved:
   `check_session` rejects them, and a key with the fetch prefix is named differently from a user's.
 - The crate's unit tests need web-mcp's `fake-agent-browser`, which nextest builds with web-mcp's tests: run

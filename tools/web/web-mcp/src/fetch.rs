@@ -629,7 +629,7 @@ async fn blocked_in_browser(
             return Err(refused);
         }
         let read = if reason == Reason::Passed {
-            // A task, not a plain timeout: a dropped load would never close its tab.
+            // A task, not a plain timeout: a dropped load would leave its tab open until `close_all`, at exit.
             let load = tokio::spawn({
                 let (ctx, url, why) = (Arc::clone(ctx), url.clone(), why.clone());
                 async move { browser_page(&ctx, &url, false, &why, left).await }

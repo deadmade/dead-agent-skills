@@ -1,6 +1,7 @@
 //! Semantic Scholar: `/paper/<id>` rows. The rows are checked against a result page captured on 2026-12-24
-//! (`semanticscholar.html`); no result in it carries `data-test-id="search-result"`, only `.cl-paper-row`. The challenge
-//! markers (both stages) are checked against fixtures too.
+//! (`semanticscholar.html`); no result in it carries `data-test-id="search-result"`, only `.cl-paper-row`. The former
+//! stays as a fallback for a view the capture doesn't show. The challenge markers (both stages) are checked against
+//! fixtures too.
 
 use dom_query::{Document, Selection};
 use url::Url;

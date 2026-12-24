@@ -130,24 +130,24 @@ A pass carries over. A host whose plain answer was a recognised check and whose 
 page it then read failed, unless that was a 403 or 503) goes into `Ctx::passed_hosts` for the life of the process (a 403
 or 503 the browser rescued without a check marker doesn't). Its later `OnRefusal` fetches with no `images` and no
 `.pdf`, `.json` or `.md` path go to the browser first, with no plain request, the note saying the host's check cleared
-earlier; the rendering is not cached. That load gets at most 20 s of the fetch's 30 s, which still hold the 15 s wait
-for a check; the other 10 s (`PLAIN_RESERVE`) are kept for the plain request. At the 20 s the fetch goes on without
-waiting for the tab, which closes in the background: closing a hanging tab took 5 s (measured 2026-12-24). The 10 s
-for the plain request stay whatever the load does before it: the host's check lock and a request slot have no limit of
-their own, so waiting for them eats into the 20 s. A window that
-opens so slowly that the 20 s end is logged as a check that didn't clear, like a page that hangs. When that load fails,
-is refused (400 or more), reads near-empty or is still a check, the host is forgotten and the fetch makes the plain
-request at once as a `Never` fetch, so one fetch never waits on a check twice. When that plain request meets the check
-again, the fetch answers with the browser load's error (its HTTP 404, say), not that the host answered with a bot check.
-The pass is the check's cookie in the window's profile slot: another process's session in another slot doesn't have it,
-and a cookie that expires shows up as a browser-first load that is still a check. `Ctx::check_locks` holds one lock per
-host, taken before the browser load and held through the wait until the read is judged and a pass recorded, so one tab
-waits on a host's check at a time; the host's 4 request slots can't do that. A caller that gets the lock after the host
-passed (two fetches of one checked host at once) releases it and loads without holding it. Each check `fetch` meets gets
-a block-log line (`Ctx::log_check`): a plain answer that was a check, cleared or not, and a passed host's browser-first
-load that is still one (not cleared); a browser-first load that met no check writes none, and so do a check the browser
-meets after a plain 403 or 503 with no check marker (`Reason::Refused`) and a check the plain retry meets after a passed
-host's browser-first load failed (`Never`).
+earlier; the rendering is not cached. That load gets what is left of the fetch's first 20 s, which still hold the 15 s
+wait for a check; the last 10 of its 30 s (`PLAIN_RESERVE`) are kept for the plain request. At the 20 s the fetch goes
+on without waiting for the tab. Its close runs in the background for at most 5 s, which a hanging tab used up (measured
+2026-12-24); its agent-browser process may then stay until its idle timeout. The waits for the host's check lock and a
+request slot have no limit of their own: they use up the browser load's 20 s first, and past that they cut into the
+plain request's 10 s too. A window that opens so slowly that the 20 s end is logged as a check that didn't clear, like a
+page that hangs. When that load fails, is refused (400 or more), reads near-empty or is still a check, the host is
+forgotten and the fetch makes the plain request at once as a `Never` fetch, so one fetch never waits on a check twice.
+When that plain request meets the check again, the fetch answers with the browser load's error (its HTTP 404, say), not
+that the host answered with a bot check. The pass is the check's cookie in the window's profile slot: another process's
+session in another slot doesn't have it, and a cookie that expires shows up as a browser-first load that is still a
+check. `Ctx::check_locks` holds one lock per host, taken before the browser load and held through the wait until the
+read is judged and a pass recorded, so one tab waits on a host's check at a time; the host's 4 request slots can't do
+that. A caller that gets the lock after the host passed (two fetches of one checked host at once) releases it and loads
+without holding it. Each check `fetch` meets gets a block-log line (`Ctx::log_check`): a plain answer that was a check,
+cleared or not, and a passed host's browser-first load that is still one (not cleared); a browser-first load that met no
+check writes none, and so do a check the browser meets after a plain 403 or 503 with no check marker (`Reason::Refused`)
+and a check the plain retry meets after a passed host's browser-first load failed (`Never`).
 
 ### A search's checked pages
 
