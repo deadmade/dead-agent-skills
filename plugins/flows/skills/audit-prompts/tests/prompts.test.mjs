@@ -1,7 +1,4 @@
-// D18. Measured on this machine's transcripts: every T3 Code prompt has turnOrigin "sdk" and entrypoint "t3-code";
-// promptSource and rowSource only vary with the build. No agent-started T3 Code thread was available to compare, so
-// that such a thread cannot be told from a typed one is assumed, not measured. Follow-up: capture one agent-started
-// thread and check its first prompt's fields; if one differs, drop that prompt in isTypedPrompt and add a test.
+// Measured 2026-12-24 on one machine: a message another T3 Code agent sent has the same fields as a typed prompt; only its first line marks it. c19 to c22 are invented from known record shapes; c24 has the measured shape of c22's caveat.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, readFileSync, utimesSync, writeFileSync } from 'node:fs';
@@ -19,10 +16,24 @@ const load = (name) =>
     .map((line) => JSON.parse(line));
 const current = load('current');
 const rec = (uuid) => current.find((r) => r.uuid === uuid);
+const AGENT = rec('c23').message.content;
+const t3 = { entrypoint: 't3-code', turnOrigin: 'sdk' };
 const user = (content, extra = {}) => ({
   type: 'user',
   entrypoint: 'cli',
   message: { role: 'user', content },
+  ...extra,
+});
+
+const work = (text, extra = {}) => ({
+  type: 'assistant',
+  message: {
+    role: 'assistant',
+    content: [
+      { type: 'text', text },
+      { type: 'tool_use', id: 't', name: 'Read' },
+    ],
+  },
   ...extra,
 });
 
@@ -32,7 +43,23 @@ test('human and T3 Code prompts are typed', () => {
 });
 
 test('sdk-py, meta, tool results, notifications, peer, system reminders, compact summaries and bash mode are not typed', () => {
-  for (const id of ['c08', 'c09', 'c03', 'c10', 'c11', 'c18', 'c12', 'c13', 'c07', 'c19', 'c20', 'c21', 'c22']) {
+  for (const id of [
+    'c08',
+    'c09',
+    'c03',
+    'c10',
+    'c11',
+    'c18',
+    'c12',
+    'c13',
+    'c07',
+    'c19',
+    'c20',
+    'c21',
+    'c22',
+    'c23',
+    'c24',
+  ]) {
     assert.equal(isTypedPrompt(rec(id)), false, id);
   }
 });
@@ -84,26 +111,86 @@ test('nextPrompt, reply and toolCalls follow the prompt', () => {
 });
 
 test("a subagent's records add no prompt, reply or tool call", () => {
-  const reply = (text, extra = {}) => ({
-    type: 'assistant',
-    message: {
-      role: 'assistant',
-      content: [
-        { type: 'text', text },
-        { type: 'tool_use', id: 't', name: 'Read' },
-      ],
-    },
-    ...extra,
-  });
   const prompts = sessionPrompts([
     user('Fix the parser.'),
     user('Search the parser tests.', { isSidechain: true }),
-    reply('Found three tests.', { isSidechain: true }),
-    reply('Fixing it.'),
+    work('Found three tests.', { isSidechain: true }),
+    work('Fixing it.'),
   ]);
   assert.equal(prompts.length, 1);
   assert.equal(prompts[0].reply, 'Fixing it.');
   assert.equal(prompts[0].toolCalls, 1);
+});
+
+test("another agent's message and T3 Code's own notices are not typed", () => {
+  for (const text of [
+    AGENT,
+    'Delegated task node:delegated-task:x is blocked on a question.',
+    'Update on pull request #17 (https://example.test/pull/17), which T3 Code is watching for you:\n- All checks passed.',
+  ])
+    assert.equal(isTypedPrompt(user(text, t3)), false, text);
+});
+test('a typed prompt about a pull request or quoting an agent still counts', () => {
+  assert.equal(isTypedPrompt(user('Update on pull request #12, please', t3)), true);
+  assert.equal(isTypedPrompt(user('Update on pull request #7 (https://example.test/pull/7): please merge', t3)), true);
+  const notice = 'Update on pull request #17 (https://example.test/pull/17), which T3 Code is watching for you:';
+  assert.equal(isTypedPrompt(user(`Why did I get this?\n${notice}`, t3)), true);
+  assert.equal(isTypedPrompt(user(`Why did I get this?\n${AGENT}`, t3)), true);
+});
+test('a harness tag in another letter case is not typed', () => {
+  assert.equal(isTypedPrompt(user('<SYSTEM-REMINDER>x')), false);
+  assert.equal(isTypedPrompt(user('<Bash-Input>ls')), false);
+});
+test('a peer message without isMeta is not typed', () => {
+  assert.equal(isTypedPrompt(user('Please look at this.', { origin: { kind: 'peer' } })), false);
+});
+test('turnOrigin wins over origin.kind', () => {
+  assert.equal(isTypedPrompt(user('Hi', { turnOrigin: 'human', origin: { kind: 'peer' } })), true);
+  assert.equal(isTypedPrompt(user('Hi', { turnOrigin: 'peer', origin: { kind: 'human' } })), false);
+});
+test('a record with any other origin is not typed', () => {
+  assert.equal(isTypedPrompt(user('Hi', { turnOrigin: 'task_notification' })), false);
+});
+test("an older build's script prompt is not typed", () => {
+  assert.equal(isTypedPrompt(user('Review this change.', { entrypoint: 'sdk-py' })), false);
+});
+test("work another agent, a peer or a script started doesn't count for the typed prompt", () => {
+  const notification = user('<task-notification>done</task-notification>', { turnOrigin: 'task_notification' });
+  const interruption = user('[Request interrupted by user]');
+  for (const other of [
+    user(AGENT, t3),
+    user('Another session sent you a message.', { isMeta: true, turnOrigin: 'peer' }),
+    user('Review this change.', { entrypoint: 'sdk-py', turnOrigin: 'sdk' }),
+    user('Review this change.', { entrypoint: 'sdk-py' }),
+  ]) {
+    const [first, second] = sessionPrompts([
+      user('Fix it.'),
+      other,
+      work('Theirs.'),
+      interruption,
+      notification,
+      work('Still theirs.'),
+      user('Next.'),
+      work('Mine.'),
+    ]);
+    assert.deepEqual([first.toolCalls, first.reply, first.interrupted, first.nextPrompt], [0, '', false, 'Next.']);
+    assert.deepEqual([second.toolCalls, second.reply], [1, 'Mine.']);
+  }
+});
+test('work after a host notice counts for the typed prompt', () => {
+  for (const notice of [
+    user('<task-notification>done</task-notification>', { turnOrigin: 'task_notification' }),
+    user('Something new.', { turnOrigin: 'some_new_kind' }),
+    user('Delegated task node:delegated-task:x is blocked on a question.', t3),
+    user(
+      'Update on pull request #17 (https://example.test/pull/17), which T3 Code is watching for you:\n- Passed.',
+      t3,
+    ),
+  ])
+    assert.equal(sessionPrompts([user('Fix it.'), work('On it.'), notice, work('Done.')])[0].toolCalls, 2);
+});
+test('an interruption in another letter case still marks the prompt', () => {
+  assert.equal(sessionPrompts([user('Fix it.'), user('[REQUEST INTERRUPTED BY USER]')])[0].interrupted, true);
 });
 
 test('a ghp token is masked', () => {

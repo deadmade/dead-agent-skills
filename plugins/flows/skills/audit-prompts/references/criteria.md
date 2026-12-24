@@ -10,14 +10,15 @@ is marked as such (criterion 6).
 
 `prompts` lists the typed prompts, oldest session first. `id` is `s<n>p<m>` (session n, prompt m). `text` is what was
 typed, cut at 2,000 characters when `cut` is true. Then what followed it: `interrupted` (the person stopped the reply),
-`toolCalls` (the tool calls before the next prompt), `reply` (the start of the reply's first text) and `nextPrompt`
-(the next typed prompt in the same session, or null). Secrets are already replaced by `[masked]`.
+`toolCalls` (the tool calls it led to before the next prompt; work, replies and interruptions that another agent's or a
+script's message started aren't counted), `reply` (the start of the reply's first text) and `nextPrompt` (the next typed
+prompt in the same session, or null). Secrets are already replaced by `[masked]`.
 
 Leave out two kinds of text that aren't the person's own prompting:
 
 - Text the host generated, such as the "Continue where you left off…" line a client sends when a session resumes.
 - A session's first prompt that reads as another agent's brief (a long, structured task handed over by a script or a
-  conductor). No field tells such a prompt apart from a typed one, so judge it by how it reads.
+  conductor). The script drops the agent messages it can recognise; judge any other by how it reads.
 
 ## What a prompt that gets it right the first time does
 

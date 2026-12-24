@@ -27,6 +27,7 @@ const BUILT_IN_COMMANDS = new Set([
   'status',
   'exit',
 ]);
+const INTERRUPTED = '[Request interrupted by user';
 const GENERATED_PREFIXES = [
   '<system-reminder>',
   '<local-command-stdout>',
@@ -36,9 +37,12 @@ const GENERATED_PREFIXES = [
   '<bash-stdout>',
   '<bash-stderr>',
   '<task-notification>',
-  '[Request interrupted by user',
+  INTERRUPTED,
+  'Delegated task node:',
 ];
-const INTERRUPTED = '[Request interrupted by user';
+// Another T3 Code agent's message has the fields of a typed prompt; only this first line marks it (measured).
+const AGENT_MARK = '[T3 Code: the agent in T3 thread';
+const PULL_REQUEST_NOTICE = /^Update on pull request #\d+ \(\S+\), which T3 Code is watching for you:/;
 const KEY = 'password|passwd|passwort|kennwort|pwd|pat|secret|client_secret|credential|token|api[-_]?key';
 
 const MASKS = [
@@ -82,21 +86,28 @@ export function recordText(record) {
   return command ? `${command.name} ${command.args}`.trim() : text.trim();
 }
 
-export function isTypedPrompt(record) {
-  if (record.type !== 'user' || record.isMeta || record.isSidechain || record.isCompactSummary) return false;
+const startsWith = (text, prefix) => text.toLowerCase().startsWith(prefix.toLowerCase());
+
+// Who wrote a record: the user, another agent or a script ('other'), the host ('host'), or nobody to count (null).
+function senderOf(record) {
+  if (record.type !== 'user' || record.isSidechain || record.isCompactSummary) return null;
   const content = record.message?.content;
-  if (Array.isArray(content) && content.some((block) => block?.type === 'tool_result')) return false;
+  if (Array.isArray(content) && content.some((block) => block?.type === 'tool_result')) return null;
   const raw = contentText(record).trim();
-  if (!raw || GENERATED_PREFIXES.some((prefix) => raw.startsWith(prefix))) return false;
-  const command = commandOf(raw);
-  if (command && BUILT_IN_COMMANDS.has(command.name.replace(/^\//, ''))) return false;
   const origin = record.turnOrigin ?? record.origin?.kind;
-  const fromSdkApp = String(record.entrypoint ?? '').startsWith('sdk-');
-  if (origin === 'human') return true;
-  if (origin === 'sdk') return !fromSdkApp;
-  if (origin !== undefined) return false;
-  return !fromSdkApp;
+  if (raw.startsWith(AGENT_MARK) || origin === 'peer') return 'other';
+  if (record.isMeta || GENERATED_PREFIXES.some((prefix) => startsWith(raw, prefix)) || PULL_REQUEST_NOTICE.test(raw))
+    return 'host';
+  if (!raw) return null;
+  const command = commandOf(raw);
+  if (command && BUILT_IN_COMMANDS.has(command.name.replace(/^\//, ''))) return null;
+  if (origin === 'human') return 'user';
+  if (origin === 'sdk' || origin === undefined)
+    return String(record.entrypoint ?? '').startsWith('sdk-') ? 'other' : 'user';
+  return 'host';
 }
+
+export const isTypedPrompt = (record) => senderOf(record) === 'user';
 
 export function maskSecrets(text) {
   return MASKS.reduce((out, [pattern, replacement]) => out.replace(pattern, replacement), text);
@@ -107,8 +118,11 @@ const maskedExcerpt = (text, max) => maskSecrets(text).slice(0, max);
 export function sessionPrompts(records) {
   const prompts = [];
   let current = null;
+  let others = false; // another agent's or a script's message started the work after it, up to the next typed prompt
   for (const record of records) {
-    if (isTypedPrompt(record)) {
+    const sender = senderOf(record);
+    if (sender === 'user') {
+      others = false;
       const masked = maskSecrets(recordText(record));
       if (current) current.nextPrompt = masked.slice(0, 200);
       current = {
@@ -122,9 +136,11 @@ export function sessionPrompts(records) {
         toolCalls: 0,
       };
       prompts.push(current);
-    } else if (!current || record.isSidechain) {
+    } else if (sender === 'other') {
+      others = true;
+    } else if (!current || others || record.isSidechain) {
       continue;
-    } else if (record.type === 'user' && contentText(record).trim().startsWith(INTERRUPTED)) {
+    } else if (record.type === 'user' && startsWith(contentText(record).trim(), INTERRUPTED)) {
       current.interrupted = true;
     } else if (record.type === 'assistant' && Array.isArray(record.message?.content)) {
       for (const block of record.message.content) {
