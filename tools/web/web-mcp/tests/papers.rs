@@ -361,40 +361,45 @@ fn slow_window_start_still_answers_from_apis() {
 
 #[cfg(debug_assertions)]
 #[test]
-fn hanging_window_start_is_shared() {
+fn failed_window_start_is_shared() {
     let fx = Fixture::start(PUBLIC);
     route_attention(&fx);
     let pages = pages(&fx);
-    let mut mcp = start_browser(&fx, &pages, &[("FAKE_AB_OWNER_DELAY_MS", "70000".into())]);
+    let mut mcp = start_browser(
+        &fx,
+        &pages,
+        &[
+            ("FAKE_AB_OWNER_DELAY_MS", "12000".into()),
+            ("FAKE_AB_OWNER_FAILS", "1".into()),
+        ],
+    );
     let opens = || {
         logged(&pages.join("calls.jsonl"))
             .iter()
             .filter(|c| command_of(c) == "open about:blank")
             .count()
     };
-    let search_gives_up = |mcp: &mut Mcp| {
-        let asked = Instant::now();
-        let r = papers(mcp, "attention");
+    let gave_up = |r: &serde_json::Value| {
         assert!(
-            asked.elapsed() < Duration::from_secs(13),
-            "{:?}",
-            asked.elapsed()
-        );
-        assert!(
-            text(&r).contains("skipped: scholar: the browser window did not open within 10 s"),
+            text(r).contains("skipped: scholar: the browser window did not open within 10 s"),
             "{r}"
         );
     };
+    let ask = || ("search", json!({"query": "attention", "papers": true}));
     let started = Instant::now();
-    for _ in 0..3 {
-        search_gives_up(&mut mcp);
+    for r in &mcp.calls(vec![ask(), ask(), ask()]) {
+        gave_up(r);
     }
+    assert!(
+        started.elapsed() < Duration::from_secs(13),
+        "{:?}",
+        started.elapsed()
+    );
+    // The start fails at 12 s, after every search gave up on it. No second start was queued behind it.
+    std::thread::sleep(Duration::from_secs(14).saturating_sub(started.elapsed()));
     assert_eq!(opens(), 1);
-    // agent-browser's call is cut after 60 s. No start was queued behind it.
-    std::thread::sleep(Duration::from_secs(63).saturating_sub(started.elapsed()));
-    assert_eq!(opens(), 1);
-    // Nobody waited for that failure: the next search tries again instead of answering it.
-    search_gives_up(&mut mcp);
+    // Nobody waited for that failure: the next search starts anew instead of answering it.
+    gave_up(&papers(&mut mcp, "attention"));
     assert_eq!(opens(), 2);
 }
 
