@@ -32,7 +32,8 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
 - `browser { action, session, url?, ref?, text?, key?, js? }`: drives agent-browser. `session` is required, and each
   session is a tab of web-mcp's browser window (named per server process, and closed again when the server exits). Actions: `open`, `snapshot`, `click`, `fill`, `type`, `press`, `scroll`, `screenshot`,
   `console`, `network`, `eval`, `close`. `type` inserts one character every 30 to 60 ms, faster for a long text so it
-  takes at most 5 s.
+  takes at most 5 s. When the page a session had opened is gone, because its tab was closed or the browser restarted,
+  the next action runs in a new tab and its reply says so once; an `open` doesn't need to.
 - `rows { url, group?, item?, limit? }`: opens one page in a throwaway tab of web-mcp's browser window and returns its
   repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut at about 200
   characters, and its first link, made absolute. It finds sibling elements of one kind outside `nav`, `header` and
@@ -61,8 +62,9 @@ doesn't land on this query's page loads it too, if time is left. Every other sea
 Scholar and Semantic Scholar a tab's first and one after a search that failed or used `since`; for every engine
 any `since`, a repeated query, one with odd spacing, or a follow-up typing that doesn't land on this query's page. A
 follow-up typing that runs out of time skips the engine as timed out. Engines still run in parallel, except that typing
-takes turns (below). If you close the window, the next call opens a new one; if the browser crashes, it is restarted. On
-Windows the browser also goes when web-mcp is killed.
+takes turns (below). If you close the window, the next call opens a new one; if the browser crashes, it is restarted.
+Either way, a `browser` session that had a page open gets the note that it is gone. On Windows the browser also goes
+when web-mcp is killed.
 
 A browser window delivers `click` and `press` only to its front tab, and reports them done when the tab is behind
 another. So before `click`, `press` and a typed follow-up search, web-mcp brings that session's tab to the front with a

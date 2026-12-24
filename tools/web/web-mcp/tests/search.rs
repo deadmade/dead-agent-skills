@@ -610,7 +610,13 @@ fn gone_tab_falls_back_to_the_url() {
     all_answer(&mut mcp, json!({"query": "zebra"}));
     let bing = engine_session(&mcp, 1, "bing");
     std::fs::write(mcp.state.join(format!("{bing}.gone")), "").unwrap();
-    all_answer(&mut mcp, json!({"query": "zebra stripes"}));
+    let r = search(&mut mcp, json!({"query": "zebra stripes"}));
+    let t = text(&r);
+    assert!(
+        first_line(t).starts_with("Source: google, bing, duckduckgo (searched "),
+        "{t}"
+    );
+    assert!(!t.contains("earlier page is gone"), "{t}");
     // The typing batch never rebinds: the fallback's render does, once.
     assert_eq!(ran(&pages, "tab new"), [(bing.clone(), true)]);
     let b = session_batches(&pages, &bing);

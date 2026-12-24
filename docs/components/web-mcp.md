@@ -59,11 +59,12 @@ value, so a task that `fetch` spawns has to be wrapped in `with_call_folder` aga
 Every reply that carries page text goes through `guard::reply` (`src/guard.rs`; the decision is
 `docs/adr/0017-web-mcp-guards-replies-keeps-capabilities.md`). A reply is the Source line, then the body between
 `<<untrusted-{nonce}>>` and `<</untrusted-{nonce}>>` (16 random hex digits, new for each reply), then web-mcp's own
-notes after the closer: truncation, failed sources, "Not fetched", "No results from …", the fetch retry's note. The
-Source line, body and notes all lose invisible characters (`guard::strip`): Unicode Tags, bidi controls, zero-width
-spaces, soft hyphens, invisible operators, deprecated format controls (U+206A–206F), interlinear annotations, the
-combining grapheme joiner, Hangul fillers and variation selectors 17–256. The joiners U+200C and U+200D and variation
-selectors 1–16 stay, because emoji need them.
+notes after the closer: truncation, failed sources, "Not fetched", "No results from …", the fetch retry's note, and
+`browser`'s note that the session's earlier page is gone (`PAGE_GONE` in `tools.rs`; a screenshot's text, which has no
+markers, ends with it). The Source line, body and notes all lose invisible characters (`guard::strip`): Unicode Tags,
+bidi controls, zero-width spaces, soft hyphens, invisible operators, deprecated format controls (U+206A–206F),
+interlinear annotations, the combining grapheme joiner, Hangul fillers and variation selectors 17–256. The joiners
+U+200C and U+200D and variation selectors 1–16 stay, because emoji need them.
 
 The body is then matched against three tables of our own, run through `llm-guard`'s `BanSubstrings`: `injection`
 (multi-word phrases such as "ignore all previous instructions"), `template` (chat-template sentinels such as
