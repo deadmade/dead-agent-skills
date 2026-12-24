@@ -3,7 +3,9 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{Fixture, Mcp, PUBLIC, Resp, guarded, is_error, pages, tempdir, text};
+use common::{
+    Fixture, Mcp, PUBLIC, Resp, command_of, guarded, is_error, logged, pages, tempdir, text,
+};
 use serde_json::json;
 use url::Url;
 
@@ -312,6 +314,46 @@ fn browser_trouble_still_answers_from_apis() {
         "{t}"
     );
     assert!(t.contains("semanticscholar: WEB_MCP_CHROME"), "{t}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn slow_window_start_still_answers_from_apis() {
+    let fx = Fixture::start(PUBLIC);
+    route_attention(&fx);
+    let pages = pages(&fx);
+    let mut mcp = start_browser(&fx, &pages, &[("FAKE_AB_OWNER_DELAY_MS", "14000".into())]);
+    let ask = || ("search", json!({"query": "attention", "papers": true}));
+    let started = Instant::now();
+    let both = mcp.calls(vec![ask(), ask()]);
+    assert!(
+        started.elapsed() < Duration::from_secs(13),
+        "{:?}",
+        started.elapsed()
+    );
+    for r in &both {
+        let t = text(r);
+        assert!(
+            !is_error(r) && t.contains("## [1] Attention Is All You Need (2017)"),
+            "{t}"
+        );
+        assert!(
+            t.contains("skipped: scholar: the browser window did not open within 10 s, semanticscholar: the browser window did not open within 10 s"),
+            "{t}"
+        );
+    }
+    // The start went on: the third search joins it and finds the window open.
+    let third = papers(&mut mcp, "attention");
+    assert!(
+        text(&third)
+            .starts_with("Source: OpenAlex + arXiv + Google Scholar + Semantic Scholar (searched "),
+        "{third}"
+    );
+    let opens = logged(&pages.join("calls.jsonl"))
+        .iter()
+        .filter(|c| command_of(c) == "open about:blank")
+        .count();
+    assert_eq!(opens, 1);
 }
 
 #[cfg(debug_assertions)]

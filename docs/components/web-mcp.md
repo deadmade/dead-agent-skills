@@ -199,11 +199,12 @@ web-mcp process). A block that started a rest adds `until`, the end of that rest
 true for both typed loads, so lines from an older web-mcp, which have neither, read the same. Every web-mcp process on
 the machine appends to the same file (`Ctx::append_block_log`), each line with one append-mode write; a failed write is
 ignored. A line holds no query and no URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser
-window can't start logs no line: the engines never run. A bot check `fetch` or a search's page met (see Bot checks; a
-search page whose check answers after `PAGE_WAIT`, a check met after a plain 403 or 503 with no marker, and a check met
-by a passed host's `Never` retry, add none) adds a line with `at`, `outcome` `check`, `host` (the host only, never a
-path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock and archiving included) and
-`pid`, and no `engine`.
+window can't start logs no line: the engines never run. The same holds for a paper search whose window takes longer than
+10 s to open (`WINDOW_WAIT` in `papers.rs`): it answers from the paper APIs, and the start goes on in the background for
+the next call. A bot check `fetch` or a search's page met (see Bot checks; a search page whose check answers after
+`PAGE_WAIT`, a check met after a plain 403 or 503 with no marker, and a check met by a passed host's `Never` retry, add
+none) adds a line with `at`, `outcome` `check`, `host` (the host only, never a path, query or URL), `cleared`, `ms` (the
+browser step, waiting for the host's check lock and archiving included) and `pid`, and no `engine`.
 
 | outcome        | meaning                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------- |

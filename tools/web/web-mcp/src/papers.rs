@@ -3,6 +3,8 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
 use std::io;
+use std::sync::Arc;
+use std::time::Duration;
 
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
@@ -19,6 +21,10 @@ use crate::search::{Filter, Since, run_engine};
 
 /// Records asked of a list query.
 const LIMIT: &str = "5";
+
+/// The most a paper search waits for the browser window. A start took 0.9 to 1.5 s (measured 2026-12-24, one Linux
+/// machine, 10 starts).
+const WINDOW_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Paper {
@@ -637,7 +643,7 @@ type Engines = Vec<(Engine, Result<Vec<Found>, String>)>;
 /// The browser engines for a phrase query, each with the papers deadline from its turn on; a browser problem is an
 /// engine's `Err`, never the call's.
 async fn engines(
-    ctx: &Ctx,
+    ctx: &Arc<Ctx>,
     query: &str,
     f: &Filter,
     request: &RequestContext<RoleServer>,
@@ -660,7 +666,21 @@ async fn engines(
         return out;
     }
     // The window starts before the engines' deadline; the API sources don't wait for it.
-    match ctx.browser.warm().await {
+    // A task of its own, which goes on when the wait ends: the first start may download the cookie extension for up to
+    // 20 s, and a start cut off would begin anew each time.
+    let start = tokio::spawn({
+        let ctx = Arc::clone(ctx);
+        async move { ctx.browser.warm().await }
+    });
+    let warm = match tokio::time::timeout(WINDOW_WAIT, start).await {
+        Ok(Ok(warm)) => warm.map_err(|e| e.to_string()),
+        Ok(Err(e)) => Err(e.to_string()),
+        Err(_) => Err(format!(
+            "the browser window did not open within {} s",
+            WINDOW_WAIT.as_secs()
+        )),
+    };
+    match warm {
         Ok(()) => {
             out.extend(
                 futures::future::join_all(run.into_iter().map(|e| async move {
@@ -671,7 +691,7 @@ async fn engines(
                 .await,
             );
         }
-        Err(why) => out.extend(run.into_iter().map(|e| (e, Err(why.to_string())))),
+        Err(why) => out.extend(run.into_iter().map(|e| (e, Err(why.clone())))),
     }
     out
 }
@@ -683,7 +703,7 @@ async fn engines(
 /// When there is no archive to save into.
 #[allow(clippy::too_many_lines)] // one pass: sources, merge, record, index
 pub async fn search(
-    ctx: &Ctx,
+    ctx: &Arc<Ctx>,
     query: &str,
     f: &Filter,
     request: &RequestContext<RoleServer>,
