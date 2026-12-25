@@ -164,6 +164,37 @@ test('a library that is damaged is a warning too, with the reason', async () => 
   assert.match(r.out, /^warning: not outlined: outline\.mjs exited 1: .*CompileError: WebAssembly/m);
 });
 
+test('fails a picture that is not embedded', async () => {
+  for (const address of ['https://e.com/a.png', 'pics/a.png']) {
+    const r = await check(fence('mermaid', `flowchart LR\n  a@{ img: "${address}", label: "p" } --> b`));
+    assert.equal(r.code, 1, r.out);
+    assert.match(
+      r.out,
+      new RegExp(
+        `^error: block 1: node "a" takes its picture from ${address.replace(/\W/g, '\\$&')}, but drawing loads nothing: embed it in the text as data:$`,
+        'm',
+      ),
+    );
+  }
+  for (const text of [
+    'a@{ img: "data:image/png;base64,iVBORw0KGgo=", label: "p" } --> b',
+    `a["<img src='https://e.com/a.png'>"] --> b`,
+  ]) {
+    const r = await check(fence('mermaid', `flowchart LR\n  ${text}`));
+    assert.equal(r.code, 0, r.out);
+  }
+});
+
+test('a file that can’t be read costs only its own outline', async () => {
+  const root = temp();
+  writeFileSync(join(root, 'a.ts'), 'export function f() {}\n');
+  mkdirSync(join(root, 'd.ts'));
+  const r = await check(fence('files', '~ a.ts\n    + f\n~ d.ts\n    ~ g'), { root });
+  assert.match(r.out, /f already exists/);
+  assert.match(r.out, /^warning: not outlined: d\.ts: .+/m);
+  assert.doesNotMatch(r.out, /\bg\b/);
+});
+
 test('the command, started through a symlinked folder, prints the problems on stdout and exits 1', () => {
   const folder = temp();
   symlinkSync(SKILL, join(folder, 'skill'), 'junction');

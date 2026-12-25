@@ -153,12 +153,12 @@ export async function parseDiagrams(texts) {
 }
 
 // Each path (relative to `root`) -> its declarations [{ name, kind, line }] from outline.mjs, or null when its
-// extension has no grammar. Rejects with a one-line reason.
+// extension has no grammar, or { error: reason } when the file can't be read. Rejects with a one-line reason.
 export async function outlineFiles(paths, root) {
   // join, as checkMarkdown's `here` does, so a path written with a leading / stays under the root.
   const files = paths.map((p) => join(resolve(root), p));
   const results = await runScript('outline.mjs', files);
-  if (!results || files.some((f) => results[f] !== null && !Array.isArray(results[f])))
+  if (!results || files.some((f) => results[f] !== null && !Array.isArray(results[f]) && !results[f]?.error))
     throw new Error('outline.mjs printed JSON of the wrong shape');
   return new Map(paths.map((p, i) => [p, results[files[i]]]));
 }
@@ -224,6 +224,12 @@ export async function checkMarkdown(markdown, root) {
         if (!r.ok) return add('error', number, r.error);
         if (r.nodes > MAX_NODES) add('error', number, `flowchart has ${r.nodes} nodes (at most ${MAX_NODES})`);
         for (const id of r.orphans ?? []) add('error', number, `node "${id}" has no edge`);
+        for (const { id, address } of r.pictures ?? [])
+          add(
+            'error',
+            number,
+            `node "${id}" takes its picture from ${address}, but drawing loads nothing: embed it in the text as data:`,
+          );
         if (r.participants > MAX_PARTICIPANTS)
           add('error', number, `sequence diagram has ${r.participants} participants (at most ${MAX_PARTICIPANTS})`);
       });
@@ -253,6 +259,11 @@ export async function checkMarkdown(markdown, root) {
   if (files.length) {
     try {
       outlines = await outlineFiles(files, root);
+      for (const [file, outline] of outlines)
+        if (outline?.error) {
+          add('warning', 0, `not outlined: ${file}: ${outline.error}`);
+          outlines.set(file, null);
+        }
     } catch (e) {
       add('warning', 0, `not outlined: ${e.message}`);
       return { problems, outlines: null };

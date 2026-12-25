@@ -106,7 +106,8 @@ follows **The gate page** above instead of these steps, except step 4, which sho
    the file's path for the user to open in a browser. The gate shows it beside its usual summary.
 
 When Mermaid or the outlines can't run, the checker prints `warning: not parser-checked: <reason>` or
-`warning: not outlined: <reason>` and checks the rest. Pass that on to the user with the gate summary.
+`warning: not outlined: <reason>` and checks the rest; for one file that can't be read it prints
+`warning: not outlined: <file>: <reason>` and the other files keep their outlines. Pass that on to the user with the gate summary.
 
 A document you may not edit (a plan the run was given, flow.md) is rendered but never changed. If its check fails,
 show the user the failing lines as text beside the summary instead of a page, and leave the document as it is.

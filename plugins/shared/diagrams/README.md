@@ -16,7 +16,7 @@ Everything here that draws a picture, in two skills:
   reason.
 - `node` on your PATH.
 - No network: the libraries come with the plugin, and drawing downloads and installs nothing. So a flowchart node with a
-  picture from the web can't be drawn; one embedded in its text as `data:` can. Pictures from the web elsewhere in the
+  picture from the web can't be drawn, and the checker names that node and refuses the diagram; one embedded in its text as `data:` can. Pictures from the web elsewhere in the
   document load when you open the page.
 
 ## Remove the old downloads

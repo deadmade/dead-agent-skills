@@ -84,8 +84,9 @@ gate that shows a spec or plan has them run (`plugins/flows/steps/gate.toml`), e
 update of Mermaid can need a fourth; `syntax.json`'s verdicts show it.
 
 **The outlines** come from tree-sitter, in `outline.mjs`. When Mermaid or the outlines can't run, the checker warns
-`not parser-checked: <reason>` or `not outlined: <reason>` once and checks the rest. A file type without a grammar gets
-only a note in its pane.
+`not parser-checked: <reason>` or `not outlined: <reason>` once and checks the rest. A file that can't be read or parsed
+costs only its own outline: `not outlined: <file>: <reason>`, and the other files keep theirs. A file type without a
+grammar gets only a note in its pane, and so does an unreadable file.
 
 **Drawing.** `render.mjs` writes the page twice, the same up to its ending, so both have the same diagrams in the same
 order. The first goes to the browser: it loads Mermaid from `lib/`, draws each diagram light and dark and leaves only
@@ -93,7 +94,8 @@ their SVGs as JSON. The second is the user's: it holds these SVGs and no Mermaid
 browser.
 
 - The browser's page has a policy: scripts from files and the page itself, the page's own styles, pictures as `data:`
-  and nothing else. A flowchart node with a picture from the web therefore can't be drawn.
+  and nothing else. A flowchart node with a picture from the web therefore can't be drawn: `parse.mjs` lists each node
+  whose `img` isn't a `data:` address, and the checker refuses the diagram, naming the node and the address.
 - Mermaid runs at its `strict` level. Its text and edge limits are off, because over the first it draws a box with an
   error and reports none. A diagram's own settings can't set `arrowMarkerAbsolute`, which would put the temporary file's
   address into the user's page.
