@@ -271,6 +271,14 @@ const pointsOn = ({ points }) =>
       y: from.y + ((to.y - from.y) * n) / count,
     }));
   });
+function nameIsClear(drawing, id) {
+  const { label } = drawing.all.get(id);
+  for (const note of notesOf(drawing)) assert.ok(!meets(note.box, label), `${id}: ${note.id}`);
+  for (const line of [...drawing.arrows, ...drawing.noteLines])
+    assert.ok(!pointsOn(line).some((p) => meets(around(p, 0), label)), `${id}: ${line.id}`);
+  for (const step of drawing.steps.filter((s) => s.id !== id))
+    for (const box of [step.box, step.label]) assert.ok(!box || !meets(box, label), `${id}: ${step.id}`);
+}
 // Where an arrow meets this step.
 const endAt = ({ from, points }, id) => (from === id ? points[0] : points.at(-1));
 
@@ -316,6 +324,15 @@ const NAME_CASES = {
       { c: 'Hi' },
     ),
     id: 'c',
+  },
+  'beside a slanted dotted line': {
+    content: single(
+      { a: 'timer start: Goods needed', t0: 'message: Go', e: 'end: Goods needed', b: 'start: Done' },
+      ['a > t0 > e', 'b > t0'],
+      { t0: 'Only on weekdays' },
+    ),
+    id: 't0',
+    place: 'centred below',
   },
   crowded: {
     content: {
@@ -395,7 +412,7 @@ for (const [kind, { id, steps, arrow, message, ...sides }] of Object.entries(WIT
 for (const [name, { content, id = 'a', side, place, edge, isCrowded }] of Object.entries(NAME_CASES))
   test(`the name of an event with a note is clear of notes and lines: ${name}`, async () => {
     const drawing = await draw(content);
-    const { all, arrows, noteLines } = drawing;
+    const { all, arrows } = drawing;
     const { box, label } = all.get(id);
     if (side) assert.equal(all.get('o2').box.y < box.y ? 'above' : 'below', side, 'where O was drawn');
     if (place) assert.equal(placeOf({ box, label }), place);
@@ -404,11 +421,19 @@ for (const [name, { content, id = 'a', side, place, edge, isCrowded }] of Object
       const end = endAt(message, id);
       assert.ok(Math.abs(end.y - (edge === 'upper' ? box.y : box.y + box.height)) <= 1, `${end.y} on the ${edge} edge`);
     }
-    if (isCrowded) return;
-    for (const note of notesOf(drawing)) assert.ok(!meets(note.box, label), note.id);
-    for (const arrow of arrows) for (const p of parts(arrow)) assert.ok(!meets(p, label), named(arrow));
-    for (const line of noteLines) assert.ok(!pointsOn(line).some((p) => meets(around(p, 0), label)), line.id);
+    if (!isCrowded) nameIsClear(drawing, id);
   });
+
+test('the name of an event with a note is clear of dotted lines and other steps', async () => {
+  const lanes = {
+    L0: { t0: 'timer: Goods needed', b: `timer start: ${ASKED}` },
+    L1: { a: 'start: Done', t1: 'task: Goods needed', t3: 'timer: Goods needed', e: 'end: Wait a day' },
+  };
+  const arrows = ['a > t0 > t1 > t3 > e', 'b > t3'];
+  const drawing = await draw({ pools: [{ name: 'P', lanes, arrows, notes: { t0: LONG, t3: 'Hi' } }] });
+  // t0 would be named across b, and t3 across its own dotted line.
+  for (const id of ['t0', 't3']) nameIsClear(drawing, id);
+});
 
 const org = (n) => ({
   name: n,
