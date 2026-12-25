@@ -129,7 +129,9 @@ nothing; a test follows every module it loads and fails on `node:child_process` 
 It writes nothing and names the line or the task when a part has the wrong form, when the page would leave something
 out, when an arrow or its label hits a box, or when a path is wrong. The input forms and the whole list of problems live
 once, in `skills/pages/references/gate-page.md`; /design-feature's SKILL.md names that file, and no check notices when
-it is renamed. The page has no symbol or Mermaid check; `/diagrams:pages` still runs both on request.
+it is renamed. For a gate reopened during the build, `--started` names the tasks that have begun, and the paths in their
+Files lists aren't checked against the repository. The page has no symbol or Mermaid check; `/diagrams:pages` still runs
+both on request.
 
 ## What Mermaid 13 needs
 

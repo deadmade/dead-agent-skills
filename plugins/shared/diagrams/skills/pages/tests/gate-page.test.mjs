@@ -534,6 +534,25 @@ test('the CLI writes the page from the working directory; on a problem it writes
       out: 'wrote out/sub/gate-1.html',
     });
     assert.deepEqual(readdirSync('out/sub'), ['gate-1.html'], 'the folder is made and no temporary file is left');
+    const [spec, plan] = begun(task('2', { files: ['- Create: `d.txt`'] }));
+    writeFileSync('begun-spec.md', spec);
+    writeFileSync('begun-plan.md', plan);
+    writeBuilt('.');
+    const gate2 = (...rest) => run(['2', 'begun-spec.md', 'begun-plan.md', 'gate-2.html', ...rest]);
+    const wrote = { code: 0, out: 'wrote gate-2.html' };
+    assert.deepEqual(gate2('--started', '1'), wrote);
+    writeFileSync('d.txt', 'd\n');
+    assert.deepEqual(gate2('--started', '1'), { code: 1, out: 'plan.md: Task 2: d.txt already exists' });
+    assert.deepEqual(gate2('--started', '1,2'), wrote);
+    for (const rest of [['--started'], ['--started', 'x'], ['--started', '1,'], ['--begun', '1']])
+      assert.deepEqual(
+        gate2(...rest),
+        {
+          code: 2,
+          out: 'usage: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html> [--started <id>,<id>…]',
+        },
+        rest.join(' '),
+      );
   } finally {
     process.chdir(cwd);
   }
@@ -558,6 +577,62 @@ const task = (id, { delivers, depends = 'none', files }) =>
     '- [ ] step',
     '',
   ].join('\n');
+
+// A spec and a plan whose Task 1 creates a.txt, modifies b.txt and deletes c.txt, all three in its Design section, with
+// `more` below it.
+function begun(...more) {
+  const [spec, plan] = mini(['a @1,1 A', 'b @2,1 B', 'a -> b']);
+  const first = task('1', { delivers: 'R1', files: ['- Create: `a.txt`', '- Modify: `b.txt`', '- Delete: `c.txt`'] });
+  const design = plan
+    .replace('| entry point | `a.txt:1` |', '| new file | `a.txt` | x | R1 |\n| module touched | `b.txt:5` |')
+    .replace('~ a.txt  x', '+ a.txt  x\n~ b.txt  x\n- c.txt  x');
+  return [spec, [design, '## Tasks', '', first, ...more].join('\n')];
+}
+// What the build of that Task 1 leaves: b.txt is now shorter than the line the wiring map cites.
+function writeBuilt(root) {
+  writeFileSync(join(root, 'a.txt'), 'a\n');
+  writeFileSync(join(root, 'b.txt'), 'b\n');
+}
+function builtRoot() {
+  const root = rootFor('');
+  writeBuilt(root);
+  return root;
+}
+
+test('the files of a started task are not checked, at either gate', () => {
+  const [spec, plan] = begun();
+  const root = builtRoot();
+  for (const gate of [1, 2]) {
+    assert.equal(pageData(spec, plan, { gate, root, started: ['1'] }).gate, gate);
+    assert.throws(() => pageData(spec, plan, { gate, root }), { message: /^plan\.md:\d+: a\.txt already exists$/m });
+  }
+});
+
+test('a task that has not started is still checked', () => {
+  const [spec, plan] = begun(task('2', { files: ['- Modify: `typo.txt`'] }));
+  assert.throws(() => pageData(spec, plan, { gate: 2, root: builtRoot(), started: ['1'] }), {
+    message: 'plan.md: Task 2: typo.txt does not exist',
+  });
+});
+
+test('a started task the plan lacks is a problem', () => {
+  const [spec, plan] = begun();
+  assert.throws(() => pageData(spec, plan, { gate: 1, root: builtRoot(), started: ['9'] }), {
+    message: /^plan\.md: --started names Task 9, which the plan doesn't have$/m,
+  });
+});
+
+test('a plan that does not parse is said once', () => {
+  const [spec, plan] = begun('### Task 1: Again', '');
+  for (const gate of [1, 2])
+    assert.throws(
+      () => pageData(spec, plan, { gate, root: builtRoot(), started: ['1'] }),
+      (e) => {
+        assert.equal(e.message.split('plan.md: Task 1: no **Depends on:** line').length - 1, 1, e.message);
+        return true;
+      },
+    );
+});
 
 test('the Gate 2 page lists tasks in build order, what each delivers and each file once with its task ids', () => {
   const plan = withTasks(
