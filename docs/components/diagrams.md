@@ -50,9 +50,11 @@ draw the BPMN samples byte for byte (`skills/bpmn/tests/fixtures/`) and compare 
 
 `withBrowser` takes `WEB_MCP_CHROME`, or tries the browsers it finds: web-mcp's own download first, then Chrome and Edge
 in their usual places, then `helium`, `chromium`, `google-chrome` and `microsoft-edge` on PATH. One that doesn't start
-or gives no page is followed by the next. When none works, the user gets the first one's reason, with the first line of
-its error output that isn't about D-Bus: Chromium writes those when it works, too. One that gets stuck is not followed
-by the next: it is killed with SIGKILL, because it can ignore the polite signal, and the user gets the reason.
+or gives no page is followed by the next. When none works, the user gets the first one's reason: the first `FATAL` line
+of its error output, else the first `ERROR` line, else the first line left, never a D-Bus one (Chromium writes those
+when it works, too). One that gets stuck is not followed by the next: it is killed with SIGKILL, because it can ignore
+the polite signal, and the user gets the reason. So is one that prints more than 256 MB (the limit on its output): it is
+named as such.
 
 Each command has its own temporary folder with the page and a fresh browser profile, removed at the end. **No page can
 reach a host, `localhost` included** (`--host-resolver-rules`), which also keeps the browser's own traffic off the
