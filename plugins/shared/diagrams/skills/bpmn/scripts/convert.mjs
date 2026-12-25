@@ -33,53 +33,97 @@ const isTexts = (value) => Array.isArray(value) && value.every((v) => typeof v =
 const escape = (text) =>
   text.replace(/[\0-\x08\x0B\x0C\x0E-\x1F￾￿]/g, '').replace(/[&<>"\t\n\r]/g, (c) => `&#${c.charCodeAt(0)};`);
 
-// Keys an object in this valid JSON text has twice; JSON.parse keeps only the last one without a word.
+// Where an object in this valid JSON text has a key twice, as the path to that key; JSON.parse keeps only the last one
+// without a word.
 function repeatedKeys(text) {
   const repeated = [];
-  const open = [];
-  for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}]/g)) {
-    if (token === '{') open.push(new Set());
-    else if (token === '}') open.pop();
+  const open = []; // the objects ({ keys, at: key }) and lists ({ at: index }) around the current place
+  for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\],]/g)) {
+    const inner = open.at(-1);
+    if (token === '{') open.push({ keys: new Set() });
+    else if (token === '[') open.push({ at: 0 });
+    else if (token === '}' || token === ']') open.pop();
     else if (colon) {
-      const key = JSON.parse(string);
-      if (open.at(-1).has(key)) repeated.push(key);
-      open.at(-1).add(key);
-    }
+      inner.at = JSON.parse(string);
+      if (inner.keys.has(inner.at)) repeated.push(open.map((o) => o.at));
+      inner.keys.add(inner.at);
+    } else if (token === ',' && !inner.keys) inner.at++;
   }
   return repeated;
 }
 
-// What is wrong with the file's shape, so the rest can rely on it.
+// Whether a value in the wrong place holds steps, so that their ids are missing elsewhere.
+const holdsSteps = (value) =>
+  typeof value === 'object' &&
+  Object.values(value ?? {}).some((v) => isObject(v) || (typeof v === 'string' && KINDS.has(splitLabel(v)[0])));
+
+// What is wrong with the file's shape, and what could be read: { mistakes, stepsRead, pools, messages }, without pools
+// when there is nothing to go on with. What has the wrong type is dropped, except a step: its id is still known.
+// `stepsRead` and each pool's `arrowsRead` say whether something that is missing is really not in the file.
 function shapeMistakes(file) {
-  if (!isObject(file)) return ['The process file must be an object with "pools".'];
+  if (!isObject(file)) return { mistakes: ['The process file must be an object with "pools".'] };
   const mistakes = [];
+  let stepsRead = true;
+  // Returns the values of the unknown keys.
   const unknownKeys = (object, known, where) => {
-    for (const key of Object.keys(object))
-      if (!known.includes(key)) mistakes.push(`${where}: unknown key "${key}"; known are ${known.join(', ')}.`);
+    const unknown = Object.keys(object).filter((key) => !known.includes(key));
+    for (const key of unknown) mistakes.push(`${where}: unknown key "${key}"; known are ${known.join(', ')}.`);
+    const values = unknown.map((key) => object[key]);
+    if (values.some(holdsSteps)) stepsRead = false;
+    return values;
+  };
+  const texts = (list, message) => {
+    if (!isTexts(list)) mistakes.push(message);
+    return Array.isArray(list) ? list.filter((v) => typeof v === 'string') : [];
   };
   const textValues = (object, where) => {
-    if (!isObject(object)) return mistakes.push(`${where} must be an object.`);
-    for (const [key, value] of Object.entries(object))
-      if (typeof value !== 'string') mistakes.push(`${where}: "${key}" must be text.`);
+    if (!isObject(object)) {
+      mistakes.push(`${where} must be an object.`);
+      return {};
+    }
+    const isText = ([key, value]) => typeof value === 'string' || !mistakes.push(`${where}: "${key}" must be text.`);
+    return Object.fromEntries(Object.entries(object).filter(isText));
   };
-  unknownKeys(file, ['pools', 'messages'], 'The process file');
-  if (!isTexts(file.messages ?? [])) mistakes.push('"messages" must be a list of texts like "a > b: Label".');
+  const stepValues = (object, where) => {
+    textValues(object, where);
+    if (!isObject(object) || Object.values(object).some(holdsSteps)) stepsRead = false;
+    return isObject(object) ? object : {};
+  };
+  const besidePools = unknownKeys(file, ['pools', 'messages'], 'The process file');
+  const messages = texts(file.messages ?? [], '"messages" must be a list of texts like "a > b: Label".');
   if (!Array.isArray(file.pools) || !file.pools.length)
-    return [...mistakes, '"pools" must be a list of organisations.'];
-  file.pools.forEach((pool, i) => {
-    if (!isObject(pool)) return mistakes.push(`Pool ${i + 1} must be an object.`);
-    const where = typeof pool.name === 'string' ? `Pool "${pool.name}"` : `Pool ${i + 1}`;
-    if (typeof pool.name !== 'string') mistakes.push(`${where} needs a "name".`);
-    unknownKeys(pool, ['name', 'steps', 'lanes', 'arrows', 'notes', 'colours'], where);
-    if ('steps' in pool === 'lanes' in pool) mistakes.push(`${where} needs either "steps" or "lanes".`);
-    else if ('steps' in pool) textValues(pool.steps, `${where}, "steps"`);
-    else if (!isObject(pool.lanes)) mistakes.push(`${where}: "lanes" must be an object.`);
-    else for (const [lane, steps] of Object.entries(pool.lanes)) textValues(steps, `${where}, lane "${lane}"`);
-    if (!isTexts(pool.arrows ?? [])) mistakes.push(`${where}: "arrows" must be a list of texts like "a > b: Label".`);
-    textValues(pool.notes ?? {}, `${where}, "notes"`);
-    textValues(pool.colours ?? {}, `${where}, "colours"`);
+    return { mistakes: [...mistakes, '"pools" must be a list of organisations.'] };
+  const pools = file.pools.map((pool, i) => {
+    if (!isObject(pool)) {
+      mistakes.push(`Pool ${i + 1} must be an object.`);
+      stepsRead = false;
+      return { name: `Pool ${i + 1}`, steps: {}, arrows: [], notes: {}, colours: {} };
+    }
+    const named = typeof pool.name === 'string';
+    const where = named ? `Pool "${pool.name}"` : `Pool ${i + 1}`;
+    if (!named) mistakes.push(`${where} needs a "name".`);
+    const unread = unknownKeys(pool, ['name', 'steps', 'lanes', 'arrows', 'notes', 'colours'], where);
+    const read = { name: named ? pool.name : where, steps: {} };
+    if ('steps' in pool === 'lanes' in pool) {
+      mistakes.push(`${where} needs either "steps" or "lanes".`);
+      stepsRead = false;
+    } else if ('steps' in pool) read.steps = stepValues(pool.steps, `${where}, "steps"`);
+    else if (!isObject(pool.lanes)) {
+      mistakes.push(`${where}: "lanes" must be an object.`);
+      stepsRead = false;
+    } else {
+      const lanes = Object.entries(pool.lanes);
+      read.lanes = Object.fromEntries(lanes.map(([lane, s]) => [lane, stepValues(s, `${where}, lane "${lane}"`)]));
+    }
+    read.arrows = texts(pool.arrows ?? [], `${where}: "arrows" must be a list of texts like "a > b: Label".`);
+    const stepList = Object.values(read.lanes ?? [read.steps]).flatMap(Object.values);
+    unread.push(...besidePools, ...stepList.filter(Array.isArray));
+    read.arrowsRead = isTexts(pool.arrows ?? []) && !(pool.arrows ? unread.some(Array.isArray) : unread.length);
+    read.notes = textValues(pool.notes ?? {}, `${where}, "notes"`);
+    read.colours = textValues(pool.colours ?? {}, `${where}, "colours"`);
+    return read;
   });
-  return mistakes;
+  return { mistakes, stepsRead, pools, messages };
 }
 
 const splitLabel = (text) => {
@@ -98,15 +142,21 @@ export function convert(text) {
   } catch (e) {
     return failed([`Not valid JSON: ${e.message}`]);
   }
-  const mistakes = [
-    ...repeatedKeys(text).map((key) => `${key}: used twice in the same place.`),
-    ...shapeMistakes(file),
-  ];
-  if (mistakes.length) return failed(mistakes);
+  const repeated = repeatedKeys(text);
+  const shape = shapeMistakes(file);
+  const mistakes = [...repeated.map((path) => `${path.at(-1)}: used twice in the same place.`), ...shape.mistakes];
+  if (!shape.pools) return failed(mistakes);
+
+  // The path to a step's id is pools, 0, steps, id or pools, 0, lanes, name, id. A note's or colour's key is an id too,
+  // and hides no step.
+  const isStepId = ({ length, 2: map }) => (length === 4 && map === 'steps') || (length === 5 && map === 'lanes');
+  const isExtra = ({ length, 2: map }) => length === 4 && (map === 'notes' || map === 'colours');
+  const repeatedSteps = new Set(repeated.filter(isStepId).map((path) => path.at(-1)));
+  const stepsRead = shape.stepsRead && repeated.every((path) => isStepId(path) || isExtra(path));
 
   const steps = new Map();
   const departments = [];
-  const pools = file.pools.map((pool, poolIndex) => {
+  const pools = shape.pools.map((pool, poolIndex) => {
     const lanes = Object.entries(pool.lanes ?? { '': pool.steps }).map(([name, laneSteps]) => {
       const department = {
         name,
@@ -115,33 +165,38 @@ export function convert(text) {
       };
       departments.push(department);
       for (const [id, value] of Object.entries(laneSteps)) {
-        const [kind, label] = splitLabel(value);
         if (!/^[A-Za-z][\w-]*$/.test(id))
           mistakes.push(`${id}: an id starts with a letter and has only letters, digits, "_" and "-".`);
-        if (steps.has(id)) mistakes.push(`${id}: used twice; every step needs its own id.`);
+        const other = steps.get(id);
+        if (other) mistakes.push(`${id}: used twice; every step needs its own id.`);
+        const [kind, label] = typeof value === 'string' ? splitLabel(value) : [];
         const onStep = ON_STEP.exec(kind);
-        if (!onStep && !KINDS.has(kind)) mistakes.push(`${id}: unknown kind "${kind}".`);
-        const step = onStep
+        if (kind !== undefined && !onStep && !KINDS.has(kind)) mistakes.push(`${id}: unknown kind "${kind}".`);
+        const role = onStep
           ? {
               tag: 'boundaryEvent',
               definition: onStep[2] === 'message' ? MESSAGE : TIMER,
               host: onStep[3],
               continuing: Boolean(onStep[1]),
             }
-          : (KINDS.get(kind) ?? KINDS.get('task')); // an unknown kind is named once, not again by every check below
-        steps.set(id, { ...step, id, label, poolIndex, department, in: [], out: [] });
+          : KINDS.get(kind);
+        // Without a sure role a step has no tag, and the checks below say nothing about its role or its arrows.
+        const step = other || repeatedSteps.has(id) ? {} : role;
+        const poolIndexes = [...(other?.poolIndexes ?? []), poolIndex];
+        steps.set(id, { ...step, id, label, poolIndex, poolIndexes, department, in: [], out: [] });
       }
       return department;
     });
     return { ...pool, lanes, flows: [] };
   });
-  if (!steps.size) mistakes.push('There are no steps.');
+  if (!steps.size && stepsRead) mistakes.push('There are no steps.');
 
   for (const step of steps.values()) {
     const host = steps.get(step.host);
-    if (step.host && !host) mistakes.push(`${step.id}: no such step "${step.host}".`);
-    if (host && !isTask(host)) mistakes.push(`${step.id}: "${step.host}" is not a task, so no event can sit on it.`);
-    if (host && host.poolIndex !== step.poolIndex)
+    if (step.host && !host && stepsRead) mistakes.push(`${step.id}: no such step "${step.host}".`);
+    if (host?.tag && !isTask(host))
+      mistakes.push(`${step.id}: "${step.host}" is not a task, so no event can sit on it.`);
+    if (host && !host.poolIndexes.includes(step.poolIndex))
       mistakes.push(`${step.id}: "${step.host}" is in another organisation.`);
     if (host) step.department = host.department;
     step.department.steps.push(step);
@@ -152,7 +207,7 @@ export function convert(text) {
     const [path, label] = splitLabel(line);
     const ids = path.split('>').map((id) => id.trim());
     const unknown = ids.filter((id) => id && !steps.has(id));
-    for (const id of unknown) mistakes.push(`"${line}": no such step "${id}".`);
+    if (stepsRead) for (const id of unknown) mistakes.push(`"${line}": no such step "${id}".`);
     if (ids.length < 2 || ids.includes('')) mistakes.push(`"${line}": an arrow needs two steps, like "a > b".`);
     else if (isMessage && ids.length > 2) mistakes.push(`"${line}": a message needs exactly two steps.`);
     else if (!unknown.length) return { ids, label };
@@ -160,16 +215,19 @@ export function convert(text) {
 
   let flows = 0;
   pools.forEach((pool, poolIndex) => {
-    for (const line of pool.arrows ?? []) {
-      const { ids = [], label } = chain(line) ?? {};
-      const outside = ids.filter((id) => steps.get(id).poolIndex !== poolIndex);
+    for (const line of pool.arrows) {
+      const { ids, label } = chain(line) ?? {};
+      const outside = (ids ?? []).filter((id) => !steps.get(id).poolIndexes.includes(poolIndex));
       for (const id of outside) mistakes.push(`"${line}": leaves the organisation at "${id}"; use a message for that.`);
-      if (outside.length) continue;
+      if (!ids || outside.length) {
+        pool.arrowsRead = false;
+        continue;
+      }
       ids.slice(1).forEach((id, i) => {
         const [from, to] = [steps.get(ids[i]), steps.get(id)];
         if (to.tag === 'startEvent' || to.host) mistakes.push(`"${line}": no arrow may lead into "${id}".`);
         if (from.tag === 'endEvent') mistakes.push(`"${line}": no arrow may lead out of "${from.id}", it is an end.`);
-        if (from.tag === 'eventBasedGateway' && to.tag !== 'intermediateCatchEvent' && to.tag !== 'receiveTask')
+        if (from.tag === 'eventBasedGateway' && to.tag && !['intermediateCatchEvent', 'receiveTask'].includes(to.tag))
           mistakes.push(`"${line}": "${from.id}" can only wait for a message, timer or receive, not for "${id}".`);
         const flow = { id: `f_${++flows}`, from, to, label: i === ids.length - 2 ? label : '' };
         pool.flows.push(flow);
@@ -177,29 +235,30 @@ export function convert(text) {
         to.in.push(flow);
       });
     }
-    for (const id of [...Object.keys(pool.notes ?? {}), ...Object.keys(pool.colours ?? {})])
-      if (steps.get(id)?.poolIndex !== poolIndex)
+    for (const id of [...Object.keys(pool.notes), ...Object.keys(pool.colours)])
+      if (stepsRead && !steps.get(id)?.poolIndexes.includes(poolIndex))
         mistakes.push(`${id}: no such step in "${pool.name}" for a note or colour.`);
-    for (const [id, colour] of Object.entries(pool.colours ?? {}))
+    for (const [id, colour] of Object.entries(pool.colours))
       if (!Object.hasOwn(COLOURS, colour))
         mistakes.push(`${id}: unknown colour "${colour}"; known are ${Object.keys(COLOURS).join(', ')}.`);
   });
 
   const messages = [];
-  for (const line of file.messages ?? []) {
+  for (const line of shape.messages) {
     const { ids, label } = chain(line, true) ?? {};
     if (!ids) continue;
     const [from, to] = ids.map((id) => steps.get(id));
-    if (from.poolIndex === to.poolIndex)
+    if ([...from.poolIndexes, ...to.poolIndexes].every((i) => i === from.poolIndex))
       mistakes.push(`"${line}": a message inside one organisation; use an arrow for that.`);
-    if (!isTask(from) && !(from.tag === 'endEvent' && from.definition))
+    if (from.tag && !isTask(from) && !(from.tag === 'endEvent' && from.definition))
       mistakes.push(`"${line}": "${from.id}" cannot send a message; only tasks and message ends can.`);
-    if (!isTask(to) && !(to.tag !== 'endEvent' && to.definition === MESSAGE))
+    if (to.tag && !isTask(to) && !(to.tag !== 'endEvent' && to.definition === MESSAGE))
       mistakes.push(`"${line}": "${to.id}" cannot receive a message; only tasks and message events can.`);
     messages.push({ id: `m_${messages.length + 1}`, from, to, label });
   }
 
   for (const step of steps.values()) {
+    if (!step.tag || !stepsRead || !pools[step.poolIndex].arrowsRead) continue;
     if (!step.in.length && step.tag !== 'startEvent' && !step.host) mistakes.push(`${step.id}: nothing leads to it.`);
     if (!step.out.length && step.tag !== 'endEvent') mistakes.push(`${step.id}: leads nowhere and is not an end.`);
   }
@@ -212,7 +271,7 @@ export function convert(text) {
 
   const colours = new Map();
   for (const step of steps.values()) {
-    const own = pools[step.poolIndex].colours ?? {};
+    const own = pools[step.poolIndex].colours;
     colours.set(`s_${step.id}`, Object.hasOwn(own, step.id) ? COLOURS[own[step.id]] : step.department.colour);
   }
 
@@ -240,12 +299,12 @@ export function convert(text) {
     '</bpmn:collaboration>',
     ...pools.flatMap((pool, i) => [
       `<bpmn:process id="p_${i}" isExecutable="false">`,
-      ...(file.pools[i].lanes
+      ...(shape.pools[i].lanes
         ? ['<bpmn:laneSet id="t_' + i + '">', ...pool.lanes.map((l, j) => laneXml(l, `l_${i}_${j}`)), '</bpmn:laneSet>']
         : []),
       ...pool.lanes.flatMap((lane) => lane.steps.map(stepXml)),
       ...pool.flows.map((f) => `<bpmn:sequenceFlow id="${f.id}"${named(f.label)}${ends(f.from, f.to)}/>`),
-      ...Object.entries(pool.notes ?? {}).flatMap(([id, note]) => [
+      ...Object.entries(pool.notes).flatMap(([id, note]) => [
         `<bpmn:textAnnotation id="n_${id}"><bpmn:text>${escape(note)}</bpmn:text></bpmn:textAnnotation>`,
         `<bpmn:association id="a_${id}" associationDirection="None" sourceRef="s_${id}" targetRef="n_${id}"/>`,
       ]),

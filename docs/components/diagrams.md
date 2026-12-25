@@ -73,6 +73,11 @@ Time limits:
 bpmn-auto-layout, `arrows.mjs` draws every arrow again with libavoid-js, and `picture.mjs` takes the pictures with
 bpmn-js. Why, and why a changed process file format breaks users' files: ADR 0020.
 
+`convert.mjs` lists a file's shape mistakes and logic mistakes together, but only certain ones: none that may merely
+follow from a part it couldn't read. So "no such step" needs every step to have been read, "nothing leads to it" and
+"leads nowhere" also every arrow of that pool, and a step whose kind is unclear gets no complaint about its role or
+arrows.
+
 ## The document page
 
 `check.mjs` checks the `mermaid` and `files` blocks of a document, and `render.mjs` runs it and writes the page. Every

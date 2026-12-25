@@ -212,6 +212,146 @@ test('each mistake names the step: id used twice inside one lane', () => {
   assert.match(mistakes[0], /check.*used twice/);
 });
 
+// BASE with a part of its JSON text replaced, for what an object can't hold.
+const rewritten = (from, to) => JSON.stringify(BASE).replace(from, () => to);
+const KNOWN_POOL_KEYS = 'known are name, steps, lanes, arrows, notes, colours';
+const NEEDS_ARROW = 'an arrow needs two steps, like "a > b".';
+const renamed = (object, from, to) => {
+  object[to] = object[from];
+  delete object[from];
+};
+const ONE_GO = [
+  [
+    'an unknown key and an arrow to a missing step',
+    (f) => {
+      buyer(f).colors = { ask: 'red' };
+      buyer(f).arrows.push('ask > nowhere');
+    },
+    [`Pool "Buyer": unknown key "colors"; ${KNOWN_POOL_KEYS}.`, '"ask > nowhere": no such step "nowhere".'],
+  ],
+  [
+    'a step that is no text and an arrow to a missing step',
+    (f) => {
+      buyer(f).steps.ask = 5;
+      buyer(f).arrows.push('ask > nowhere');
+    },
+    ['Pool "Buyer", "steps": "ask" must be text.', '"ask > nowhere": no such step "nowhere".'],
+  ],
+  [
+    'steps misspelled',
+    (f) => renamed(buyer(f), 'steps', 'step'),
+    [`Pool "Buyer": unknown key "step"; ${KNOWN_POOL_KEYS}.`, 'Pool "Buyer" needs either "steps" or "lanes".'],
+  ],
+  [
+    'arrows misspelled',
+    (f) => renamed(seller(f), 'arrows', 'arows'),
+    [`Pool "Seller": unknown key "arows"; ${KNOWN_POOL_KEYS}.`],
+  ],
+  [
+    'messages that are a text and an unknown kind',
+    (f) => {
+      f.messages = 'ask > in';
+      buyer(f).steps.ask = 'usr: Ask';
+    },
+    ['"messages" must be a list of texts like "a > b: Label".', 'ask: unknown kind "usr".'],
+  ],
+  [
+    'a lane that is a text',
+    (f) => (seller(f).lanes.Office = 'check'),
+    ['Pool "Seller", lane "Office" must be an object.'],
+  ],
+  [
+    'a pool that is null and an unknown colour',
+    (f) => {
+      f.pools[0] = null;
+      seller(f).colours = { check: 'pink' };
+    },
+    ['Pool 1 must be an object.', `check: unknown colour "pink"; known are ${Object.keys(COLOURS).join(', ')}.`],
+  ],
+  [
+    'arrows twice in one pool',
+    rewritten('"arrows":', '"arrows":["need > ask"],"arrows":'),
+    ['arrows: used twice in the same place.'],
+  ],
+  [
+    'a missing step in a chain',
+    (f) => (buyer(f).arrows[0] = 'need > aks > w > yes > done'),
+    ['"need > aks > w > yes > done": no such step "aks".'],
+  ],
+  [
+    'a chain without any ">"',
+    (f) => (buyer(f).arrows[0] = 'need ask w yes done'),
+    ['"need ask w yes done": no such step "need ask w yes done".', `"need ask w yes done": ${NEEDS_ARROW}`],
+  ],
+  [
+    'a chain that leaves the organisation',
+    (f) => (buyer(f).arrows[0] = 'need > ask > check > w > yes > done'),
+    ['"need > ask > check > w > yes > done": leaves the organisation at "check"; use a message for that.'],
+  ],
+  [
+    'lanes misspelled beside steps',
+    (f) => {
+      buyer(f).lane = { Accounts: { pay: 'user: Pay' } };
+      buyer(f).arrows.push('ask > pay');
+    },
+    [`Pool "Buyer": unknown key "lane"; ${KNOWN_POOL_KEYS}.`],
+  ],
+  ['a start with an unknown kind', (f) => (buyer(f).steps.need = 'strat: Need'), ['need: unknown kind "strat".']],
+  [
+    'steps misspelled beside lanes',
+    (f) => {
+      seller(f).step = { pay: 'user: Pay' };
+      seller(f).arrows.push('check > pay');
+    },
+    [`Pool "Seller": unknown key "step"; ${KNOWN_POOL_KEYS}.`],
+  ],
+  [
+    'departments listed under steps',
+    (f) => {
+      buyer(f).steps.Accounts = { pay: 'user: Pay' };
+      buyer(f).arrows.push('ask > pay');
+    },
+    ['Pool "Buyer", "steps": "Accounts" must be text.'],
+  ],
+  [
+    'arrows beside the pools',
+    (f) => {
+      f.arrows = buyer(f).arrows;
+      delete buyer(f).arrows;
+    },
+    ['The process file: unknown key "arrows"; known are pools, messages.'],
+  ],
+  [
+    'arrows among the steps',
+    (f) => {
+      buyer(f).steps.arrows = buyer(f).arrows;
+      delete buyer(f).arrows;
+    },
+    ['Pool "Buyer", "steps": "arrows" must be text.'],
+  ],
+  [
+    'one id in two organisations',
+    (f) => (seller(f).lanes.Store.ask = 'end: Again'),
+    ['ask: used twice; every step needs its own id.'],
+  ],
+  [
+    'a step twice in one place, once as an end',
+    rewritten('"w":"wait"', '"ask":"end","w":"wait"'),
+    ['ask: used twice in the same place.'],
+  ],
+  [
+    'a note twice and an arrow to a missing step',
+    rewritten('"arrows":["need', '"notes":{"ask":"One","ask":"Two"},"arrows":["ask > nowhere","need'),
+    ['ask: used twice in the same place.', '"ask > nowhere": no such step "nowhere".'],
+  ],
+];
+for (const [what, change, expected] of ONE_GO)
+  test(`every certain mistake in one go: ${what}`, () => {
+    const { xml, mistakes } = typeof change === 'string' ? convert(change) : converted(change);
+    assert.deepEqual(mistakes, expected);
+    assert.equal(xml, '');
+  });
+
 test('a file of the wrong shape is a mistake, not a crash', () => {
   const pool = (extra) => JSON.stringify({ pools: [{ name: 'P', ...extra }] });
   const steps = { a: 'start', b: 'end' };
