@@ -235,6 +235,8 @@ test('a long hyphen-joined run is masked quickly', () => {
     'token:' + '\n'.repeat(100_000),
     'bearer '.repeat(30_000),
     'token: "' + 'token="'.repeat(30_000),
+    'token:' + ' '.repeat(100_000) + 'bearer x',
+    'token: bearer '.repeat(10_000),
   ]) {
     const began = performance.now();
     maskSecrets(text);
@@ -339,6 +341,7 @@ test('a secret after a name without a value of its own is masked', () => {
     ['echo "db password": "; PASSWORD="hunter2x"', 'echo "db password": "; PASSWORD=[masked]'],
     ['password: "abcTOKEN="', 'password: [masked]'],
     ['password="hunter2x="', 'password=[masked]'],
+    ["echo 'AccountKey='; export TOKEN='hunter2x'", "echo 'AccountKey='; export TOKEN=[masked]"],
   ])
     assert.equal(maskSecrets(text), masked);
   readable('"@inquirer/password": "^5.3.2"');
@@ -348,7 +351,8 @@ test('the word after Bearer is masked behind a name whose value is hidden', () =
   for (const [text, masked] of [
     ['token: Bearer mysecrettoken', 'token: [masked]'],
     ['token: Bearer "mysecrettoken"', 'token: [masked]'],
-    ['token: Bearer "my secret words"', 'token: [masked]'],
+    // A known limit: only the word up to the next space is hidden, because the quote after Bearer may be a closing one.
+    ['token: Bearer "my secret words"', 'token: [masked] secret words"'],
     ['password: bearer JWT-based', 'password: [masked]'],
     ['token: Bearer password: hunter2x', 'token: [masked] password: [masked]'],
     ['token: `Bearer mysecrettoken`', 'token: [masked]'],
@@ -359,10 +363,32 @@ test('the word after Bearer is masked behind a name whose value is hidden', () =
     ['const token: string = "Bearer mysecrettoken"', 'const token: [masked] = "[masked]'],
     ['**token**: Bearer mysecrettoken', '**token**: [masked]'],
     ['{"token":"Bearer mysecrettoken","password":"hunter2x"}', '{"token":"[masked]'],
+    ['token: |\n  Bearer mysecrettoken', 'token: [masked]\n  [masked]'],
+    ['token: >-\n  Bearer mysecrettoken', 'token: [masked]\n  [masked]'],
+    ['token: Bearer "password": hunter2x', 'token: [masked] "password": [masked]'],
   ])
     assert.equal(maskSecrets(text), masked);
+  // A comma, a semicolon or a line break after the value ends what belongs to the name.
+  for (const mark of [',', ';', '\n'])
+    assert.equal(
+      maskSecrets(`token: x${mark} the bearer of bad news`),
+      `token: [masked]${mark} the bearer of bad news`,
+    );
   readable('Authorization: Bearer mysecrettoken');
   readable('the token is new: a bearer token helps');
+});
+
+test('code that holds "Bearer " as a string of its own keeps hiding the secret behind it', () => {
+  for (const text of [
+    'token := "Bearer " + jwt\nbody := map[string]string{"password": "hunter2x"}',
+    'const token: string = "Bearer " + jwt;\nconst body = {"password": "hunter2x"};',
+    "token = auth.removeprefix('Bearer ')\nuser = {'password': 'hunter2x'}",
+    "const token = header?.split('Bearer ')[1];\nconst user = {'password': 'hunter2x'};",
+    'const token = jwt.startsWith("Bearer ") ? jwt.slice(7) : jwt;\nfetch(url, {body: JSON.stringify({"password": "hunter2x"})})',
+    'Token: use the "Bearer " prefix and send {"password": "hunter2x"}',
+    '{"access_key": "Bearer " + tok, "password": "hunter2x"}',
+  ])
+    assert.doesNotMatch(maskSecrets(text), /hunter2x/, text);
 });
 
 test('pat and pwd need a break before them, longer names do not', () => {

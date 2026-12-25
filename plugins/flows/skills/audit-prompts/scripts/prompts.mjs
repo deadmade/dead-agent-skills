@@ -78,11 +78,13 @@ const MASKS = [
   [/\bsk-[A-Za-z0-9_-]{20,}/g, '[masked]'],
   [/\bxox[abpr]-[A-Za-z0-9-]{10,}/g, '[masked]'],
   [/\bAKIA[0-9A-Z]{16}\b/g, '[masked]'],
-  // Behind a secret name on the same line even a plain word is hidden (the user's decision). The 40 keeps it fast.
+  // Behind a secret name's separator the word after "Bearer" is hidden even when it is plain (the user's decision).
+  // It goes to the next space, not to a closing quote: in code, the quote after "Bearer " may be the closing one.
+  // The limits of 40 keep it fast.
   [
     new RegExp(
-      `\\bbearer (?<=\\b(?:${SECRET_NAME})[^\\w\\s]*\\s*[:=]\\s*[^\\n,;]{0,40}bearer )` +
-        `(?!["']?(?:${SECRET_NAME})["']?\\s*[:=])(?:${QUOTED}|\\S+)`,
+      `\\bbearer (?<=\\b(?:${SECRET_NAME})[^\\w\\s]*\\s*[:=]\\W{0,40}[^\\n,;]{0,40}bearer )` +
+        `(?!["']?(?:${SECRET_NAME})["']?\\s*[:=])\\S+`,
       'gi',
     ),
     '[masked]',
