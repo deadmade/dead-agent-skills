@@ -330,6 +330,65 @@ const ONE_GO = [
     ['Pool "Buyer", "steps": "arrows" must be text.'],
   ],
   [
+    'messages misspelled and an unconnected step',
+    (f) => {
+      renamed(f, 'messages', 'mesages');
+      buyer(f).steps.pay = 'user: Pay';
+    },
+    [
+      'The process file: unknown key "mesages"; known are pools, messages.',
+      'pay: nothing leads to it.',
+      'pay: leads nowhere and is not an end.',
+    ],
+  ],
+  [
+    'a step written as an object and a missing step elsewhere',
+    (f) => {
+      buyer(f).steps.ask = { kind: 'user', label: 'Ask' };
+      seller(f).arrows.push('check > nowhere');
+    },
+    ['Pool "Buyer", "steps": "ask" must be text.', '"check > nowhere": no such step "nowhere".'],
+  ],
+  [
+    'events on steps under an unknown key',
+    (f) => {
+      buyer(f).events = { slow2: 'timer on ask: Late' };
+      buyer(f).arrows.push('slow2 > done');
+    },
+    [`Pool "Buyer": unknown key "events"; ${KNOWN_POOL_KEYS}.`],
+  ],
+  [
+    'a title beside the pools and no arrows',
+    (f) => {
+      f.title = 'x';
+      f.pools = [{ name: 'P', steps: { a: 'start', b: 'end' } }];
+      f.messages = [];
+    },
+    [
+      'The process file: unknown key "title"; known are pools, messages.',
+      'a: leads nowhere and is not an end.',
+      'b: nothing leads to it.',
+    ],
+  ],
+  [
+    'arrows that are an empty text',
+    (f) => (buyer(f).arrows = ''),
+    ['Pool "Buyer": "arrows" must be a list of texts like "a > b: Label".'],
+  ],
+  [
+    'a note on "__proto__"',
+    rewritten('"notes":{', '"notes":{"__proto__":"Hm",'),
+    ['__proto__: no such step in "Seller" for a note or colour.'],
+  ],
+  [
+    'more organisations under an unknown key',
+    (f) => {
+      f.pool = [{ name: 'Bank', steps: { pay: 'user: Pay' } }];
+      f.messages.push('ask > pay');
+    },
+    ['The process file: unknown key "pool"; known are pools, messages.'],
+  ],
+  [
     'one id in two organisations',
     (f) => (seller(f).lanes.Store.ask = 'end: Again'),
     ['ask: used twice; every step needs its own id.'],

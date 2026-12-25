@@ -23,6 +23,7 @@ const KINDS = new Map([
   ['timer', { tag: 'intermediateCatchEvent', definition: TIMER }],
 ]);
 const ON_STEP = /^(continuing )?(message|timer) on (\S+)$/;
+const isKind = (kind) => KINDS.has(kind) || ON_STEP.test(kind);
 const DEPARTMENT_COLOURS = ['blue', 'orange', 'green', 'purple'].map((c) => COLOURS[c]);
 
 const isTask = (step) => /task$/i.test(step.tag);
@@ -52,10 +53,14 @@ function repeatedKeys(text) {
   return repeated;
 }
 
-// Whether a value in the wrong place holds steps, so that their ids are missing elsewhere.
-const holdsSteps = (value) =>
-  typeof value === 'object' &&
-  Object.values(value ?? {}).some((v) => isObject(v) || (typeof v === 'string' && KINDS.has(splitLabel(v)[0])));
+// Whether a value in the wrong place holds steps, departments or organisations, so that their ids are missing
+// elsewhere. A single step written as an object is none: its label is no kind.
+const holdsSteps = (value) => {
+  if (typeof value !== 'object') return false;
+  const values = Object.values(value ?? {});
+  const texts = values.filter((v) => typeof v === 'string');
+  return (texts.length > 0 || values.some(isObject)) && texts.every((v) => isKind(splitLabel(v)[0]));
+};
 
 // What is wrong with the file's shape, and what could be read: { mistakes, stepsRead, pools, messages }, without pools
 // when there is nothing to go on with. What has the wrong type is dropped, except a step: its id is still known.
@@ -81,15 +86,19 @@ function shapeMistakes(file) {
       mistakes.push(`${where} must be an object.`);
       return {};
     }
-    const isText = ([key, value]) => typeof value === 'string' || !mistakes.push(`${where}: "${key}" must be text.`);
-    return Object.fromEntries(Object.entries(object).filter(isText));
+    const read = [];
+    for (const [key, value] of Object.entries(object))
+      if (typeof value === 'string') read.push([key, value]);
+      else mistakes.push(`${where}: "${key}" must be text.`);
+    return Object.fromEntries(read);
   };
   const stepValues = (object, where) => {
     textValues(object, where);
     if (!isObject(object) || Object.values(object).some(holdsSteps)) stepsRead = false;
     return isObject(object) ? object : {};
   };
-  const besidePools = unknownKeys(file, ['pools', 'messages'], 'The process file');
+  const unknownInFile = unknownKeys(file, ['pools', 'messages'], 'The process file');
+  const besidePools = unknownInFile.filter((v) => isObject(v) || Array.isArray(v));
   const messages = texts(file.messages ?? [], '"messages" must be a list of texts like "a > b: Label".');
   if (!Array.isArray(file.pools) || !file.pools.length)
     return { mistakes: [...mistakes, '"pools" must be a list of organisations.'] };
@@ -102,7 +111,7 @@ function shapeMistakes(file) {
     const named = typeof pool.name === 'string';
     const where = named ? `Pool "${pool.name}"` : `Pool ${i + 1}`;
     if (!named) mistakes.push(`${where} needs a "name".`);
-    const unread = unknownKeys(pool, ['name', 'steps', 'lanes', 'arrows', 'notes', 'colours'], where);
+    const unknown = unknownKeys(pool, ['name', 'steps', 'lanes', 'arrows', 'notes', 'colours'], where);
     const read = { name: named ? pool.name : where, steps: {} };
     if ('steps' in pool === 'lanes' in pool) {
       mistakes.push(`${where} needs either "steps" or "lanes".`);
@@ -116,9 +125,10 @@ function shapeMistakes(file) {
       read.lanes = Object.fromEntries(lanes.map(([lane, s]) => [lane, stepValues(s, `${where}, lane "${lane}"`)]));
     }
     read.arrows = texts(pool.arrows ?? [], `${where}: "arrows" must be a list of texts like "a > b: Label".`);
-    const stepList = Object.values(read.lanes ?? [read.steps]).flatMap(Object.values);
-    unread.push(...besidePools, ...stepList.filter(Array.isArray));
-    read.arrowsRead = isTexts(pool.arrows ?? []) && !(pool.arrows ? unread.some(Array.isArray) : unread.length);
+    // Without "arrows" they may stand under any of these.
+    const inSteps = Object.values(read.lanes ?? [read.steps]).flatMap(Object.values);
+    const misplaced = [...unknown, ...besidePools, ...inSteps.filter(Array.isArray)];
+    read.arrowsRead = (pool.arrows ?? null) === null ? !misplaced.length : isTexts(pool.arrows);
     read.notes = textValues(pool.notes ?? {}, `${where}, "notes"`);
     read.colours = textValues(pool.colours ?? {}, `${where}, "colours"`);
     return read;
@@ -171,7 +181,7 @@ export function convert(text) {
         if (other) mistakes.push(`${id}: used twice; every step needs its own id.`);
         const [kind, label] = typeof value === 'string' ? splitLabel(value) : [];
         const onStep = ON_STEP.exec(kind);
-        if (kind !== undefined && !onStep && !KINDS.has(kind)) mistakes.push(`${id}: unknown kind "${kind}".`);
+        if (kind !== undefined && !isKind(kind)) mistakes.push(`${id}: unknown kind "${kind}".`);
         const role = onStep
           ? {
               tag: 'boundaryEvent',
