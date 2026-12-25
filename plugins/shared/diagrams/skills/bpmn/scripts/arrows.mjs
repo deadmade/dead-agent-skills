@@ -16,6 +16,16 @@ const partsOf = (points) =>
     return { from, to, x, y, width: Math.abs(to.x - from.x), height: Math.abs(to.y - from.y) };
   });
 
+// Whether a part of a path, slanted or not, comes closer to a box than `gap`: the corners of the box with that gap
+// around it then lie on both sides of the line.
+const isNear = (part, box, gap) => {
+  const { from, to } = part;
+  const corners = [box.x - gap, box.x + box.width + gap].flatMap((x) =>
+    [box.y - gap, box.y + box.height + gap].map((y) => (to.x - from.x) * (y - from.y) - (to.y - from.y) * (x - from.x)),
+  );
+  return hits(part, box, gap) && Math.min(...corners) < 0 && Math.max(...corners) > 0;
+};
+
 // `definitions` is the tree bpmn-moddle read; its arrows, labels and the gaps between its organisations are changed in
 // place. Returns { score, messy }: how untidy the result is, and a line for each place that is hard to follow.
 export function routeArrows(definitions, Avoid) {
@@ -47,8 +57,12 @@ export function routeArrows(definitions, Avoid) {
   const messages = arrows.filter((a) => a.isMessage);
 
   widenGaps();
-  moveNames();
   const notes = all('bpmn:TextAnnotation').map((di) => di.bounds);
+  const noteLines = all('bpmn:Association').flatMap((di) => partsOf(di.waypoint));
+  const withNote = new Set(all('bpmn:Association').map((di) => di.bpmnElement.sourceRef));
+  // Twice, because a name can only take a place that another one has left.
+  moveNames();
+  moveNames();
   route();
   placeLabels();
   return judge();
@@ -66,7 +80,7 @@ export function routeArrows(definitions, Avoid) {
   }
 
   // Names that sit where arrows attach move: a gateway's to its top left, an event's below it, or above it when a message
-  // comes from below.
+  // comes from below. An event with a note looks for a clear place.
   function moveNames() {
     for (const step of steps.values()) {
       const { box, nameBox, kind, poolIndex } = step;
@@ -78,6 +92,8 @@ export function routeArrows(definitions, Avoid) {
       if (kind === 'gateway') {
         nameBox.x = middle - nameBox.width - 14;
         nameBox.y = box.y - nameBox.height + 6;
+      } else if (kind === 'event' && withNote.has(step.element)) {
+        placeByNote(step, others);
       } else if (others.some((other) => other.poolIndex > poolIndex)) {
         nameBox.y = box.y - nameBox.height - 6;
         nameBox.x = others.some((other) => other.poolIndex < poolIndex) ? middle + 14 : middle - nameBox.width / 2;
@@ -86,6 +102,35 @@ export function routeArrows(definitions, Avoid) {
         nameBox.x = middle - nameBox.width / 2;
       }
     }
+  }
+
+  // Puts an event's name in the first clear one of six places, or in the first of them when none is clear.
+  function placeByNote(step, others) {
+    const { box, nameBox, poolIndex } = step;
+    const { width, height } = nameBox;
+    const middle = box.x + box.width / 2;
+    const [above, below] = [box.y - height - 6, box.y + box.height + 6];
+    const isCovered = (y) => notes.some((note) => hits({ x: middle - 12, y, width: 24, height: 24 }, note));
+    const hasAbove = others.some((other) => other.poolIndex < poolIndex);
+    const hasBelow = others.some((other) => other.poolIndex > poolIndex);
+    // A message needs its side of the event, or the other one when a note covers that.
+    const isCentreTaken =
+      (hasAbove && hasBelow) || (hasAbove && isCovered(box.y - 24)) || (hasBelow && isCovered(box.y + box.height));
+    const centred = middle - width / 2;
+    const spots = [
+      ...(hasBelow || isCentreTaken ? [] : [[centred, below]]),
+      ...(hasAbove || isCentreTaken ? [] : [[centred, above]]),
+      ...[middle + 14, middle - 14 - width].flatMap((x) => [above, below].map((y) => [x, y])),
+    ];
+    const inTheWay = [...steps.values()]
+      .filter((s) => s !== step)
+      .flatMap((s) => (s.nameBox ? [s.box, s.nameBox] : [s.box]));
+    const isClear = ([x, y]) => {
+      const spot = { x, y, width, height };
+      return ![...notes, ...inTheWay].some((b) => hits(spot, b, 2)) && !noteLines.some((l) => isNear(l, spot, 2));
+    };
+    [nameBox.x, nameBox.y] = spots.find(isClear) ?? spots[0];
+    step.isNameBeside = nameBox.x !== centred;
   }
 
   function route() {
@@ -124,7 +169,7 @@ export function routeArrows(definitions, Avoid) {
 
   // Two pins on one spot, or fewer pins than arrows, and the router silently draws an arrow straight across.
   function addPins(step) {
-    const { box, kind, host, nameBox, shape } = step;
+    const { box, kind, host, nameBox, isNameBeside, shape } = step;
     const ins = arrows
       .filter((a) => !a.isMessage && a.to === step)
       .map((a) => ({ pin: IN_PIN, other: a.from, arrow: a }));
@@ -175,17 +220,22 @@ export function routeArrows(definitions, Avoid) {
     const isRightFull = !addPinsOn('Right', outs);
     const isAbove = ({ other }) => other.box.y + other.box.height < box.y;
     const isBelow = ({ other }) => other.box.y > box.y + box.height;
-    const nameIs = kind === 'event' && nameBox && (nameBox.y > box.y ? 'Down' : 'Up');
+    const nameIs = kind === 'event' && nameBox && !isNameBeside && (nameBox.y > box.y ? 'Down' : 'Up');
     for (const [direction, faces] of Object.entries({ Up: isAbove, Down: isBelow })) {
       if (direction === nameIs) continue;
-      const pins = [...both];
+      const pins = [];
       if (ins.length) pins.push(...(isLeftFull ? ins : [ins.find(faces) ?? ins[0]]));
       if (outs.length) pins.push(...(isRightFull ? outs : [outs.find(faces) ?? outs[0]]));
-      addPinsOn(direction, [...pins.filter(faces), ...pins.filter((p) => !faces(p))]);
+      const facingFirst = (list) => [...list.filter(faces), ...list.filter((p) => !faces(p))];
+      // A name beside the event leaves few places there, and only its own arrows have others on the left and right.
+      addPinsOn(
+        direction,
+        isNameBeside ? [...facingFirst(both), ...facingFirst(pins)] : facingFirst([...both, ...pins]),
+      );
     }
 
-    // Puts the pins on one side: the first in its middle, the others next to it in turn, none where a note or an event
-    // on the step is in the way. Returns false when they do not fit.
+    // Puts the pins on one side: the first in its middle, the others next to it in turn, none where a note, an event
+    // on the step or a name beside it is in the way. Returns false when they do not fit.
     function addPinsOn(direction, pins) {
       const upright = direction === 'Left' || direction === 'Right';
       const length = upright ? box.height : box.width;
@@ -195,7 +245,8 @@ export function routeArrows(definitions, Avoid) {
         const along = length / 2 + off - 12;
         const [x, y] = upright ? [across + out, along] : [along, across + out];
         const before = { x: box.x + x, y: box.y + y, width: 24, height: 24 };
-        const inTheWay = [...notes, ...[...steps.values()].filter((s) => s.host === step.element).map((s) => s.box)];
+        const onStep = [...steps.values()].filter((s) => s.host === step.element).map((s) => s.box);
+        const inTheWay = [...notes, ...onStep, ...(isNameBeside ? [nameBox] : [])];
         return !inTheWay.some((b) => hits(before, b));
       };
       let spots = [];
@@ -237,8 +288,7 @@ export function routeArrows(definitions, Avoid) {
       { x, y, width: 30, height },
       { x: x + width, y, width: 0, height },
     ]);
-    const toNotes = all('bpmn:Association').flatMap((di) => partsOf(di.waypoint));
-    const lines = [...arrows.flatMap((a) => a.parts), ...toNotes, ...borders];
+    const lines = [...arrows.flatMap((a) => a.parts), ...noteLines, ...borders];
     const place = (label, spots) => {
       const isFree = ([x, y]) => {
         const box = { x, y, width: label.width, height: label.height };

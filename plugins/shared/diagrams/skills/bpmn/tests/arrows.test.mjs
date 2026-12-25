@@ -247,3 +247,303 @@ test('messy names the steps', async () => {
   const [, list] = out.split('Look at these arrows:');
   assert.match(list, /^.*"Ask \d" > "Answer \d" crosses "Ask \d" > "Answer \d".*$/m);
 });
+
+const ASKED = 'Customer has asked for a new contract';
+const LONG = 'This only happens on weekdays when the office is open and somebody answers the phone';
+
+// Which of the six places around its event a name has, with 1 px of tolerance.
+function placeOf({ box, label }) {
+  const middle = box.x + box.width / 2;
+  const across = { '': middle - label.width / 2, 'right ': middle + 14, 'left ': middle - 14 - label.width };
+  const down = { above: box.y - 6 - label.height, below: box.y + box.height + 6 };
+  for (const [side, x] of Object.entries(across))
+    for (const [height, y] of Object.entries(down))
+      if (Math.abs(label.x - x) <= 1 && Math.abs(label.y - y) <= 1) return (side || 'centred ') + height;
+}
+const notesOf = ({ all }) => [...all.values()].filter((d) => d.type === 'bpmn:TextAnnotation');
+// The points of a line that can be slanted, at most 1 px apart.
+const pointsOn = ({ points }) =>
+  points.slice(1).flatMap((to, i) => {
+    const from = points[i];
+    const count = Math.ceil(Math.hypot(to.x - from.x, to.y - from.y));
+    return Array.from({ length: count + 1 }, (_, n) => ({
+      x: from.x + ((to.x - from.x) * n) / count,
+      y: from.y + ((to.y - from.y) * n) / count,
+    }));
+  });
+// Where an arrow meets this step.
+const endAt = ({ from, points }, id) => (from === id ? points[0] : points.at(-1));
+
+const single = (steps, arrows, notes) => ({ pools: [{ name: 'P', steps, arrows, notes }] });
+const O = {
+  name: 'O',
+  steps: { o1: 'start: S', o2: 'task: Ask', o3: 'end: E' },
+  arrows: ['o1 > o2 > o3'],
+};
+const NAME_CASES = {
+  'note below': {
+    content: single(
+      { a: `start: ${ASKED}`, t0: 'task: Do', t1: 'task: Do more', b: 'start: Other way in', e: 'end: Done' },
+      ['a > t0 > t1 > e', 'b > t1'],
+      { a: 'Hi' },
+    ),
+    place: 'centred above',
+  },
+  'name off to the side': {
+    content: {
+      pools: [
+        {
+          name: 'P',
+          lanes: {
+            L0: { t1: 'task: T1', e: 'end: Done', b: 'start: Other way in' },
+            L1: { a: `start: ${ASKED}`, t0: 'task: T0', t2: 'task: T2' },
+          },
+          arrows: ['a > t0 > t1 > t2 > e', 't1 > t0', 'b > t1', 'a > t2'],
+          notes: { a: 'Hi' },
+        },
+      ],
+    },
+    place: 'centred below',
+  },
+  'a note on an end': {
+    content: single({ a: 'start: Go', t0: 'task: Do', e: 'end: Done' }, ['a > t0 > e'], { e: 'Hi' }),
+    id: 'e',
+  },
+  'a note on a timer': {
+    content: single(
+      { a: 'start: Go', t0: 'task: Do', c: 'timer: Wait a day', t1: 'task: More', e: 'end: Done' },
+      ['a > t0 > c > t1 > e'],
+      { c: 'Hi' },
+    ),
+    id: 'c',
+  },
+  crowded: {
+    content: {
+      pools: [
+        {
+          name: 'P',
+          lanes: {
+            L0: { a: 'start: Goods needed', t0: 'message: Go', b: 'start: Other way in' },
+            L1: { e: 'end: Done' },
+          },
+          arrows: ['a > t0 > e', 'b > t0'],
+          notes: { a: 'Only on weekdays', b: 'Hi' },
+        },
+      ],
+    },
+    place: 'centred below',
+    isCrowded: true,
+  },
+  'crowded with places left out': {
+    content: {
+      pools: [
+        {
+          name: 'P',
+          steps: {
+            a: `timer start: ${ASKED}`,
+            m: 'message: Goods needed',
+            c: 'timer: Goods needed',
+            t: 'task: Do',
+            e: 'message end: Go',
+          },
+          arrows: ['a > m > c > t > e'],
+          notes: { a: 'Hi', c: 'Hi', m: 'Only on weekdays' },
+        },
+        O,
+      ],
+      messages: ['o2 > m'],
+    },
+    id: 'm',
+    side: 'below',
+    place: 'right above',
+    isCrowded: true,
+  },
+};
+const WITH_MESSAGE = {
+  'message start': {
+    id: 'a',
+    steps: { a: 'message start: Goods needed', t0: 'task: Do', e: 'end: Done' },
+    arrow: 'a > t0 > e',
+    message: 'o2 > a',
+    above: { place: 'centred below', edge: 'upper' },
+    below: { place: 'centred above', edge: 'lower' },
+  },
+  message: {
+    id: 'm',
+    steps: { a: 'start: Go', t0: 'task: Do', m: 'message: Goods needed', t1: 'task: Do more', e: 'end: Done' },
+    arrow: 'a > t0 > m > t1 > e',
+    message: 'o2 > m',
+    above: { place: 'right above', edge: 'upper' },
+    below: { place: 'right above', edge: 'upper' },
+  },
+  'message end': {
+    id: 'e',
+    steps: { a: 'start: Go', t0: 'task: Do', e: 'message end: Goods needed' },
+    arrow: 'a > t0 > e',
+    message: 'e > o2',
+    above: { place: 'centred below', edge: 'upper' },
+    below: { place: 'centred above', edge: 'lower' },
+  },
+};
+for (const [kind, { id, steps, arrow, message, ...sides }] of Object.entries(WITH_MESSAGE))
+  for (const side of ['above', 'below']) {
+    const P = { name: 'P', steps, arrows: [arrow], notes: { [id]: 'Hi' } };
+    const content = { pools: side === 'above' ? [O, P] : [P, O], messages: [message] };
+    NAME_CASES[`${kind}, organisation ${side}`] = { content, id, side, ...sides[side] };
+  }
+
+for (const [name, { content, id = 'a', side, place, edge, isCrowded }] of Object.entries(NAME_CASES))
+  test(`the name of an event with a note is clear of notes and lines: ${name}`, async () => {
+    const drawing = await draw(content);
+    const { all, arrows, noteLines } = drawing;
+    const { box, label } = all.get(id);
+    if (side) assert.equal(all.get('o2').box.y < box.y ? 'above' : 'below', side, 'where O was drawn');
+    if (place) assert.equal(placeOf({ box, label }), place);
+    if (edge) {
+      const message = arrows.find((a) => a.type === 'bpmn:MessageFlow');
+      const end = endAt(message, id);
+      assert.ok(Math.abs(end.y - (edge === 'upper' ? box.y : box.y + box.height)) <= 1, `${end.y} on the ${edge} edge`);
+    }
+    if (isCrowded) return;
+    for (const note of notesOf(drawing)) assert.ok(!meets(note.box, label), note.id);
+    for (const arrow of arrows) for (const p of parts(arrow)) assert.ok(!meets(p, label), named(arrow));
+    for (const line of noteLines) assert.ok(!pointsOn(line).some((p) => meets(around(p, 0), label)), line.id);
+  });
+
+const org = (n) => ({
+  name: n,
+  steps: { [`${n}1`]: 'start: S', [`${n}2`]: 'task: Ask', [`${n}4`]: 'task: Ask again', [`${n}3`]: 'end: E' },
+  arrows: [`${n}1 > ${n}2 > ${n}4 > ${n}3`],
+});
+const FOUR = ['O2 > a', 'O4 > a', 'Q2 > a', 'Q4 > a'];
+const PARTS = {
+  'messages come first': {
+    pools: [
+      org('O'),
+      {
+        name: 'P',
+        lanes: { L0: { e: `message end: ${ASKED}` }, L1: { s: 'message start: Goods needed', a: `message: ${ASKED}` } },
+        arrows: ['s > a > e'],
+        notes: { a: 'Hi' },
+      },
+      org('Q'),
+    ],
+    messages: FOUR,
+  },
+  'no arrow ends beneath a name beside the event': {
+    pools: [
+      org('O'),
+      {
+        name: 'P',
+        lanes: {
+          L0: { t4: 'timer: Goods needed' },
+          L1: { t3: 'timer: Goods needed', e: 'end: Go' },
+          L2: { a: `message start: ${ASKED}`, t0: 'timer: Goods needed', b: 'start: Other way in' },
+        },
+        arrows: ['a > t0 > t3 > t4 > e', 'b > t0'],
+        notes: { a: LONG, b: 'Hi' },
+      },
+      org('Q'),
+    ],
+    messages: FOUR,
+  },
+  'a note on the side of a message frees the other side': {
+    pools: [
+      org('O'),
+      {
+        name: 'P',
+        steps: {
+          s: `start: ${ASKED}`,
+          t0: `message: ${ASKED}`,
+          t1: 'task: Do t1',
+          t2: 'message: Goods needed',
+          t3: 'timer: Goods needed',
+          a: 'message end: Go',
+        },
+        arrows: ['s > t0 > t1 > t2 > t3 > a', 't3 > t0'],
+        notes: { t2: 'Only on weekdays', t3: 'Hi', a: LONG },
+      },
+    ],
+    messages: ['O2 > t2', 'a > O2'],
+  },
+  'names are placed twice': {
+    pools: [
+      {
+        name: 'P',
+        steps: {
+          a: `timer start: ${ASKED}`,
+          t0: `message: ${ASKED}`,
+          t2: 'task: Do t2',
+          e: 'end: Goods needed',
+          b: 'start: Other way in',
+        },
+        arrows: ['a > t0 > t2 > e', 'b > t2'],
+        notes: { a: LONG, t0: 'Hi', b: 'Hi' },
+      },
+      org('Q'),
+    ],
+    messages: ['Q2 > t0'],
+  },
+};
+
+for (const [part, content] of Object.entries(PARTS))
+  test(part, async () => {
+    const drawing = await draw(content);
+    const { box, label } = drawing.all.get('a');
+    if (part === 'names are placed twice') {
+      assert.equal(placeOf({ box, label }), 'centred above');
+      for (const note of notesOf(drawing)) assert.ok(!meets(note.box, label), note.id);
+      return;
+    }
+    const messages = drawing.arrows.filter((a) => a.type === 'bpmn:MessageFlow' && [a.from, a.to].includes('a'));
+    assert.ok(messages.length > 0);
+    for (const message of messages) {
+      const { x, y } = endAt(message, 'a');
+      const fromMiddle = Math.hypot(x - box.x - box.width / 2, y - box.y - box.height / 2);
+      assert.ok(fromMiddle >= 15, `${named(message)} ends ${fromMiddle} px from the middle`);
+    }
+  });
+
+const BOTH = ['O2 > a', 'Q2 > a'];
+const ORDER = {
+  'right above': {
+    pools: [
+      org('O'),
+      { name: 'P', steps: { a: 'message start: Goods needed', e: 'end: Done' }, arrows: ['a > e'], notes: { a: 'Hi' } },
+      org('Q'),
+    ],
+    messages: BOTH,
+  },
+  'right below': {
+    pools: [
+      org('O'),
+      {
+        name: 'P',
+        steps: { a: `message start: ${ASKED}`, t0: 'timer: Go', e: 'end: Done' },
+        arrows: ['a > t0 > e'],
+        notes: { a: 'Hi', t0: 'Hi' },
+      },
+      org('Q'),
+    ],
+    messages: BOTH,
+  },
+  'left above': {
+    pools: [
+      {
+        name: 'P',
+        lanes: {
+          L0: { t2: 'message: Goods needed', b: 'start: Other way in' },
+          L1: { a: 'start: Goods needed', t3: 'task: Do', e: 'end: Done' },
+        },
+        arrows: ['a > t2 > t3 > e', 'b > t3'],
+        notes: { a: LONG },
+      },
+    ],
+  },
+};
+
+for (const [place, content] of Object.entries(ORDER))
+  test(`the places beside an event are tried in order: ${place}`, async () => {
+    const { all } = await draw(content);
+    assert.equal(placeOf(all.get('a')), place);
+  });
