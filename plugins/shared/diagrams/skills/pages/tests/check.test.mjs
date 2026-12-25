@@ -1,13 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { main, outlineFiles, parseDiagrams, parseFilesBlock, planMap } from '../scripts/check.mjs';
 import { overviewMermaid } from '../scripts/render.mjs';
-import { callMain, isolatedEnv } from './fixtures/call-main.mjs';
+import { callMain, isolatedEnv, networkGuardEnv } from './fixtures/call-main.mjs';
 
 const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = join(SKILL, 'scripts', 'check.mjs');
@@ -24,7 +34,11 @@ async function check(markdown, { root = temp(), env, cwd, script } = {}) {
   writeFileSync(file, markdown);
   const args = [file, '--root', root];
   if (cwd || script) {
-    const r = spawnSync(process.execPath, [script ?? CHECK, ...args], { encoding: 'utf8', cwd });
+    const r = spawnSync(process.execPath, [script ?? CHECK, ...args], {
+      encoding: 'utf8',
+      cwd,
+      env: { ...process.env, ...env },
+    });
     return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? ''), root };
   }
   const { code, out, err } = await callMain(main, args, env);
@@ -124,12 +138,22 @@ test('gives each saved verdict', async () => {
 // The sample document plus a file whose outline is read, so a run needs both Mermaid and the grammars.
 const BOTH = `${FIXTURE}\n${fence('files', '~ sample.ts\n    ~ load')}`;
 
+test('the network guard notices a request', () => {
+  const log = join(temp(), 'network.log');
+  const request = "fetch('http://127.0.0.1:8099').catch(() => {})";
+  spawnSync(process.execPath, ['-e', request], { env: { ...process.env, ...networkGuardEnv(log) } });
+  assert.ok(existsSync(log));
+});
+
 test('needs no npm and writes no cache', async () => {
   const home = temp();
-  const r = await check(BOTH, { root: OUTLINED, env: isolatedEnv(home, '') });
+  const log = join(temp(), 'network.log');
+  const env = { ...isolatedEnv(home, ''), ...networkGuardEnv(log) };
+  const r = await check(BOTH, { root: OUTLINED, env, script: CHECK });
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /not parser-checked|not outlined/);
   assert.deepEqual(readdirSync(home), []);
+  assert.ok(!existsSync(log), 'it opened a connection');
 });
 
 // The checker on BOTH, run from a copy of the plugin whose lib/ holds only `lib` ({ file name: text }).

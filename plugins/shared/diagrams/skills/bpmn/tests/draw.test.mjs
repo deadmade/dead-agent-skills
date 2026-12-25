@@ -11,6 +11,7 @@ import { BpmnModdle } from '../../../lib/bpmn-moddle.mjs';
 import { COLOURS } from '../../../scripts/theme.mjs';
 import { triesFor } from '../scripts/draw.mjs';
 import { takePictures } from '../scripts/picture.mjs';
+import { networkGuardEnv } from '../../pages/tests/fixtures/call-main.mjs';
 import { callDraw } from './fixtures/call-draw.mjs';
 
 const DRAW = join(dirname(fileURLToPath(import.meta.url)), '..', 'scripts', 'draw.mjs');
@@ -87,16 +88,6 @@ test('five organisations: neighbours in the picture differ in colour', async () 
   const fills = tasks.map((d) => d.get('bioc:fill'));
   assert.equal(fills.length, 5);
   for (let i = 1; i < fills.length; i++) assert.notEqual(fills[i], fills[i - 1], fills.join());
-});
-
-test('a very large process is drawn', async () => {
-  const ids = Array.from({ length: 120 }, (_, i) => `t${i}`);
-  const lane = (n) => Object.fromEntries(ids.filter((_, i) => i % 3 === n).map((id) => [id, 'task: Work']));
-  const lanes = { One: { s: 'start', ...lane(0) }, Two: lane(1), Three: { ...lane(2), e: 'end' } };
-  const jumps = ids.slice(3).flatMap((id, i) => (i % 5 === 2 ? [`t${i} > ${id}`] : []));
-  const arrows = [['s', ...ids, 'e'].join(' > '), ...jumps];
-  const { code, err } = await draw({ pools: [{ name: 'P', lanes, arrows }] });
-  assert.equal(code, 0, err);
 });
 
 test('more than 100 steps get one try, up to 100 get ten', () => {
@@ -189,12 +180,15 @@ test('not a process file', async () => {
 test('needs no npm and writes no cache', async () => {
   const home = temp();
   const folders = { HOME: home, USERPROFILE: home, XDG_CACHE_HOME: home, LOCALAPPDATA: home };
-  const { code, out, err, bpmn } = await draw(ORDER, { env: { ...folders, PATH: '', Path: '' }, drawWith: run });
+  const log = join(temp(), 'network.log');
+  const env = { ...folders, PATH: '', Path: '', ...networkGuardEnv(log) };
+  const { code, out, err, bpmn } = await draw(ORDER, { env, drawWith: run });
   assert.equal(code, 0, err);
   assert.doesNotMatch(out, /^No picture: (?!No browser was found)/m);
   assert.ok(existsSync(bpmn));
   const left = readdirSync(home, { recursive: true }).map((path) => basename(path));
   assert.ok(!left.includes('package.json') && !left.includes('dead-agent-skills'), left.join('\n'));
+  assert.ok(!existsSync(log), 'it opened a connection');
 });
 
 // The width, height and bytes of a PNG's pixels.
@@ -210,10 +204,11 @@ function png(file) {
 const SHORT = { pools: [{ name: 'P', steps: { a: 'start', b: 'task: Work', c: 'end' }, arrows: ['a > b > c'] }] };
 // On CI they run without one too, and fail. A real start, not a call: tests already run here and share the console, and a
 // mutant that leaves a promise open would end the file without a result.
-const NEEDS_BROWSER =
+const lacksBrowser = async (env) =>
   !process.env.CI &&
-  (await draw(SHORT, { env: {}, drawWith: run })).out.includes('No picture: No browser') &&
+  (await draw(SHORT, { env, drawWith: run })).out.includes('No picture: No browser') &&
   'no browser on this machine';
+const NEEDS_BROWSER = await lacksBrowser({});
 
 test('a picture', { skip: NEEDS_BROWSER }, async () => {
   const { code, out, folder } = await draw(ORDER, { env: {} });
@@ -226,13 +221,20 @@ test('a picture', { skip: NEEDS_BROWSER }, async () => {
   assert.ok(out.includes(`Open and look at:\n  ${file}`), out);
 });
 
-test('close-ups, and fewer of them than before', { skip: NEEDS_BROWSER }, async () => {
+test('a very large process is drawn, with close-ups, and fewer of them than before', async () => {
   const folder = temp();
   writeFileSync(join(folder, 'big-1.png'), 'another diagram');
-  const ids = Array.from({ length: 60 }, (_, i) => `t${i}`);
-  const long = { s: 'start', ...Object.fromEntries(ids.map((id) => [id, `task: Do ${id}`])), e: 'end' };
-  const pool = { name: 'P', steps: long, arrows: [`s > ${ids.join(' > ')} > e`] };
-  const { out, bpmn } = await draw({ pools: [pool] }, { name: 'big', folder, env: {} });
+  const ids = Array.from({ length: 120 }, (_, i) => `t${i}`);
+  const lane = (n) => Object.fromEntries(ids.filter((_, i) => i % 3 === n).map((id) => [id, 'task: Work']));
+  const lanes = { One: { s: 'start', ...lane(0) }, Two: lane(1), Three: { ...lane(2), e: 'end' } };
+  const jumps = ids.slice(3).flatMap((id, i) => (i % 5 === 2 ? [`t${i} > ${id}`] : []));
+  const arrows = [['s', ...ids, 'e'].join(' > '), ...jumps];
+  const { code, out, err, bpmn } = await draw(
+    { pools: [{ name: 'P', lanes, arrows }] },
+    { name: 'big', folder, env: {} },
+  );
+  assert.equal(code, 0, err);
+  if (NEEDS_BROWSER) return;
   const parts = readdirSync(folder).filter((f) => /^big\.part-\d+\.png$/.test(f));
   for (const name of ['big.png', ...parts]) assert.ok(out.includes(join(folder, name)), name);
   assert.equal(png(join(folder, 'big.png')).width, 2000);
@@ -260,7 +262,9 @@ test('every step is drawn', { skip: NEEDS_BROWSER }, async () => {
 });
 
 const TESTED_THERE = process.platform !== 'win32' && 'browser.test.mjs tests it with shell scripts';
-test('a broken browser', { skip: TESTED_THERE || NEEDS_BROWSER }, async () => {
+// A probe of its own: the test ignores a browser that only WEB_MCP_CHROME names.
+const NEEDS_OTHER_BROWSER = TESTED_THERE || (await lacksBrowser({ WEB_MCP_CHROME: '' }));
+test('a broken browser', { skip: NEEDS_OTHER_BROWSER }, async () => {
   const home = temp();
   const browsers = join(home, '.agent-browser', 'browsers');
   mkdirSync(join(browsers, 'chrome-9999.0.0.0'), { recursive: true });
