@@ -1,6 +1,6 @@
 // Reads a JSON array of Mermaid diagrams on stdin; prints a JSON array on stdout, one object per diagram:
-// { ok, type, error?, nodes?, edges?, orphans?, pictures?, participants? }. It changes Function.prototype for Mermaid, so check.mjs
-// runs it in a process of its own.
+// { ok, type, error?, nodes?, edges?, orphans?, pictures?, participants? }. It changes Function.prototype for Mermaid,
+// so check.mjs runs it in a process of its own.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';

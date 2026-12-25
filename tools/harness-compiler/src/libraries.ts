@@ -44,8 +44,9 @@ function hasEntry(name: string, plugin: string) {
 }
 
 function licenceEntry(name: string, dir: string, { version, license, repository }: any, plugin: string) {
-  if (!repository) throw new Error(`${name}: its package.json has no repository address`);
-  let address = (repository.url ?? repository).replace(/^git\+/, '').replace(/\.git$/, '');
+  const url = repository?.url ?? repository;
+  if (typeof url !== 'string') throw new Error(`${name}: its package.json has no repository address`);
+  let address = url.replace(/^git\+/, '').replace(/\.git$/, '');
   // The LGPL asks for the source of the version that ships.
   if (name === 'libavoid-js') address += `/tree/v${version}`;
   const texts = readdirSync(dir)

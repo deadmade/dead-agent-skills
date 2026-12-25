@@ -1,6 +1,6 @@
 // Reads a JSON array of absolute file paths on stdin; prints a JSON object on stdout, path -> the file's declarations
-// as [{ name, kind, line }], null when its extension has no grammar, or { error } when the file can't be read. check.mjs runs it, and imports LANGS without
-// loading web-tree-sitter.
+// as [{ name, kind, line }], null when its extension has no grammar, or { error } when the file can't be read.
+// check.mjs runs it, and imports LANGS without loading web-tree-sitter.
 import { readFileSync, realpathSync } from 'node:fs';
 import { extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';

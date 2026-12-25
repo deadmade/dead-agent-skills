@@ -147,8 +147,10 @@ test('a package without a licence needs its entry in licences.txt, by name', (t)
 
 test('a package of another shape is named', (t) => {
   const { root, install } = fakePackages(t);
-  install('bpmn-moddle', '', { json: { repository: undefined } });
-  assert.throws(() => copyLibraries(root), new Error('bpmn-moddle: its package.json has no repository address'));
+  for (const repository of [undefined, { type: 'git' }]) {
+    install('bpmn-moddle', '', { json: { repository } });
+    assert.throws(() => copyLibraries(root), new Error('bpmn-moddle: its package.json has no repository address'));
+  }
   for (const exports of [undefined, { '.': { default: './a.js' } }, { '.': { import: { default: './a.js' } } }]) {
     install('bpmn-moddle', '', { json: { exports } });
     assert.throws(

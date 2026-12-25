@@ -900,6 +900,11 @@ addEventListener('load', () => {
   const { document } = new JSDOM(await withBrowser((load) => load(watched))).window;
   const events = JSON.parse(document.documentElement.dataset.events);
   const pictures = events.filter(([directive]) => directive === 'img-src');
+  assert.deepEqual(
+    [...new Set(events.map(([directive]) => directive))].sort(),
+    ['form-action', 'img-src'],
+    JSON.stringify(events),
+  );
   assert.ok(pictures.length >= 5, JSON.stringify(events));
   assert.deepEqual([...new Set(pictures.map(([, address]) => address))], ['file']);
   assert.equal(events.filter(([directive]) => directive === 'form-action').length, 1, JSON.stringify(events));
