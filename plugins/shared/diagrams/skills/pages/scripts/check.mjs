@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse } from '../../../scripts/glance.mjs';
+import { fenceTracker, parse } from '../../../scripts/glance.mjs';
 import { LANGS } from './outline.mjs';
 import { MARKER, parseFilesBlock } from './files-block.mjs';
 export { parseFilesBlock };
@@ -17,7 +17,7 @@ const MAX_PARTICIPANTS = 6;
 // Up to three runs and the drawing of a page have to fit into 90 seconds.
 const PARSE_MS = 20_000;
 
-const OPEN = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
+const OPEN = /^ {0,3}(`{3,}(?!.*`)|~{3,})\s*([^\s`]*)/;
 
 // Every top-level `mermaid` and `files` fence, in order. A fence inside a longer one is text, not a block. The opening
 // fence's indent (a fence nested in a list) is stripped from the block's lines.
@@ -50,11 +50,11 @@ const TASK = /^### Task (\d+[a-z]?)/;
 // task's first step; a fence inside a step is an example.
 function taskFences(markdown) {
   const heads = [];
-  let fence = false;
+  const track = fenceTracker();
   markdown.split(/\r?\n/).forEach((line, i) => {
-    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-    else if (!fence && /^#{2,3} /.test(line)) heads.push({ id: line.match(TASK)?.[1], line: i + 1 });
-    else if (!fence && /^\s*- \[[ x]\]/i.test(line) && heads.length) heads.at(-1).step ??= i + 1;
+    if (track(line)) return;
+    if (/^#{2,3} /.test(line)) heads.push({ id: line.match(TASK)?.[1], line: i + 1 });
+    else if (/^\s*- \[[ x]\]/i.test(line) && heads.length) heads.at(-1).step ??= i + 1;
   });
   const fences = new Map();
   extractBlocks(markdown).forEach((b, i) => {

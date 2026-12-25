@@ -9,6 +9,7 @@ import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { withBrowser } from '../../../scripts/browser.mjs';
+import { documentTitle } from '../../../scripts/glance.mjs';
 import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
 import { checkMarkdown, extractBlocks, parseDiagrams, parseFilesBlock, planMap, symbolMatches } from './check.mjs';
 
@@ -607,7 +608,7 @@ export async function renderPage(markdown, root) {
         `<template data-files data-key="${escapeHtml(m.key)}">${mapHtml(m.entries, outlines, m.prefix)}</template>`,
     );
   const map = plan.length ? `<section class="plan-map"><h2>File map</h2>${mapHtml(plan, outlines, 'p')}</section>` : '';
-  const title = escapeHtml(markdown.match(/^# (.+)$/m)?.[1].trim() ?? 'Document');
+  const title = escapeHtml(documentTitle(markdown) || 'Document');
   const marked = readFileSync(join(LIB, 'marked.umd.js'), 'utf8').replace(/<\/(?=script)/gi, '<\\/');
   // The page the browser draws and the page the user gets are the same up to the ending, so they have the same diagrams
   // in the same order.

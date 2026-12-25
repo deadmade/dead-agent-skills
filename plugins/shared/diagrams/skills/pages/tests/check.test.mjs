@@ -357,6 +357,22 @@ test("planMap takes a task's files fence", async () => {
   assert.equal(r.out.trim(), '');
 });
 
+test('a longer fence that holds a shorter one keeps each file map with its task', () => {
+  const own = (path, why) => [`- Modify: \`${path}\``, '', fence('files', `~ ${path}  ${why}`)];
+  const whys = (md) => planMap(md).map((e) => `${e.path}: ${e.why}`);
+  for (const indent of ['', '      ']) {
+    const nested = ['````markdown', '```js', '````'].map((l) => indent + l).join('\n');
+    const md = plan([1, 'none', ...own('a.txt', 'one')], [2, 'Task 1', ...own('b.txt', 'two')]);
+    assert.deepEqual(whys(md.replace('- [ ] step', `- [ ] step\n\n${nested}`)), ['a.txt: one', 'b.txt: two']);
+  }
+  const [files, blank, block] = own('a.txt', 'one');
+  const prose = '```npm test``` runs the tests.\n';
+  assert.deepEqual(whys(plan([1, 'none', files, blank, prose, block], [2, 'Task 1', ...own('b.txt', 'two')])), [
+    'a.txt: one',
+    'b.txt: two',
+  ]);
+});
+
 test("a task's fence naming a path outside its Files list is an error and the path checks still run", async () => {
   const r = await check(
     plan([1, 'none', '- Modify: `gone.txt`', '', fence('files', '~ gone.txt\n  ~ f\n~ other.txt\n  ~ g')]),

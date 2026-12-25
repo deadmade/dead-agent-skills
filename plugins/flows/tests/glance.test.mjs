@@ -344,3 +344,32 @@ test('a Delivers line that names no requirement is left unread, so --check passe
   writeFileSync(join(dir, 'plan.md'), text);
   assert.equal(run(join(dir, 'plan.md'), true).code, 0);
 });
+
+test('a longer fence that holds a shorter one hides no task', () => {
+  const nested = {
+    'at the margin': ['````markdown', '```js', '````'],
+    'under a list step': ['      ````markdown', '      ```js', '      ````'],
+    'in tildes': ['~~~markdown', '```js', '~~~'],
+    'prose that opens and closes on one line': ['```npm test``` runs the tests.'],
+  };
+  for (const [name, lines] of Object.entries(nested)) {
+    const first = task(1, 'a', 'none').replace('- [ ] a step', ['- [ ] a step', '', ...lines].join('\n'));
+    const { tasks } = parse(plan(first, task(2, 'b', 'Task 1')));
+    assert.deepEqual(
+      tasks.map((t) => t.id),
+      ['1', '2'],
+      name,
+    );
+  }
+});
+
+test('a plan without a title keeps its name on a second run', () => {
+  const untitled = task(1, 'a', 'none');
+  const once = glance(untitled);
+  assert.ok(once.startsWith('<!-- glance -->\n```\nPlan: Plan ·'), once);
+  assert.equal(glance(once), once);
+  const commented = glance(`\`\`\`sh\n# a comment\n\`\`\`\n\n${untitled}`);
+  assert.ok(commented.startsWith('<!-- glance -->\n```\nPlan: Plan ·'), commented);
+  const real = glance(`<!--\n# old\n-->\n# Real\n\n${untitled}`);
+  assert.ok(real.startsWith('<!--\n# old\n-->\n# Real\n\n<!-- glance -->\n```\nPlan: Real ·'), real);
+});

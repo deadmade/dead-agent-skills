@@ -15,7 +15,7 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { layers, parse } from '../../../scripts/glance.mjs';
+import { fenceTracker, layers, parse } from '../../../scripts/glance.mjs';
 import { MARKER, parseFilesBlock } from './files-block.mjs';
 import { ROOT_CSS } from '../../../scripts/theme.mjs';
 
@@ -31,10 +31,9 @@ function sections({ lines, at }, level) {
   const out = new Map();
   const stop = new RegExp(`^#{1,${level}} `);
   let current;
-  let fence = false;
+  const track = fenceTracker();
   lines.forEach((line, i) => {
-    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-    if (fence || !stop.test(line)) return current?.lines.push(line);
+    if (track(line) || !stop.test(line)) return current?.lines.push(line);
     current = line.startsWith(`${'#'.repeat(level)} `) ? { lines: [], at: at + i + 1 } : undefined;
     if (current) out.set(line.slice(level + 1).trim(), current);
   });
@@ -65,11 +64,13 @@ function bullets({ lines, at }) {
   return out;
 }
 
-// A part's first ```<kind> fence, as a part.
+// A part's first ```<kind> fence that is not an example inside another one, as a part.
 function fence({ lines, at }, kind) {
-  const open = lines.findIndex((l) => l.trim() === `\`\`\`${kind}`);
+  const track = fenceTracker();
+  const marks = lines.map((l) => track(l));
+  const open = lines.findIndex((l, i) => marks[i] === 'open' && l.trim() === `\`\`\`${kind}`);
   if (open < 0) return undefined;
-  const close = lines.findIndex((l, i) => i > open && /^\s*```\s*$/.test(l));
+  const close = marks.indexOf('close', open);
   return { lines: lines.slice(open + 1, close < 0 ? undefined : close), at: at + open + 1 };
 }
 

@@ -76,31 +76,53 @@ function delivers(value) {
   return out.length ? [...new Set(out)] : undefined;
 }
 
-const isFence = (line) => /^\s*(```|~~~)/.test(line);
+// Reads a document's lines in order and says what each is to a code block: '' is outside one. A block closes with at
+// least as many of the character that opened it. Backticks later in the line make an opening line prose.
+export function fenceTracker() {
+  let open;
+  return (line) => {
+    if (!open) {
+      open = line.match(/^\s*(`{3,}(?!.*`)|~{3,})/)?.[1];
+      return open ? 'open' : '';
+    }
+    const close = line.match(/^\s*(`{3,}|~{3,})\s*$/)?.[1];
+    if (close?.[0] !== open[0] || close.length < open.length) return 'inside';
+    open = undefined;
+    return 'close';
+  };
+}
 
-// `stripComments`: a `<!-- … -->` is removed only where it starts a line outside a fence; a `<!--` in prose,
-// inline code or a fence, or one never closed, is text.
+// The text's lines without its comments, each with what it is to a code block and where it ends in `text`. A
+// `<!-- … -->` is removed only where it starts a line outside a fence; a `<!--` in prose, inline code or a fence, or one
+// never closed, is text.
 function stripComments(text) {
-  let out = '';
-  let fence = false;
+  const out = [];
+  const track = fenceTracker();
+  let indent = '';
   let pos = 0;
   while (pos < text.length) {
     const nl = text.indexOf('\n', pos);
     const end = nl < 0 ? text.length : nl + 1;
     const line = text.slice(pos, end);
-    if (isFence(line)) fence = !fence;
+    const mark = track(line);
     const open = pos + line.length - line.trimStart().length;
     const close = text.startsWith('<!--', open) ? text.indexOf('-->', open + 4) : -1;
-    if (!fence && close >= 0) {
-      out += text.slice(pos, open);
+    if (!mark && close >= 0) {
+      indent += text.slice(pos, open);
       pos = close + 3;
       continue;
     }
-    out += line;
+    out.push({ line: indent + line.replace(/\r?\n$/, ''), mark, end });
+    indent = '';
     pos = end;
   }
   return out;
 }
+
+const titleLine = (text) => stripComments(text).find(({ line, mark }) => !mark && line.startsWith('# '));
+
+// The first `# ` line outside comments and code blocks, without its `# `.
+export const documentTitle = (text) => titleLine(text)?.line.slice(2).trim();
 
 // `a, b (a note, with a comma), c` split at `, ` outside parentheses and code spans.
 function items(text) {
@@ -133,17 +155,11 @@ function fileEntries(bullet) {
 
 export function parse(text) {
   // Comments are stripped and fenced lines are neither headings nor fields.
-  const lines = stripComments(text).split('\n');
-  const title = (lines.find((l) => l.startsWith('# ')) ?? '# Plan')
-    .slice(2)
-    .replace(/ Implementation Plan$/, '')
-    .trim();
+  const title = (documentTitle(text) ?? 'Plan').replace(/ Implementation Plan$/, '').trim();
   const tasks = [];
   let current;
-  let fence = false;
-  for (const line of lines) {
-    if (isFence(line)) fence = !fence;
-    if (fence || isFence(line)) continue;
+  for (const { line, mark } of stripComments(text)) {
+    if (mark) continue;
     const head = line.match(/^### Task (\d+[a-z]?)[:.–—-]?\s*(.*)$/);
     if (head) tasks.push((current = { id: head[1], title: head[2].trim(), lines: [] }));
     else if (/^#{2,3} /.test(line)) current = undefined;
@@ -264,13 +280,10 @@ export function glance(input) {
   let out;
   if (at) out = text.slice(0, at[0]) + blockText + text.slice(at[1]);
   else {
-    const heading = text.search(/^# /m);
-    if (heading < 0) out = `${blockText}\n\n${text}`;
-    else {
-      const eol = text.indexOf('\n', heading);
-      const cut = eol < 0 ? text.length : eol + 1;
-      out = `${text.slice(0, cut)}\n${blockText}\n${text.slice(cut)}`;
-    }
+    const heading = titleLine(text);
+    out = heading
+      ? `${text.slice(0, heading.end)}\n${blockText}\n${text.slice(heading.end)}`
+      : `${blockText}\n\n${text}`;
   }
   return crlf ? out.replace(/\n/g, '\r\n') : out;
 }

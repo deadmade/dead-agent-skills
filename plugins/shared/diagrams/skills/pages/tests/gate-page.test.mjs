@@ -202,6 +202,22 @@ function mini(flow) {
   return [spec, plan];
 }
 
+test('a longer fence that holds a shorter one hides no section', () => {
+  const [spec, plan] = mini(['a @1,1 A', 'b @2,1 B', 'a -> b']);
+  const nested = spec.replace('P.\n', 'P.\n\n````markdown\n```js\n````\n');
+  assert.deepEqual(data(nested, plan).goals, [{ id: 'G1', t: 'Goal.' }]);
+  const example = ['````markdown', '```flow', 'x @1,1 X', '```', '```files', '+ x.txt', '+ y.txt', '```', '````'];
+  for (const gap of ['\n', '\n\n']) {
+    const before = example.join('\n') + gap;
+    const d = data(spec, plan.replace('```flow', `${before}$&`).replace('```files\n~', `${before}$&`));
+    assert.deepEqual(
+      d.flowGraph.boxes.map((b) => b.id),
+      ['a', 'b'],
+    );
+    assert.deepEqual(d.fileCounts, { add: 0, change: 1, remove: 0 });
+  }
+});
+
 test('an arrow that would cross a box fails the render, naming the arrow and its plan.md line', () => {
   const [plan, line] = withLine(PLAN, 'shared -> impl', 'you -> wiring: skips');
   assert.throws(() => data(SPEC, plan), {

@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseFilesBlock, planMap as planEntries } from '../scripts/check.mjs';
 import { main, mapHtml, overviewMermaid } from '../scripts/render.mjs';
+import { glance } from '../../../scripts/glance.mjs';
 import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
 import { callMain, isolatedEnv } from './fixtures/call-main.mjs';
 
@@ -99,6 +100,12 @@ test('writes one page that holds every block’s text', async () => {
   assert.equal(embedded(r.html), FIXTURE);
   assert.match(r.html, /sequenceDiagram/);
   assert.match(r.html, /<title>Four api-mcp diagrams/);
+});
+
+test('a plan without a title is not named after its overview', async () => {
+  const r = await render(glance(plan([1]).replace(/^# .*\n+/, '')));
+  assert.equal(r.code, 0, r.text);
+  assert.match(r.html, /<title>Document<\/title>/);
 });
 
 // The Mermaid text of an overview, its lines trimmed.
