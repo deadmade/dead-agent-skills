@@ -29,7 +29,9 @@ scripts open into the gitignored `lib/`. It runs at the start of every build and
 - **`licences.txt` is kept by hand.** It covers what sits inside Mermaid's and bpmn-js's ready-made files, and
   bpmn-auto-layout, which has no text on npm. Its first lines say where the names come from. No check notices when an
   update of one of the three makes it stale. The licences of the listed libraries are copied into
-  `lib/package-licences.txt`, with the link to the source of the shipped libavoid-js that the LGPL asks for.
+  `lib/package-licences.txt`, with the link to the source of the shipped libavoid-js that the LGPL asks for. The build
+  stops, naming the package, when one without a licence file has no entry here (matched by its name) or lacks a
+  repository address or an ES module in `exports`.
 - **No `package.json` in the built plugin.** With a lockfile beside it, Claude Code would install all of it, 409 MB. A
   test keeps both out of `plugins/catalog.json`.
 - **No library under `skills/`.** The skill scan, a required check, doesn't finish on Mermaid's file.

@@ -31,6 +31,7 @@ function fixture(t: TestContext, installed = true) {
   t.after(() => rmSync(root, { recursive: true }));
   mkdirSync(join(root, PLUGIN), { recursive: true });
   copyFileSync(join(REPO, PLUGIN, 'package.json'), join(root, PLUGIN, 'package.json'));
+  copyFileSync(join(REPO, PLUGIN, 'licences.txt'), join(root, PLUGIN, 'licences.txt'));
   if (installed) symlinkSync(join(REPO, 'node_modules'), join(root, 'node_modules'), 'junction');
   return { root, lib: join(root, PLUGIN, 'lib') };
 }
@@ -89,11 +90,16 @@ test('the copied modules import only each other', async (t) => {
 function fakePackages(t: TestContext) {
   const { root, lib } = fixture(t, false);
   writeFileSync(join(root, PLUGIN, 'package.json'), '{ "dependencies": { "bpmn-moddle": "1.0.0" } }');
-  const install = (name: string, code: string, { version = '1.0.0', into = '' } = {}) => {
+  const install = (
+    name: string,
+    code: string,
+    { version = '1.0.0', into = '', files = { LICENSE: 'text' }, json = {} }: any = {},
+  ) => {
     const folder = join(root, into, 'node_modules', name);
     mkdirSync(folder, { recursive: true });
-    const json = { name, version, license: 'MIT', repository: 'https://example.com', exports: { '.': './a.js' } };
-    writeFileSync(join(folder, 'package.json'), JSON.stringify(json));
+    const base = { name, version, license: 'MIT', repository: 'https://example.com', exports: { '.': './a.js' } };
+    writeFileSync(join(folder, 'package.json'), JSON.stringify({ ...base, ...json }));
+    for (const [file, text] of Object.entries(files)) writeFileSync(join(folder, file), text as string);
     writeFileSync(join(folder, 'a.js'), code);
   };
   return { root, lib, install };
@@ -122,6 +128,43 @@ test('a module in several files, or needed in two versions, stops the copy', (t)
   install('saxen', `import 'moddle';\n`);
   install('moddle', '', { version: '2.0.0', into: 'node_modules/saxen' });
   assert.throws(() => copyLibraries(root), new Error('two versions of moddle are needed: 1.0.0 and 2.0.0'));
+});
+
+test('a package without a licence needs its entry in licences.txt, by name', (t) => {
+  const { root, lib, install } = fakePackages(t);
+  install('bpmn-moddle', '', { files: {} });
+  const rule = '='.repeat(80);
+  const licences = join(root, PLUGIN, 'licences.txt');
+  writeFileSync(licences, `${rule}\nbpmn-moddle 9.9.9\nMIT\nhttps://example.com\n${rule}\n\ntext\n`);
+  copyLibraries(root);
+  assert.match(readFileSync(join(lib, 'package-licences.txt'), 'utf8'), /\nsee \.\.\/licences\.txt\n/);
+  writeFileSync(licences, 'Here bpmn-moddle is only mentioned in a sentence.\n');
+  assert.throws(
+    () => copyLibraries(root),
+    new Error('bpmn-moddle has no licence file, and licences.txt has no entry for it'),
+  );
+});
+
+test('a package of another shape is named', (t) => {
+  const { root, install } = fakePackages(t);
+  install('bpmn-moddle', '', { json: { repository: undefined } });
+  assert.throws(() => copyLibraries(root), new Error('bpmn-moddle: its package.json has no repository address'));
+  for (const exports of [undefined, { '.': { default: './a.js' } }, { '.': { import: { default: './a.js' } } }]) {
+    install('bpmn-moddle', '', { json: { exports } });
+    assert.throws(
+      () => copyLibraries(root),
+      new Error('bpmn-moddle: its package.json names no ES module in "exports"'),
+    );
+  }
+});
+
+test('every usual name of a licence file is found', (t) => {
+  const { root, lib, install } = fakePackages(t);
+  for (const file of ['ThirdPartyNotices.txt', 'third-party-notices.md', 'THIRD_PARTY_NOTICES']) {
+    install('bpmn-moddle', '', { files: { [file]: `text of ${file}` } });
+    copyLibraries(root);
+    assert.match(readFileSync(join(lib, 'package-licences.txt'), 'utf8'), new RegExp(`text of ${file}`));
+  }
 });
 
 test('a changed library is copied again', (t) => {

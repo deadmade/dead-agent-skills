@@ -19,7 +19,7 @@ const LIBRARIES: Record<string, [file: string, as?: string][] | 'module'> = {
   'tree-sitter-typescript': [['tree-sitter-tsx.wasm'], ['tree-sitter-typescript.wasm']],
   'web-tree-sitter': [['web-tree-sitter.js', 'web-tree-sitter.mjs'], ['web-tree-sitter.wasm']],
 };
-const LICENCE_FILE = /^(licen[cs]e|copying|notice|third_party_notices)/i;
+const LICENCE_FILE = /^(licen[cs]e|copying|notice|third[_-]?party[_-]?notices)/i;
 const IMPORT = /^(import *|(?:(?:import|export)\b[^'"\n]*|\} *)from *)(['"])([^'"]+)\2/gm;
 
 const readJson = (file: string) => JSON.parse(readFileSync(file, 'utf8'));
@@ -36,7 +36,15 @@ function findPackage(name: string, importer: string) {
   return { file, dir: dirname(file), json: readJson(file) };
 }
 
-function licenceEntry(name: string, dir: string, { version, license, repository }: any) {
+// licences.txt has an entry for a package where a line of 80 '=' is followed by a line that starts with its name.
+function hasEntry(name: string, plugin: string) {
+  const file = join(plugin, 'licences.txt');
+  const entry = new RegExp(`^={80}\\r?\\n${name.replace(/[^\w]/g, '\\$&')} `, 'm');
+  return existsSync(file) && entry.test(readFileSync(file, 'utf8'));
+}
+
+function licenceEntry(name: string, dir: string, { version, license, repository }: any, plugin: string) {
+  if (!repository) throw new Error(`${name}: its package.json has no repository address`);
   let address = (repository.url ?? repository).replace(/^git\+/, '').replace(/\.git$/, '');
   // The LGPL asks for the source of the version that ships.
   if (name === 'libavoid-js') address += `/tree/v${version}`;
@@ -44,6 +52,8 @@ function licenceEntry(name: string, dir: string, { version, license, repository 
     .filter((file) => LICENCE_FILE.test(file))
     .map((file) => readFileSync(join(dir, file), 'utf8'));
   const rule = '='.repeat(80);
+  if (!texts.length && !hasEntry(name, plugin))
+    throw new Error(`${name} has no licence file, and licences.txt has no entry for it`);
   const text = texts.join('\n\n') || 'see ../licences.txt';
   return `${rule}\n${name} ${version}\n${license}\n${address}\n${rule}\n\n${text}\n`;
 }
@@ -61,9 +71,11 @@ export function copyLibraries(root: string): void {
     if (copied === json.version) return;
     if (copied) throw new Error(`two versions of ${name} are needed: ${copied} and ${json.version}`);
     modules.set(name, json.version);
-    licences.set(name, licenceEntry(name, dir, json));
-    const entry = json.exports['.'];
-    const code = readFileSync(join(dir, entry.import ?? entry), 'utf8').replace(IMPORT, (_, head, quote, imported) => {
+    licences.set(name, licenceEntry(name, dir, json, plugin));
+    const entry = json.exports?.['.'];
+    const path = typeof entry === 'string' ? entry : entry?.import;
+    if (typeof path !== 'string') throw new Error(`${name}: its package.json names no ES module in "exports"`);
+    const code = readFileSync(join(dir, path), 'utf8').replace(IMPORT, (_, head, quote, imported) => {
       if (/^(\.|node:)/.test(imported)) throw new Error(`${name} is no longer one file: it imports ${imported}`);
       copyModule(imported, file);
       return `${head}${quote}./${imported}.mjs${quote}`;
@@ -79,7 +91,7 @@ export function copyLibraries(root: string): void {
       continue;
     }
     const { dir, json } = findPackage(name, manifest);
-    licences.set(name, licenceEntry(name, dir, json));
+    licences.set(name, licenceEntry(name, dir, json, plugin));
     for (const [file, as = basename(file)] of library) files.set(as, readFileSync(join(dir, file)));
   }
   files.set('package-licences.txt', Buffer.from([...licences.values()].join('\n')));
