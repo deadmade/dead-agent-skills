@@ -481,8 +481,6 @@ ${ending}`;
 // Fills in the diagrams from the page's `drawn` JSON: { light, dark } for each, or { why } when none was drawn. Their
 // SVGs come from Mermaid, which sanitises them at its strict level but keeps every address in a label, so those must pass
 // safe() too, as in the text; pictures embedded as data: stay.
-// shortcut: a url() in a diagram's styles or in an SVG attribute such as mask is not checked, which needs a CSS parser; add
-// it when that must be closed too.
 const FILL = `const drawn = JSON.parse(document.getElementById('drawn').textContent);
 const ADDRESS = /^(src|(xlink:)?href)$/;
 // More attributes that load something. Mermaid writes none of them, and clean() drops them from the text.
@@ -553,6 +551,10 @@ document.body.replaceChildren(json);
 // The page that draws gets nothing from the web and no other local file, such as a picture the document links to.
 // Only a picture embedded in a diagram's text is allowed.
 const POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">`;
+
+// The user's page loads pictures from the web and embedded ones, and sends no form. On Windows a picture's `file:`
+// address can name another computer, so none loads, also from a drawing's styles or attributes.
+const PAGE_POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http: https: data:; form-action 'none'">`;
 
 // JSON for inside a <script>: without `<`, quoted HTML such as </script> cannot end it early.
 const scriptJson = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
@@ -638,7 +640,7 @@ ${script(ending)}</script>
 </html>
 `;
   const filled = (diagrams) =>
-    page('', `<script type="application/json" id="drawn">${scriptJson(diagrams)}</script>`, FILL);
+    page(PAGE_POLICY, `<script type="application/json" id="drawn">${scriptJson(diagrams)}</script>`, FILL);
   // Any fence that marked draws, in a quote or list too. extractBlocks leaves those out.
   if (!drawn.length && !/(`{3,}|~{3,})[^\S\n]*mermaid/.test(markdown)) return filled([]);
 

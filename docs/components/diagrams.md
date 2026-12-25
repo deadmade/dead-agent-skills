@@ -100,8 +100,14 @@ browser.
   error and reports none. A diagram's own settings can't set `arrowMarkerAbsolute`, which would put the temporary file's
   address into the user's page.
 - Mermaid keeps every address in a label, so the user's page passes each `src` and `href` of a drawing through its
-  `safe()`, as it does with the text's, and keeps pictures embedded as `data:`. It doesn't check a `url()` in a diagram's
-  styles (`themeCSS`, `fontFamily`, a label's `style`) or in an SVG attribute (`mask`, `clip-path`).
+  `safe()`, as it does with the text's, and keeps pictures embedded as `data:`.
+- The user's page has a policy too, with or without a diagram: its own scripts and styles, pictures from `http:`,
+  `https:` and `data:`, nothing else, and no form is sent. It also covers what `safe()` doesn't see: a `url()` in a
+  diagram's styles (`themeCSS`, `fontFamily`, a label's `style`) or in an SVG attribute (`mask`, `clip-path`). `safe()`
+  stays, because no policy covers links.
+- A picture from the user's disk doesn't show, only its description. The page is opened as a file, so `//host/a.png` is
+  a `file:` address like that of a picture beside the document, and on Windows it names another computer. A policy can
+  only allow or block `file:` as a whole.
 - The layout is elk. What elk can't draw, such as a mindmap, gets dagre.
 - A diagram that Mermaid can't draw stops the command: no page, exit 1, and the message names the block. One in a quote,
   where the checker doesn't look, is named by its number on the page. When no browser can draw, the page is written with

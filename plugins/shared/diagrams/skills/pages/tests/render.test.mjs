@@ -3,10 +3,11 @@ import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { cpSync, existsSync, globSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { JSDOM, VirtualConsole } from 'jsdom';
 import { parseFilesBlock, planMap as planEntries } from '../scripts/check.mjs';
 import { main, mapHtml, overviewMermaid } from '../scripts/render.mjs';
+import { withBrowser } from '../../../scripts/browser.mjs';
 import { glance } from '../../../scripts/glance.mjs';
 import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
 import { callMain, isolatedEnv } from './fixtures/call-main.mjs';
@@ -23,7 +24,8 @@ const NO_SCRIPTS = process.platform === 'win32' && 'the fake browser is a shell 
 
 // Runs the renderer on `markdown` with a temp folder as the checker's root.
 // Without `env` the folder is also the home and the whole PATH, so a run sees nothing of this machine.
-async function render(markdown, env) {
+// With `at` the clock stands still at that time.
+async function render(markdown, env, at) {
   const dir = temp();
   const doc = join(dir, 'doc.md');
   const page = join(dir, 'out.html');
@@ -31,7 +33,7 @@ async function render(markdown, env) {
   // The renderer's time limit counts from the start of its process, so for each call the clock starts at 0.
   const now = performance.now.bind(performance);
   const started = now();
-  const clock = mock.method(performance, 'now', () => now() - started);
+  const clock = mock.method(performance, 'now', () => at ?? now() - started);
   const called = callMain((args) => main(args, dir), [doc, page], env ?? isolatedEnv(dir, dir));
   const { code, out, err } = await called.finally(() => clock.mock.restore());
   const html = existsSync(page) ? readFileSync(page, 'utf8') : undefined;
@@ -65,10 +67,10 @@ function open(html) {
 }
 
 // render() with a shell script as the browser, builtins only.
-function renderWith(browser, markdown) {
+function renderWith(browser, markdown, at) {
   const file = join(temp(), 'browser');
   writeFileSync(file, `#!/bin/sh\n${browser}\n`, { mode: 0o755 });
-  return render(markdown, { WEB_MCP_CHROME: file });
+  return render(markdown, { WEB_MCP_CHROME: file }, at);
 }
 
 // The page the browser is given to draw `markdown`.
@@ -653,6 +655,23 @@ test('a browser that does not finish leaves the text and the reason', { skip: NO
   assert.match(open(r.html).document.querySelector('.undrawn').textContent, /^Shown as text: The browser did not/);
 });
 
+test('no browser is started from second 85 on', { skip: NO_SCRIPTS }, async () => {
+  const file = join(temp(), 'started');
+  const startAt = async (at) => {
+    rmSync(file, { force: true });
+    const r = await renderWith(`: > '${file}'`, fence('mermaid', 'flowchart LR\n  a --> b'), at);
+    assert.equal(r.code, 0, r.text);
+    assert.match(r.err, /^warning: diagrams not drawn: /);
+    return r.err;
+  };
+  const noTime = 'warning: diagrams not drawn: no time was left to start a browser\n';
+  assert.equal(await startAt(85_000), noTime);
+  assert.equal(existsSync(file), false);
+  assert.notEqual(await startAt(84_999), noTime);
+  await startAt(80_000);
+  assert.equal(existsSync(file), true);
+});
+
 test('the browser loads nothing from the web', { skip: NO_SCRIPTS }, async () => {
   // In a quote, where the checker sees no diagram.
   const html = await browserInput('> ~~~ mermaid\n> flowchart LR\n>   a --> b\n> ~~~\n');
@@ -824,6 +843,68 @@ test('a diagram’s own settings can’t put the drawing page’s address into t
   if (!r) return;
   assert.equal(r.code, 0, r.text);
   assert.doesNotMatch(r.html, /file:\/\//);
+});
+
+test('every page carries its policy', async () => {
+  for (const markdown of ['# T\n', fence('mermaid', 'flowchart LR\n  a --> b')]) {
+    const r = await render(markdown);
+    assert.equal(r.code, 0, r.text);
+    const { document } = new JSDOM(r.html).window;
+    const first = document.querySelector('meta[http-equiv], script, style, link, img');
+    assert.equal(first.getAttribute('http-equiv'), 'Content-Security-Policy');
+    assert.equal(
+      first.content,
+      "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http: https: data:; form-action 'none'",
+    );
+  }
+});
+
+test('the finished page contacts no host and sends no form', async (t) => {
+  // Beside the folder that withBrowser opens the page from.
+  const folder = temp();
+  t.after(() => rmSync(folder, { recursive: true }));
+  writeFileSync(join(folder, 'own.png'), Buffer.from(PIXEL, 'base64'));
+  const init = (settings) => `%%{init: ${JSON.stringify(settings)}}%%\nflowchart LR\n  a --> b`;
+  const r = await draw(
+    t,
+    [
+      `![w](https://host/w.png)\n\n![own](../${basename(folder)}/own.png)\n`,
+      fence('mermaid', init({ themeCSS: '.node { background: url(//host/t.png) }' })),
+      fence('mermaid', init({ fontFamily: 'x; background: url(//host/f.png)' })),
+      fence('mermaid', `flowchart LR\n  a["<b style='background: url(//host/s.png)'>s</b>"] --> b`),
+      fence(
+        'mermaid',
+        `flowchart LR\n  a["<svg width='9' height='9'><rect width='9' height='9' mask='url(//host/m.svg#m)'/></svg>"] --> b`,
+      ),
+      fence('mermaid', `flowchart LR\n  a["<form action='//host/f'><button>go</button></form>"] --> b`),
+      fence('mermaid', `flowchart LR\n  a@{ img: "data:image/png;base64,${PIXEL}", label: "p", w: 40, h: 40 } --> b`),
+    ].join('\n'),
+  );
+  if (!r) return;
+  assert.equal(r.code, 0, r.text);
+  const spy = `<script>
+const root = document.documentElement;
+const events = [];
+const note = () => root.setAttribute('data-events', JSON.stringify(events));
+note();
+document.addEventListener('securitypolicyviolation', (e) => {
+  events.push([e.effectiveDirective, e.blockedURI]);
+  note();
+});
+addEventListener('load', () => {
+  root.setAttribute('data-own', document.querySelector('img[alt="own"]')?.naturalWidth);
+  document.querySelector('form button').click();
+});
+</script>`;
+  const watched = r.html.replace(/<meta http-equiv="Content-Security-Policy"[^>]*>/, (policy) => policy + spy);
+  const { document } = new JSDOM(await withBrowser((load) => load(watched))).window;
+  const events = JSON.parse(document.documentElement.dataset.events);
+  const pictures = events.filter(([directive]) => directive === 'img-src');
+  assert.ok(pictures.length >= 5, JSON.stringify(events));
+  assert.deepEqual([...new Set(pictures.map(([, address]) => address))], ['file']);
+  assert.equal(events.filter(([directive]) => directive === 'form-action').length, 1, JSON.stringify(events));
+  assert.doesNotMatch(JSON.stringify(events), /https/);
+  assert.equal(document.documentElement.dataset.own, '0');
 });
 
 // Two broken diagrams in one document, one of them twice, so that both tests share one start of the browser.
