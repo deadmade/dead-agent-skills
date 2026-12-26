@@ -253,7 +253,7 @@ writes `settings.json`, and values you set yourself stay. Every run also:
 - points the marketplace at the `release` branch, so Claude Code updates the plugins and their servers on its own
 - denies Claude reading `.env` files and credential folders such as `~/.ssh`
 - keeps session transcripts, which Claude Code deletes after 30 days otherwise
-- lets at most 8 workflow agents run at once, and compacts the context at 350K tokens (this matters only on 1M models)
+- lets at most 8 workflow agents run at once
 - turns on the experimental Code Mode (Claude Code 2.1.323 or newer; it asks you once)
 - writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) answer style and makes it the default if you have none. It
   overwrites your edits in that file, so change a copy under another name

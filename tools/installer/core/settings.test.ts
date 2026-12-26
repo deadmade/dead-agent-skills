@@ -43,12 +43,6 @@ test('keeps what the user chose', () => {
   for (const [k, v] of Object.entries(chosen)) assert.deepEqual(out[k], v, k);
 });
 
-test('auto-compact window defaults to 350k and keeps a number the user set', () => {
-  assert.equal(mergeSettings({}, {}).autoCompactWindow, 350000);
-  assert.equal(mergeSettings({ autoCompactWindow: 500000 }, {}).autoCompactWindow, 500000);
-  assert.equal(resetSettings({ autoCompactWindow: 500000 }, {}).autoCompactWindow, 350000);
-});
-
 test('output style switches to i-have-adhd only once the style is in place', () => {
   const inPlace = { outputStyleInPlace: true };
   assert.equal(mergeSettings({}, inPlace).outputStyle, 'i-have-adhd');
