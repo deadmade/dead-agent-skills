@@ -358,13 +358,13 @@ function place(flowGraph, name, problems) {
 }
 
 // One path against the repository at `root`: a new one must not exist yet; any other must, with every line cited. The
-// build may have changed a path in `begun`, so only its form is checked.
-function checkPath(problems, root, begun, at, path, isNew, lines = []) {
+// build may have changed a path in `begunPaths`, so only its form is checked.
+function checkPath(problems, root, begunPaths, at, path, isNew, lines = []) {
   if (isAbsolute(path) || path.split('/').includes('..')) {
     problems.push(`${at}: ${path} is not a path in the repository`);
     return;
   }
-  if (begun.has(path)) return;
+  if (begunPaths.has(path)) return;
   const file = join(root, path);
   if (isNew) {
     if (existsSync(file)) problems.push(`${at}: ${path} already exists`);
@@ -384,19 +384,19 @@ function checkPath(problems, root, begun, at, path, isNew, lines = []) {
 // Each wiring row's path, with the lines it cites, and each files-fence path exist; a `new file` row, a `+` line
 // and a `>` line's new path name one that doesn't yet. A row about another repository (`upstream <repo>@<sha> <path>`)
 // is not checked.
-function checkPaths({ rows, entries }, root, begun, problems) {
+function checkPaths({ rows, entries }, root, begunPaths, problems) {
   for (const row of rows) {
     if (row.where.startsWith('upstream ')) continue;
     const m = row.where.match(/^([^\s:]+)(?::(\d[\d,-]*))?$/);
     if (!m) problems.push(`${PLAN}:${row.line}: "${row.where}" is not a path or path:line`);
     else {
       const lines = (m[2] ?? '').split(/[,-]/).filter(Boolean).map(Number);
-      checkPath(problems, root, begun, `${PLAN}:${row.line}`, m[1], row.kind === 'new file', lines);
+      checkPath(problems, root, begunPaths, `${PLAN}:${row.line}`, m[1], row.kind === 'new file', lines);
     }
   }
   for (const e of entries) {
-    checkPath(problems, root, begun, `${PLAN}:${e.line}`, e.from ?? e.path, e.marker === '+');
-    if (e.marker === '>') checkPath(problems, root, begun, `${PLAN}:${e.line}`, e.path, true);
+    checkPath(problems, root, begunPaths, `${PLAN}:${e.line}`, e.from ?? e.path, e.marker === '+');
+    if (e.marker === '>') checkPath(problems, root, begunPaths, `${PLAN}:${e.line}`, e.path, true);
   }
 }
 
@@ -442,7 +442,7 @@ function checkDrift(spec, plan, data, rows, problems) {
 // A file's first task (in build order) says what the tree must hold before the plan runs. A move is the plan's
 // Delete of the old path and Create of the new one, so each path is checked as that. A file no line of the Design
 // section's Files fence names is marked on the page, not failed.
-function readTasks(text, req, entries, root, begun, problems) {
+function readTasks(text, req, entries, root, begunPaths, problems) {
   let rows;
   try {
     rows = layers(parse(text.replace(/\r\n?/g, '\n')).tasks);
@@ -470,7 +470,7 @@ function readTasks(text, req, entries, root, begun, problems) {
         }
         if (!files.has(path)) {
           files.set(path, { path, marker: MARKER[verb], tasks: [], listed: listed.has(path) });
-          checkPath(problems, root, begun, at, path, verb === 'Create');
+          checkPath(problems, root, begunPaths, at, path, verb === 'Create');
         }
         const f = files.get(path);
         if (!f.tasks.includes(t.id)) f.tasks.push(t.id);
@@ -513,8 +513,8 @@ export function pageData(spec, plan, { gate, root, started = [] }) {
   const s = readSpec(spec, problems);
   const design = readDesign(plan, problems);
   routeArrows(design.flowGraph, problems);
-  const begun = startedPaths(plan, started, gate, problems);
-  checkPaths(design, root, begun, problems);
+  const begunPaths = startedPaths(plan, started, gate, problems);
+  checkPaths(design, root, begunPaths, problems);
   const { boxes, edges, stages } = design.flowGraph;
   const name = (id) => {
     const b = boxes.find((x) => x.id === id);
@@ -529,7 +529,7 @@ export function pageData(spec, plan, { gate, root, started = [] }) {
     fileCounts: design.fileCounts,
     flowGraph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
   };
-  if (gate === 2) data.plan = readTasks(plan, s.req, design.entries, root, begun, problems);
+  if (gate === 2) data.plan = readTasks(plan, s.req, design.entries, root, begunPaths, problems);
   checkDrift(spec, plan, data, design.rows, problems);
   // the label check needs every arrow routed; until then the routing problems stand alone
   if (boxes.length && edges.every((e) => e.route))

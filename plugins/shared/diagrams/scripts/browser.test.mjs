@@ -99,12 +99,12 @@ test('a browser that failed is the reason when no time is left for the next', { 
   const started = join(temp(), 'started');
   const use = `(load) => {
     let calls = 0;
-    performance.now = () => (calls++ ? 60000 : 0);
+    performance.now = () => (calls++ < 2 ? 0 : 60000);
     return load('', { until: 30000 });
   }`;
-  const fakes = { 2: 'exit 3', 1: `echo one > '${started}'; echo one` };
+  const fakes = { 3: 'exit 3', 2: 'exit 4', 1: `echo one > '${started}'; echo one` };
   const { error } = await run(use, { fakes });
-  assert.match(error, /chrome-2\S* did not start \(exit code 3, no page\)/);
+  assert.match(error, /chrome-3\S* did not start \(exit code 3, no page\)/);
   assert.ok(!existsSync(started));
 });
 

@@ -351,6 +351,9 @@ test('a longer fence that holds a shorter one hides no task', () => {
     'under a list step': ['      ````markdown', '      ```js', '      ````'],
     'in tildes': ['~~~markdown', '```js', '~~~'],
     'prose that opens and closes on one line': ['```npm test``` runs the tests.'],
+    'as long, but deeper': ['```markdown', '- a step', '', '    ```js', '    x', '    ```', '```'],
+    'as long, but deeper, under a list step': ['  ```markdown', '  - a step', '      ```js', '      ```', '  ```'],
+    'a comment that starts in a block': ['```html', '<!--', '```', 'text -->'],
   };
   for (const [name, lines] of Object.entries(nested)) {
     const first = task(1, 'a', 'none').replace('- [ ] a step', ['- [ ] a step', '', ...lines].join('\n'));

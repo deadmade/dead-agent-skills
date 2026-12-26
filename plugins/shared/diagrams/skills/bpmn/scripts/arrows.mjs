@@ -80,7 +80,7 @@ export function routeArrows(definitions, Avoid) {
   }
 
   // Names that sit where arrows attach move: a gateway's to its top left, an event's below it, or above it when a message
-  // comes from below. An event with a note looks for a clear place.
+  // comes from below. An event with a note looks for a clear place. One on a step stays.
   function moveNames() {
     for (const step of steps.values()) {
       const { box, nameBox, kind, poolIndex } = step;
@@ -92,7 +92,7 @@ export function routeArrows(definitions, Avoid) {
       if (kind === 'gateway') {
         nameBox.x = middle - nameBox.width - 14;
         nameBox.y = box.y - nameBox.height + 6;
-      } else if (kind === 'event' && withNote.has(step.element)) {
+      } else if (withNote.has(step.element)) {
         placeByNote(step, others);
       } else if (others.some((other) => other.poolIndex > poolIndex)) {
         nameBox.y = box.y - nameBox.height - 6;
@@ -114,8 +114,7 @@ export function routeArrows(definitions, Avoid) {
     const hasAbove = others.some((other) => other.poolIndex < poolIndex);
     const hasBelow = others.some((other) => other.poolIndex > poolIndex);
     // A message needs its side of the event, or the other one when a note covers that.
-    const isCentreTaken =
-      (hasAbove && hasBelow) || (hasAbove && isCovered(box.y - 24)) || (hasBelow && isCovered(box.y + box.height));
+    const isCentreTaken = (hasAbove && isCovered(box.y - 24)) || (hasBelow && isCovered(box.y + box.height));
     const centred = middle - width / 2;
     const spots = [
       ...(hasBelow || isCentreTaken ? [] : [[centred, below]]),

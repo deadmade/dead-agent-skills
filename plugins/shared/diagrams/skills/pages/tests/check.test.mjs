@@ -426,6 +426,11 @@ test('a longer fence that holds a shorter one keeps each file map with its task'
     'a.txt: one',
     'b.txt: two',
   ]);
+  const example = ['```markdown', '## Not a heading', '```', ''].join('\n');
+  assert.deepEqual(whys(plan([1, 'none', files, blank, example, block], [2, 'Task 1', ...own('b.txt', 'two')])), [
+    'a.txt: one',
+    'b.txt: two',
+  ]);
 });
 
 test("a task's fence naming a path outside its Files list is an error and the path checks still run", async () => {

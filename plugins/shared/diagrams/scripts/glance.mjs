@@ -77,16 +77,20 @@ function delivers(value) {
 }
 
 // Reads a document's lines in order and says what each is to a code block: '' is outside one. A block closes with at
-// least as many of the character that opened it. Backticks later in the line make an opening line prose.
+// least as many of the character that opened it, at most three spaces deeper: a deeper one belongs to an example in the
+// block. Backticks later in the line make an opening line prose.
 export function fenceTracker() {
   let open;
+  let openIndent;
   return (line) => {
+    const indent = line.match(/^\s*/)[0].replaceAll('\t', '    ').length;
     if (!open) {
       open = line.match(/^\s*(`{3,}(?!.*`)|~{3,})/)?.[1];
+      openIndent = indent;
       return open ? 'open' : '';
     }
     const close = line.match(/^\s*(`{3,}|~{3,})\s*$/)?.[1];
-    if (close?.[0] !== open[0] || close.length < open.length) return 'inside';
+    if (close?.[0] !== open[0] || close.length < open.length || indent > openIndent + 3) return 'inside';
     open = undefined;
     return 'close';
   };

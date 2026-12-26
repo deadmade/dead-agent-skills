@@ -206,6 +206,8 @@ test('a longer fence that holds a shorter one hides no section', () => {
   const [spec, plan] = mini(['a @1,1 A', 'b @2,1 B', 'a -> b']);
   const nested = spec.replace('P.\n', 'P.\n\n````markdown\n```js\n````\n');
   assert.deepEqual(data(nested, plan).goals, [{ id: 'G1', t: 'Goal.' }]);
+  const heading = spec.replace('- G1', '```markdown\n## Not a heading\n```\n\n$&');
+  assert.deepEqual(data(heading, plan).goals, [{ id: 'G1', t: 'Goal.' }]);
   const example = ['````markdown', '```flow', 'x @1,1 X', '```', '```files', '+ x.txt', '+ y.txt', '```', '````'];
   for (const gap of ['\n', '\n\n']) {
     const before = example.join('\n') + gap;
@@ -544,7 +546,13 @@ test('the CLI writes the page from the working directory; on a problem it writes
     writeFileSync('d.txt', 'd\n');
     assert.deepEqual(gate2('--started', '1'), { code: 1, out: 'plan.md: Task 2: d.txt already exists' });
     assert.deepEqual(gate2('--started', '1,2'), wrote);
-    for (const rest of [['--started'], ['--started', 'x'], ['--started', '1,'], ['--begun', '1']])
+    for (const rest of [
+      ['--started'],
+      ['--started', 'x'],
+      ['--started', '1,'],
+      ['--started', '1', '2'],
+      ['--begun', '1'],
+    ])
       assert.deepEqual(
         gate2(...rest),
         {
@@ -578,20 +586,28 @@ const task = (id, { delivers, depends = 'none', files }) =>
     '',
   ].join('\n');
 
-// A spec and a plan whose Task 1 creates a.txt, modifies b.txt and deletes c.txt, all three in its Design section, with
-// `more` below it.
+const BEGUN_FILES = [
+  '- Create: `a.txt`',
+  '- Modify: `b.txt`',
+  '- Delete: `c.txt`',
+  '- Delete: `old.txt`',
+  '- Create: `new.txt`',
+];
+// A spec and a plan whose Task 1 creates a.txt, modifies b.txt, deletes c.txt and moves old.txt to new.txt, all in its
+// Design section, with `more` below it.
 function begun(...more) {
   const [spec, plan] = mini(['a @1,1 A', 'b @2,1 B', 'a -> b']);
-  const first = task('1', { delivers: 'R1', files: ['- Create: `a.txt`', '- Modify: `b.txt`', '- Delete: `c.txt`'] });
+  const first = task('1', { delivers: 'R1', files: BEGUN_FILES });
   const design = plan
     .replace('| entry point | `a.txt:1` |', '| new file | `a.txt` | x | R1 |\n| module touched | `b.txt:5` |')
-    .replace('~ a.txt  x', '+ a.txt  x\n~ b.txt  x\n- c.txt  x');
+    .replace('~ a.txt  x', '+ a.txt  x\n~ b.txt  x\n- c.txt  x\n> old.txt -> new.txt  x');
   return [spec, [design, '## Tasks', '', first, ...more].join('\n')];
 }
 // What the build of that Task 1 leaves: b.txt is now shorter than the line the wiring map cites.
 function writeBuilt(root) {
   writeFileSync(join(root, 'a.txt'), 'a\n');
   writeFileSync(join(root, 'b.txt'), 'b\n');
+  writeFileSync(join(root, 'new.txt'), 'new\n');
 }
 function builtRoot() {
   const root = rootFor('');
@@ -612,6 +628,13 @@ test('a task that has not started is still checked', () => {
   const [spec, plan] = begun(task('2', { files: ['- Modify: `typo.txt`'] }));
   assert.throws(() => pageData(spec, plan, { gate: 2, root: builtRoot(), started: ['1'] }), {
     message: 'plan.md: Task 2: typo.txt does not exist',
+  });
+});
+
+test('a started task’s path outside the repository is still refused', () => {
+  const [spec, plan] = begun(task('2', { files: ['- Modify: `../x`'] }));
+  assert.throws(() => pageData(spec, plan, { gate: 2, root: builtRoot(), started: ['1', '2'] }), {
+    message: 'plan.md: Task 2: ../x is not a path in the repository',
   });
 });
 

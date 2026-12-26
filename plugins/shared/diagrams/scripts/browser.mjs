@@ -104,8 +104,7 @@ export async function withBrowser(use) {
     for (const browser of candidates) {
       const timeout = until === undefined ? 40_000 : Math.ceil(until - performance.now());
       // Node reads a timeout of 0 as none.
-      if (timeout <= 0)
-        throw reasons.length ? failure(reasons.at(-1)) : new Error('no time was left to start a browser');
+      if (timeout <= 0) throw reasons.length ? failure(reasons[0]) : new Error('no time was left to start a browser');
       // An older picture must not pass for this browser's.
       if (picture) rmSync(picture, { force: true });
       let stuck = false;
@@ -116,9 +115,8 @@ export async function withBrowser(use) {
           const options = { timeout, killSignal: 'SIGKILL', maxBuffer: 2 ** 28 };
           const child = execFile(browser, flags, options, (e, out, err) => {
             const missing = picture && !isFile(picture) ? 'picture' : 'page';
-            // execFile kills a child that fills maxBuffer, so that kill is not a stuck browser.
             flooded = e?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
-            stuck = child.killed && !flooded;
+            stuck = child.killed;
             if (!e && !stuck && out && missing === 'page') resolve(out);
             else {
               const why = explanation(err);
@@ -129,6 +127,7 @@ export async function withBrowser(use) {
         candidates = [browser];
         return dom;
       } catch (e) {
+        // First: execFile also kills a child that fills maxBuffer, and that one is not stuck.
         if (flooded) throw failure(`${browser} printed more than 256 MB`);
         if (stuck) throw failure(`${browser} got stuck (it took over ${Math.floor(timeout / 100) / 10} seconds)`);
         reasons.push(`${browser} did not start (${e.message})`);

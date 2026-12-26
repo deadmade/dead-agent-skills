@@ -38,17 +38,17 @@ const escape = (text) =>
 // without a word.
 function repeatedKeys(text) {
   const repeated = [];
-  const open = []; // the objects ({ keys, at: key }) and lists ({ at: index }) around the current place
-  for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\],]/g)) {
+  const open = []; // the objects ({ keys, at: key }) and lists ({}) around the current place
+  for (const [token, string, colon] of text.matchAll(/("(?:[^"\\]|\\.)*")(\s*:)?|[{}[\]]/g)) {
     const inner = open.at(-1);
     if (token === '{') open.push({ keys: new Set() });
-    else if (token === '[') open.push({ at: 0 });
+    else if (token === '[') open.push({});
     else if (token === '}' || token === ']') open.pop();
     else if (colon) {
       inner.at = JSON.parse(string);
       if (inner.keys.has(inner.at)) repeated.push(open.map((o) => o.at));
       inner.keys.add(inner.at);
-    } else if (token === ',' && !inner.keys) inner.at++;
+    }
   }
   return repeated;
 }
@@ -59,7 +59,7 @@ const holdsSteps = (value) => {
   if (typeof value !== 'object') return false;
   const values = Object.values(value ?? {});
   const texts = values.filter((v) => typeof v === 'string');
-  return (texts.length > 0 || values.some(isObject)) && texts.every((v) => isKind(splitLabel(v)[0]));
+  return values.some(isObject) || (texts.length > 0 && texts.every((v) => isKind(splitLabel(v)[0])));
 };
 
 // What is wrong with the file's shape, and what could be read: { mistakes, stepsRead, pools, messages }, without pools
@@ -125,10 +125,13 @@ function shapeMistakes(file) {
       read.lanes = Object.fromEntries(lanes.map(([lane, s]) => [lane, stepValues(s, `${where}, lane "${lane}"`)]));
     }
     read.arrows = texts(pool.arrows ?? [], `${where}: "arrows" must be a list of texts like "a > b: Label".`);
-    // Without "arrows" they may stand under any of these.
+    // Without "arrows" they may stand under any of these; beside "arrows" more of them, where one has a ">".
     const inSteps = Object.values(read.lanes ?? [read.steps]).flatMap(Object.values);
-    const misplaced = [...unknown, ...besidePools, ...inSteps.filter(Array.isArray)];
-    read.arrowsRead = (pool.arrows ?? null) === null ? !misplaced.length : isTexts(pool.arrows);
+    const misplaced = [...unknown, ...inSteps.filter(Array.isArray)];
+    read.arrowsRead =
+      (pool.arrows ?? null) === null
+        ? !misplaced.length && !besidePools.length
+        : isTexts(pool.arrows) && !misplaced.some((v) => JSON.stringify(v).includes('>'));
     read.notes = textValues(pool.notes ?? {}, `${where}, "notes"`);
     read.colours = textValues(pool.colours ?? {}, `${where}, "colours"`);
     return read;
@@ -231,6 +234,9 @@ export function convert(text) {
       for (const id of outside) mistakes.push(`"${line}": leaves the organisation at "${id}"; use a message for that.`);
       if (!ids || outside.length) {
         pool.arrowsRead = false;
+        // The arrow may belong to the organisation of a step it names.
+        for (const id of splitLabel(line)[0].split('>'))
+          for (const i of steps.get(id.trim())?.poolIndexes ?? []) pools[i].arrowsRead = false;
         continue;
       }
       ids.slice(1).forEach((id, i) => {

@@ -29,7 +29,8 @@ document page.
      row of an unknown kind;
    - a path that doesn't exist, or a cited line past the end of its file;
    - a new file, or a moved file's new path, that already exists;
-   - a decision whose answer ends in `?`, or at Gate 2 a `**Delivers:**` line that names no requirement id.
+   - a decision whose answer ends in `?`, or at Gate 2 a `**Delivers:**` line that names no requirement id;
+   - a task named after `--started` that the plan doesn't have: correct the argument, not the document.
 
    Fix the document and build again. A document you may not edit is never changed: show the failing lines beside
    the summary instead of a page.

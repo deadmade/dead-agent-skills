@@ -78,10 +78,11 @@ follow from a part it couldn't read. So "no such step" needs every step to have 
 "leads nowhere" also every arrow of that pool, and a step whose kind is unclear gets no complaint about its role or
 arrows.
 
-The name of an event with a note takes the first clear one of six places (centred below or above, then beside the event:
-right above, right below, left above, left below), or the first of them when none is clear. A centred place is left out
-when a message needs that side, and both are when a note covers the message's side, so that every message ends at the
-event's edge. Arrows are drawn after the names, so one can still cross a name in rare cases.
+The name of an event with a note, unless the event sits on a step, takes the first clear one of six places (centred
+below or above, then beside the event: right above, right below, left above, left below), or the first of them when none
+is clear. A centred place is left out when a message needs that side, and both are when a note covers the message's side,
+so that every message ends at the event's edge. Arrows are drawn after the names, so one can still cross a name in rare
+cases.
 
 ## The document page
 

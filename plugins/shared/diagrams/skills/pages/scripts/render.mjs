@@ -554,7 +554,7 @@ const POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 
 
 // The user's page loads pictures from the web and embedded ones, and sends no form. On Windows a picture's `file:`
 // address can name another computer, so none loads, also from a drawing's styles or attributes.
-const PAGE_POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http: https: data:; form-action 'none'">`;
+const USER_PAGE_POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http: https: data:; form-action 'none'">`;
 
 // JSON for inside a <script>: without `<`, quoted HTML such as </script> cannot end it early.
 const scriptJson = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
@@ -640,7 +640,7 @@ ${script(ending)}</script>
 </html>
 `;
   const filled = (diagrams) =>
-    page(PAGE_POLICY, `<script type="application/json" id="drawn">${scriptJson(diagrams)}</script>`, FILL);
+    page(USER_PAGE_POLICY, `<script type="application/json" id="drawn">${scriptJson(diagrams)}</script>`, FILL);
   // Any fence that marked draws, in a quote or list too. extractBlocks leaves those out.
   if (!drawn.length && !/(`{3,}|~{3,})[^\S\n]*mermaid/.test(markdown)) return filled([]);
 

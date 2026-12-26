@@ -138,11 +138,13 @@ test('a package without a licence needs its entry in licences.txt, by name', (t)
   writeFileSync(licences, `${rule}\nbpmn-moddle 9.9.9\nMIT\nhttps://example.com\n${rule}\n\ntext\n`);
   copyLibraries(root);
   assert.match(readFileSync(join(lib, 'package-licences.txt'), 'utf8'), /\nsee \.\.\/licences\.txt\n/);
-  writeFileSync(licences, 'Here bpmn-moddle is only mentioned in a sentence.\n');
-  assert.throws(
-    () => copyLibraries(root),
-    new Error('bpmn-moddle has no licence file, and licences.txt has no entry for it'),
-  );
+  for (const text of ['Here bpmn-moddle is only mentioned in a sentence.\n', `${rule}\nbpmn-moddle-xml 1.0.0\n`]) {
+    writeFileSync(licences, text);
+    assert.throws(
+      () => copyLibraries(root),
+      new Error('bpmn-moddle has no licence file, and licences.txt has no entry for it'),
+    );
+  }
 });
 
 test('a package of another shape is named', (t) => {

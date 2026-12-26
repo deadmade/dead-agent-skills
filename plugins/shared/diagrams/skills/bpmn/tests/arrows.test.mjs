@@ -334,6 +334,15 @@ const NAME_CASES = {
     id: 't0',
     place: 'centred below',
   },
+  'beside a dotted line slanted the other way': {
+    content: single(
+      { a: 'timer start: Goods needed', t0: 'timer: Done', e: 'message end: Goods needed', b: 'start: Done' },
+      ['a > t0 > e', 'b > t0'],
+      { t0: LONG },
+    ),
+    id: 't0',
+    place: 'centred below',
+  },
   crowded: {
     content: {
       pools: [
