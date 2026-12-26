@@ -152,6 +152,21 @@ tree (`scripts/snapshot.mjs`), so uncommitted and new files count (the `review-h
 tob's checker in `agents/`. Plan review's Naming angle (`references/plan-review.md`) and the three naming lenses read
 `references/naming.md`, the only place the naming rules live; the lenses don't run under `all`.
 
+The built-in `code-review` is called with `--max-findings all` (Claude Code 2.1.288 or later), so that copied files
+can't use up its limit. Claude Code's own text says "The choice stays until you pass --max-findings default."; nobody
+tried whether that also holds when the skill is called by Claude. The security lens follows the pack's
+`diff-review/instructions.host.md` in every harness. Claude Code's `security-review` isn't used: it loads
+`git diff origin/HEAD...` from the session's folder (read in the 2.1.353 binary), so it misses uncommitted work and can
+show another branch. The two were never compared on real changes. The verifier alone sets severities, and marks
+findings older than the change; possible holes are confirmed by reading. It and the hunters run on one model. Under
+`branch` the threat model comes from the merge-base, so an edit to it on the branch has no effect on that branch's
+review.
+
+The every-claim pass uses one agent for about 60 claims: one per claim cost about eight times as much and found no more
+(`docs/history.md`, evaluate-doc-vs-code). Documents above 4,300 lines weren't tried. It reads
+`agents/spec-compliance-checker.md` by its headings, as `claim.md` does; the agent itself still ships, and nothing
+starts it. A parallel fix is handed back as a snapshot, because `git commit-tree` runs no hook.
+
 A /review-code the user starts runs in their session, all seven phases. Inside /fix, /implement, /refactor and /upgrade
 it is an agent that only reports (`steps/finish.toml`, and **Started by a flow** in its SKILL.md):
 

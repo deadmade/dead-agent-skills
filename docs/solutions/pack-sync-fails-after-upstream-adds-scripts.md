@@ -7,8 +7,8 @@ no longer contains "Guidance mode: …"`. Once the quote was fixed locally, `ski
   `.cjs`/`.py` files. `tools/upstream-sync/src/adapters/simple.ts` copied the folder unchanged. The job runs `Repo
 checks` before `Skill scan`, so CI showed only the first failure.
 - **Fix:** the adapter keeps only `.md`/`.json` files and refuses symlinks (flows reads the pack in guidance mode and runs
-  none of its scripts). The quote was updated, and `sources.ts` now checks for `report-schema.json`. Branch
-  `t3/fix-security-audit-sync`.
+  none of its scripts). The quote was updated, and `sources.ts` then checked for `report-schema.json`, and now for the
+  headings of `diff-review/instructions.host.md`. Branch `t3/fix-security-audit-sync`.
 - **Spot it next time:** after fixing a failing pack sync's `Repo checks`, run the scan on the synced pack before
   calling it done: `uvx --from cisco-ai-skill-scanner==<pin in package.json> skill-scanner scan-all
 plugins/flows/packs/<pack> --recursive --policy .github/skill-scanner.yaml --fail-on-severity high`. Compare it with

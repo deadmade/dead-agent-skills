@@ -32,8 +32,9 @@ export function run(ctx: SyncContext): AdapterResult {
 
   if (ctx.argument === 'security-audit') {
     // Vendor cloudflare/security-audit-skill's security-audit skill into plugins/flows/packs/security-audit/: its Markdown and JSON
-    // files unchanged, without its scripts (flows uses guidance mode only and runs none of them).
-    // /review-code's hardening pass reads its domain files ("When to use this file") and its candidate-verifier prompt by path.
+    // files unchanged, without its scripts (flows uses guidance mode and runs none of them).
+    // /review-code's hardening pass reads its domain files ("When to use this file") by path; its security lens reads
+    // ATTACK-CLASSES.md and diff-review/instructions.host.md.
     // Idempotent: re-running against the same upstream commit produces no diff.
 
     const UPSTREAM_URL = 'https://github.com/cloudflare/security-audit-skill.git';
