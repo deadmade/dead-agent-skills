@@ -225,9 +225,8 @@ token as plain text in `~/.gemini/config/config.json`.
 - `/tutor` says that edits are blocked. Only Claude Code blocks them.
 - `/audit-prompts` reads Claude Code's transcripts, and `/factory` is untested.
 - Signing in to `second-brain` is untested.
-- Of the three, only Antigravity loads the flows' helper agents. In Codex and opencode, `/review-code` gives the spec
-  checker's instructions to a general agent, but its test checker and the two agents of `/tidy` are missing. How the
-  flows cope with that is untested.
+- Of the three, only Antigravity loads the flows' helper agents. In Codex and opencode, the test checker of
+  `/review-code` and the two agents of `/tidy` are missing. How the flows cope with that is untested.
 
 ## Plugins
 

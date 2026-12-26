@@ -19,8 +19,8 @@ Scientific Agent Skills" section is removed.
 [cloudflare/security-audit-skill](https://github.com/cloudflare/security-audit-skill) (MIT License, Copyright (c)
 2025-2026 Cloudflare, Inc.; full text in `plugins/flows/packs/security-audit/LICENSE`) by
 `tools/upstream-sync/src/adapters/simple.ts`. Only its Markdown and JSON files are vendored, unchanged; its scripts,
-their tests and its CI examples are left out. `/review-code`'s hardening pass reads its domain files and
-candidate-verifier prompt by path.
+their tests and its CI examples are left out. `/review-code`'s hardening pass uses guidance mode and reads its domain
+files by path, and its security lens reads `ATTACK-CLASSES.md` and `diff-review/instructions.host.md`.
 
 ## write-spec
 
@@ -56,7 +56,8 @@ Modified by `tools/upstream-sync/src/adapters/tob.ts`: each upstream plugin's sk
 the plugin's agents and workflows, `agents/openai.yaml` and its icon are dropped, the
 `spec-to-code-compliance:` namespace is renamed to `tob-picks:`, and `FsCheck|CsCheck` is added to
 property-based-testing's library detection command. The `spec-compliance-checker` agent is vendored as
-`plugins/flows/agents/spec-compliance-checker.md` (same CC BY-SA 4.0), because a pack's agents don't load.
+`plugins/flows/agents/spec-compliance-checker.md` (same CC BY-SA 4.0), where `/evaluate` and `/review-code` read it as
+text.
 
 ## rust-skills
 

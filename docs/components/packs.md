@@ -18,8 +18,8 @@ sync when a skipped name still appears in bold or backticks, as `/name`, as a hy
 title; a bare one-word name in running text passes. If cursor/plugins PR 1335 (open on 2026-12-20) lands, pstack's
 principles move under `poteto-mode/references`, and the adapter must read both places.
 
-A pack's agents don't load, so the `tob` adapter writes the spec checker to flows' own agents
-(`plugins/flows/agents/spec-compliance-checker.md`).
+The `tob` adapter writes the spec checker to flows' own agents (`plugins/flows/agents/spec-compliance-checker.md`),
+where `/evaluate` and `/review-code` read it as text.
 
 `/design-feature`'s Phase 2 reads write-spec to shape spec.md: its markers drop the
 interview (brainstorming asks), the connector step, the follow-up offers and every section but Problem, Goals,
@@ -27,7 +27,8 @@ Non-goals and Requirements, and the conductor adds the Summary and the G and R i
 
 security-audit vendors cloudflare's security-audit skill's `.md` and `.json` files only, and refuses an upstream symlink: its
 adapter leaves out every other file (the `.cjs` and `.py` scripts, their tests, the `.yml` CI examples), which flows never
-uses (`/review-code`'s hardening pass uses guidance mode), so the skill scan needs no suppression for them. Its
+uses (`/review-code`'s hardening pass uses guidance mode and reads the domain files, and its security lens reads
+`ATTACK-CLASSES.md` and `diff-review/instructions.host.md`), so the skill scan needs no suppression for them. Its
 Markdown still names them.
 
 Where a conductor or step changes a pack's rule, or pastes a section of one, it quotes each sentence in an

@@ -32,19 +32,20 @@ flow's name; an inline /fix and a deviation keep theirs.
    - `empty diff`, alone: when the path or the base it got was wrong, start it again with the right one. Otherwise there
      is nothing to review: write `blocked: the review was not done (empty diff)` under **Review** and a line under
      **Skipped**, and go on with Learn.
-   - `combined, not verified`: it couldn't start agents. Start one fresh agent with the same input, the audit file and
-     the claims left unchecked. It does only Phase 4 of that SKILL.md, as the verifier of the candidates in the audit
-     file, then writes the file and the screen again by `<flow-root>/skills/review-code/references/report.md`, as for a
-     review a flow started. The Lenses line keeps `combined`.
+   - `combined, not verified`: it couldn't start agents. Start one fresh agent on {{model:strongest}} with the same
+     input, the audit file and the claims left unchecked. It does only Phase 4 of that SKILL.md, as the verifier of the
+     candidates in the audit file, then writes the file and the screen again by
+     `<flow-root>/skills/review-code/references/report.md`, as for a review a flow started. The Lenses line keeps
+     `combined`.
 4. **Report and fixes.** You write flow.md, never the review agent. Before you show the screen, write under **Review**
    the report's Verdict line, the audit file's path and the claims left unchecked (until the offer below is answered),
    and under **Skipped** each lens the review skipped, with its reason. Keep `now:` current.
 
    Show the screen as it is; after a resume, first build it again from the audit file by `report.md`. When claims are
    left, offer the every-claim pass (`<flow-root>/skills/review-code/references/docs.md`, **Every claim**). On a yes,
-   run it. A finding that one of this run's recorded decisions settles becomes a `Settled:` line in the audit file, and
-   one the table already has is merged into it. Add the rest under the next free numbers, then build the screen and the
-   Verdict line again by `report.md`.
+   run it as that section says, its verifier included. A finding its verifier calls settled becomes a `Settled:` line in
+   the audit file, and one the table already has is merged into it. Add the other confirmed and plausible ones under the
+   next free numbers, and count the dropped ones, then build the screen and the Verdict line again by `report.md`.
    Numbers already shown stay, also when the table is then out of order.
 
    Read `<flow-root>/skills/review-code/references/fix.md` now, also if you read it earlier in this run. Only it has

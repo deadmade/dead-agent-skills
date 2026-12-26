@@ -3,7 +3,7 @@ name: review-code
 description: 'Review a branch before it merges, the whole repo, or a pull request: run its checks once, settle the intent, pick review lenses from what the diff touches (correctness, lean and spec, tests, docs, security, risk, naming: domain, pattern, meaning), verify every finding, and report on one screen with the full table in docs/audits/. Fixes only what you pick, then confirms the decisions the build made on its own, makes the commits and offers how to integrate; a pull request is only reported on. Never posts or pushes. Use for /review-code [branch|all|pr <number>] [base].'
 disable-model-invocation: true
 argument-hint: '[branch|all|pr <number>] [base branch or commit]'
-uses: superpowers:verification-before-completion, superpowers:systematic-debugging, superpowers:test-driven-development, ponytail:ponytail-review, ponytail:ponytail-audit, pstack-picks:blast-radius, pstack-picks:principle-boundary-discipline, tob-picks:spec-to-code-compliance, tob-picks:mutation-testing, tob-picks:property-based-testing, tob-picks:sharp-edges, security-audit:security-audit, mattpocock-picks:improve-codebase-architecture, mattpocock-picks:grilling, mattpocock-picks:domain-modeling
+uses: superpowers:verification-before-completion, superpowers:systematic-debugging, superpowers:test-driven-development, ponytail:ponytail-review, ponytail:ponytail-audit, pstack-picks:blast-radius, pstack-picks:principle-boundary-discipline, tob-picks:spec-to-code-compliance, tob-picks:mutation-testing, tob-picks:property-based-testing, tob-picks:sharp-edges, security-audit:security-audit, mattpocock-picks:improve-codebase-architecture, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, mattpocock-picks:codebase-design
 template: skills/review-code/references/audit-template.md
 ---
 
@@ -25,9 +25,9 @@ This flow adds:
 - **Under `pr`:** Read [references/pr.md](references/pr.md) now, also if you read it earlier in this run. Only it has
   the diff command, the untrusted-data line for every agent's prompt and what a pull request changes in each phase.
 - **Lenses are independent.** A lens gets only the diff command, the file list, the intent, the repo's standards and
-  its brief, never another lens's findings, except inside a `combined` agent
-  ([references/lenses.md](references/lenses.md)). A built-in review that the host's review wording in lenses.md says
-  "runs forked" counts as fresh.
+  its brief (the security lens also the tree's path and the threat model), never another lens's findings, except inside
+  a `combined` agent ([references/lenses.md](references/lenses.md)). A built-in review that the host's review wording
+  in lenses.md says "runs forked" counts as fresh.
 
 **Without subagents,** in a review the user started: the lenses, the verifier and the fix check are skipped, the repo's
 own checks (Phase 2) still run, and the verdict is `blocked: the review was not done (no subagents)`. An agent a flow
@@ -97,30 +97,52 @@ Follow [references/checks.md](references/checks.md); under `pr`, pr.md instead.
 Once the checks are done and the intent is settled, follow [references/lenses.md](references/lenses.md): it says which
 lenses run for this diff, with their briefs and models. In one message, start them all. The prompt of every agent this
 review starts, the verifier and the passes' agents included, ends with: "Return every finding in full in your answer
-(the structured result, when you are asked for one); a separate findings tool doesn't reach the reader." Two don't get
-it: the built-in review, whose call has no room for it, and `flows:spec-compliance-checker`, which returns a short
-record. Say in one line which ran and which were skipped, and why, and write the skipped ones under **Skipped**.
+(the structured result, when you are asked for one); a separate findings tool doesn't reach the reader." Only the
+built-in review doesn't get it: its call has no room for it. Say in one line which ran and which were skipped, and why,
+and write the skipped ones under **Skipped**.
 
 Then, in a review the user started, offer in one question, with your recommendation and each one's cost in agents, the
 passes the lenses can't run themselves: under `all`, those in lenses.md **`all`**
 ([references/tests-all.md](references/tests-all.md), [references/harden-all.md](references/harden-all.md)); and the
 every-claim pass ([references/docs.md](references/docs.md) **Every claim**) when the docs lens returned claims it didn't
-check. Run those the user says yes to; their findings join the candidates.
+check. Run those the user says yes to; their findings join the candidates. For the hardening pass, pick its domain
+files first, as harden-all.md says, so that the offer names the number of agents and their model.
 
 ## Phase 4: Verify
 
 <!-- runs: one fresh agent · output: confirmed or plausible, each with a case -->
 
-One fresh agent that ran no lens gets every candidate (merged: the same issue from two lenses is one, citing both), the
-diff command and the cited files, and [naming.md](../../references/naming.md) when a naming candidate is among them. Its
-prompt ends with Phase 3's sentence about the answer. Except under `pr` (pr.md), it also gets every decision record of
-the run the intent came from, each by path: the spec, the plan, flow.md's `Picked:` lines, Rulings, Deviations and
-Parking lot, and every other note in that run's folder that records a decision (port notes, reference notes). Per
-candidate it reads the lines and marks it **confirmed** (it read the line, and the failure follows for the stated case)
-or **plausible** (likely, not shown). A candidate without a concrete case (this input or situation leads to this wrong
-result) is dropped and counted. A candidate a recorded decision settles (the code does what the decision chose) is
-dropped, citing the decision's `file:line`, and listed by report.md so the user can reopen the decision. Security
-findings, those of the security domains included, keep their own severity.
+One fresh agent on {{model:strongest}} that ran no lens gets every candidate, each with the lens or pass that returned
+it (merged: the same issue from two lenses is one, citing both), the diff command (under `all`, the scope) and the cited
+files, and [naming.md](../../references/naming.md) when a naming candidate is among them, and the threat model when a
+security candidate is (lenses.md says which), and the paths of the rule files for the kinds of findings among them
+(named below). Its prompt ends with Phase 3's sentence about the answer. Except under `pr` (pr.md), it also gets every
+decision record of the run the intent came from, each by path: the spec, the plan, flow.md's `Picked:` lines, Rulings,
+Deviations and Parking lot, and every other note in that run's folder that records a decision (port notes, reference
+notes). Per candidate it reads the lines and marks it **confirmed** (it read the line, and the failure follows for the
+stated case) or **plausible** (likely, not shown). A candidate without a concrete case is dropped and counted. The case
+is the input or situation that leads to the wrong result; for an architecture finding, the change that gets harder and
+the files it touches; for a claim no test checks, the change to the code that no test would notice; for an `undecidable`
+claim, the two ways to read it; for behaviour no doc names, what its user can't find out; for a property candidate, the
+kind of input no test tries; for code to delete, what works the same without it. A candidate a recorded decision settles
+(the code does what the decision chose) is dropped, citing the decision's `file:line`, and listed by report.md so the
+user can reopen the decision.
+
+For a security candidate it reads every step from the input to the damage, and runs nothing to prove it: `confirmed`
+when it read them all, `plausible` when one can't be read, and the finding names that step.
+
+It also sets each finding's severity, whatever the lens proposed, by the rule file of its kind: naming.md for a naming
+finding, [docs.md](references/docs.md) **Severity and fixes** for a docs finding,
+[tests-all.md](references/tests-all.md) for one of the deep tests, and for a security finding of the lens **Severity and
+confidence** in `<packs>/security-audit/skills/security-audit/diff-review/instructions.host.md`. A hunter's candidate
+comes without a severity and gets one by the anchors after "Calibrate overall severity with these anchors" in
+`<packs>/security-audit/skills/security-audit/SKILL.md`, a `plausible` one too. One that both found takes the lens's
+scale. Any other finding: by what goes wrong and how often the code gets there.
+
+A finding is **older than the change** when the same wrong result was there at the merge-base; read the place there
+before you mark it. What the change made wrong isn't older, also when its own lines didn't change: a doc line, a
+caller, a stored value. Nor is a problem the change makes worse (it can now be reached, or a check that limited it is
+gone). Under `all` nothing is marked.
 
 ## Phase 5: Report
 

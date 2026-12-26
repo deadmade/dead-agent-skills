@@ -221,8 +221,19 @@ export function sources(ROOT: string): Source[] {
       check: () => {
         const d = 'plugins/flows/packs/security-audit';
         json();
-        exists(`${d}/skills/security-audit/SKILL.md`, { nonEmpty: true });
-        exists(`${d}/skills/security-audit/report-schema.json`, { nonEmpty: true });
+        assert(
+          read(`${d}/skills/security-audit/SKILL.md`).includes('Calibrate overall severity with these anchors'),
+          'security-audit\'s SKILL.md no longer says "Calibrate overall severity with these anchors": /review-code\'s SKILL.md points at it, so fit its Phase 4',
+        );
+        exists(`${d}/skills/security-audit/ATTACK-CLASSES.md`, { nonEmpty: true });
+        const diffReview = read(`${d}/skills/security-audit/diff-review/instructions.host.md`).split(/\r?\n/);
+        const at = ['## Rules', '## Method', '## Severity and confidence', '## Output'].map((h) =>
+          diffReview.indexOf(h),
+        );
+        assert(
+          at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3],
+          "diff-review/instructions.host.md's headings moved: /review-code's references/lenses.md follows it by them, so fit lenses.md",
+        );
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('security-audit', 'the security-audit skill', 'cloudflare/security-audit-skill'),
@@ -293,7 +304,7 @@ export function sources(ROOT: string): Source[] {
         );
         assert(
           at[0] >= 0 && at[0] < at[1] && at[1] < at[2],
-          "spec-compliance-checker.md's headings moved: /evaluate's references/claim.md follows it by them, so fit claim.md",
+          "spec-compliance-checker.md's headings moved: /evaluate's references/claim.md and /review-code's references/docs.md follow it by them, so fit both",
         );
         return { sha: upstream(`${d}/UPSTREAM`) };
       },

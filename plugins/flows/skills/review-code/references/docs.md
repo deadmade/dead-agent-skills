@@ -10,40 +10,54 @@ help text and skill descriptions that document behaviour.
 
 - **all:** every such doc, vendored ones skipped (Phase 1).
 - **branch:** docs the diff changed, plus docs that name what the diff changed: grep them for each changed file path,
-  exported symbol, command, flag, config key and env var. New public surface (a command, option, tool, setting) with
-  no doc naming it is itself a finding.
+  exported symbol, command, flag, config key and env var. New public surface (a command, option, tool, setting, env var,
+  or a path people use) with no doc naming it is itself a finding.
 
 ## Claims
 
-Follow tob `spec-to-code-compliance` with the docs as the specification and the scope's code as the implementation.
-The lens checks each claim it can hold against the code itself, and starts no agents. The claims it can't hold
-(under `all`, or in a long doc) it returns as a list, each with its quote and `file:line`, for the **every claim**
-pass below. Per doc, every verdict but `implemented` is a finding; quote the doc and the code with `file:line`:
+Follow `<packs>/tob-picks/skills/spec-to-code-compliance/SKILL.md` with the docs as the specification and the scope's
+code as the implementation. The lens checks each claim it can hold against the code itself, and starts no agents. The
+claims it can't hold (under `all`, or in a long doc) it returns as a list, each with its quote and `file:line`, for the
+**every claim** pass below. Per doc, every verdict but `implemented` is a finding; quote the doc and the code with
+`file:line`:
 
-- What the code does for users and no doc mentions (`stronger-than-spec`, and the workflow's reverse sweep) is one too.
+- What the code does for users and no doc mentions (`stronger-than-spec`) is one too.
 - `undecidable`: the doc is too vague to check; a finding against the doc.
 
 ## Every claim
 
 The main session offers this pass, on the claims the lens returned (under `all`, on every scoped doc), and runs it only
-on the user's yes. In a review the user started, that is after the lenses, before the findings are verified. In a
-review a flow started, it is with the report, and no other agent verifies its findings: only the claimed divergences
-have been checked, by the refuters below. Mark its other findings (uncovered behaviour, `undecidable`) `plausible`.
+on the user's yes. In a review the user started, that is after the lenses, and its findings join the candidates of Phase
+4, whose agent writes no file for them. In a review a flow started, it is with the report: then one more fresh agent on
+{{model:strongest}} does Phase 4 of `<flow-root>/skills/review-code/SKILL.md` for what the pass found. It writes no
+file. It gets the findings, the diff command, the tree's path and every decision record of the run, and returns each
+finding as confirmed, plausible, dropped or settled (with the decision's `file:line`), with its severity and whether it
+is older than the change.
 
-- tob's spec-compliance checker ships as flows' own agent: `tob-picks:spec-compliance-checker` means
-  `flows:spec-compliance-checker`.
-  <!-- overrides tob-picks/skills/spec-to-code-compliance/SKILL.md: "For a single requirement, dispatch the `tob-picks:spec-compliance-checker` agent at it." -->
-- For tob's spec-compliance workflow, follow [spec-compliance.md](../../../references/spec-compliance.md) with
-  the target path, optional spec and limit.
-  <!-- overrides tob-picks/skills/spec-to-code-compliance/SKILL.md: "Run `/tob-picks:spec-compliance <path>`." -->
+One fresh agent on {{model:strongest}} checks all the claims in one go; it starts no agents, runs nothing from the
+project and writes no file, not in a copy either. What it says about code when it runs is read, not measured, and its
+answer says so. It gets the docs, the tree, and the claims the lens returned; under `all` it lists them itself, each
+with its quote and `file:line`. For each claim it follows `<flow-root>/agents/spec-compliance-checker.md` from "The
+verdict is the whole job" to the end of "Grounding", and answers what it was asked:
+<!-- overrides tob-picks/skills/spec-to-code-compliance/SKILL.md: "Run `/tob-picks:spec-compliance <path>`." -->
+<!-- overrides tob-picks/skills/spec-to-code-compliance/SKILL.md: "For a single requirement, dispatch the `tob-picks:spec-compliance-checker` agent at it." -->
 
-Its inputs are the scope's code as the target path, the doc as the spec, and the requirement limit agreed at the
-offer. The offer states its cost: one checker per requirement and one reviewer of uncovered behaviour, on
-{{model:standard}}, plus one refuter per claimed divergence, on {{model:strongest}}. Under `pr`, the main session
-hands spec-compliance.md the untrusted-data line from pr.md, for every checker, reviewer and refuter
-prompt. Every reviewer and refuter prompt ends with: "Return every finding in full in your answer (the structured
-result, when you are asked for one); a separate findings tool doesn't reach the reader." Its findings come back to the
-main session and are sorted as **Claims** says.
+1. **Does the code do it?** Its findings are sorted as **Claims** says. After the claims it goes once through what the
+   scope offers its users (commands, flags, config keys, env vars, exports) and lists what no doc names; the checker's
+   "Judge this requirement only" holds for a claim, not for this step. In a split set only the first agent does it,
+   over all the docs.
+2. **Does a test check it?** Only when the user said yes to the deep tests pass; with a yes to that pass alone, this
+   is the only question. It then also gets the test map. The answer names the test that would fail, or says that none
+   would.
+
+It returns one line per claim with the verdict and the line it read, then the findings. A claim it didn't get to is
+listed as not checked, never as `implemented`.
+
+One agent holds about 60 claims. Count them before the offer (under `all`, an estimate), split a larger set by doc,
+and a long doc by its sections, one agent for each part. The offer names the number of agents; in a review that a flow
+started, the verifier counts as one of them. Every prompt ends with: "Return every finding in full in your answer (the
+structured result, when you are asked for one); a separate findings tool doesn't reach the reader." Without subagents
+the pass is skipped.
 
 ## Mechanics
 
@@ -69,7 +83,7 @@ unless the wording misleads.
 
 ## Severity and fixes
 
-Severity by consequence per `<packs>/tob-picks/skills/spec-to-code-compliance/resources/DIVERGENCE_RUBRIC.md`. A fix
-changes the doc to match the code. When the code looks like the bug (the doc describes the intended behaviour), say
-so: that finding's options are fix the code or fix the doc, and the user picks. A vendored doc's fix goes into its
-sync script's transform.
+Severity by consequence per `<packs>/tob-picks/skills/spec-to-code-compliance/resources/DIVERGENCE_RUBRIC.md`; its
+Critical is `high` here. A fix changes the doc to match the code. When the code looks like the bug (the doc describes
+the intended behaviour), say so: that finding's options are fix the code or fix the doc, and the user picks. A vendored
+doc's fix goes into its sync script's transform.
