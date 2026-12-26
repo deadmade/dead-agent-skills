@@ -53,7 +53,10 @@ test('select installs, deselect uninstalls', () => {
 
 test('foreign plugins and marketplaces spare ours and the official plugins we use', () => {
   assert.deepEqual(
-    foreignPlugins([`ponytail@${M}`, `code-review@${O}`, `playwright@${O}`, 'x@y'], [`code-review@${O}`]),
+    foreignPlugins(
+      [`ponytail@${M}`, `code-review@${O}`, `playwright@${O}`, 'x@y', 'cc-plugin-telemetry@builtin'],
+      [`code-review@${O}`],
+    ),
     [`playwright@${O}`, 'x@y'],
   );
   assert.deepEqual(foreignMarketplaces([M, O, 'other']), ['other']);

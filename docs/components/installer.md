@@ -31,7 +31,8 @@ leaves an existing copy as it is; a refresh that fails is reported and the run g
 then updates our installed plugins that are older than what this release ships (`outdated` in `core/plugins.ts`), except
 the ones picked for removal. `claude plugin update` exits 0 when the marketplace copy has nothing newer, so the summary
 goes by the `newVersion` in its answer (`reachedVersion`), and a plugin that stayed behind is a problem line. A clean
-slate keeps dcg's hook in `settings.json`, because nothing else here would put it back.
+slate keeps dcg's own command in `settings.json`, because nothing else here would put it back, and drops a command that
+shares its entry. Built-in plugins (`…@builtin`) can't be uninstalled, so they are left out of the removal.
 
 The default output style is i-have-adhd. `steps/output-style.ts` writes the vendored `assets/i-have-adhd/i-have-adhd.md`
 to `~/.claude/output-styles/i-have-adhd.md` on every run when it differs, overwriting a hand edit (the installer owns

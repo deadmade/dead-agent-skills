@@ -57,9 +57,10 @@ export const planPlugins = (selected: string[], installedIds: string[]) => ({
   uninstall: installedIds.filter((id) => !selected.includes(id)),
 });
 
-// Everything not from our marketplace, except the official plugins we use.
+// Everything not from our marketplace, except the official plugins we use and the built-ins, which Claude Code can't
+// uninstall.
 export const foreignPlugins = (installedIds: string[], managedIds: string[]) =>
-  installedIds.filter((id) => marketOf(id) !== MARKETPLACE && !managedIds.includes(id));
+  installedIds.filter((id) => ![MARKETPLACE, 'builtin'].includes(marketOf(id)) && !managedIds.includes(id));
 
 // Ours but gone from the marketplace (dev-feature): nothing can update them, so every run removes them.
 export const retiredPlugins = (installedIds: string[], managedIds: string[]) =>
