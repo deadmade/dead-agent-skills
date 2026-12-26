@@ -1,7 +1,7 @@
 // Marketplaces and plugins, all through the claude CLI.
-import { OFFICIAL, foreignMarketplaces, foreignPlugins, nameOf } from '../core/plugins.ts';
-import { MARKETPLACE, RELEASE_BRANCH, marketplaceArg } from '../core/release.ts';
-import { SETTINGS, record } from '../context.ts';
+import { OFFICIAL, foreignMarketplaces, foreignPlugins, nameOf, reachedVersion } from '../core/plugins.ts';
+import { MARKETPLACE, RELEASE_BRANCH, marketplaceArg, newer } from '../core/release.ts';
+import { SETTINGS, failures, record } from '../context.ts';
 import { claude, run } from '../system/proc.ts';
 import { log, progress } from '../ui/ui.ts';
 
@@ -89,14 +89,21 @@ export async function applyPlugins({
   for (const id of remove)
     await run(`Uninstalling ${nameOf(id)}`, `uninstalled ${id}`, 'plugin', 'uninstall', id, '--json');
   for (const u of updates) {
-    await run(
-      `Updating ${nameOf(u.id)} ${u.from} → ${u.to}`,
-      `updated ${u.id} ${u.from} → ${u.to}`,
-      'plugin',
-      'update',
-      u.id,
-      '--json',
-    );
+    // claude also exits 0 when its marketplace copy has nothing newer, so the version in its answer decides.
+    let reached: string | undefined;
+    let behind: string | undefined;
+    const r = await progress(`Updating ${nameOf(u.id)} ${u.from} → ${u.to}`, async () => {
+      const answer = await claude(undefined, 'plugin', 'update', u.id, '--json');
+      if (!answer.ok) return answer;
+      reached = reachedVersion(answer.out);
+      if (reached === u.to || newer(reached, u.to)) return answer;
+      behind = reached
+        ? `${u.id} is still at ${reached}; this release has ${u.to}`
+        : `${u.id}: claude named no version after the update; this release has ${u.to}`;
+      return { ok: false, err: behind };
+    });
+    if (behind) failures.push(behind);
+    else record(`updated ${u.id} ${u.from} → ${reached ?? u.to}`, r);
   }
   // After the updates, so an old dead-skills or flows no longer lists a retired plugin as a dependency.
   for (const id of retired)

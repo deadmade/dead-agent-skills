@@ -65,6 +65,15 @@ export const foreignPlugins = (installedIds: string[], managedIds: string[]) =>
 export const retiredPlugins = (installedIds: string[], managedIds: string[]) =>
   installedIds.filter((id) => marketOf(id) === MARKETPLACE && !managedIds.includes(id));
 
+// The version a plugin has after `claude plugin update --json`; undefined when the answer names none.
+export function reachedVersion(out: string): string | undefined {
+  try {
+    return JSON.parse(out)?.newVersion;
+  } catch {
+    return undefined;
+  }
+}
+
 // Where Claude Code installed plugin `id`, from its installed_plugins.json; undefined when it isn't installed.
 // The user-scope install wins, else the first.
 export function pluginInstallPath(installed: any, id: string): string | undefined {

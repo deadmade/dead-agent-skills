@@ -13,6 +13,7 @@ import {
   manifestPath,
   idOf,
   pluginInstallPath,
+  reachedVersion,
   BUNDLE,
   type Marketplace,
   type PluginJson,
@@ -144,4 +145,12 @@ test('pluginInstallPath reads Claude Code installed_plugins.json', () => {
   };
   assert.equal(pluginInstallPath(scoped, 'a@b'), '/u');
   assert.equal(pluginInstallPath({ plugins: { 'a@b': [{ scope: 'local', installPath: '/l' }] } }, 'a@b'), '/l');
+});
+
+test('reachedVersion reads the version claude names after an update', () => {
+  const answers = json('tools/installer/core/fixtures/plugin-update.json');
+  assert.equal(reachedVersion(JSON.stringify(answers.up_to_date)), '1.0.0');
+  assert.equal(reachedVersion(JSON.stringify(answers.updated)), '2.0.0');
+  // Assumed shapes, never seen from claude.
+  for (const out of ['', 'not json', 'null', '{}']) assert.equal(reachedVersion(out), undefined, out);
 });

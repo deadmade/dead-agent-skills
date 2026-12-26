@@ -29,8 +29,9 @@ Rewrites of `settings.json` keep a regular file's mode (`writeAtomic` in `system
 Every run refreshes our marketplace (`addMarketplaces` in `steps/plugins.ts`), because `claude plugin marketplace add`
 leaves an existing copy as it is; a refresh that fails is reported and the run goes on. It
 then updates our installed plugins that are older than what this release ships (`outdated` in `core/plugins.ts`), except
-the ones picked for removal. A clean slate keeps dcg's hook in `settings.json`, because nothing else here would
-put it back.
+the ones picked for removal. `claude plugin update` exits 0 when the marketplace copy has nothing newer, so the summary
+goes by the `newVersion` in its answer (`reachedVersion`), and a plugin that stayed behind is a problem line. A clean
+slate keeps dcg's hook in `settings.json`, because nothing else here would put it back.
 
 The default output style is i-have-adhd. `steps/output-style.ts` writes the vendored `assets/i-have-adhd/i-have-adhd.md`
 to `~/.claude/output-styles/i-have-adhd.md` on every run when it differs, overwriting a hand edit (the installer owns
