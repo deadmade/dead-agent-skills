@@ -15,7 +15,6 @@ export interface Settings {
   env?: Record<string, string>;
   outputStyle?: string;
   cleanupPeriodDays?: number;
-  autoCompactWindow?: number;
   [key: string]: unknown;
 }
 interface HookEntry {
@@ -69,9 +68,6 @@ export const hasDcgHook = (s: Settings) =>
   );
 
 const KEEP_SESSIONS_DAYS = 36500;
-// How full the context gets before Claude Code compacts on its own. Claude Code caps it at the model's window, so on a
-// 200K model it does nothing; on a 1M model it compacts at 350K.
-const AUTO_COMPACT_WINDOW = 350000;
 
 const WEB_BUILTINS = ['WebFetch', 'WebSearch'];
 export const isWebBuiltinsOff = (s: Settings) => WEB_BUILTINS.every((d) => s?.permissions?.deny?.includes(d));
@@ -123,8 +119,6 @@ export function mergeSettings(settings: Settings, { webBuiltinsOff, outputStyleI
   };
   // Claude Code deletes session transcripts after 30 days by default; a value set by hand wins.
   out.cleanupPeriodDays ??= KEEP_SESSIONS_DAYS;
-  // A window set by hand wins, and /autocompact still overrides it per model; the env var would lock that command out.
-  out.autoCompactWindow ??= AUTO_COMPACT_WINDOW;
   return out;
 }
 
