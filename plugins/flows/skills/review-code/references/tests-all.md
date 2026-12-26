@@ -24,10 +24,10 @@ it follows:
   per scoped function, the mutations in superpowers `test-driven-development`'s `writing-good-tests.md` (The Mutation
   Check) and the tests that cover it. Mutants run in a scratch worktree, never in the user's tree:
   `node "<flow-root>/scripts/snapshot.mjs"` in the tree under review saves it, uncommitted and new files included, and
-  prints an id, and `git worktree add --detach <folder> <id>` makes the worktree. Nothing there is committed. It stays
-  until **Fill** is done or the picks hold nothing from this pass, and then goes with
-  `git worktree remove --force <folder>`, since a mutant in it makes git refuse otherwise. A surviving mutant is a weak
-  test.
+  prints an id, and `git worktree add --detach <folder> <id>`, with a new `<folder>` outside that tree, makes the
+  worktree. Nothing there is committed. It stays until **Fill** is done or the picks hold nothing from this pass, and
+  then goes with `git worktree remove --force <folder>`, since a mutant in it makes git refuse otherwise. A surviving
+  mutant is a weak test.
 - **Properties:** tob `property-based-testing`, to find code with only example tests that should have properties:
   encode/decode and serialize/deserialize pairs, parsers, normalizers, validators, comparators and sorting, numeric
   code, state machines. Name the property, don't write it yet.

@@ -221,7 +221,10 @@ export function sources(ROOT: string): Source[] {
       check: () => {
         const d = 'plugins/flows/packs/security-audit';
         json();
-        exists(`${d}/skills/security-audit/SKILL.md`, { nonEmpty: true });
+        assert(
+          read(`${d}/skills/security-audit/SKILL.md`).includes('Calibrate overall severity with these anchors'),
+          'security-audit\'s SKILL.md no longer says "Calibrate overall severity with these anchors": /review-code\'s SKILL.md points at it, so fit its Phase 4',
+        );
         exists(`${d}/skills/security-audit/ATTACK-CLASSES.md`, { nonEmpty: true });
         const diffReview = read(`${d}/skills/security-audit/diff-review/instructions.host.md`).split(/\r?\n/);
         const heads = ['## Rules', '## Method', '## Severity and confidence', '## Output'].map((h) =>

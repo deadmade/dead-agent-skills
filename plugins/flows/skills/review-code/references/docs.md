@@ -82,7 +82,7 @@ unless the wording misleads.
 
 ## Severity and fixes
 
-Severity by consequence per `<packs>/tob-picks/skills/spec-to-code-compliance/resources/DIVERGENCE_RUBRIC.md`. A fix
-changes the doc to match the code. When the code looks like the bug (the doc describes the intended behaviour), say
-so: that finding's options are fix the code or fix the doc, and the user picks. A vendored doc's fix goes into its
-sync script's transform.
+Severity by consequence per `<packs>/tob-picks/skills/spec-to-code-compliance/resources/DIVERGENCE_RUBRIC.md`; its
+Critical is `high` here. A fix changes the doc to match the code. When the code looks like the bug (the doc describes
+the intended behaviour), say so: that finding's options are fix the code or fix the doc, and the user picks. A vendored
+doc's fix goes into its sync script's transform.

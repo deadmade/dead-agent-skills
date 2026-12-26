@@ -39,7 +39,8 @@ a · <decision> — <your recommendation>
 - **Verdict:** a red check the user accepted doesn't make it `blocked:`; name it at the end of the line:
   `ready; red, accepted: npm test`.
 - **Fix before merge** lists all of them, however many; **Worth doing** at most 5, and the last line counts the rest.
-  Numbers run on across both and match the file's table.
+  Numbers run on across both, and a finding has the same number in the file's table, which is ranked by severity, so
+  numbers there can be out of order.
 - **Waiting on you**: every decision the user owes, each answerable from the reply alone (the decision, the options
   in a few words, your pick): the build's **Rulings**, its **Deviations** and their decisions, new `shortcut:` lines,
   and the **Parking lot** (Decide lists where each comes from). Lettered, so they don't clash with finding numbers.

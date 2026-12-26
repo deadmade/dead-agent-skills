@@ -157,10 +157,10 @@ can't use up its limit. Claude Code's own text says "The choice stays until you 
 tried whether that also holds when the skill is called by Claude. The security lens follows the pack's
 `diff-review/instructions.host.md` in every harness. Claude Code's `security-review` isn't used: it loads
 `git diff origin/HEAD...` from the session's folder (read in the 2.1.353 binary), so it misses uncommitted work and can
-show another branch. The two were never compared on real changes. The verifier alone sets severities, and marks
-findings older than the change; possible holes are confirmed by reading. It and the hunters run on one model. Under
-`branch` the threat model comes from the merge-base, so an edit to it on the branch has no effect on that branch's
-review.
+show another branch. The two were never compared on real changes. The verifier alone sets severities, and marks findings
+older than the change; possible holes are confirmed by reading. The verifier and the hunters run on one model, the
+strongest. Under `branch` the threat model comes from the merge-base, so an edit to it on the branch has no effect on
+that branch's review.
 
 The every-claim pass uses one agent for about 60 claims: one per claim cost about eight times as much and found no more
 (`docs/history.md`, evaluate-doc-vs-code). Documents above 4,300 lines weren't tried. It reads
