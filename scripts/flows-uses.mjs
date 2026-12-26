@@ -11,7 +11,7 @@ export const FLOWS = 'plugins/flows';
 // The skill packs flows carries, one synced folder each: no marketplace entry, read by path, never loaded on their own.
 export const PACKS = `${FLOWS}/packs`;
 export const OFFICIAL = 'claude-plugins-official';
-// Claude Code's own skills and agents (security-review, general-purpose): listed, never a dependency.
+// Claude Code's own skills and agents (code-review, general-purpose): listed, never a dependency.
 export const BUILTIN = 'claude-code';
 const START = '<!-- uses:start -->';
 const END = '<!-- uses:end -->';

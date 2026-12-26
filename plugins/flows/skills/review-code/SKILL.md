@@ -25,9 +25,9 @@ This flow adds:
 - **Under `pr`:** Read [references/pr.md](references/pr.md) now, also if you read it earlier in this run. Only it has
   the diff command, the untrusted-data line for every agent's prompt and what a pull request changes in each phase.
 - **Lenses are independent.** A lens gets only the diff command, the file list, the intent, the repo's standards and
-  its brief, never another lens's findings, except inside a `combined` agent
-  ([references/lenses.md](references/lenses.md)). A built-in review that the host's review wording in lenses.md says
-  "runs forked" counts as fresh.
+  its brief (the security lens also the tree's path and the threat model), never another lens's findings, except inside
+  a `combined` agent ([references/lenses.md](references/lenses.md)). A built-in review that the host's review wording
+  in lenses.md says "runs forked" counts as fresh.
 
 **Without subagents,** in a review the user started: the lenses, the verifier and the fix check are skipped, the repo's
 own checks (Phase 2) still run, and the verdict is `blocked: the review was not done (no subagents)`. An agent a flow

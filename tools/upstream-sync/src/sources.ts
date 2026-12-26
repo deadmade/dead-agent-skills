@@ -222,7 +222,15 @@ export function sources(ROOT: string): Source[] {
         const d = 'plugins/flows/packs/security-audit';
         json();
         exists(`${d}/skills/security-audit/SKILL.md`, { nonEmpty: true });
-        exists(`${d}/skills/security-audit/report-schema.json`, { nonEmpty: true });
+        exists(`${d}/skills/security-audit/ATTACK-CLASSES.md`, { nonEmpty: true });
+        const diffReview = read(`${d}/skills/security-audit/diff-review/instructions.host.md`).split(/\r?\n/);
+        const heads = ['## Rules', '## Method', '## Severity and confidence', '## Output'].map((h) =>
+          diffReview.indexOf(h),
+        );
+        assert(
+          heads[0] >= 0 && heads[0] < heads[1] && heads[1] < heads[2] && heads[2] < heads[3],
+          "diff-review/instructions.host.md's headings moved: /review-code's references/lenses.md follows it by them, so fit lenses.md",
+        );
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       ...commitPr('security-audit', 'the security-audit skill', 'cloudflare/security-audit-skill'),

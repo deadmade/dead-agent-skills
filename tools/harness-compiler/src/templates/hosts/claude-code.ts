@@ -12,8 +12,6 @@ const adapter = template('./claude-code.md');
 
 // What only a review needs of Claude Code; review-code's lenses.md holds it.
 const reviewHost = [
-  'For security review use `security-review` when available; otherwise ask the reviewer to check the scoped diff for',
-  'exploitable vulnerabilities, grounding each finding in a concrete input and code path.',
   'For instruction-file review read `<packs>/anthropic-picks/skills/claude-md-improver/SKILL.md` and run its first three',
   'phases (discovery, assessment, report) on the CLAUDE.md and AGENTS.md files the scoped changes touch or make untrue,',
   'leading with what the changes made untrue. Its updates are proposals only: apply nothing until the findings gate.',
@@ -72,7 +70,7 @@ export const TOKENS: HostTokens = {
   'review-host': {
     text: reviewHost,
     uses: {
-      'claude-code': ['code-review', 'security-review'],
+      'claude-code': ['code-review'],
       'anthropic-picks': ['claude-md-improver'],
     },
   },
