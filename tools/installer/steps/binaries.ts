@@ -1,5 +1,6 @@
 // The plugins whose binaries Claude Code's packages carry (libexec/), and mcp-azure's settings the installer asked for
 // itself (SELF_CONFIGURED in core/config.ts). Nothing here downloads.
+import { configureArgs } from '../core/config.ts';
 import { nameOf } from '../core/plugins.ts';
 import { MARKETPLACE } from '../core/release.ts';
 import { done, failures } from '../context.ts';
@@ -12,7 +13,7 @@ export const MCP_AZURE = `mcp-azure@${MARKETPLACE}`;
 export async function saveSelfConfigured(plugin: string, values: Record<string, string> = {}) {
   if (!Object.keys(values).length) return;
   const name = nameOf(plugin);
-  const r = await claude(JSON.stringify(values), 'plugin', 'configure', plugin, '--values-stdin');
+  const r = await claude(JSON.stringify(values), ...configureArgs(plugin));
   if (r.ok) done.push(`${name}: saved ${Object.keys(values).join(', ')}`);
   // No r.err here: the error may echo the secret it was given on stdin.
   else failures.push(`${name}: could not save its settings; run /plugin configure ${plugin} in Claude Code`);

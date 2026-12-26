@@ -54,7 +54,6 @@ export interface ConfigField {
   default?: string | boolean;
   sensitive?: boolean;
   required?: boolean;
-  env?: string; // environment variable that carries this setting where the harness has no prompt for it
 }
 export interface McpServer {
   command?: string;

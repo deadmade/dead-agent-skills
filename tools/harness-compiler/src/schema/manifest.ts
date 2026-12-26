@@ -51,7 +51,7 @@ export function parseManifest(value: unknown, name: string): Manifest {
       ([key, raw]): [string, ConfigField] => {
         const w = `${where}.config.${key}`;
         const o = object(raw, w);
-        only(o, ['type', 'title', 'description', 'default', 'sensitive', 'required', 'env'], w);
+        only(o, ['type', 'title', 'description', 'default', 'sensitive', 'required'], w);
         return [
           key,
           {
@@ -61,7 +61,6 @@ export function parseManifest(value: unknown, name: string): Manifest {
             ...(o.default !== undefined ? { default: o.default as string | boolean } : {}),
             ...(o.sensitive ? { sensitive: true } : {}),
             ...(o.required ? { required: true } : {}),
-            ...(o.env ? { env: string(o.env, w) } : {}),
           },
         ];
       },
