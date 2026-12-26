@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for review-code-follow-ups.'
 ---
 
 # /review-code follow-ups: flow
@@ -37,6 +37,8 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
   the user (both stop tables); 6 goes into the pull request
 - Gate 4, decisions approved: 2026-12-26, by the supervisor (decide/decisions, decide/parking-lot, decide/commits); the skipped
   Windows tests accepted by the user
+- Gate 5, pull request approved: 2026-12-26, by the supervisor (close/menu, close/pr-text, close/closing-commit), after the text was
+  corrected once on the user's answer "correct"
 
 ## Skipped
 
@@ -261,7 +263,7 @@ these corrections, no fresh agent did.
 
 <!-- Calls the build made on its own (not deviation-class), one line each, as they are made. -->
 
-- 2026-12-26, Tasks 1, 4 and 6: the session wrapped paragraphs itself, or read a fix of five words itself, with a word diff in
+- 2026-12-26, Tasks 1, 4 and 6: the session wrapped paragraphs itself, or read a fix of a few words itself, with a word diff in
   place of a second review — no other word changed, and the final review read them — nothing but line breaks — confirmed
 - 2026-12-26, Task 4: the verifier of a flow's claim check also returns whether a finding is older than the change — the report
   needs that mark (D4, R7) — a few words too many if wrong — confirmed
