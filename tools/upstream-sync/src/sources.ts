@@ -301,7 +301,7 @@ export function sources(ROOT: string): Source[] {
         );
         assert(
           at[0] >= 0 && at[0] < at[1] && at[1] < at[2],
-          "spec-compliance-checker.md's headings moved: /evaluate's references/claim.md follows it by them, so fit claim.md",
+          "spec-compliance-checker.md's headings moved: /evaluate's references/claim.md and /review-code's references/docs.md follow it by them, so fit both",
         );
         return { sha: upstream(`${d}/UPSTREAM`) };
       },

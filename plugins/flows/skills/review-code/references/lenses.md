@@ -136,4 +136,4 @@ which files they didn't read, for the report's "Not checked" line.
 | ----------- | ------------------------------------------------------------------------------------------ |
 | tests, deep | [tests-all.md](tests-all.md): mutation testing, property candidates, untested requirements |
 | hardening   | [harden-all.md](harden-all.md): security domains, sharp edges, architecture                |
-| every claim | [docs.md](docs.md) **Every claim**                                                         |
+| every claim | [docs.md](docs.md) **Every claim**: one agent for about 60 claims                          |

@@ -97,9 +97,9 @@ Follow [references/checks.md](references/checks.md); under `pr`, pr.md instead.
 Once the checks are done and the intent is settled, follow [references/lenses.md](references/lenses.md): it says which
 lenses run for this diff, with their briefs and models. In one message, start them all. The prompt of every agent this
 review starts, the verifier and the passes' agents included, ends with: "Return every finding in full in your answer
-(the structured result, when you are asked for one); a separate findings tool doesn't reach the reader." Two don't get
-it: the built-in review, whose call has no room for it, and `flows:spec-compliance-checker`, which returns a short
-record. Say in one line which ran and which were skipped, and why, and write the skipped ones under **Skipped**.
+(the structured result, when you are asked for one); a separate findings tool doesn't reach the reader." Only the
+built-in review doesn't get it: its call has no room for it. Say in one line which ran and which were skipped, and why,
+and write the skipped ones under **Skipped**.
 
 Then, in a review the user started, offer in one question, with your recommendation and each one's cost in agents, the
 passes the lenses can't run themselves: under `all`, those in lenses.md **`all`**

@@ -43,8 +43,8 @@ flow's name; an inline /fix and a deviation keep theirs.
 
    Show the screen as it is; after a resume, first build it again from the audit file by `report.md`. When claims are
    left, offer the every-claim pass (`<flow-root>/skills/review-code/references/docs.md`, **Every claim**). On a yes,
-   run it. A finding that one of this run's recorded decisions settles becomes a `Settled:` line in the audit file, and
-   one the table already has is merged into it. Add the rest under the next free numbers, then build the screen and the
+   run it as that section says, its verifier included. A finding its verifier calls settled becomes a `Settled:` line in the audit file, and
+   one the table already has is merged into it. Add the other confirmed and plausible ones under the next free numbers, and count the dropped ones, then build the screen and the
    Verdict line again by `report.md`.
    Numbers already shown stay, also when the table is then out of order.
 

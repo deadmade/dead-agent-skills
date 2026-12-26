@@ -28,15 +28,11 @@ it follows:
 - **Properties:** tob `property-based-testing`, to find code with only example tests that should have properties:
   encode/decode and serialize/deserialize pairs, parsers, normalizers, validators, comparators and sorting, numeric
   code, state machines. Name the property, don't write it yet.
-- **Requirements:** tob `spec-to-code-compliance` with the spec (a `docs/features/*/` spec, CLAUDE.md, README) and the
-  tests as the implementation: which stated behaviours no test checks. Give it the requirement limit the user agreed
-  when the main session offered this pass, or ask the user for one before starting it.
-  - tob's spec-compliance checker ships as flows' own agent: `tob-picks:spec-compliance-checker` means
-    `flows:spec-compliance-checker`.
-    <!-- overrides tob-picks/skills/spec-to-code-compliance/SKILL.md: "For a single requirement, dispatch the `tob-picks:spec-compliance-checker` agent at it." -->
-  - For tob's spec-compliance workflow, follow [spec-compliance.md](../../../references/spec-compliance.md) with
-    the target path, optional spec and limit. It uses native subagents, without a host-specific Workflow runtime.
-    <!-- overrides tob-picks/skills/spec-to-code-compliance/SKILL.md: "Run `/tob-picks:spec-compliance <path>`." -->
+- **Requirements:** which stated behaviours no test checks. The pass in [docs.md](docs.md) **Every claim** answers it
+  with its second question, over the scoped docs and the specs (`docs/features/*/spec.md`). When the user said yes to
+  both passes it is the same run with both questions, never a second one; the specs get only the second. It starts
+  once the map is there, and with a yes to this pass alone its agents count in this pass's offer. A claim no test
+  checks is an untested requirement; its finding names the change to the code that no test would notice.
 
 `kind` in each finding: missing test, surviving mutant (with the mutant as a diff), property candidate (with the
 property), untested requirement. Rank by what a real bug there would cost, not by count:
