@@ -163,9 +163,10 @@ strongest. Under `branch` the threat model comes from the merge-base, so an edit
 that branch's review.
 
 The every-claim pass uses one agent for about 60 claims: one per claim cost about eight times as much and found no more
-(`docs/history.md`, evaluate-doc-vs-code). Documents above 4,300 lines weren't tried. It reads
-`agents/spec-compliance-checker.md` by its headings, as `claim.md` does; the agent itself still ships, and nothing
-starts it. A parallel fix is handed back as a snapshot, because `git commit-tree` runs no hook.
+(`docs/history.md`, evaluate-doc-vs-code). The largest project measured had 40 claims over about 4,300 lines of code
+(`git show c295e707:docs/features/evaluate-doc-vs-code/measurement.md`); larger projects and long documents weren't
+tried. It reads `agents/spec-compliance-checker.md` by its headings, as `claim.md` does; the agent itself still ships,
+and nothing starts it. A parallel fix is handed back as a snapshot, because `git commit-tree` runs no hook.
 
 A /review-code the user starts runs in their session, all seven phases. Inside /fix, /implement, /refactor and /upgrade
 it is an agent that only reports (`steps/finish.toml`, and **Started by a flow** in its SKILL.md):

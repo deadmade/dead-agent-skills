@@ -41,7 +41,8 @@ Nothing runs. The Checks row is the output of `gh pr checks <number>`, as it sta
 The verifier gets no decision records. It reads the glossary (`GLOSSARY.md`, or the file `GLOSSARY-MAP.md` points at),
 the conventions and the threat model as Phase 1 says, so the pull request can't change what its own names are judged by.
 It looks for an older problem at `git merge-base <base sha> <head sha>`; when the base or the head couldn't be fetched,
-it marks nothing as older.
+that command prints nothing or the clone is shallow (`git rev-parse --is-shallow-repository` prints `true`), it marks
+nothing as older.
 
 ## Phase 5: Report
 

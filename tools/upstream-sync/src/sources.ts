@@ -227,11 +227,11 @@ export function sources(ROOT: string): Source[] {
         );
         exists(`${d}/skills/security-audit/ATTACK-CLASSES.md`, { nonEmpty: true });
         const diffReview = read(`${d}/skills/security-audit/diff-review/instructions.host.md`).split(/\r?\n/);
-        const heads = ['## Rules', '## Method', '## Severity and confidence', '## Output'].map((h) =>
+        const at = ['## Rules', '## Method', '## Severity and confidence', '## Output'].map((h) =>
           diffReview.indexOf(h),
         );
         assert(
-          heads[0] >= 0 && heads[0] < heads[1] && heads[1] < heads[2] && heads[2] < heads[3],
+          at[0] >= 0 && at[0] < at[1] && at[1] < at[2] && at[2] < at[3],
           "diff-review/instructions.host.md's headings moved: /review-code's references/lenses.md follows it by them, so fit lenses.md",
         );
         return { sha: upstream(`${d}/UPSTREAM`) };

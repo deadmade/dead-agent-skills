@@ -22,13 +22,13 @@ write its id in place of the line's base, in two cases: git no longer has the ba
 fails, since its clean-up may delete a snapshot after two weeks), or an older run's line lists files as untracked at
 start, which its base lacks; that list goes too.
 
-The fixer runs `git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It edits only
-in its worktree and commits nothing, so a commit hook that isn't set up there can't stop it: with the fix done, test
-included, it runs `node "<flow-root>/scripts/snapshot.mjs"` in its worktree and returns the id. The coordinating
-session takes that id as the second id of the fix's files check and applies the fix, from the root of its tree, with
-`git diff --binary --default-prefix <base> <id> | git apply`, which patches files with uncommitted changes where
+The fixer runs `git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It edits only in
+its worktree and commits nothing, so a commit hook that isn't set up there can't stop it: with the fix done, test
+included, it runs `node "<flow-root>/scripts/snapshot.mjs"` in its worktree and returns the id. The coordinating session
+takes that id as the second id of the fix's files check and applies the fix, from the root of its tree, with
+`git diff-tree -p --binary -M <base> <id> | git apply`, which patches files with uncommitted changes where
 `git cherry-pick` refuses. The repository's hook runs on the commit made at the end. When
-`git diff --quiet <base> <id>` finds no difference, the finding counts as resolved by the current state: nothing is
+`git diff-tree --quiet <base> <id>` finds no difference, the finding counts as resolved by the current state: nothing is
 applied, and the check below still rules on it.
 
 A fix that doesn't apply has changed nothing. Take a new snapshot of the coordinating tree, write its id in place of

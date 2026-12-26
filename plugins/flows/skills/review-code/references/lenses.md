@@ -30,9 +30,9 @@ file (an agent's in `<flow-root>/agents/`, a skill's at the path the brief gives
 it.
 
 **An agent that a flow started and that can't start agents** runs the briefs of every lens that applies itself, one
-after another, also for a larger diff. The Lenses line says `combined`. It doesn't verify its own candidates: Phase 4
-is skipped, they go into the audit file marked `not verified`, together with what `interrogate` found, and it returns
-`combined, not verified`.
+after another, also for a larger diff. The Lenses line says `combined`. It doesn't verify its own candidates: Phase 4 is
+skipped, they go into the audit file marked `not verified`, each with its lens in the evidence, together with what
+`interrogate` found, and it returns `combined, not verified`.
 
 ## Briefs
 

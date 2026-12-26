@@ -40,12 +40,13 @@ a · <decision> — <your recommendation>
   `ready; red, accepted: npm test`.
 - **Fix before merge** lists all of them, however many; **Worth doing** at most 5, and the last line counts the rest.
   Numbers run on across both, and a finding has the same number in the file's table, which is ranked by severity, so
-  numbers there can be out of order.
+  numbers there can be out of order. A finding older than the change keeps `Older than the change:` in its line on the
+  screen.
 - **Waiting on you**: every decision the user owes, each answerable from the reply alone (the decision, the options
   in a few words, your pick): the build's **Rulings**, its **Deviations** and their decisions, new `shortcut:` lines,
   and the **Parking lot** (Decide lists where each comes from). Lettered, so they don't clash with finding numbers.
   In a review a flow started, leave these four out: its Decide asks for them, once. With nothing left, drop the
   section.
-- The last line ends with the run rules' footer as its "Not checked" part. It also counts the claims the docs
-  lens returned that no every-claim pass has checked. When a candidate was dropped as settled, it says
+- The last line ends with the run rules' footer as its "Not checked" part. It also counts the claims the docs lens
+  returned that no every-claim pass has checked against the code. When a candidate was dropped as settled, it says
   `<k> settled by a recorded decision (in docs/audits/<file>)` too, so the user can reopen one.

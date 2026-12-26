@@ -25,9 +25,9 @@ it follows:
   Check) and the tests that cover it. Mutants run in a scratch worktree, never in the user's tree:
   `node "<flow-root>/scripts/snapshot.mjs"` in the tree under review saves it, uncommitted and new files included, and
   prints an id, and `git worktree add --detach <folder> <id>`, with a new `<folder>` outside that tree, makes the
-  worktree. Nothing there is committed. It stays until **Fill** is done or the picks hold nothing from this pass, and
-  then goes with `git worktree remove --force <folder>`, since a mutant in it makes git refuse otherwise. A surviving
-  mutant is a weak test.
+  worktree. Nothing there is committed. Once the probe's results are read, it goes with
+  `git worktree remove --force <folder>`, since a mutant in it makes git refuse otherwise. A surviving mutant is a weak
+  test.
 - **Properties:** tob `property-based-testing`, to find code with only example tests that should have properties:
   encode/decode and serialize/deserialize pairs, parsers, normalizers, validators, comparators and sorting, numeric
   code, state machines. Name the property, don't write it yet.
@@ -53,9 +53,11 @@ Superpowers `test-driven-development`:
    <!-- overrides superpowers/skills/test-driven-development/SKILL.md: "Test passes? You're testing existing behavior. Fix test." -->
 2. Property candidates: tob `property-based-testing` writes the property with the repo's existing PBT library, or
    proposes one (a new dependency: the user's yes).
-3. Delete candidates: delete, and show the mutants the deleted test killed are still killed.
+3. Delete candidates: delete, and show the mutants the deleted test killed are still killed, in a new scratch worktree
+   made the same way after the deletion and removed the same way.
 
-Fill changes tests only. A production edit goes to the user first. A test or property that fails on the real code
-stops that pick: classify it by `<packs>/tob-picks/skills/property-based-testing/references/interpreting-failures.md`
-(a bug, an ambiguous spec or a wrong test) and ask the user; a bug goes to `/fix`. Then re-run the suite and the
-mutation probe on the touched area, and put the before and after survivor counts in the audit file.
+Fill changes tests only. A production edit goes to the user first. A test or property that fails on the real code stops
+that pick: classify it by `<packs>/tob-picks/skills/property-based-testing/references/interpreting-failures.md` (a bug,
+an ambiguous spec or a wrong test) and ask the user; a bug goes to `/fix`. Then re-run the suite and, in a new scratch
+worktree made the same way after the last test change and removed the same way, the mutation probe on the touched area,
+and put the before and after survivor counts in the audit file.
