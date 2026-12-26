@@ -7,7 +7,7 @@ import { execFile } from 'node:child_process';
 import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { extname, join, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { parse } from '../../../scripts/glance.mjs';
+import { fenceTracker, parse } from '../../../scripts/glance.mjs';
 import { LANGS } from './outline.mjs';
 import { MARKER, parseFilesBlock } from './files-block.mjs';
 export { parseFilesBlock };
@@ -17,7 +17,7 @@ const MAX_PARTICIPANTS = 6;
 // Up to three runs and the drawing of a page have to fit into 90 seconds.
 const PARSE_MS = 20_000;
 
-const OPEN = /^ {0,3}(`{3,}|~{3,})\s*([^\s`]*)/;
+const OPEN = /^ {0,3}(`{3,}(?!.*`)|~{3,})\s*([^\s`]*)/;
 
 // Every top-level `mermaid` and `files` fence, in order. A fence inside a longer one is text, not a block. The opening
 // fence's indent (a fence nested in a list) is stripped from the block's lines.
@@ -50,11 +50,11 @@ const TASK = /^### Task (\d+[a-z]?)/;
 // task's first step; a fence inside a step is an example.
 function taskFences(markdown) {
   const heads = [];
-  let fence = false;
+  const track = fenceTracker();
   markdown.split(/\r?\n/).forEach((line, i) => {
-    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-    else if (!fence && /^#{2,3} /.test(line)) heads.push({ id: line.match(TASK)?.[1], line: i + 1 });
-    else if (!fence && /^\s*- \[[ x]\]/i.test(line) && heads.length) heads.at(-1).step ??= i + 1;
+    if (track(line)) return;
+    if (/^#{2,3} /.test(line)) heads.push({ id: line.match(TASK)?.[1], line: i + 1 });
+    else if (/^\s*- \[[ x]\]/i.test(line) && heads.length) heads.at(-1).step ??= i + 1;
   });
   const fences = new Map();
   extractBlocks(markdown).forEach((b, i) => {
@@ -153,12 +153,12 @@ export async function parseDiagrams(texts) {
 }
 
 // Each path (relative to `root`) -> its declarations [{ name, kind, line }] from outline.mjs, or null when its
-// extension has no grammar. Rejects with a one-line reason.
+// extension has no grammar, or { error: reason } when the file can't be read. Rejects with a one-line reason.
 export async function outlineFiles(paths, root) {
   // join, as checkMarkdown's `here` does, so a path written with a leading / stays under the root.
   const files = paths.map((p) => join(resolve(root), p));
   const results = await runScript('outline.mjs', files);
-  if (!results || files.some((f) => results[f] !== null && !Array.isArray(results[f])))
+  if (!results || files.some((f) => results[f] !== null && !Array.isArray(results[f]) && !results[f]?.error))
     throw new Error('outline.mjs printed JSON of the wrong shape');
   return new Map(paths.map((p, i) => [p, results[files[i]]]));
 }
@@ -224,6 +224,12 @@ export async function checkMarkdown(markdown, root) {
         if (!r.ok) return add('error', number, r.error);
         if (r.nodes > MAX_NODES) add('error', number, `flowchart has ${r.nodes} nodes (at most ${MAX_NODES})`);
         for (const id of r.orphans ?? []) add('error', number, `node "${id}" has no edge`);
+        for (const { id, address } of r.pictures ?? [])
+          add(
+            'error',
+            number,
+            `node "${id}" takes its picture from ${address}, but drawing loads nothing: embed it in the text as data:`,
+          );
         if (r.participants > MAX_PARTICIPANTS)
           add('error', number, `sequence diagram has ${r.participants} participants (at most ${MAX_PARTICIPANTS})`);
       });
@@ -253,6 +259,11 @@ export async function checkMarkdown(markdown, root) {
   if (files.length) {
     try {
       outlines = await outlineFiles(files, root);
+      for (const [file, outline] of outlines)
+        if (outline?.error) {
+          add('warning', 0, `not outlined: ${file}: ${outline.error}`);
+          outlines.set(file, null);
+        }
     } catch (e) {
       add('warning', 0, `not outlined: ${e.message}`);
       return { problems, outlines: null };

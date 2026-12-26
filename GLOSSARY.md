@@ -98,8 +98,8 @@ A mutant that no test noticed: every test passed with it in place. It points at 
 _Avoid_: missed mutant (cargo-mutants' word), survivor, escaped mutant
 
 **Uncovered mutant**:
-A mutant in code that no test runs in the tool's view, including code the tests reach only by starting it as a
-separate process. It counts as neither caught nor surviving.
+A mutant in code that no test runs in the tool's view, including, for StrykerJS, code the tests reach only by starting
+it as a separate process. It counts as neither caught nor surviving.
 _Avoid_: no-coverage mutant, unreached mutant
 
 **Mutation run**:
@@ -135,7 +135,7 @@ _Avoid_: deprecated plugin, removed plugin
 
 **Conductor**:
 A flows skill the user starts by name that runs other skills in order and keeps a record of the run: a flow.md for the
-build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for the first two; for
+build and research flows; /review-code, /audit-prompts, /evaluate, /learn and /explain keep their own (an audit file for /review-code, a report for /audit-prompts; for
 /evaluate an **Evaluation page** for a tool or an idea about this project, else the chat; the chat for the last two). /tidy runs two read-only agents and Claude Code's bundled instruction audit, and /audit-prompts a script and one agent, instead of other skills; /tidy's record is its report in the chat. /tutor runs no other skill in order either (it follows one section of `teach` and looks sources up), and keeps the
 **Learner record**.
 /factory is not one: it runs conductors in **Workers**.
@@ -150,8 +150,18 @@ _Avoid_: user message (the transcript calls all of them that), prompt (alone, wh
 
 **Session (Claude Code)**:
 One conversation with the harness, recorded as one transcript file in its projects folder; /audit-prompts counts
-sessions by those files.
+only the files that hold a **Typed prompt** in its window that no earlier file held.
 _Avoid_: conversation, chat, transcript (the file that records a session)
+
+**Prompt extract**:
+The file /audit-prompts' script writes for its judge: the **Typed prompts** of one project in a window of days, each
+with what followed it, secrets masked.
+_Avoid_: transcript (the file it is made from), prompt list
+
+**Findings (audit-prompts)**:
+What /audit-prompts' judge writes about a **Prompt extract**: habits, rewrites and repeats, each citing prompts by id,
+without quotes or counts.
+_Avoid_: report (what the user reads), findings (alone, where a review's are meant)
 
 **Evaluation page**:
 The one page /evaluate writes about a tool, or an idea about this project, opening with the **Answer (evaluate)**; with
@@ -280,7 +290,7 @@ user's words, the workers, the **Stop table**'s path and every answer with what 
 _Avoid_: record (alone; a run's record is its flow.md), log, ledger (superpowers' progress file)
 
 **Question line**:
-The first line of every question a **Conductor** asks: its step, its kind (Your call, Approval, Problem or Wrap-up) and
+The first line of every question a **Conductor** asks: its step, its kind (Problem, Your call, Approval or Wrap-up) and
 what a yes does.
 _Avoid_: header, label
 
@@ -319,7 +329,7 @@ _Avoid_: cache, store
 
 **Run**:
 The part of the archive written by one web-mcp server process, one folder per run.
-_Avoid_: session (that word belongs to the browser: **Session (web-mcp)**)
+_Avoid_: session (a browser, **Session (web-mcp)**, or a conversation, **Session (Claude Code)**)
 
 **Session (web-mcp)**:
 One agent-browser browser, with its own tabs, cookies and history, named by the caller.
@@ -344,7 +354,7 @@ _Avoid_: passage, summary
 
 **Search profile**:
 The browser profile web-mcp's searches run in, with cookies and settings of its own and never the user's.
-_Avoid_: session (one browser), user profile
+_Avoid_: session (alone: **Session (web-mcp)** or **Session (Claude Code)**), user profile
 
 **Automation flag**:
 `navigator.webdriver` reading `true`: what a browser started for automation tells every page. web-mcp's window turns

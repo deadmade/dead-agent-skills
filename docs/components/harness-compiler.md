@@ -80,7 +80,8 @@ A flows skill can carry its own hook: a one-line `hooks: '<JSON array>'` in its 
 the formatter leaves it, holding neutral hooks like `hooks/hooks.json` (`renderSkillHooks` in `targets/hooks.ts`, run on
 each composed `skills/<name>/SKILL.md` by `build.ts`). It becomes the native skill hook, which runs only once the
 skill is invoked. A skill hook takes script
-hooks only, foreground: a `command` or `http` hook, a `background` one or one with `timeoutSeconds` (neither can deny), or a second `hooks` line fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
-`*.test.*` don't ship), because each would let every tool run.
+hooks only, foreground: a `command` or `http` hook, a `background` one (it can't deny) or one with `timeoutSeconds`, or a second `hooks` line fails the build, as does a hook whose `script` is not in the built plugin (`tests/` and
+`*.test.*` don't ship), because none of them would guard anything.
+The build sets `onFailure: "block"` on it, so a call is refused when the script crashes or `node` is missing.
 The Codex and Antigravity package leaves the line out: nothing blocks edits there.
 The host token `{{write-block}}` carries the per-host sentence about what a refused call means.

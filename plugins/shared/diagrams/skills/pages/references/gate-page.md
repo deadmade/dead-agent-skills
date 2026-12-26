@@ -3,8 +3,9 @@
 A /design-feature gate shows a `docs/features/<slug>/spec.md` that has a `## Requirements` section and whose plan.md
 beside it has a `## Design` section. It gets the gate page instead of the document page of `<skill-dir>/SKILL.md`: one
 read-only page built from the two documents, the flow graph first. Nothing is downloaded or installed, and no other
-program starts. The gate page is for /design-feature's Gate 1 and Gate 2, before anything is built. Any other run, an
-older /design-feature run included, keeps the document page.
+program starts. The gate page is for /design-feature's Gate 1 and Gate 2, before anything is built or when one of them
+is reopened during the build (`--started` in step 1). Any other run, an older /design-feature run included, keeps the
+document page.
 
 1. Build it from the repository root into the session's scratchpad (a temporary folder outside the repository when
    there is none), with the gate's number. Gate `1` shows the spec and the Design section. Gate `2` shows the plan's
@@ -13,7 +14,12 @@ older /design-feature run included, keeps the document page.
    the files with their task ids (a file the Design section's `files` fence doesn't list is marked). Goal ids are
    checked at Gate 1 only.
 
-   `node "<skill-dir>/scripts/gate-page.mjs" <1|2> "<spec.md>" "<plan.md>" "<scratchpad>/gate-<n>.html"`
+   `node "<skill-dir>/scripts/gate-page.mjs" <1|2> "<spec.md>" "<plan.md>" "<scratchpad>/gate-<n>.html" [--started <ids>]`
+
+   When the gate is reopened once tasks are built or begun, whatever `phase:` says, add `--started` with the number of
+   every `Task <N>:` line in flow.md's **Tasks** that plan.md still has, joined with commas: `--started 1,2,8c`. The
+   files those tasks list are then not checked against the repository, in the Design section either; all other paths
+   are. Leave `--started` out when no task has begun.
 
 2. When it exits 1, it has written nothing and printed one line per problem, each with its `spec.md:` or `plan.md:`
    line. A problem is any of these:
@@ -23,14 +29,20 @@ older /design-feature run included, keeps the document page.
      row of an unknown kind;
    - a path that doesn't exist, or a cited line past the end of its file;
    - a new file, or a moved file's new path, that already exists;
-   - a decision whose answer ends in `?`, or at Gate 2 a `**Delivers:**` line that names no requirement id.
+   - a decision whose answer ends in `?`, or at Gate 2 a `**Delivers:**` line that names no requirement id;
+   - a task named after `--started` that the plan doesn't have: correct the argument, not the document.
 
    Fix the document and build again. A document you may not edit is never changed: show the failing lines beside
-   the summary instead of a page. Once the run is at `execute`, `finish` or `done`, an "already exists" or "does not
-   exist" line is the build's own work, not a problem in the document: never edit the approved spec.md or Design
+   the summary instead of a page.
+
+   At a gate reopened during the build, a wrong path in a task that hasn't started (`plan.md: Task <N>: …`) is
+   corrected in that task, as for any problem. Any other "already exists" or "does not exist" line that is left with
+   `--started` is the build's own work, not a problem in the document: never edit the approved spec.md or Design
    section to clear it. Show the documents as text beside the summary, or as the document page of
-   `<skill-dir>/SKILL.md` instead. When it exits 3, a document could not be read or the page could not be written: the
-   line names the file, and the fix is the path, not the document. Show a page only after exit 0.
+   `<skill-dir>/SKILL.md` instead.
+
+   When it exits 3, a document could not be read or the page could not be written: the line names the file, and the fix
+   is the path, not the document. Show a page only after exit 0.
 
 3. Show the page as step 4 of **Steps** in `<skill-dir>/SKILL.md` says.
 

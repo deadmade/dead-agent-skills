@@ -2,7 +2,8 @@
 // Builds a /design-feature gate page, one self-contained HTML file, from spec.md and plan.md's Design section.
 // Gate 1 shows the spec and the Design section; Gate 2 adds the plan's tasks. Every check runs in this process:
 // nothing is installed, no browser opens and no other program starts.
-// Run from the repository root: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html>
+// Run from the repository root: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html> [--started <id>,<id>…]
+// `--started` names the plan's tasks whose build has begun: their files are no longer checked against the repository.
 import {
   existsSync,
   mkdirSync,
@@ -15,7 +16,7 @@ import {
 } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { layers, parse } from '../../../scripts/glance.mjs';
+import { fenceTracker, layers, parse } from '../../../scripts/glance.mjs';
 import { MARKER, parseFilesBlock } from './files-block.mjs';
 import { ROOT_CSS } from '../../../scripts/theme.mjs';
 
@@ -31,10 +32,9 @@ function sections({ lines, at }, level) {
   const out = new Map();
   const stop = new RegExp(`^#{1,${level}} `);
   let current;
-  let fence = false;
+  const track = fenceTracker();
   lines.forEach((line, i) => {
-    if (/^\s*(```|~~~)/.test(line)) fence = !fence;
-    if (fence || !stop.test(line)) return current?.lines.push(line);
+    if (track(line) || !stop.test(line)) return current?.lines.push(line);
     current = line.startsWith(`${'#'.repeat(level)} `) ? { lines: [], at: at + i + 1 } : undefined;
     if (current) out.set(line.slice(level + 1).trim(), current);
   });
@@ -65,11 +65,13 @@ function bullets({ lines, at }) {
   return out;
 }
 
-// A part's first ```<kind> fence, as a part.
+// A part's first ```<kind> fence that is not an example inside another one, as a part.
 function fence({ lines, at }, kind) {
-  const open = lines.findIndex((l) => l.trim() === `\`\`\`${kind}`);
+  const track = fenceTracker();
+  const marks = lines.map((l) => track(l));
+  const open = lines.findIndex((l, i) => marks[i] === 'open' && l.trim() === `\`\`\`${kind}`);
   if (open < 0) return undefined;
-  const close = lines.findIndex((l, i) => i > open && /^\s*```\s*$/.test(l));
+  const close = marks.indexOf('close', open);
   return { lines: lines.slice(open + 1, close < 0 ? undefined : close), at: at + open + 1 };
 }
 
@@ -355,12 +357,14 @@ function place(flowGraph, name, problems) {
   return { W: cols * bw + (cols - 1) * gx, H: TOP + rows * bh + (rows - 1) * gy + 8, n, e };
 }
 
-// One path against the repository at `root`: a new one must not exist yet; any other must, with every line cited.
-function checkPath(problems, root, at, path, isNew, lines = []) {
+// One path against the repository at `root`: a new one must not exist yet; any other must, with every line cited. The
+// build may have changed a path in `begunPaths`, so only its form is checked.
+function checkPath(problems, root, begunPaths, at, path, isNew, lines = []) {
   if (isAbsolute(path) || path.split('/').includes('..')) {
     problems.push(`${at}: ${path} is not a path in the repository`);
     return;
   }
+  if (begunPaths.has(path)) return;
   const file = join(root, path);
   if (isNew) {
     if (existsSync(file)) problems.push(`${at}: ${path} already exists`);
@@ -380,19 +384,19 @@ function checkPath(problems, root, at, path, isNew, lines = []) {
 // Each wiring row's path, with the lines it cites, and each files-fence path exist; a `new file` row, a `+` line
 // and a `>` line's new path name one that doesn't yet. A row about another repository (`upstream <repo>@<sha> <path>`)
 // is not checked.
-function checkPaths({ rows, entries }, root, problems) {
+function checkPaths({ rows, entries }, root, begunPaths, problems) {
   for (const row of rows) {
     if (row.where.startsWith('upstream ')) continue;
     const m = row.where.match(/^([^\s:]+)(?::(\d[\d,-]*))?$/);
     if (!m) problems.push(`${PLAN}:${row.line}: "${row.where}" is not a path or path:line`);
     else {
       const lines = (m[2] ?? '').split(/[,-]/).filter(Boolean).map(Number);
-      checkPath(problems, root, `${PLAN}:${row.line}`, m[1], row.kind === 'new file', lines);
+      checkPath(problems, root, begunPaths, `${PLAN}:${row.line}`, m[1], row.kind === 'new file', lines);
     }
   }
   for (const e of entries) {
-    checkPath(problems, root, `${PLAN}:${e.line}`, e.from ?? e.path, e.marker === '+');
-    if (e.marker === '>') checkPath(problems, root, `${PLAN}:${e.line}`, e.path, true);
+    checkPath(problems, root, begunPaths, `${PLAN}:${e.line}`, e.from ?? e.path, e.marker === '+');
+    if (e.marker === '>') checkPath(problems, root, begunPaths, `${PLAN}:${e.line}`, e.path, true);
   }
 }
 
@@ -438,7 +442,7 @@ function checkDrift(spec, plan, data, rows, problems) {
 // A file's first task (in build order) says what the tree must hold before the plan runs. A move is the plan's
 // Delete of the old path and Create of the new one, so each path is checked as that. A file no line of the Design
 // section's Files fence names is marked on the page, not failed.
-function readTasks(text, req, entries, root, problems) {
+function readTasks(text, req, entries, root, begunPaths, problems) {
   let rows;
   try {
     rows = layers(parse(text.replace(/\r\n?/g, '\n')).tasks);
@@ -466,7 +470,7 @@ function readTasks(text, req, entries, root, problems) {
         }
         if (!files.has(path)) {
           files.set(path, { path, marker: MARKER[verb], tasks: [], listed: listed.has(path) });
-          checkPath(problems, root, at, path, verb === 'Create');
+          checkPath(problems, root, begunPaths, at, path, verb === 'Create');
         }
         const f = files.get(path);
         if (!f.tasks.includes(t.id)) f.tasks.push(t.id);
@@ -485,14 +489,32 @@ function readTasks(text, req, entries, root, problems) {
   };
 }
 
-// What one gate page shows, read from the two documents; throws one Error naming every problem found.
-export function pageData(spec, plan, { gate, root }) {
+// The paths that the Files lists of the tasks with the ids `started` name.
+function startedPaths(text, started, gate, problems) {
+  if (!started.length) return new Set();
+  let tasks;
+  try {
+    tasks = parse(text.replace(/\r\n?/g, '\n')).tasks;
+  } catch (e) {
+    if (gate === 1) problems.push(`${PLAN}: ${e.message}`); // at Gate 2 readTasks says it
+    return new Set();
+  }
+  for (const id of started)
+    if (!tasks.some((t) => t.id === id))
+      problems.push(`${PLAN}: --started names Task ${id}, which the plan doesn't have`);
+  return new Set(tasks.filter((t) => started.includes(t.id)).flatMap((t) => t.entries.map((e) => e.path)));
+}
+
+// What one gate page shows, read from the two documents; throws one Error naming every problem found. `started` holds
+// the ids of the tasks whose build has begun.
+export function pageData(spec, plan, { gate, root, started = [] }) {
   if (gate !== 1 && gate !== 2) throw new Error(`the gate is 1 or 2, not ${gate}`);
   const problems = [];
   const s = readSpec(spec, problems);
   const design = readDesign(plan, problems);
   routeArrows(design.flowGraph, problems);
-  checkPaths(design, root, problems);
+  const begunPaths = startedPaths(plan, started, gate, problems);
+  checkPaths(design, root, begunPaths, problems);
   const { boxes, edges, stages } = design.flowGraph;
   const name = (id) => {
     const b = boxes.find((x) => x.id === id);
@@ -507,7 +529,7 @@ export function pageData(spec, plan, { gate, root }) {
     fileCounts: design.fileCounts,
     flowGraph: { boxes, edges, stages: stages.map((x) => x.caption), aria },
   };
-  if (gate === 2) data.plan = readTasks(plan, s.req, design.entries, root, problems);
+  if (gate === 2) data.plan = readTasks(plan, s.req, design.entries, root, begunPaths, problems);
   checkDrift(spec, plan, data, design.rows, problems);
   // the label check needs every arrow routed; until then the routing problems stand alone
   if (boxes.length && edges.every((e) => e.route))
@@ -1225,12 +1247,14 @@ ${BODY}
 `;
 }
 
-const USAGE = 'usage: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html>';
+const USAGE = 'usage: node gate-page.mjs <1|2> <spec.md> <plan.md> <out.html> [--started <id>,<id>…]';
 
 // The CLI, run from the repository root: writes the page, or nothing with one line per document problem (1) or the
 // read or write error (3). The page is renamed into place only once written, so a failed run leaves no half page.
 export function run([gate, spec, plan, outFile, ...rest]) {
-  if (!['1', '2'].includes(gate) || !outFile || rest.length) return { code: 2, out: USAGE };
+  const [option, ids = '', ...more] = rest;
+  const badOption = option !== '--started' || !/^\d+[a-z]?(,\d+[a-z]?)*$/.test(ids) || more.length;
+  if (!['1', '2'].includes(gate) || !outFile || (rest.length && badOption)) return { code: 2, out: USAGE };
   let texts;
   try {
     texts = [readFileSync(spec, 'utf8'), readFileSync(plan, 'utf8')];
@@ -1239,7 +1263,7 @@ export function run([gate, spec, plan, outFile, ...rest]) {
   }
   let html;
   try {
-    html = gatePage(...texts, { gate: Number(gate), root: process.cwd() });
+    html = gatePage(...texts, { gate: Number(gate), root: process.cwd(), started: rest.length ? ids.split(',') : [] });
   } catch (e) {
     return { code: 1, out: e.message };
   }

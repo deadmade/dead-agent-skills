@@ -102,9 +102,9 @@ research-feature
 
 review-code
 ├ anthropic-picks: claude-md-improver
-├ claude-code: AskUserQuestion, Monitor, WebFetch, code-review, security-review
+├ claude-code: AskUserQuestion, Monitor, WebFetch, code-review
 ├ diagrams: pages
-├ mattpocock-picks: domain-modeling, grilling, improve-codebase-architecture
+├ mattpocock-picks: codebase-design, domain-modeling, grilling, improve-codebase-architecture
 ├ ponytail: ponytail-audit, ponytail-review
 ├ pstack-picks: blast-radius, principle-boundary-discipline
 ├ security-audit: security-audit
@@ -162,7 +162,7 @@ tob-picks, paper-lookup, security-audit and write-spec (Anthropic's, which /desi
 markers), each written there by its `tools/upstream-sync/src/adapters/*.ts`. The agent loads components only from a plugin's root, such as
 `skills/`, `agents/` and `hooks/hooks.json`, so nothing under `packs/` loads on its own; the conductors read a pack's
 skills by path (`<flow-root>/packs`, written `<packs>`), and a pack holds only skills they read. tob's spec checker is flows' own agent (`agents/spec-compliance-checker.md`),
-since a pack's agents don't load. `/review-code` vendors one agent too, pr-review-toolkit's `pr-test-analyzer`
+which `/evaluate` and `/review-code` read as text. `/review-code` vendors one agent too, pr-review-toolkit's `pr-test-analyzer`
 (`agents/`, written by `tools/upstream-sync/src/adapters/self-review.ts`). Where a conductor or a step overrides a
 sentence of a pack, or pastes a section of one, a marker next to it quotes each sentence:
 `<!-- overrides <pack>/<path inside the pack>: "<sentence>" -->`. The build strips the markers, and `npm test` fails

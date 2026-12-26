@@ -159,3 +159,5 @@ Traps:
 - `docs/stop-table.md`: which questions /factory's supervisor may answer itself in this repository. Only the user changes a
   line.
 - `docs/vendor-a-pack.md`: the checklist for a new pack.
+- `REVIEW.md`: what Claude Code's `/code-review` must check here. It reads the copy on `origin/main`, so a
+  change counts only once merged. A new rule that no check enforces belongs there too.

@@ -22,9 +22,12 @@ directory. Run the scripts from the repository, because the checker compares fil
 A /design-feature gate (a `docs/features/<slug>/spec.md` with a `## Requirements` section, whose plan.md has a
 `## Design` section) gets the gate page instead of the document page below: follow
 `<skill-dir>/references/gate-page.md` and skip the rest of this file except step 4 of **Steps**, which it uses to show
-the page. The gate page is for that run's Gate 1 and Gate 2: once the run is at `execute`, `finish` or `done`, its path
-checks fail on the build's own files, and the approved spec.md and Design section are never edited to clear them (step
-2 there). Every other gate, an older /design-feature run's included, reads on.
+the page. The gate page is for that run's Gate 1 and Gate 2. When one is reopened once tasks are built or begun,
+whatever `phase:` says, build it with `--started` and the number of every `Task <N>:` line in flow.md's **Tasks** that
+plan.md still has (step 1 there), so it doesn't check the files those tasks list. For an "already exists" or "does not
+exist" line that is left after that, the approved spec.md and Design section are never edited to clear it: show the
+documents as text or as the document page instead. A wrong path in a task that hasn't started is corrected in that task
+(step 2 there). Every other gate, an older /design-feature run's included, reads on.
 
 ## Which pictures
 
@@ -106,7 +109,9 @@ follows **The gate page** above instead of these steps, except step 4, which sho
    the file's path for the user to open in a browser. The gate shows it beside its usual summary.
 
 When Mermaid or the outlines can't run, the checker prints `warning: not parser-checked: <reason>` or
-`warning: not outlined: <reason>` and checks the rest. Pass that on to the user with the gate summary.
+`warning: not outlined: <reason>` and checks the rest; for one file that can't be read it prints
+`warning: not outlined: <file>: <reason>` and the other files keep their outlines. Pass that on to the user with the
+gate summary.
 
 A document you may not edit (a plan the run was given, flow.md) is rendered but never changed. If its check fails,
 show the user the failing lines as text beside the summary instead of a page, and leave the document as it is.

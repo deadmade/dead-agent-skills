@@ -70,6 +70,44 @@ exit 1`;
   );
 });
 
+test('the reason is a fatal line, then an error, then any other', { skip: NO_SCRIPTS || ALWAYS_SEARCHED }, async () => {
+  const dbus = '[7:12:1223/183159.596726:ERROR:dbus/bus.cc:405] dbus words';
+  const warning = '[7:7:1223/183128.549212:WARNING:a.cc(1)] warning words';
+  const error = '[7:7:1223/183128.549212:ERROR:a.cc(1)] error words';
+  const fatal = '[7:7:1223/183128.549212:FATAL:a.cc(1)] fatal words';
+  const says = async (...lines) => {
+    const fake = `echo '${lines.join('\n')}' >&2; exit 1`;
+    return (await run(`(load) => load('')`, { fakes: { 1: fake } })).error;
+  };
+  assert.match(await says(dbus, warning, error, fatal), /no page: fatal words\)/);
+  assert.match(await says(dbus, warning, error), /no page: error words\)/);
+  assert.match(await says(dbus, warning, 'unmarked words'), /no page: warning words\)/);
+  assert.match(await says(dbus), /no page\)/);
+});
+
+test('a browser that prints too much is named, and no other is tried', { skip: NO_SCRIPTS }, async () => {
+  const started = join(temp(), 'started');
+  const flood = `s=0123456789abcdef; for i in 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21; do s=$s$s; done; while :; do echo "$s"; done`;
+  const fakes = { 2: flood, 1: `echo one > '${started}'; echo one` };
+  const { error } = await run(`(load) => load('')`, { fakes });
+  assert.match(error, /chrome-2\S* printed more than 256 MB\. /);
+  assert.doesNotMatch(error, /got stuck/);
+  assert.ok(!existsSync(started));
+});
+
+test('a browser that failed is the reason when no time is left for the next', { skip: NO_SCRIPTS }, async () => {
+  const started = join(temp(), 'started');
+  const use = `(load) => {
+    let calls = 0;
+    performance.now = () => (calls++ < 2 ? 0 : 60000);
+    return load('', { until: 30000 });
+  }`;
+  const fakes = { 3: 'exit 3', 2: 'exit 4', 1: `echo one > '${started}'; echo one` };
+  const { error } = await run(use, { fakes });
+  assert.match(error, /chrome-3\S* did not start \(exit code 3, no page\)/);
+  assert.ok(!existsSync(started));
+});
+
 test('a very long line of a broken browser is cut', { skip: NO_SCRIPTS || ALWAYS_SEARCHED }, async () => {
   const { error } = await run(`(load) => load('')`, { fakes: { 1: `echo ${'x'.repeat(5000)} >&2` } });
   assert.match(error, /no page: x{250}…\)\. Either/);

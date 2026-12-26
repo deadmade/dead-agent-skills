@@ -1,6 +1,6 @@
 // Reads a JSON array of Mermaid diagrams on stdin; prints a JSON array on stdout, one object per diagram:
-// { ok, type, error?, nodes?, edges?, orphans?, participants? }. It changes Function.prototype for Mermaid, so check.mjs
-// runs it in a process of its own.
+// { ok, type, error?, nodes?, edges?, orphans?, pictures?, participants? }. It changes Function.prototype for Mermaid,
+// so check.mjs runs it in a process of its own.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import vm from 'node:vm';
@@ -32,8 +32,15 @@ async function inspect(text) {
     if (type.startsWith('flowchart')) {
       const edges = db.getEdges();
       const linked = new Set(edges.flatMap((e) => [e.start, e.end]));
-      const ids = [...db.getVertices().keys()];
+      const vertices = db.getVertices();
+      const ids = [...vertices.keys()];
       Object.assign(out, { nodes: ids.length, edges: edges.length, orphans: ids.filter((id) => !linked.has(id)) });
+      // The drawing loads nothing from outside the page, so only an embedded picture can show.
+      const pictures = ids.flatMap((id) => {
+        const address = vertices.get(id).img;
+        return address && !address.startsWith('data:') ? [{ id, address }] : [];
+      });
+      if (pictures.length) out.pictures = pictures;
     } else if (type === 'sequence') out.participants = db.getActors().size;
     return out;
   } catch (e) {

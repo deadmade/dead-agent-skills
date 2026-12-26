@@ -1,13 +1,23 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { main, outlineFiles, parseDiagrams, parseFilesBlock, planMap } from '../scripts/check.mjs';
 import { overviewMermaid } from '../scripts/render.mjs';
-import { callMain, isolatedEnv } from './fixtures/call-main.mjs';
+import { callMain, isolatedEnv, networkGuardEnv } from './fixtures/call-main.mjs';
 
 const SKILL = join(dirname(fileURLToPath(import.meta.url)), '..');
 const CHECK = join(SKILL, 'scripts', 'check.mjs');
@@ -24,7 +34,11 @@ async function check(markdown, { root = temp(), env, cwd, script } = {}) {
   writeFileSync(file, markdown);
   const args = [file, '--root', root];
   if (cwd || script) {
-    const r = spawnSync(process.execPath, [script ?? CHECK, ...args], { encoding: 'utf8', cwd });
+    const r = spawnSync(process.execPath, [script ?? CHECK, ...args], {
+      encoding: 'utf8',
+      cwd,
+      env: { ...process.env, ...env },
+    });
     return { code: r.status, out: (r.stdout ?? '') + (r.stderr ?? ''), root };
   }
   const { code, out, err } = await callMain(main, args, env);
@@ -124,12 +138,22 @@ test('gives each saved verdict', async () => {
 // The sample document plus a file whose outline is read, so a run needs both Mermaid and the grammars.
 const BOTH = `${FIXTURE}\n${fence('files', '~ sample.ts\n    ~ load')}`;
 
+test('the network guard notices a request', () => {
+  const log = join(temp(), 'network.log');
+  const request = "fetch('http://127.0.0.1:8099').catch(() => {})";
+  spawnSync(process.execPath, ['-e', request], { env: { ...process.env, ...networkGuardEnv(log) } });
+  assert.ok(existsSync(log));
+});
+
 test('needs no npm and writes no cache', async () => {
   const home = temp();
-  const r = await check(BOTH, { root: OUTLINED, env: isolatedEnv(home, '') });
+  const log = join(temp(), 'network.log');
+  const env = { ...isolatedEnv(home, ''), ...networkGuardEnv(log) };
+  const r = await check(BOTH, { root: OUTLINED, env, script: CHECK });
   assert.equal(r.code, 0, r.out);
   assert.doesNotMatch(r.out, /not parser-checked|not outlined/);
   assert.deepEqual(readdirSync(home), []);
+  assert.ok(!existsSync(log), 'it opened a connection');
 });
 
 // The checker on BOTH, run from a copy of the plugin whose lib/ holds only `lib` ({ file name: text }).
@@ -162,6 +186,37 @@ test('a library that is damaged is a warning too, with the reason', async () => 
   assert.equal(r.code, 0, r.out);
   assert.match(r.out, /^warning: not parser-checked: parse\.mjs printed text that is not JSON: hello/m);
   assert.match(r.out, /^warning: not outlined: outline\.mjs exited 1: .*CompileError: WebAssembly/m);
+});
+
+test('fails a picture that is not embedded', async () => {
+  for (const address of ['https://e.com/a.png', 'pics/a.png']) {
+    const r = await check(fence('mermaid', `flowchart LR\n  a@{ img: "${address}", label: "p" } --> b`));
+    assert.equal(r.code, 1, r.out);
+    assert.match(
+      r.out,
+      new RegExp(
+        `^error: block 1: node "a" takes its picture from ${address.replace(/\W/g, '\\$&')}, but drawing loads nothing: embed it in the text as data:$`,
+        'm',
+      ),
+    );
+  }
+  for (const text of [
+    'a@{ img: "data:image/png;base64,iVBORw0KGgo=", label: "p" } --> b',
+    `a["<img src='https://e.com/a.png'>"] --> b`,
+  ]) {
+    const r = await check(fence('mermaid', `flowchart LR\n  ${text}`));
+    assert.equal(r.code, 0, r.out);
+  }
+});
+
+test('a file that can’t be read costs only its own outline', async () => {
+  const root = temp();
+  writeFileSync(join(root, 'a.ts'), 'export function f() {}\n');
+  mkdirSync(join(root, 'd.ts'));
+  const r = await check(fence('files', '~ a.ts\n    + f\n~ d.ts\n    ~ g'), { root });
+  assert.match(r.out, /f already exists/);
+  assert.match(r.out, /^warning: not outlined: d\.ts: .+/m);
+  assert.doesNotMatch(r.out, /\bg\b/);
 });
 
 test('the command, started through a symlinked folder, prints the problems on stdout and exits 1', () => {
@@ -355,6 +410,27 @@ test("planMap takes a task's files fence", async () => {
   const r = await check(md, { root });
   assert.equal(r.code, 0, r.out);
   assert.equal(r.out.trim(), '');
+});
+
+test('a longer fence that holds a shorter one keeps each file map with its task', () => {
+  const own = (path, why) => [`- Modify: \`${path}\``, '', fence('files', `~ ${path}  ${why}`)];
+  const whys = (md) => planMap(md).map((e) => `${e.path}: ${e.why}`);
+  for (const indent of ['', '      ']) {
+    const nested = ['````markdown', '```js', '````'].map((l) => indent + l).join('\n');
+    const md = plan([1, 'none', ...own('a.txt', 'one')], [2, 'Task 1', ...own('b.txt', 'two')]);
+    assert.deepEqual(whys(md.replace('- [ ] step', `- [ ] step\n\n${nested}`)), ['a.txt: one', 'b.txt: two']);
+  }
+  const [files, blank, block] = own('a.txt', 'one');
+  const prose = '```npm test``` runs the tests.\n';
+  assert.deepEqual(whys(plan([1, 'none', files, blank, prose, block], [2, 'Task 1', ...own('b.txt', 'two')])), [
+    'a.txt: one',
+    'b.txt: two',
+  ]);
+  const example = ['```markdown', '## Not a heading', '```', ''].join('\n');
+  assert.deepEqual(whys(plan([1, 'none', files, blank, example, block], [2, 'Task 1', ...own('b.txt', 'two')])), [
+    'a.txt: one',
+    'b.txt: two',
+  ]);
 });
 
 test("a task's fence naming a path outside its Files list is an error and the path checks still run", async () => {

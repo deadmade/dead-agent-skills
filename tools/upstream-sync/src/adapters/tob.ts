@@ -8,7 +8,7 @@ import type { SyncContext, AdapterResult } from '../types.ts';
 const UPSTREAM_URL = 'https://github.com/trailofbits/skills.git';
 // Upstream plugins whose one skill we vendor, without their agents and workflows.
 const SKILLS = ['property-based-testing', 'spec-to-code-compliance', 'sharp-edges', 'mutation-testing'];
-// The spec checker, shipped as flows' own agent: a pack's agents don't load.
+// The spec checker, written to flows' own agents: /evaluate and /review-code read it there.
 const CHECKER = 'spec-to-code-compliance/agents/spec-compliance-checker.md';
 // Upstream plugins deliberately not vendored. Anything in neither list is reported as new (returned in result.newSkills).
 const SKIPPED = [

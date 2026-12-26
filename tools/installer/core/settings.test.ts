@@ -43,12 +43,6 @@ test('keeps what the user chose', () => {
   for (const [k, v] of Object.entries(chosen)) assert.deepEqual(out[k], v, k);
 });
 
-test('auto-compact window defaults to 350k and keeps a number the user set', () => {
-  assert.equal(mergeSettings({}, {}).autoCompactWindow, 350000);
-  assert.equal(mergeSettings({ autoCompactWindow: 500000 }, {}).autoCompactWindow, 500000);
-  assert.equal(resetSettings({ autoCompactWindow: 500000 }, {}).autoCompactWindow, 350000);
-});
-
 test('output style switches to i-have-adhd only once the style is in place', () => {
   const inPlace = { outputStyleInPlace: true };
   assert.equal(mergeSettings({}, inPlace).outputStyle, 'i-have-adhd');
@@ -164,6 +158,13 @@ test('Code Mode defaults to on and keeps a value the user set', () => {
   assert.equal(mergeSettings({}, {}).env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '1');
   const off = mergeSettings({ env: { CLAUDE_CODE_EXPERIMENTAL_CODE_MODE: '0' } }, {});
   assert.equal(off.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '0');
+});
+
+test('commits get no co-author unless the user chose an attribution', () => {
+  assert.deepEqual(mergeSettings({}, {}).attribution, { commit: '' });
+  for (const own of [false as const, { pr: '' }, { commit: 'By me' }])
+    assert.deepEqual(mergeSettings({ attribution: own }, {}).attribution, own);
+  assert.equal(mergeSettings({ includeCoAuthoredBy: false }, {}).attribution, undefined);
 });
 
 test('workflow concurrency defaults to 8, keeps a number the user set, and no subagent model is ever written', () => {

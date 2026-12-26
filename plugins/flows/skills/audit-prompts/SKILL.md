@@ -45,7 +45,7 @@ Run `node "<flow-root>/skills/audit-prompts/scripts/prompts.mjs" extract "<scrat
 from the repository root; `<scratchpad>` is the session's scratchpad, else the system temp folder, never the
 repository. It keeps only the prompts typed in this project's sessions, with what followed each, and masks secrets.
 
-Exit 2 or 3: say its one line and stop, with no report. Any other exit: say its output and stop, with no report.
+Any exit but 0: say its output and stop, with no report.
 Exit 0: its line gives the sessions and prompts. Above 200 prompts, say how many and ask with {{ask-user}} whether to
 grade them all or narrow the window; a narrower window runs this phase again.
 
@@ -67,7 +67,7 @@ Without subagents, grade it here the same way and note for the report that it wa
 
 Run
 `node "<flow-root>/skills/audit-prompts/scripts/prompts.mjs" cite "<scratchpad>/prompt-extract.json" "<scratchpad>/findings.json" "<scratchpad>/cited.md"`.
-Exit 2: say its line and stop, with no report. Any other exit: say its output and stop, with no report.
+Any exit but 0: say its output and stop, with no report.
 
 Write `docs/audits/<YYYY-MM-DD>-audit-prompts.md` (when that file exists, `-2`, `-3` and so on before `.md`) from
 [audit-template.md](references/audit-template.md). Fill **What was read** from the extract's fields (`windowFrom`,
@@ -76,23 +76,24 @@ and prompt counts from Phase 1's line and print the other fields without the pro
 `node -e "const x=JSON.parse(require('fs').readFileSync(process.argv[1],'utf8'));delete x.prompts;console.log(JSON.stringify(x,null,2))" "<scratchpad>/prompt-extract.json"`.
 Fill **Habits**, **Rewrites**, **Repeated instructions** and **Not checked** each with the body under `cited.md`'s
 heading of the same name, without the heading, unchanged: its quotes and counts come from the extract, so don't add any
-of your own.
+of your own. Leave the "none" under **Applied** and **Parking lot** for Phase 4.
 
 ## Phase 4: Apply
 
-<!-- runs: one pick, /learn's homes · output: the picked rules written, Applied filled -->
+<!-- runs: one pick · output: the picked rules written, Applied and Parking lot filled -->
 
-Offer each repeated instruction in the report that isn't already in the project's instructions as a rule, with its
-home. Ask with {{ask-user}}, several choices allowed, at most four rules per question and several questions when there
-are more. No repeat to offer, nothing picked, or no answer: write no rule, and fill **Applied** and **Parking lot**
-with "none".
+Offer each instruction under the report's **Repeated instructions** that isn't already in the project's instructions as a
+rule, with its home. Ask with {{ask-user}}, several choices allowed, at most four rules per question and several
+questions when there are more. No repeat to offer, nothing picked, or no answer: write no rule and leave both sections
+as they are.
 
-Write each picked rule to its home, as /learn's homes table (`<flow-root>/skills/learn/SKILL.md`) says:
+Write each picked rule to its home:
 
 - **AGENTS.md or CLAUDE.md:** one line in the section it belongs to.
 - **Memory**, where the host keeps memory: read the memory index first; a rule already there is not written again, it
   goes under **Applied** as a rule the sessions didn't follow.
 - **A skill:** never written here; it becomes a **Parking lot** line in the report.
 
-Fill **Applied** with each picked rule and where it went, or "none". End with the report's path and one line per
-written rule.
+Replace the "none" under **Applied** with each picked rule for the first two homes and where it went, and the one under
+**Parking lot** with each picked skill fix; a section without any keeps its "none". End with the report's path and one
+line per written rule.
