@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for diagrams-follow-ups.'
 ---
 
 # Diagrams follow-ups: flow
@@ -35,6 +35,8 @@ starts at `git merge-base origin/main HEAD`, which is also the final review's ba
 - Gate 2, plan approved: 2026-12-25, by the supervisor (design-feature/gate-2), execution: subagent-driven
 - Gate 3, /review-code's findings: 2026-12-26, by the supervisor (review-code/findings)
 - Gate 4, decisions approved: 2026-12-26, by the supervisor (decide/decisions, decide/parking-lot)
+- Gate 5, pull request approved: 2026-12-26, text by the user ("apply recomendations!": three sentences corrected first), closing
+  commit by the supervisor (close/closing-commit)
 
 ## Skipped
 
@@ -92,6 +94,10 @@ Checks at 72a5b23a (2026-12-26), only this run's folder untracked:
 
 Checks with the 19 fixes on top of 72a5b23a, uncommitted (2026-12-26), the same three commands: all green (737 Node tests:
 734 passed, 3 skipped, meant for Windows; 859 Rust tests passed, 1 skipped; no high or critical finding).
+
+Task 8, measured on its build with 20 sets of random drawings, before and after: 2,895 and 242 of 16,279 names of events
+with a note meet something; 272 and 0 of 2,930 messages to such events end in the middle. Another generator, run
+by the supervisor's readers, found 2 of 3,983 messages there.
 
 The executor's final review (fresh, fable) at b9397d0f: ready to merge, three minors. Two are fixed in 72a5b23a, checked
 by a fresh reviewer; the third is a ruling.
@@ -288,8 +294,9 @@ Each picked as a follow-up 2026-12-26, by the supervisor (decide/parking-lot).
   "nothing leads to it" and "leads nowhere" lines and the line about a note or colour are hidden until it is corrected;
   without that text they were hidden before the fix too. New with fix 4: a message written as an arrow hides the true
   "nothing leads to it" and "leads nowhere" lines of the other organisation until it is corrected; those of the
-  organisation whose list holds the arrow were hidden before. Not new: arrows without a `>` under a wrong key, a misspelled key
-  that holds another organisation's arrows, and an arrow written under `messages` still bring false lines. Pick: follow-up.
+  organisation whose list holds the arrow were hidden before. Not new with the fixes: arrows without
+  a `>` under a wrong key and a misspelled key that holds another organisation's arrows bring false lines, both new against
+  `origin/main`; an arrow written under `messages` does so there too (measured 2026-12-26). Pick: follow-up.
 - `plugins/flows/tests/glance.test.mjs`: no test holds fix 1's exact limit (3 spaces deeper closes a block, 4 doesn't) or that
   a tab counts as four spaces. Pick: follow-up.
 - `plugins/shared/diagrams/skills/bpmn/tests/convert.test.mjs`: no test holds fix 3's `>` clause (with `!misplaced.length` in its
@@ -311,8 +318,11 @@ or more spaces deeper would then run on.
 Known limits, told to the user with the question: a block whose only closing line is 4 or more spaces deeper than its
 opening one now hides the tasks after it, without an error; the released script and the branch read that shape. For a
 block opened at the margin Markdown agrees with the new rule, for one opened 2 spaces deeper than a list item's text it doesn't.
-Under `- [ ] step`, a block indented 4 spaces that holds one indented 6 stays broken. None of the repository's 14 plans
-reads differently.
+None of the repository's 14 plans reads differently.
+
+Corrected 2026-12-26: the question said that a block indented 4 spaces under `- [ ] step` that holds one indented 6 "stays
+broken". It is new with this branch, as is a block at the margin that holds one of the same length indented 3: both hide the
+tasks after them, and `origin/main` reads both (measured).
 
 ### An arrow under a misspelled key also counts beside a valid list of arrows
 
@@ -324,8 +334,10 @@ What: finding 3. A valid `arrows` list beside a second list under a misspelled k
 `arrows`. Options: (recommended) it also counts beside `arrows` when it holds a `>`, so R4 holds; or leave it.
 
 Known limits, told to the user with the question: when a misplaced text holds a `>` that is no arrow, the
-organisation's true "nothing leads to it" and "leads nowhere" lines appear only once the first mistake is corrected. A
-list beside `pools` keeps its false lines.
+organisation's true "nothing leads to it" and "leads nowhere" lines appear only once the first mistake is corrected.
+
+Corrected 2026-12-26: the question said that a list beside `pools` "keeps its false lines". They are new with this branch:
+`origin/main` prints only the unknown-key line (measured).
 
 ## Walkthrough
 
