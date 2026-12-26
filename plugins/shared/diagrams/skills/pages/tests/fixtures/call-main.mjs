@@ -38,3 +38,14 @@ export const isolatedEnv = (home, bin) => ({
   'ProgramFiles(x86)': undefined,
   WEB_MCP_CHROME: undefined,
 });
+
+// The environment in which a Node process, and each one it starts, writes a file `log` when it opens a connection.
+export const networkGuardEnv = (log) => {
+  const code = `import { appendFileSync } from 'node:fs';
+import net from 'node:net';
+net.Socket.prototype.connect = () => {
+  appendFileSync(process.env.NETWORK_LOG, 'a connection\\n');
+  throw new Error('no network in this test');
+};`;
+  return { NETWORK_LOG: log, NODE_OPTIONS: `--import=data:text/javascript,${encodeURIComponent(code)}` };
+};

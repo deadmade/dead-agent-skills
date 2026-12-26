@@ -41,10 +41,13 @@ const failure = (reason) =>
     `${reason}. Either it is broken: then set WEB_MCP_CHROME to another browser. Or a sandbox blocks it: then run this command outside the sandbox.`,
   );
 
-// Why a browser gave nothing, from its error output `err`: the first line, without Chromium's `[pid:…:file(line)] `.
-// D-Bus errors don't count: Chromium writes them on every machine without a desktop, also when it works.
+// Why a browser gave nothing, from its error output `err`: its first fatal line, else its first error, else its first
+// line, without Chromium's `[pid:…:file(line)] `. D-Bus errors don't count: Chromium writes them on every machine
+// without a desktop, also when it works.
 function explanation(err) {
-  const line = err.split('\n').find((l) => l.trim() && !/^\[[^\]]*:dbus\//.test(l)) ?? '';
+  const lines = err.split('\n').filter((l) => l.trim() && !/^\[[^\]]*:dbus\//.test(l));
+  const level = (name) => lines.find((l) => new RegExp(`^\\[[\\d:/.]+:${name}:`).test(l));
+  const line = level('FATAL') ?? level('ERROR') ?? lines[0] ?? '';
   const text = line.replace(/^\[[\d:/.]+:[A-Z]+:[^\]]*\]/, '').trim();
   return text.length > 250 ? `${text.slice(0, 250)}…` : text.replace(/\.$/, '');
 }
@@ -101,17 +104,18 @@ export async function withBrowser(use) {
     for (const browser of candidates) {
       const timeout = until === undefined ? 40_000 : Math.ceil(until - performance.now());
       // Node reads a timeout of 0 as none.
-      if (timeout <= 0)
-        throw reasons.length ? failure(reasons.at(-1)) : new Error('no time was left to start a browser');
+      if (timeout <= 0) throw reasons.length ? failure(reasons[0]) : new Error('no time was left to start a browser');
       // An older picture must not pass for this browser's.
       if (picture) rmSync(picture, { force: true });
       let stuck = false;
+      let flooded = false;
       try {
         const dom = await new Promise((resolve, reject) => {
           // A hung browser can ignore SIGTERM, and execFile waits until it is gone.
           const options = { timeout, killSignal: 'SIGKILL', maxBuffer: 2 ** 28 };
           const child = execFile(browser, flags, options, (e, out, err) => {
             const missing = picture && !isFile(picture) ? 'picture' : 'page';
+            flooded = e?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
             stuck = child.killed;
             if (!e && !stuck && out && missing === 'page') resolve(out);
             else {
@@ -123,6 +127,8 @@ export async function withBrowser(use) {
         candidates = [browser];
         return dom;
       } catch (e) {
+        // First: execFile also kills a child that fills maxBuffer, and that one is not stuck.
+        if (flooded) throw failure(`${browser} printed more than 256 MB`);
         if (stuck) throw failure(`${browser} got stuck (it took over ${Math.floor(timeout / 100) / 10} seconds)`);
         reasons.push(`${browser} did not start (${e.message})`);
       }

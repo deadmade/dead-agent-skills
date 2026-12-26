@@ -9,6 +9,7 @@ import { readFileSync, realpathSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { withBrowser } from '../../../scripts/browser.mjs';
+import { documentTitle } from '../../../scripts/glance.mjs';
 import { ROOT_CSS, THEME } from '../../../scripts/theme.mjs';
 import { checkMarkdown, extractBlocks, parseDiagrams, parseFilesBlock, planMap, symbolMatches } from './check.mjs';
 
@@ -480,8 +481,6 @@ ${ending}`;
 // Fills in the diagrams from the page's `drawn` JSON: { light, dark } for each, or { why } when none was drawn. Their
 // SVGs come from Mermaid, which sanitises them at its strict level but keeps every address in a label, so those must pass
 // safe() too, as in the text; pictures embedded as data: stay.
-// shortcut: a url() in a diagram's styles or in an SVG attribute such as mask is not checked, which needs a CSS parser; add
-// it when that must be closed too.
 const FILL = `const drawn = JSON.parse(document.getElementById('drawn').textContent);
 const ADDRESS = /^(src|(xlink:)?href)$/;
 // More attributes that load something. Mermaid writes none of them, and clean() drops them from the text.
@@ -553,6 +552,10 @@ document.body.replaceChildren(json);
 // Only a picture embedded in a diagram's text is allowed.
 const POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src file: 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:">`;
 
+// The user's page loads pictures from the web and embedded ones, and sends no form. On Windows a picture's `file:`
+// address can name another computer, so none loads, also from a drawing's styles or attributes.
+const USER_PAGE_POLICY = `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src http: https: data:; form-action 'none'">`;
+
 // JSON for inside a <script>: without `<`, quoted HTML such as </script> cannot end it early.
 const scriptJson = (value) => JSON.stringify(value).replaceAll('<', '\\u003c');
 
@@ -607,7 +610,7 @@ export async function renderPage(markdown, root) {
         `<template data-files data-key="${escapeHtml(m.key)}">${mapHtml(m.entries, outlines, m.prefix)}</template>`,
     );
   const map = plan.length ? `<section class="plan-map"><h2>File map</h2>${mapHtml(plan, outlines, 'p')}</section>` : '';
-  const title = escapeHtml(markdown.match(/^# (.+)$/m)?.[1].trim() ?? 'Document');
+  const title = escapeHtml(documentTitle(markdown) || 'Document');
   const marked = readFileSync(join(LIB, 'marked.umd.js'), 'utf8').replace(/<\/(?=script)/gi, '<\\/');
   // The page the browser draws and the page the user gets are the same up to the ending, so they have the same diagrams
   // in the same order.
@@ -637,7 +640,7 @@ ${script(ending)}</script>
 </html>
 `;
   const filled = (diagrams) =>
-    page('', `<script type="application/json" id="drawn">${scriptJson(diagrams)}</script>`, FILL);
+    page(USER_PAGE_POLICY, `<script type="application/json" id="drawn">${scriptJson(diagrams)}</script>`, FILL);
   // Any fence that marked draws, in a quote or list too. extractBlocks leaves those out.
   if (!drawn.length && !/(`{3,}|~{3,})[^\S\n]*mermaid/.test(markdown)) return filled([]);
 
