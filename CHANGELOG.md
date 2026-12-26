@@ -1,5 +1,20 @@
 # Changelog
 
+## [0.8.0](https://github.com/deadmade/dead-agent-skills/compare/v0.7.0...v0.8.0) (2026-12-26)
+
+
+### Features
+
+* check documents and security with fewer agents in /review-code and mark bugs older than the change ([#299](https://github.com/deadmade/dead-agent-skills/issues/299)) ([bbddd5b](https://github.com/deadmade/dead-agent-skills/commit/bbddd5bad3930eb9b220cc98ef6d5c884eb3f5c5))
+* refuse a tool call when /tutor's guard fails, keep Claude's co-author line off commits and add review rules ([#297](https://github.com/deadmade/dead-agent-skills/issues/297)) ([9be6ff9](https://github.com/deadmade/dead-agent-skills/commit/9be6ff9a8c9a9d6171aeb2d06439707200fbbb28))
+
+
+### Bug Fixes
+
+* count only typed prompts and hide more secrets in /audit-prompts ([#294](https://github.com/deadmade/dead-agent-skills/issues/294)) ([1bb5d91](https://github.com/deadmade/dead-agent-skills/commit/1bb5d91a76c7dfc7afb5d889e964ed0bb131255b))
+* do the diagrams follow-ups, from quiet finished pages to clear event names ([#298](https://github.com/deadmade/dead-agent-skills/issues/298)) ([7c47dc0](https://github.com/deadmade/dead-agent-skills/commit/7c47dc0f22b6c6c66ea8b8794d6d60351eb04f26))
+* leave the auto-compact window to Claude Code ([#295](https://github.com/deadmade/dead-agent-skills/issues/295)) ([a1434f5](https://github.com/deadmade/dead-agent-skills/commit/a1434f587898fdbad45c2a896ee00b7480efcd05))
+
 ## [0.7.0](https://github.com/deadmade/dead-agent-skills/compare/v0.6.96...v0.7.0) (2026-12-23)
 
 
