@@ -15,22 +15,24 @@ help text and skill descriptions that document behaviour.
 
 ## Claims
 
-Follow `<packs>/tob-picks/skills/spec-to-code-compliance/SKILL.md` with the docs as the specification and the scope's code as the implementation.
-The lens checks each claim it can hold against the code itself, and starts no agents. The claims it can't hold
-(under `all`, or in a long doc) it returns as a list, each with its quote and `file:line`, for the **every claim**
-pass below. Per doc, every verdict but `implemented` is a finding; quote the doc and the code with `file:line`:
+Follow `<packs>/tob-picks/skills/spec-to-code-compliance/SKILL.md` with the docs as the specification and the scope's
+code as the implementation. The lens checks each claim it can hold against the code itself, and starts no agents. The
+claims it can't hold (under `all`, or in a long doc) it returns as a list, each with its quote and `file:line`, for the
+**every claim** pass below. Per doc, every verdict but `implemented` is a finding; quote the doc and the code with
+`file:line`:
 
 - What the code does for users and no doc mentions (`stronger-than-spec`) is one too.
 - `undecidable`: the doc is too vague to check; a finding against the doc.
 
 ## Every claim
 
-The main session offers this pass, on the claims the lens returned (under `all`, on every scoped doc), and runs it
-only on the user's yes. In a review the user started, that is after the lenses, and its findings join the candidates
-of Phase 4. In a review a flow started, it is with the report: then one more fresh agent on {{model:strongest}} does
+The main session offers this pass, on the claims the lens returned (under `all`, on every scoped doc), and runs it only
+on the user's yes. In a review the user started, that is after the lenses, and its findings join the candidates of
+Phase 4. In a review a flow started, it is with the report: then one more fresh agent on {{model:strongest}} does
 Phase 4 of `<flow-root>/skills/review-code/SKILL.md` for what the pass found. It writes no file. It gets the findings,
 the diff command, the tree's path and every decision record of the run, and returns each finding as confirmed,
-plausible, dropped or settled (with the decision's `file:line`), with its severity.
+plausible, dropped or settled (with the decision's `file:line`), with its severity and whether it is older than the
+change.
 
 One fresh agent on {{model:strongest}} checks all the claims in one go; it starts no agents and writes no file. It
 gets the docs, the tree, and the claims the lens returned; under `all` it lists them itself, each with its quote and
