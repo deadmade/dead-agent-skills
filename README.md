@@ -6,7 +6,8 @@ it to change without notice.
 
 ## Install
 
-The installer sets up a whole machine. It needs Claude Code and Node 26 or newer:
+The installer sets up a whole machine. It needs Node 26 or newer and Claude Code 2.1.334 or
+newer (in an older one, a terminal session can start without the global rules):
 
     npx --allow-remote=root https://github.com/deadmade/dead-agent-skills/releases/latest/download/installer.tgz
 
@@ -254,6 +255,7 @@ writes `settings.json`, and values you set yourself stay. Every run also:
 - denies Claude reading `.env` files and credential folders such as `~/.ssh`
 - keeps session transcripts, which Claude Code deletes after 30 days otherwise
 - lets at most 8 workflow agents run at once
+- leaves Claude's co-author line off commits, unless you set `attribution` yourself
 - turns on the experimental Code Mode (Claude Code 2.1.323 or newer; it asks you once)
 - writes the [i-have-adhd](https://github.com/ayghri/i-have-adhd) answer style and makes it the default if you have none. It
   overwrites your edits in that file, so change a copy under another name

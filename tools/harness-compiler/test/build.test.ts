@@ -333,7 +333,7 @@ test("a conductor's neutral hooks line builds into Claude Code's skill hook", ()
   const read = (path: string) => readFileSync(join(out, path), 'utf8');
   assert.match(
     read('.claude-plugin/flows/skills/f/SKILL.md'),
-    /^hooks: \{"PreToolUse":\[\{"matcher":"\*","hooks":\[\{"type":"command","command":"node","args":\["\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/f\/scripts\/w\.mjs"\]\}\]\}\]\}$/m,
+    /^hooks: \{"PreToolUse":\[\{"matcher":"\*","hooks":\[\{"type":"command","command":"node","args":\["\$\{CLAUDE_PLUGIN_ROOT\}\/skills\/f\/scripts\/w\.mjs"\],"onFailure":"block"\}\]\}\]\}$/m,
   );
   // Codex has no skill hooks: the line goes, a body line that looks like one stays.
   assert.equal(read('.agents/plugins/flows/skills/f/SKILL.md'), `${CONDUCTOR}# f\n\nhooks: none here\n`);

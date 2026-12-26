@@ -15,6 +15,8 @@ export interface Settings {
   env?: Record<string, string>;
   outputStyle?: string;
   cleanupPeriodDays?: number;
+  attribution?: false | { commit?: string; pr?: string; sessionUrl?: boolean };
+  includeCoAuthoredBy?: boolean;
   [key: string]: unknown;
 }
 interface HookEntry {
@@ -101,6 +103,9 @@ export function mergeSettings(settings: Settings, { webBuiltinsOff, outputStyleI
   };
   // Only once the style file is in place: a style that isn't there falls back to Default silently.
   if (outputStyleInPlace) out.outputStyle ??= 'i-have-adhd';
+  // No Claude co-author on commits, as dead-skills' rules ask. An own attribution wins, and so does the older
+  // includeCoAuthoredBy, which Claude Code ignores once commit is set.
+  if (out.includeCoAuthoredBy === undefined) out.attribution ??= { commit: '' };
   const allow = out.permissions?.allow ?? [];
   const deny = out.permissions?.deny ?? [];
   let denied = [...deny, ...SECRET_DENIES.filter((d) => !deny.includes(d))];

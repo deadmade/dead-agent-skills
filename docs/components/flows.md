@@ -223,7 +223,6 @@ Accepted limits:
 - A user's shell alias, or a ripgrep or ugrep config, for `ls`, `find`, `grep` or `rg` applies unseen by the hook.
 - Code can still reach the record as an indented block, `<pre>`, or a fence built across two edits: the fence check is
   not a guarantee.
-- A crash at load time, or no `node` on PATH, fails open.
 - A resumed or `--continue`d conversation has no hook until `/tutor` runs again (measured for `--continue`), so
   only the instructions hold until then.
 
