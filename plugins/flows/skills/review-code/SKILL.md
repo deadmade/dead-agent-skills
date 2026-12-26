@@ -3,7 +3,7 @@ name: review-code
 description: 'Review a branch before it merges, the whole repo, or a pull request: run its checks once, settle the intent, pick review lenses from what the diff touches (correctness, lean and spec, tests, docs, security, risk, naming: domain, pattern, meaning), verify every finding, and report on one screen with the full table in docs/audits/. Fixes only what you pick, then confirms the decisions the build made on its own, makes the commits and offers how to integrate; a pull request is only reported on. Never posts or pushes. Use for /review-code [branch|all|pr <number>] [base].'
 disable-model-invocation: true
 argument-hint: '[branch|all|pr <number>] [base branch or commit]'
-uses: superpowers:verification-before-completion, superpowers:systematic-debugging, superpowers:test-driven-development, ponytail:ponytail-review, ponytail:ponytail-audit, pstack-picks:blast-radius, pstack-picks:principle-boundary-discipline, tob-picks:spec-to-code-compliance, tob-picks:mutation-testing, tob-picks:property-based-testing, tob-picks:sharp-edges, security-audit:security-audit, mattpocock-picks:improve-codebase-architecture, mattpocock-picks:grilling, mattpocock-picks:domain-modeling
+uses: superpowers:verification-before-completion, superpowers:systematic-debugging, superpowers:test-driven-development, ponytail:ponytail-review, ponytail:ponytail-audit, pstack-picks:blast-radius, pstack-picks:principle-boundary-discipline, tob-picks:spec-to-code-compliance, tob-picks:mutation-testing, tob-picks:property-based-testing, tob-picks:sharp-edges, security-audit:security-audit, mattpocock-picks:improve-codebase-architecture, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, mattpocock-picks:codebase-design
 template: skills/review-code/references/audit-template.md
 ---
 
@@ -105,7 +105,8 @@ Then, in a review the user started, offer in one question, with your recommendat
 passes the lenses can't run themselves: under `all`, those in lenses.md **`all`**
 ([references/tests-all.md](references/tests-all.md), [references/harden-all.md](references/harden-all.md)); and the
 every-claim pass ([references/docs.md](references/docs.md) **Every claim**) when the docs lens returned claims it didn't
-check. Run those the user says yes to; their findings join the candidates.
+check. Run those the user says yes to; their findings join the candidates. For the hardening pass, pick its domain
+files first, as harden-all.md says, so that the offer names the number of agents and their model.
 
 ## Phase 4: Verify
 
