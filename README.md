@@ -216,8 +216,9 @@ without a display also needs Xvfb.
 For `mcp-azure` in Codex and opencode, set `ADO_ORG_URL` (the collection's URL) and `ADO_PAT` (your access token) in the
 shell you start them from. Commands the agent runs may be able to read both.
 
-Antigravity keeps the plugin off until you turn it on under `/plugin`, where it asks for the two values. It saves the
-token as plain text in `~/.gemini/config/config.json`.
+Antigravity keeps the plugin off until you turn it on under `/plugin`, where it asks for the two values. It can't hide
+the token, so it is readable on the screen while you type it, and it is saved as plain text in
+`~/.gemini/config/config.json`.
 
 ### What doesn't work yet
 

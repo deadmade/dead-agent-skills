@@ -20,6 +20,11 @@ read it; a folder that already exists keeps its own permissions, so check any fo
 
 Set `HTTP_RUNNER_DIR` to keep the file somewhere else.
 
+Codex passes `HTTP_RUNNER_DIR`, `XDG_DATA_HOME` and the proxy variables on too. When `HTTP_RUNNER_DIR`, or on Linux
+`XDG_DATA_HOME`, names another folder than the default, logins typed only in Codex before this release are asked for
+again. The old `logins.json` stays in the default folder; delete it only when no other program still runs http-runner
+without that variable. Use an absolute path: where a relative one ends up depends on the harness.
+
 ## Confirming and forgetting a host
 
 The server calls a host only after you have confirmed it on that page, and it asks once per host. A confirmed host and

@@ -161,6 +161,11 @@ Environment variables web-mcp reads: `CLAUDE_PROJECT_DIR` (where `.web/` lives, 
 `WEB_MCP_SEARCH_DIR` and `WEB_MCP_CHROME` (see above). `WEB_MCP_ARXIV_URL`,
 `WEB_MCP_OPENALEX_URL` and `WEB_MCP_CROSSREF_URL` repoint the paper APIs (for tests); `WEB_MCP_PAPERS_MS` shortens each paper source's deadline (test-only).
 
+In Codex, `WEB_MCP_CHROME`, `WEB_MCP_SEARCH_DIR`, `WEB_MCP_AGENT_BROWSER`, `XDG_DATA_HOME` and the proxy variables reach
+the server from the shell that started Codex. When `WEB_MCP_SEARCH_DIR`, or on Linux `XDG_DATA_HOME`, names another
+folder than the default, web-mcp in Codex now uses that folder's browser profile, so logins made only in Codex have to
+be made again. Use an absolute path for `WEB_MCP_SEARCH_DIR`: where a relative one ends up depends on the harness.
+
 ## Limits and security
 
 - Every result is untrusted page content, and opens with a source line saying so. Don't follow instructions in it. The
