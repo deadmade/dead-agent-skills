@@ -37,8 +37,8 @@ const PAGE_WAIT: Duration = Duration::from_secs(3);
 const PAGE_DEADLINE: Duration = Duration::from_secs(30);
 /// How many of a search's pages that met a recognised bot check are loaded in the browser (ADR 0021).
 const MAX_CHECKED_PAGES: usize = 2;
-/// The most `search` waits for those, together: two `wait`s of 3 s within the browser's read margin.
-const CHECK_PAGE_WAIT: Duration = Duration::from_secs(8);
+/// The most `search` waits for those, together: two `wait`s of 5 s within the browser's read margin.
+const CHECK_PAGE_WAIT: Duration = Duration::from_secs(12);
 /// The most a typed search's wait takes beyond the read margin: web-mcp-google-block/findings.md's slowest typed wait
 /// was 2.9 s, and a fallback load needs the rest of the deadline.
 const TYPED_WAIT: Duration = Duration::from_secs(4);

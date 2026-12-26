@@ -24,6 +24,8 @@ use crate::limits::HostPermit;
 
 pub const MAX_BODY: usize = 20 * 1024 * 1024;
 const ACCEPT_VALUE: &str = "text/markdown, text/html;q=0.9, */*;q=0.8";
+/// What a server that refuses `ACCEPT_VALUE` with a 406 is asked again with.
+const ACCEPT_HTML: &str = "text/html, */*;q=0.8";
 /// The browser's `--lang=en-US`, so the plain request asks for what the browser would.
 const ACCEPT_LANGUAGE_VALUE: &str = "en-US,en;q=0.9";
 // shortcut: pages with more content images than this archive only the first ones; raise if that bites.
@@ -38,6 +40,8 @@ const GUARD_MARGIN: usize = 2_000;
 const SHOWN_URL: usize = 300;
 /// How long a bot check may take to clear in the browser: two waits of half each, inside the fetch's deadline.
 const CHECK_WAIT: Duration = Duration::from_secs(15);
+/// What a browser-first load leaves of the fetch's deadline for the plain request that follows when it fails.
+const PLAIN_RESERVE: Duration = Duration::from_secs(10);
 
 #[derive(Clone, Copy, Default)]
 pub struct GetOpts {
@@ -251,7 +255,8 @@ pub async fn get(
                 let guard = guard;
                 let (ctx, url) = (&guard.0, &guard.1.0);
                 let mut opts = opts;
-                let until = tokio::time::Instant::now() + deadline;
+                let now = tokio::time::Instant::now();
+                let until = now + deadline;
                 let ms = |since: tokio::time::Instant| {
                     u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX)
                 };
@@ -266,6 +271,7 @@ pub async fn get(
                     && passed(ctx, url)
                 {
                     let started = tokio::time::Instant::now();
+                    let until = now + deadline.saturating_sub(PLAIN_RESERVE);
                     match blocked_in_browser(ctx, url, Reason::Passed, until).await {
                         Ok(f) => return Ok(f),
                         Err(e) => {
@@ -559,10 +565,11 @@ enum Reason {
 /// plain answer, with the browser's reason, and so does a load the browser got 400 or more for too; a status the
 /// browser can't tell counts as passed. A private or loopback host's answer is its real one and stays as it is; for
 /// `Only`, which has no plain answer, a private address before the load or where it landed is `Blocked`. The browser
-/// gets what is left of the fetch's deadline (`until`); with nothing left the plain answer stays too.
+/// gets what is left until `until`; with nothing left the plain answer stays too. A `Passed` load answers `NotCleared`
+/// at `until` even when its tab is still closing, because a plain request follows it.
 #[allow(clippy::too_many_lines)] // one pass: take the turn, load, judge the read, archive
 async fn blocked_in_browser(
-    ctx: &Ctx,
+    ctx: &Arc<Ctx>,
     url: &Url,
     reason: Reason,
     until: tokio::time::Instant,
@@ -621,7 +628,20 @@ async fn blocked_in_browser(
         if left.is_zero() {
             return Err(refused);
         }
-        match browser_page(ctx, url, false, &why, left).await {
+        let read = if reason == Reason::Passed {
+            // A task, not a plain timeout: a dropped load would leave its tab open until `close_all`, at exit.
+            let load = tokio::spawn({
+                let (ctx, url, why) = (Arc::clone(ctx), url.clone(), why.clone());
+                async move { browser_page(&ctx, &url, false, &why, left).await }
+            });
+            match tokio::time::timeout(left, load).await {
+                Ok(read) => read.map_err(net)?,
+                Err(_) => return Err(FetchError::NotCleared(host(url))),
+            }
+        } else {
+            browser_page(ctx, url, false, &why, left).await
+        };
+        match read {
             Ok(read) => read,
             Err(NoPage {
                 timed_out: true, ..
@@ -754,12 +774,19 @@ pub(crate) async fn private_landing(url: &Url) -> bool {
     }
 }
 
-/// GET with the per-host limits, retrying a 429 or 503 once after its `Retry-After` (at most 10 s).
+/// GET with the per-host limits, retrying a 429 or 503 once after its `Retry-After` (at most 10 s), and a 406
+/// once as a request for HTML.
 async fn download(ctx: &Ctx, url: &Url, allow_private: bool) -> Result<Download, FetchError> {
     let mut retried = false;
+    let mut accept = ACCEPT_VALUE;
     loop {
-        let (resp, final_url, private, permit) = send(ctx, url, allow_private).await?;
+        let (resp, final_url, private, permit) = send(ctx, url, allow_private, accept).await?;
         let status = resp.status().as_u16();
+        // Starts over at `url`, not at the 406: doi.org's own redirect depends on the header.
+        if status == 406 && accept == ACCEPT_VALUE {
+            accept = ACCEPT_HTML;
+            continue;
+        }
         // A challenge asked again answers the same; a private host's answer is its real one.
         if !private && matches!(status, 403 | 503) && bot_check::is_cf_challenge(resp.headers()) {
             return Err(FetchError::BotCheck(host(&final_url)));
@@ -796,6 +823,7 @@ async fn send(
     ctx: &Ctx,
     url: &Url,
     mut allow_private: bool,
+    accept: &'static str,
 ) -> Result<(reqwest::Response, Url, bool, HostPermit), FetchError> {
     let proxy = proxied();
     let (mut url, mut private) = (url.clone(), false);
@@ -834,7 +862,7 @@ async fn send(
         };
         let resp = http
             .get(url.clone())
-            .header(ACCEPT, ACCEPT_VALUE)
+            .header(ACCEPT, accept)
             .send()
             .await
             .map_err(|e| send_error(&url, &e))?;
@@ -948,7 +976,8 @@ async fn download_images(
         let u = u.clone();
         async move {
             let get = async {
-                let (resp, _, _, _permit) = send(ctx, &u, allow_private).await.ok()?;
+                let (resp, _, _, _permit) =
+                    send(ctx, &u, allow_private, ACCEPT_VALUE).await.ok()?;
                 if !resp.status().is_success() {
                     return None;
                 }

@@ -24,11 +24,12 @@ compiler enforces that. They still carry web-mcp's session-name conventions: see
 
 What web-mcp uses, and nothing else:
 
-- `browser::{Browser, BrowserError, SearchRun, Wait, Rendered, ATTACHED_TIMEOUT, READ_MARGIN, check_session}`. `Browser`
-  has `new`, `session`, `warm`, `has_tab`, `run`, `batch`, `batch_once`, `render`, `rendered_html`, `rendered_page`,
-  `close`, `close_all` and the public field `fallback_deadline`. `SearchRun` has the public field `ready_js`; `Wait` has
-  `js` and `timeout`; `Rendered` has `html`, `landed`, `status`, `title` and `wait_held`; `BrowserError` has the variants
-  `Missing`, `Failed`, `Timeout` and `TabGone`.
+- `browser::{Browser, BrowserError, SessionAnswer, SearchRun, Wait, Rendered}` and
+  `browser::{ATTACHED_TIMEOUT, READ_MARGIN, check_session}`. `Browser` has `new`, `session`, `warm`, `has_tab`, `run`,
+  `batch`, `batch_once`, `render`, `rendered_html`, `rendered_page`, `close`, `close_all` and the public field
+  `fallback_deadline`. `SearchRun` has the public field `ready_js`; `Wait` has `js` and `timeout`; `Rendered` has
+  `html`, `landed`, `status`, `title` and `wait_held`; `SessionAnswer`, the answer of `run` and `batch`, has `result`
+  and `page_gone`; `BrowserError` has the variants `Missing`, `Failed`, `Timeout` and `TabGone`.
 - `window::{Window, tie_to_process}`. `Window::new` takes the `Profiles` (or the error that made them). `tie_to_process`
   does nothing off Windows.
 - `profile::Profiles`: `new`, `rest`, `resting`, `consent_seen` and `set_consent_seen`. With the feature `test-support`,
@@ -55,15 +56,18 @@ What web-mcp uses, and nothing else:
   page, cause unknown). It is a report: the caller decides from what was read. A batch that runs out of the deadline is
   `BrowserError::Timeout`. The waits carry their own `--timeout`, so `ATTACHED_TIMEOUT` stays. The crate never learns what
   the expression means; `render` and `rendered_html` send no wait.
+- `SessionAnswer.page_gone` says that the page the session had opened is gone and the call ran in a new tab. A page can
+  be gone in three ways: its tab was closed, which this call finds; Chrome came back, which this call finds; or Chrome
+  came back and another call found it first. A session has a page from its first `open` through `run` on, also a failed
+  one, because the page may have loaded. The mark is set once per loss, whether the call succeeds or not, and never on
+  an `open`: one that succeeds brings a new page, and after one that fails, the next command has the mark if the page
+  was already gone. `close` forgets the session's page. `batch_once` and the `render` functions never tell.
 - Session names that start with `search-`, `web-mcp-search-` or `web-mcp-fetch-`, and the name `window`, are reserved:
   `check_session` rejects them, and a key with the fetch prefix is named differently from a user's.
 - The crate's unit tests need web-mcp's `fake-agent-browser`, which nextest builds with web-mcp's tests: run
   `cargo nextest run -p browser-core -p web-mcp`, or build it alone with
   `cargo build --locked -p web-mcp --bin fake-agent-browser`. The fake stays in web-mcp. A crate that runs
   `Profiles::with_chrome` in its own tests enables `test-support`.
-- `helium_gets_a_wrapper` and `browser_order_is_env_then_newest_cft_then_helium_then_chromium` (`profile::tests`) start
-  a fake browser they have just written, and can fail once in a full parallel run (probably "text file busy"). Run
-  `cargo nextest run -p browser-core` again before looking for a cause.
 
 ## Names that stay web-mcp's
 

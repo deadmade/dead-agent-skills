@@ -97,6 +97,7 @@ async fn check(browser: &Browser, name: &str, url: &str, out: &Path) -> Result<V
             browser
                 .run(&key, &args)
                 .await
+                .result
                 .map_err(|e| anyhow!("{}: {e}", args.join(" ")))
         }
     };

@@ -1,8 +1,9 @@
-//! Semantic Scholar: `/paper/<id>` rows. Every request met its "Human Verification" challenge, so no result page was
-//! captured (findings.md): the row selectors come from the site's current markup and are unverified, the challenge
-//! markers (both stages) are checked against fixtures.
+//! Semantic Scholar: `/paper/<id>` rows. The rows are checked against a result page captured on 2026-12-24
+//! (`semanticscholar.html`); no result in it carries `data-test-id="search-result"`, only `.cl-paper-row`. The former
+//! stays as a fallback for a view the capture doesn't show. The challenge markers (both stages) are checked against
+//! fixtures too.
 
-use dom_query::Document;
+use dom_query::{Document, Selection};
 use url::Url;
 
 use super::{Parsed, captcha_if, first_text, row, text, verdict};
@@ -24,6 +25,26 @@ pub(super) fn url(query: &str) -> Url {
     .expect("static URL")
 }
 
+/// The abstract without its "Expand" button, or else the TLDR (the site's own summary) marked as such.
+fn abstract_or_tldr(r: &Selection) -> String {
+    let abs = r
+        .select(".cl-paper-abstract, [data-test-id=\"abstract-text\"]")
+        .first();
+    let label = text(&abs.select("button"));
+    let body = text(&abs);
+    let body = body
+        .strip_suffix(label.as_str())
+        .unwrap_or(&body)
+        .trim_end();
+    if !body.is_empty() {
+        return body.to_string();
+    }
+    match first_text(r, ".tldr-abstract-replacement > span").as_str() {
+        "" => String::new(),
+        tldr => format!("TLDR: {tldr}"),
+    }
+}
+
 pub(super) fn parse(doc: &Document, page: &Url) -> Parsed {
     let found = doc
         .select("[data-test-id=\"search-result\"], .cl-paper-row")
@@ -32,7 +53,7 @@ pub(super) fn parse(doc: &Document, page: &Url) -> Parsed {
             let a = r
                 .select("a[href^=\"/paper/\"], a[href^=\"https://www.semanticscholar.org/paper/\"]")
                 .first();
-            let snippet = first_text(&r, ".cl-paper-abstract, [data-test-id=\"abstract-text\"]");
+            let snippet = abstract_or_tldr(&r);
             row(page, &a.attr("href")?, text(&a), snippet)
         })
         .collect();
@@ -48,6 +69,7 @@ mod tests {
     use super::super::tests::{assert_results, url};
     use super::super::{Block, Engine, Parsed};
 
+    const PAGE: &str = include_str!("../../tests/fixtures/engines/semanticscholar.html");
     const CAPTCHA: &str = include_str!("../../tests/fixtures/engines/semanticscholar-captcha.html");
     const NOSCRIPT: &str =
         include_str!("../../tests/fixtures/engines/semanticscholar-captcha-noscript.html");
@@ -57,21 +79,34 @@ mod tests {
         url("https://www.semanticscholar.org/search?q=x")
     }
 
-    /// A page of R8, read at run time because it isn't in the repository yet.
-    fn fixture(name: &str) -> String {
-        let path = format!(
-            "{}/tests/fixtures/engines/{name}",
-            env!("CARGO_MANIFEST_DIR")
-        );
-        std::fs::read_to_string(path).unwrap()
-    }
-
     #[test]
-    #[ignore = "needs a result page captured off the VPN without a burst (R8)"]
     fn semanticscholar_parses_fixture() {
-        assert_results(
-            Engine::SemanticScholar.parse(&fixture("semanticscholar.html"), &page()),
-            None,
+        let found = assert_results(Engine::SemanticScholar.parse(PAGE, &page()), None);
+        assert_eq!(found.len(), 10);
+        assert!(
+            found
+                .iter()
+                .all(|f| f.url.path().starts_with("/paper/") && !f.snippet.is_empty()),
+            "{found:?}"
+        );
+        assert!(
+            found.iter().all(|f| !f.snippet.ends_with("Expand")),
+            "{found:?}"
+        );
+        assert!(
+            found.iter().all(|f| !f.snippet.starts_with("TLDR: TLDR")),
+            "{found:?}"
+        );
+        assert_eq!(
+            found
+                .iter()
+                .filter(|f| f.snippet.starts_with("TLDR: "))
+                .count(),
+            4
+        );
+        assert_eq!(
+            found[0].title,
+            "Clans, Guilds, and Markets: Apprenticeship Institutions and Growth in the Pre-Industrial Economy"
         );
     }
 

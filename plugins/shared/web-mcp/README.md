@@ -10,28 +10,33 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   embeddings. `engines` (comma-separated: `google`, `bing`, `duckduckgo`, `brave`) and `since` (`day`, `week`, `month`,
   `year`) narrow it; Brave runs only when `engines` names it. With `papers: true` it queries OpenAlex, arXiv and
   Crossref plus Google Scholar and Semantic Scholar (`engines` picks among those two; the paper APIs always run), merged
-  by DOI or arXiv id, one record per paper with its abstract. One engine failing never fails the search; if none
-  answers, the call says why. Up to two of the fetched pages that answered with a recognised bot check are loaded in the
-  browser, about 8 s at most; those whose check doesn't clear in time, and any beyond two, are named in a "Not fetched,
-  a bot check" note; one that fails otherwise is listed with its error like any page that failed. See "How search reads
-  engines" below.
+  by DOI or arXiv id, one record per paper with its abstract (when no paper API has one, the first text an engine shows:
+  Google Scholar's excerpt, or the start of Semantic Scholar's abstract or, marked `TLDR:`, its short summary). When the
+  browser window takes longer than 10 s to open, a paper search answers without those two and says so; the window goes
+  on opening in the background, and the next paper search tries again if that failed. One engine failing never fails the
+  search; if none answers, the call says why. Up to two of the fetched pages that answered with a recognised bot check
+  are loaded in the browser, about 12 s at most; those whose check doesn't clear in time, and any beyond two, are named
+  in a "Not fetched, a bot check" note; one that fails otherwise is listed with its error like any page that failed. See
+  "How search reads engines" below.
 - `fetch { url, images? }`: a whole page as markdown (HTML main content, PDFs and JSON as text). With `images: true`, up
-  to six content images come back downscaled. A page that is empty without JavaScript is re-fetched through the browser,
-  and so is a public site's HTTP 403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled
-  "Just a moment..."): once, waiting up to 15 s for a check to clear, never clicking or reloading it. A check page is
-  never returned or cached; one that doesn't clear is an error that says so. Once a host's check has cleared, that
-  server process loads the host's later HTML pages in the browser first (not with `images: true`, nor a `.pdf`, `.json`
-  or `.md` path); a load that fails or is still a check goes back to the plain request; if that meets the check again,
-  the error is the browser's (its 404, say). The browser's copy comes without images and is not reused by a later fetch.
-  A 403 or 503 that isn't HTML (JSON, a PDF) stays an error, and so does one the browser's own load gets 400 or more for
-  too. The reply's text is capped at 50,000 characters, counted in UTF-16 code units; a longer page ends with the
-  archive path of the whole page. An error names a server's content type by its plain characters only, and a refused
-  redirect by its scheme or host, not its full URL. A URL fetched earlier in the run comes from the archive, except
-  localhost, private-network addresses and JSON.
+  to six content images come back downscaled. A server that refuses the request for Markdown with a 406 is asked again
+  for HTML. A page that is empty without JavaScript is re-fetched through the browser, and so is a public site's HTTP
+  403 or 503 HTML page or bot check (Cloudflare's challenge, Anubis, a short page titled "Just a moment..."): once,
+  waiting up to 15 s for a check to clear, never clicking or reloading it. A check page is never returned or cached; one
+  that doesn't clear is an error that says so. Once a host's check has cleared, that server process loads the host's
+  later HTML pages in the browser first (not with `images: true`, nor a `.pdf`, `.json` or `.md` path); a load that
+  fails or is still a check goes back to the plain request; if that meets the check again, the error is the browser's
+  (its 404, say). The browser's copy comes without images and is not reused by a later fetch. A 403 or 503 that isn't
+  HTML (JSON, a PDF) stays an error, and so does one the browser's own load gets 400 or more for too. The reply's text
+  is capped at 50,000 characters, counted in UTF-16 code units; a longer page ends with the archive path of the whole
+  page. An error names a server's content type by its plain characters only, and a refused redirect by its scheme or
+  host, not its full URL. A URL fetched earlier in the run comes from the archive, except localhost, private-network
+  addresses and JSON.
 - `browser { action, session, url?, ref?, text?, key?, js? }`: drives agent-browser. `session` is required, and each
   session is a tab of web-mcp's browser window (named per server process, and closed again when the server exits). Actions: `open`, `snapshot`, `click`, `fill`, `type`, `press`, `scroll`, `screenshot`,
   `console`, `network`, `eval`, `close`. `type` inserts one character every 30 to 60 ms, faster for a long text so it
-  takes at most 5 s.
+  takes at most 5 s. When the page a session had opened is gone, because its tab was closed or the browser restarted,
+  the next action runs in a new tab and its reply says so once; an `open` doesn't need to.
 - `rows { url, group?, item?, limit? }`: opens one page in a throwaway tab of web-mcp's browser window and returns its
   repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut at about 200
   characters, and its first link, made absolute. It finds sibling elements of one kind outside `nav`, `header` and
@@ -60,8 +65,9 @@ doesn't land on this query's page loads it too, if time is left. Every other sea
 Scholar and Semantic Scholar a tab's first and one after a search that failed or used `since`; for every engine
 any `since`, a repeated query, one with odd spacing, or a follow-up typing that doesn't land on this query's page. A
 follow-up typing that runs out of time skips the engine as timed out. Engines still run in parallel, except that typing
-takes turns (below). If you close the window, the next call opens a new one; if the browser crashes, it is restarted. On
-Windows the browser also goes when web-mcp is killed.
+takes turns (below). If you close the window, the next call opens a new one; if the browser crashes, it is restarted.
+Either way, a `browser` session that had a page open gets the note that it is gone. On Windows the browser also goes
+when web-mcp is killed.
 
 A browser window delivers `click` and `press` only to its front tab, and reports them done when the tab is behind
 another. So before `click`, `press` and a typed follow-up search, web-mcp brings that session's tab to the front with a

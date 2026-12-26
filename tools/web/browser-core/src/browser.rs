@@ -76,6 +76,14 @@ impl fmt::Display for BrowserError {
     }
 }
 
+/// What a call in a session's tab answered.
+pub struct SessionAnswer<T> {
+    pub result: Result<T, BrowserError>,
+    /// The session had opened a page and it is gone (its tab was closed, or Chrome came back): this call ran in
+    /// a new tab. Set whether the call succeeded or not, once per loss, and never for an `open`.
+    pub page_gone: bool,
+}
+
 pub struct Browser {
     bin: PathBuf,
     /// How long the fetch fallback's batch may take.
@@ -86,6 +94,9 @@ pub struct Browser {
     /// The attached sessions this process has run and not closed, with their generation. Only these are ever
     /// closed: a `close` on a session without a daemon starts one and leaks a tab (web-mcp-one-window/findings.md).
     ran: Mutex<BTreeMap<String, u32>>,
+    /// The generation each session key's page was opened in; `None`: that page is gone and no answer has said so yet.
+    /// A key without an entry never opened a page.
+    page_generation: Mutex<BTreeMap<String, Option<u32>>>,
     /// The owner's config, from its first call; shutdown closes the owner under it.
     owner_config: Mutex<Option<PathBuf>>,
     /// Held from raising a tab until its input is sent: only the front tab takes input, so another session raising
@@ -313,6 +324,7 @@ impl Browser {
             window,
             live: Mutex::default(),
             ran: Mutex::default(),
+            page_generation: Mutex::default(),
             owner_config: Mutex::default(),
             front: tokio::sync::Mutex::default(),
             http: std::sync::OnceLock::new(),
@@ -399,12 +411,24 @@ impl Browser {
 
     /// Runs `op` in `key`'s tab of the window. A `click` or `press` first raises the tab (`with_front`: `tab list` and
     /// one request to Chrome's debug port). A gone tab gets one `tab new` and one retry; any other failure asks the
-    /// owner again, and a new generation (Chrome came back) gets one retry under its new name.
-    async fn attached(&self, key: &str, op: Op<'_>) -> Result<Value, BrowserError> {
-        let mut live = self.live(false).await?;
-        let config = self.window.attach_config().map_err(BrowserError::Failed)?;
+    /// owner again, and a new generation (Chrome came back) gets one retry under its new name. Says when the page the
+    /// session had opened is gone.
+    async fn attached(&self, key: &str, op: Op<'_>) -> SessionAnswer<Value> {
+        let window = self.live(false).await.and_then(|live| {
+            let config = self.window.attach_config().map_err(BrowserError::Failed)?;
+            Ok((live, config))
+        });
+        let (mut live, config) = match window {
+            Ok(w) => w,
+            Err(e) => {
+                return SessionAnswer {
+                    result: Err(e),
+                    page_gone: false,
+                };
+            }
+        };
         let (mut rebound, mut renewed) = (false, false);
-        loop {
+        let result = loop {
             let session = self.track(key, live.r#gen);
             let via = Via::Tab {
                 config: &config,
@@ -425,17 +449,36 @@ impl Browser {
                 Err(BrowserError::TabGone(_)) if !rebound => {
                     rebound = true;
                     let new = ["tab".to_owned(), "new".to_owned()];
-                    self.run_with(&session, &new, None, false, via).await?;
+                    if let Err(e) = self.run_with(&session, &new, None, false, via).await {
+                        break Err(e);
+                    }
                 }
                 Err(BrowserError::Failed(e)) if !renewed => {
                     renewed = true;
                     match self.live(true).await {
                         Ok(now) if now.r#gen != live.r#gen => live = now,
-                        _ => return Err(BrowserError::Failed(e)),
+                        _ => break Err(BrowserError::Failed(e)),
                     }
                 }
-                answer => return answer,
+                answer => break answer,
             }
+        };
+        let mut pages = self.page_generation.lock().expect("pages");
+        // Another call may have noticed the restart: this one then ran in the new generation from the start.
+        let gone = pages
+            .get(key)
+            .is_some_and(|page| rebound || *page != Some(live.r#gen));
+        let opens = matches!(op, Op::Run(args) if args.first().is_some_and(|c| c == "open"));
+        if opens {
+            // A failed `open` may have loaded its page, but it doesn't bring back one that is gone.
+            let page = (result.is_ok() || !gone).then_some(live.r#gen);
+            pages.insert(key.to_owned(), page);
+        } else if gone {
+            pages.remove(key); // said now, and the new tab holds no page
+        }
+        SessionAnswer {
+            result,
+            page_gone: gone && !opens,
         }
     }
 
@@ -460,8 +503,9 @@ impl Browser {
     /// As `run`; never retried.
     ///
     /// # Panics
-    /// When another thread panicked holding the window or session lock.
+    /// When another thread panicked holding the window, session or page lock.
     pub async fn close(&self, key: &str) -> Result<Value, BrowserError> {
+        self.page_generation.lock().expect("pages").remove(key);
         let live = self.live.lock().expect("window").clone();
         let Some(live) = live else {
             return Ok(json!({"closed": false}));
@@ -548,12 +592,12 @@ impl Browser {
         resolve_in(name, path, cfg!(windows).then_some(exts.as_str()))
     }
 
-    /// Runs `agent-browser … <args>` in `key`'s tab and returns its `data`.
+    /// Runs `agent-browser … <args>` in `key`'s tab and returns its `data`, and whether the session's page is gone.
     ///
     /// # Errors
-    /// `Missing` when the binary can't be started; `Failed` when there is no window, or the call times out,
-    /// answers `{"success": false}` or answers no JSON; `TabGone` when the tab is gone twice.
-    pub async fn run(&self, key: &str, args: &[String]) -> Result<Value, BrowserError> {
+    /// In the answer's `result`: `Missing` when the binary can't be started; `Failed` when there is no window, or the
+    /// call times out, answers `{"success": false}` or answers no JSON; `TabGone` when the tab is gone twice.
+    pub async fn run(&self, key: &str, args: &[String]) -> SessionAnswer<Value> {
         self.attached(key, Op::Run(args)).await
     }
 
@@ -586,17 +630,16 @@ impl Browser {
     }
 
     /// Runs `commands` as one `batch --json` (read from stdin, so no value is parsed as a flag) in `key`'s tab and
-    /// returns each command's result.
+    /// returns each command's result, and whether the session's page is gone.
     ///
     /// # Errors
     /// As `run`, or when the answer is not one result per command or a command failed.
-    pub async fn batch(
-        &self,
-        key: &str,
-        commands: &[Vec<&str>],
-    ) -> Result<Vec<Value>, BrowserError> {
+    pub async fn batch(&self, key: &str, commands: &[Vec<&str>]) -> SessionAnswer<Vec<Value>> {
         let answer = self.attached(key, Op::Batch(commands, true, &[])).await;
-        answer.map(|v| results(&entries(v)))
+        SessionAnswer {
+            result: answer.result.map(|v| results(&entries(v))),
+            page_gone: answer.page_gone,
+        }
     }
 
     /// Runs `commands` as one `batch --json --bail` in `key`'s tab of the window as last seen, before `until`, and
@@ -820,7 +863,7 @@ impl Browser {
         let batch = self.attached(key, Op::Batch(&cmds, false, &may_fail));
         let answer = tokio::time::timeout(deadline, batch)
             .await
-            .unwrap_or(Err(BrowserError::Timeout(deadline)))
+            .map_or(Err(BrowserError::Timeout(deadline)), |a| a.result)
             .map(entries);
         // A fetch's tab never outlives the fetch; an engine's stays unless it failed (its page may be stuck).
         if search.is_none() || answer.is_err() {

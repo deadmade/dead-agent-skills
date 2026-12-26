@@ -3,12 +3,17 @@
 use std::collections::BTreeMap;
 use std::fmt::{self, Write as _};
 use std::io;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
+use futures::FutureExt as _;
+use futures::future::{BoxFuture, Shared};
 use quick_xml::Reader;
 use quick_xml::events::{BytesStart, Event};
 use rmcp::RoleServer;
 use rmcp::service::RequestContext;
 use serde_json::{Map, Value, json};
+use tokio::task::AbortHandle;
 use url::Url;
 
 use crate::Ctx;
@@ -19,6 +24,10 @@ use crate::search::{Filter, Since, run_engine};
 
 /// Records asked of a list query.
 const LIMIT: &str = "5";
+
+/// The most a paper search waits for the browser window. A start took 0.9 to 1.5 s (measured 2026-12-24, one Linux
+/// machine, 10 starts).
+const WINDOW_WAIT: Duration = Duration::from_secs(10);
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Paper {
@@ -632,12 +641,61 @@ fn engine_paper(e: Engine, f: &Found) -> Paper {
     }
 }
 
+/// A start of the browser window that every paper search meeting it waits for.
+struct WindowStart {
+    /// Says whether it still runs, also when nobody waits for it any more.
+    task: AbortHandle,
+    done: Shared<BoxFuture<'static, Result<(), String>>>,
+}
+
+/// The last start a paper search made.
+static WINDOW_START: Mutex<Option<WindowStart>> = Mutex::new(None);
+
+/// Waits at most `WINDOW_WAIT` for the browser window: for the start that runs, else for a new one, so starts that hang
+/// or fail never queue up.
+async fn open_window(ctx: &Arc<Ctx>) -> Result<(), String> {
+    let done = {
+        let mut last = WINDOW_START.lock().expect("window start");
+        if let Some(running) = last.as_ref().filter(|s| !s.task.is_finished()) {
+            running.done.clone()
+        } else {
+            // A task of its own, which goes on when the wait ends: the first start may download the cookie
+            // extension for up to 20 s, and a start cut off would begin anew each time.
+            let start = tokio::spawn({
+                let ctx = Arc::clone(ctx);
+                async move { ctx.browser.warm().await }
+            });
+            let task = start.abort_handle();
+            let done = start
+                .map(|end| match end {
+                    Ok(warm) => warm.map_err(|e| e.to_string()),
+                    Err(e) => Err(e.to_string()),
+                })
+                .boxed()
+                .shared();
+            *last = Some(WindowStart {
+                task,
+                done: done.clone(),
+            });
+            done
+        }
+    };
+    tokio::time::timeout(WINDOW_WAIT, done)
+        .await
+        .unwrap_or_else(|_| {
+            Err(format!(
+                "the browser window did not open within {} s",
+                WINDOW_WAIT.as_secs()
+            ))
+        })
+}
+
 type Engines = Vec<(Engine, Result<Vec<Found>, String>)>;
 
 /// The browser engines for a phrase query, each with the papers deadline from its turn on; a browser problem is an
 /// engine's `Err`, never the call's.
 async fn engines(
-    ctx: &Ctx,
+    ctx: &Arc<Ctx>,
     query: &str,
     f: &Filter,
     request: &RequestContext<RoleServer>,
@@ -660,7 +718,7 @@ async fn engines(
         return out;
     }
     // The window starts before the engines' deadline; the API sources don't wait for it.
-    match ctx.browser.warm().await {
+    match open_window(ctx).await {
         Ok(()) => {
             out.extend(
                 futures::future::join_all(run.into_iter().map(|e| async move {
@@ -671,7 +729,7 @@ async fn engines(
                 .await,
             );
         }
-        Err(why) => out.extend(run.into_iter().map(|e| (e, Err(why.to_string())))),
+        Err(why) => out.extend(run.into_iter().map(|e| (e, Err(why.clone())))),
     }
     out
 }
@@ -683,7 +741,7 @@ async fn engines(
 /// When there is no archive to save into.
 #[allow(clippy::too_many_lines)] // one pass: sources, merge, record, index
 pub async fn search(
-    ctx: &Ctx,
+    ctx: &Arc<Ctx>,
     query: &str,
     f: &Filter,
     request: &RequestContext<RoleServer>,
