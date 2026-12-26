@@ -19,14 +19,15 @@ it follows:
 
 - **Mutation:** tob `mutation-testing` when its tools (mewt, muton) support the language and are installed; read its
   results with its `workflows/analyzing-results.md`, and drop equivalent mutants (same behaviour) by
-  `<packs>/tob-picks/skills/mutation-testing/references/equivalent-mutants.md`. Else the language's own tool if
-  already installed (cargo-mutants, Stryker, mutmut, PIT); offer to install one only with the cost (time per run).
-  Else by hand: per scoped function, the mutations in superpowers `test-driven-development`'s `writing-good-tests.md`
-  (The Mutation Check) and the tests that cover it. Mutants run in a scratch worktree, never in the user's tree:
-  `node "<flow-root>/scripts/snapshot.mjs"` in the tree under review saves it, uncommitted and new files included,
-  and prints an id, and `git worktree add --detach <folder> <id>` makes the worktree. Nothing there is committed. It stays until **Fill**
-  is done or the picks hold nothing from this pass, and then goes with `git worktree remove --force <folder>`, since
-  a mutant in it makes git refuse otherwise. A surviving mutant is a weak test.
+  `<packs>/tob-picks/skills/mutation-testing/references/equivalent-mutants.md`. Else the language's own tool if already
+  installed (cargo-mutants, Stryker, mutmut, PIT); offer to install one only with the cost (time per run). Else by hand:
+  per scoped function, the mutations in superpowers `test-driven-development`'s `writing-good-tests.md` (The Mutation
+  Check) and the tests that cover it. Mutants run in a scratch worktree, never in the user's tree:
+  `node "<flow-root>/scripts/snapshot.mjs"` in the tree under review saves it, uncommitted and new files included, and
+  prints an id, and `git worktree add --detach <folder> <id>` makes the worktree. Nothing there is committed. It stays
+  until **Fill** is done or the picks hold nothing from this pass, and then goes with
+  `git worktree remove --force <folder>`, since a mutant in it makes git refuse otherwise. A surviving mutant is a weak
+  test.
 - **Properties:** tob `property-based-testing`, to find code with only example tests that should have properties:
   encode/decode and serialize/deserialize pairs, parsers, normalizers, validators, comparators and sorting, numeric
   code, state machines. Name the property, don't write it yet.

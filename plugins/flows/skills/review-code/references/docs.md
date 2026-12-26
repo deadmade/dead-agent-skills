@@ -10,8 +10,8 @@ help text and skill descriptions that document behaviour.
 
 - **all:** every such doc, vendored ones skipped (Phase 1).
 - **branch:** docs the diff changed, plus docs that name what the diff changed: grep them for each changed file path,
-  exported symbol, command, flag, config key and env var. New public surface (a command, option, tool, setting, env var, or a path
-  people use) with no doc naming it is itself a finding.
+  exported symbol, command, flag, config key and env var. New public surface (a command, option, tool, setting, env var,
+  or a path people use) with no doc naming it is itself a finding.
 
 ## Claims
 

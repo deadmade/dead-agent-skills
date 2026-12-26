@@ -18,14 +18,15 @@ const reviewHost = [
   '',
   "For `/review-code`'s correctness lens under `branch`, use the built-in `code-review` skill when it is available and",
   'you can start agents. First run `node "<flow-root>/scripts/snapshot.mjs"` in the tree under review: it saves that',
-  'tree, uncommitted and new files included, and prints an id. Then call the skill yourself through Skill, beside the lens',
-  'agents you start, as `high <merge-base>..<id> --max-findings all` (never `--comment` or `--fix`; never `max` or `ultra` unless the',
-  'user asked; `all` lifts its limit, which copied files could otherwise use up). It runs forked, takes its diff from that id and returns findings with a file, a line and a failure scenario',
-  "each; those are the lens's candidates, except that one on a file Phase 1 skips names its upstream or sync transform,",
-  "or is dropped. When the call returns only an agent's name, wait for its findings before Phase 4. The lens brief's",
-  'extra checks go to one `general-purpose` agent on the same diff; for a small diff they stay in the combined agent. In',
-  'every other case (`all`, `pr`, no built-in, no agents, the snapshot or the call fails, or neither findings nor a plain',
-  '"no findings" come back), the lens takes its neutral default brief.',
+  'tree, uncommitted and new files included, and prints an id. Then call the skill yourself through Skill, beside the',
+  'lens agents you start, as `high <merge-base>..<id> --max-findings all` (never `--comment` or `--fix`; never `max`',
+  'or `ultra` unless the user asked; `all` lifts its limit, which copied files could otherwise use up). It runs',
+  'forked, takes its diff from that id and returns findings with a file, a line and a failure scenario each; those are',
+  "the lens's candidates, except that one on a file Phase 1 skips names its upstream or sync transform, or is dropped.",
+  "When the call returns only an agent's name, wait for its findings before Phase 4. The lens brief's extra checks go",
+  'to one `general-purpose` agent on the same diff; for a small diff they stay in the combined agent. In every other',
+  'case (`all`, `pr`, no built-in, no agents, the snapshot or the call fails, or neither findings nor a plain "no',
+  'findings" come back), the lens takes its neutral default brief.',
 ].join('\n');
 
 // Claude Code bundles Anthropic's prompt-audit inside its claude-api skill; /tidy's step 2 runs it through this text.
