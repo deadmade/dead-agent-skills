@@ -250,7 +250,9 @@ It shows one page per category, where you pick what to install or remove, and th
 writes `settings.json`, and values you set yourself stay. Every run also:
 
 - updates this repository's plugins that are out of date, and removes those it no longer offers
-- points the marketplace at the `release` branch, so Claude Code updates the plugins and their servers on its own
+- points the marketplace at the `release` branch, so Claude Code updates the plugins and their servers on its own. At
+  its next start after such an update, Claude Code also uninstalls plugins this repository no longer offers, those
+  dropped in earlier releases included; plugins from managed settings stay
 - denies Claude reading `.env` files and credential folders such as `~/.ssh`
 - keeps session transcripts, which Claude Code deletes after 30 days otherwise
 - lets at most 8 workflow agents run at once

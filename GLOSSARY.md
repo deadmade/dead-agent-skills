@@ -127,8 +127,9 @@ platforms. It arrives and updates with that plugin, so its version always matche
 _Avoid_: bundled binary, vendored binary
 
 **Retired plugin**:
-A plugin of ours that the marketplace no longer lists, which machines may still have installed. The installer
-uninstalls it.
+A plugin of ours that the marketplace no longer lists, which machines may still have installed. Claude Code uninstalls
+it at its next start after it refreshed its marketplace copy, or the installer does, whichever comes first. One from
+managed settings stays.
 _Avoid_: deprecated plugin, removed plugin
 
 ## Flows

@@ -55,7 +55,10 @@ change here, run `npm run check:harnesses` (`ci.md`).
 ## The neutral form
 
 - `plugins/catalog.json`: which plugins exist: `name`, `source`, `resources` (the files and folders that ship) and
-  `dependencies`.
+  `dependencies`. Once a plugin is taken out of this list or renamed, Claude Code uninstalls the old name at its next
+  start after it refreshed its marketplace copy (`forceRemoveDeletedPlugins` in its marketplace file). Plugins from
+  managed settings stay. Seen with a dropped plugin on Claude Code 2.1.358. `tools/installer/core/plugins.test.ts` fails
+  when a plugin is missing.
 - `plugin.json`: `description` (required), `author`, `homepage`, `license`, `keywords`, `dependencies`, `config` (values
   the user is asked for), `mcpServers`, and `hooks` (the path of the hook file).
 - `hooks/hooks.json`: a list of hooks, each with an `event` (`session.started`, `tool.starting`, …) and one of `script`,

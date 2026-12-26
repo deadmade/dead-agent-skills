@@ -81,6 +81,7 @@ test('the neutral sources compile to the native distribution and its marketplace
   assert.deepEqual(cc('b/.claude-plugin/plugin.json').dependencies, ['a']);
   assert.match(readFileSync(join(out, '.claude-plugin/a/skills/s/SKILL.md'), 'utf8'), /AskUserQuestion/);
   assert.equal(cc('marketplace.json').plugins[0].source, './.claude-plugin/a');
+  assert.equal(cc('marketplace.json').forceRemoveDeletedPlugins, true);
 });
 test('the same sources compile to a package Codex installs', () => {
   const root = fixture();
