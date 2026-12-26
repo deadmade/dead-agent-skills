@@ -27,7 +27,7 @@ user changes a line.
 | review-code/red-check            | user   |                                                                                                                                               |
 | review-code/intent               | user   |                                                                                                                                               |
 | review-code/extra-passes         | fixed  | none                                                                                                                                          |
-| review-code/findings             | check  | fix each finding you can confirm in the code; the rest go into the pull request                                                               |
+| review-code/findings             | check  | fix each finding you can confirm in the code, except one marked `Older than the change:`; the rest go into the pull request                   |
 | review-code/second-failed-fix    | user   |                                                                                                                                               |
 | review-code/fix-offer            | user   |                                                                                                                                               |
 | decide/decisions                 | fixed  | confirm all, and list them in the pull request                                                                                                |
