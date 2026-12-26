@@ -15,15 +15,27 @@ fixing the code. Every fix follows the builder brief:
 Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
 the builder brief, the list of deviations and the files check.
 
-**Fixes in parallel** run only in separate worktrees and only for picks whose **Files** lists don't overlap. A worktree
-may start on the default branch, not the branch under review, so each fix brief names its base: the id on its `Fix <n>`
-line, a snapshot that holds the tree's uncommitted and untracked files too. The base on an older run's line that lists
-files as untracked at start lacks them: take a new snapshot first and write its id in place of the line's base and list.
-The fixer runs `git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It edits only in
-its worktree, commits its fix as one commit, test included, and returns that commit. The coordinating session takes the
-commit as the second id of that fix's files check and applies it with `git diff --binary <base> <commit> | git apply`,
-which patches files with uncommitted changes where `git cherry-pick` refuses. An apply that fails sends the fix back to
-its fixer.
+**Fixes in parallel** run only in separate worktrees and only for picks whose **Files** lists don't overlap. A
+worktree may start on the default branch, not the branch under review, so each fix brief names its base: the id on its
+`Fix <n>` line, a snapshot that holds the tree's uncommitted and untracked files too. Take a new snapshot first, and
+write its id in place of the line's base, in two cases: git no longer has the base (`git cat-file -e <base>^{commit}`
+fails, since its clean-up may delete a snapshot after two weeks), or an older run's line lists files as untracked at
+start, which its base lacks; that list goes too.
+
+The fixer runs `git rev-parse HEAD` first and, when it isn't the base, `git checkout --detach <base>`. It edits only
+in its worktree and commits nothing, so a commit hook that isn't set up there can't stop it: with the fix done, test
+included, it runs `node "<flow-root>/scripts/snapshot.mjs"` in its worktree and returns the id. The coordinating
+session takes that id as the second id of the fix's files check and applies the fix, from the root of its tree, with
+`git diff --binary --default-prefix <base> <id> | git apply`, which patches files with uncommitted changes where
+`git cherry-pick` refuses. The repository's hook runs on the commit made at the end. When
+`git diff --quiet <base> <id>` finds no difference, the finding counts as resolved by the current state: nothing is
+applied, and the check below still rules on it.
+
+A fix that doesn't apply has changed nothing. Take a new snapshot of the coordinating tree, write its id in place of
+the line's base, and send it to the same fixer. In its worktree the fixer runs `git reset --hard <its id>`,
+`git checkout --detach <new base>` and `git cherry-pick --no-commit <its id>`, settles what conflicts, runs its test
+again and returns the id of a new snapshot; the files check runs again on the new pair. An apply that fails a second
+time goes to the user with both attempts.
 
 **A finding without a known cause** (a failing test, a symptom): offer `/fix` on it. On a yes, run `/fix` inline by the
 rule **Calling another conductor**, which the file that sent you here holds. /fix writes that pick's `Fix <n>` line,
