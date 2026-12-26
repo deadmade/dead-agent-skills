@@ -98,7 +98,8 @@ in it changes a rule here. Without one, each of them states the attacker it assu
 - a hot path: work repeated per item or per request, unbounded growth.
 
 **naming-domain, naming-pattern, naming-meaning.** Each follows [naming.md](../../../references/naming.md) for its one
-kind; naming-domain also gets the glossary and the spec. Under `pr`, the glossary and the conventions are read as pr.md says, names are searched with `git grep` at the head sha (a name from the PR quoted as pr.md says), and naming-pattern
+kind; naming-domain also gets the glossary and the spec. Under `pr`, the glossary and the conventions are read as pr.md
+says, names are searched with `git grep` at the head sha (a name from the PR quoted as pr.md says), and naming-pattern
 is skipped, and recorded, when the head couldn't be fetched.
 
 ### Shared tail
