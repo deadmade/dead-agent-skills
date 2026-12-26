@@ -32,10 +32,11 @@ flow's name; an inline /fix and a deviation keep theirs.
    - `empty diff`, alone: when the path or the base it got was wrong, start it again with the right one. Otherwise there
      is nothing to review: write `blocked: the review was not done (empty diff)` under **Review** and a line under
      **Skipped**, and go on with Learn.
-   - `combined, not verified`: it couldn't start agents. Start one fresh agent with the same input, the audit file and
-     the claims left unchecked. It does only Phase 4 of that SKILL.md, as the verifier of the candidates in the audit
-     file, then writes the file and the screen again by `<flow-root>/skills/review-code/references/report.md`, as for a
-     review a flow started. The Lenses line keeps `combined`.
+   - `combined, not verified`: it couldn't start agents. Start one fresh agent on {{model:strongest}} with the same
+     input, the audit file and the claims left unchecked. It does only Phase 4 of that SKILL.md, as the verifier of the
+     candidates in the audit file, then writes the file and the screen again by
+     `<flow-root>/skills/review-code/references/report.md`, as for a review a flow started. The Lenses line keeps
+     `combined`.
 4. **Report and fixes.** You write flow.md, never the review agent. Before you show the screen, write under **Review**
    the report's Verdict line, the audit file's path and the claims left unchecked (until the offer below is answered),
    and under **Skipped** each lens the review skipped, with its reason. Keep `now:` current.

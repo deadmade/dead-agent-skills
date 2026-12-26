@@ -29,7 +29,8 @@ its fixer.
 rule **Calling another conductor**, which the file that sent you here holds. /fix writes that pick's `Fix <n>` line,
 and its **Files** list comes from /fix's own gate.
 
-**The check.** Then one fresh agent that wrote no fix gets each fixed finding, the fix diff and the cited places:
+**The check.** Then one fresh agent on {{model:strongest}} that wrote no fix gets each fixed finding, the fix diff and
+the cited places:
 
 ```
 For each finding, check whether the fix resolves it at the cited place and wherever the same problem appears in

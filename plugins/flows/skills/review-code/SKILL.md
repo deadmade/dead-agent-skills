@@ -112,16 +112,37 @@ files first, as harden-all.md says, so that the offer names the number of agents
 
 <!-- runs: one fresh agent · output: confirmed or plausible, each with a case -->
 
-One fresh agent that ran no lens gets every candidate (merged: the same issue from two lenses is one, citing both), the
-diff command and the cited files, and [naming.md](../../references/naming.md) when a naming candidate is among them. Its
-prompt ends with Phase 3's sentence about the answer. Except under `pr` (pr.md), it also gets every decision record of
-the run the intent came from, each by path: the spec, the plan, flow.md's `Picked:` lines, Rulings, Deviations and
+One fresh agent on {{model:strongest}} that ran no lens gets every candidate (merged: the same issue from two lenses is
+one, citing both), the diff command (under `all`, the scope) and the cited files, and
+[naming.md](../../references/naming.md) when a naming candidate is among them, and the threat model when a security
+candidate is (lenses.md says which), and the paths of the rule files for the kinds of findings among them (named below).
+Its prompt ends with Phase 3's sentence about the answer. Except under `pr` (pr.md), it also gets every decision record
+of the run the intent came from, each by path: the spec, the plan, flow.md's `Picked:` lines, Rulings, Deviations and
 Parking lot, and every other note in that run's folder that records a decision (port notes, reference notes). Per
 candidate it reads the lines and marks it **confirmed** (it read the line, and the failure follows for the stated case)
-or **plausible** (likely, not shown). A candidate without a concrete case (this input or situation leads to this wrong
-result) is dropped and counted. A candidate a recorded decision settles (the code does what the decision chose) is
-dropped, citing the decision's `file:line`, and listed by report.md so the user can reopen the decision. Security
-findings, those of the security domains included, keep their own severity.
+or **plausible** (likely, not shown). A candidate without a concrete case is dropped and counted. The case is the input
+or situation that leads to the wrong result; for an architecture finding, the change that gets harder and the files it
+touches; for a claim no test checks, the change to the code that no test would notice; for an `undecidable` claim, the
+two ways to read it; for behaviour no doc names, what its user can't find out; for a property candidate, the kind of
+input no test tries; for code to delete, what works the same without it. A candidate a recorded decision settles (the
+code does what the decision chose) is dropped, citing the decision's `file:line`, and listed by report.md so the user
+can reopen the decision.
+
+For a security candidate it reads every step from the input to the damage, and runs nothing to prove it: `confirmed`
+when it read them all, `plausible` when one can't be read, and the finding names that step.
+
+It also sets each finding's severity, whatever the lens proposed, by the rule file of its kind: naming.md for a naming
+finding, [docs.md](references/docs.md) **Severity and fixes** for a docs finding,
+[tests-all.md](references/tests-all.md) for one of the deep tests, and for a security finding of the lens **Severity
+and confidence** in `<packs>/security-audit/skills/security-audit/diff-review/instructions.host.md`. A hunter's
+candidate comes without a severity and gets one by the anchors after "Calibrate overall severity with these anchors"
+in `<packs>/security-audit/skills/security-audit/SKILL.md`, a `plausible` one too. Any other finding: by what goes
+wrong and how often the code gets there.
+
+A finding is **older than the change** when the same wrong result was there at the merge-base; read the place there
+before you mark it. What the change made wrong isn't older, also when its own lines didn't change: a doc line, a
+caller, a stored value. Nor is a problem the change makes worse (it can now be reached, or a check that limited it is
+gone). Under `all` nothing is marked.
 
 ## Phase 5: Report
 

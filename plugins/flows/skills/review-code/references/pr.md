@@ -36,7 +36,9 @@ Nothing runs. The Checks row is the output of `gh pr checks <number>`, as it sta
 
 ## Phase 4: Verify
 
-The verifier gets no decision records.
+The verifier gets no decision records. It reads the glossary (`GLOSSARY.md`, or the file `GLOSSARY-MAP.md` points at),
+the conventions and the threat model as Phase 1 says, so the pull request can't change what its own names are judged
+by.
 
 ## Phase 5: Report
 
