@@ -22,9 +22,11 @@ it follows:
   `<packs>/tob-picks/skills/mutation-testing/references/equivalent-mutants.md`. Else the language's own tool if
   already installed (cargo-mutants, Stryker, mutmut, PIT); offer to install one only with the cost (time per run).
   Else by hand: per scoped function, the mutations in superpowers `test-driven-development`'s `writing-good-tests.md`
-  (The Mutation Check) and the tests that cover it. Mutants run in a scratch `git worktree` of `git stash create`
-  (HEAD when the tree is clean) with the scope's untracked files copied in, never in the user's tree; nothing there
-  is committed. A surviving mutant is a weak test.
+  (The Mutation Check) and the tests that cover it. Mutants run in a scratch worktree, never in the user's tree:
+  `node "<flow-root>/scripts/snapshot.mjs"` in the tree under review saves it, uncommitted and new files included,
+  and prints an id, and `git worktree add --detach <folder> <id>` makes the worktree. Nothing there is committed. It stays until **Fill**
+  is done or the picks hold nothing from this pass, and then goes with `git worktree remove --force <folder>`, since
+  a mutant in it makes git refuse otherwise. A surviving mutant is a weak test.
 - **Properties:** tob `property-based-testing`, to find code with only example tests that should have properties:
   encode/decode and serialize/deserialize pairs, parsers, normalizers, validators, comparators and sorting, numeric
   code, state machines. Name the property, don't write it yet.
@@ -43,9 +45,10 @@ and low, with the source scale kept in the evidence.
 
 Superpowers `test-driven-development`:
 
-1. Write the test. For a surviving mutant, show it fails with the mutant applied (in the scratch worktree) and passes
-   on the real code. For a requirement, show it fails when the behaviour is removed. A test that can't fail isn't
-   done. That is RED here: a test of existing code passes on it by design.
+1. Write the test. For a surviving mutant, show it fails with the mutant applied (in a scratch worktree made the same
+   way after the test is written, so that it holds the test, and removed the same way once the test has failed there)
+   and passes on the real code. For a requirement, show it fails when the behaviour is removed. A test that can't fail
+   isn't done. That is RED here: a test of existing code passes on it by design.
    <!-- overrides superpowers/skills/test-driven-development/SKILL.md: "Test passes? You're testing existing behavior. Fix test." -->
 2. Property candidates: tob `property-based-testing` writes the property with the repo's existing PBT library, or
    proposes one (a new dependency: the user's yes).
