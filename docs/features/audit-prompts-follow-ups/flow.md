@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for audit-prompts-follow-ups.'
 ---
 
 # Audit-prompts follow-ups: flow
@@ -34,6 +34,8 @@ not in it.
   (review-code/findings, for 4 also decide/parking-lot).
 - Gate 4, decisions approved: 2026-12-25, by the supervisor (decide/decisions, decide/parking-lot); the checks that did not
   run, by the user.
+- Gate 5, pull request approved: 2026-12-26, the text's corrections by the user, the rest by the supervisor (close/menu,
+  close/closing-commit).
 
 ## Skipped
 
@@ -257,11 +259,17 @@ notes, each run again here on the test copy (Tasks 1 and 2 only); all hold, and 
 - `prompts.test.mjs`: the header comment is one long line (deferred minor, Task 1). **A follow-up.**
 - `prompts.mjs`: sessions that start together are ordered by `localeCompare`; the names are ids, so harmless (deferred minor,
   Task 3). **A follow-up.**
-- `prompts.mjs`: `token += "Bearer mysecrettoken"`, with a space before `+=`, shows a token of plain letters. **A follow-up.**
+- `prompts.mjs`: `token += "Bearer mysecrettoken"`, with a space before `+=`, shows a token of plain words. So do the other
+  operators, `token value: Bearer …`, `the token is Bearer …` and a token that itself ends in a secret name before `:`
+  (**Review**). **A follow-up.**
+- `prompts.mjs`: the made-up forms under **Review** that show a value with a digit, and text behind a public key block without
+  its END line. **A follow-up.**
+- `prompts.mjs`: `{"token": "Bearer ","password": "hunter2x"}` shows the password, as before. **A follow-up.**
+- `prompts.test.mjs`: the tests leave their `audit-prompts-*` folders in the system's temp folder, as before. **A follow-up.**
 - `prompts.mjs`: a quoted value that ends in a secret name plus `=` or `:` shows when text follows its closing quote directly:
   `export AUTH_SECRET="hunter2x&token="$T`. The cause is the look-ahead in `QUOTED`. **A follow-up.**
-- `prompts.mjs`: a run of 100,000 `=` or `:` with "bearer" behind it takes about 2 seconds, and 5 to 7 with several; before
-  this branch 1 ms. Text with ordinary `====` lines is fast (34 ms for 100,000 characters). **A follow-up.**
+- `prompts.mjs`: runs of `=` or `:` with "bearer" behind them on the same line are slow, by their total length: one of 100,000
+  about 2 seconds, 5 to 7 with several "bearer", 1,000 lines of 70 about 0.6 seconds; before this branch 1 or 2 ms. **A follow-up.**
 - `prompts.test.mjs`: no test fails when the first limit of 40 in the "Bearer" mask is taken away. **A follow-up.**
 - `prompts.test.mjs`: the older masks `github_pat_`, `sk-`, `xox`, `AKIA` and `eyJ` have no test. **A follow-up.**
 
@@ -278,7 +286,7 @@ snippets: how often the password behind a `"Bearer "` string shows though the ol
 the fixes: 1,270). The figure doesn't count the token after "Bearer" itself, which D16 leaves readable behind `Authorization`.
 Confirmed 2026-12-25.
 
-### A plain-letter token after "Bearer" behind a secret name
+### A token of plain words after "Bearer" behind a secret name
 
 Status: decided 2026-12-24, the user: hidden, as before this branch. An exception to D16 for assignments (`token: Bearer
 mysecrettoken`); `Authorization: Bearer mysecrettoken` stays readable. Its cost: `password: bearer JWT-based` is hidden too.
@@ -303,20 +311,31 @@ candidates that a recorded decision settles). Audit: [2026-12-24-review-audit-pr
 Findings 1 to 3 were run again here on the old and the new script and hold.
 
 Fixed: 1, 2, 3, 5, 6, 7 and 8, each confirmed by an agent that wrote none of them; 4 is a note in the parking lot. Finding 2
-took three attempts (**Deviations**). Known limits of the mask for "Bearer" behind a secret name, all for the pull request:
+took three attempts (**Deviations**). Known limits of the masking, all for the pull request:
 
 - `token: Bearer "my secret words"` hides only the first word; in `token = "Bearer " + "mysecret"` the second text shows.
   Both as before this branch.
-- A plain-letter token shows when, between the name's separator and "Bearer", a comma, a semicolon or a line break stands
+- A token of plain words after "Bearer" (letters in one case or one capital and then lower case, also several such words joined by hyphens, also in quotes: `my-secret-token`, `"mysecrettoken"`) is still hidden behind a secret name and its `:` or `=`. It shows when, between the name's separator and "Bearer", a comma, a semicolon or a line break stands
   behind another word, or more than about 40 characters: `token = os.getenv("TOKEN", "Bearer mysecrettoken")`. It also shows
   without a separator behind the name: `os.getenv("TOKEN", "Bearer mysecrettoken")`. Hidden before this branch.
-- `token += "Bearer mysecrettoken"`, with the space before `+=`, shows the token. Hidden before this branch; `token += "mysecrettoken"` never was.
+- The same token also shows, hidden before this branch:
+  - behind another operator with a space before it: `token += "Bearer mysecrettoken"`, also `?=`, `.=`, `!=`, `|=`, `-=`, `~=`,
+    `->` and others; `token += "mysecrettoken"` was never hidden
+  - with a word between the name and its separator, or without a separator: `token value: Bearer mysecrettoken`,
+    `the token is Bearer mysecrettoken`
+  - when it ends in a secret name with `:` or `=` behind it: `token = cond ? "Bearer mysecrettoken" : null`
+  - without a secret name (D16): `Authorization: Bearer mysecrettoken`, `auth = "Bearer mysecrettoken"`, the two words alone
+- A password whose name follows a `"Bearer "` string without a space shows: `{"token": "Bearer ","password": "hunter2x"}`.
+  As before.
 - After an empty value the word behind a later "bearer" is hidden too: `{"token": "", "type": "bearer token"}`. As before.
 - A quoted value that ends in a secret name plus `=` or `:`, with a character other than a space or one of `"',;&)}]` right
   behind its closing quote, shows in full: `export AUTH_SECRET="hunter2x&token="$T`. With a space behind the quote, or
   without the inner name, it stays hidden. Hidden before this branch.
-- Made-up text in which a second secret name follows an empty one and stray quotes are doubled can show the value. Hidden
-  before this branch.
+- Made-up text in which a second secret name follows an empty one, with a stray quote behind it, can show the value
+  (`kennwort: secret="credential=" zebra9"`). So can
+  a stray quote behind one of the new names (`access_key="token=" hunter2"`), and "Bearer" or a second name right behind
+  `token=Bearer` (`bearer token=Bearer bearer hunter2`). Hidden before this branch.
+- Text behind a public key block without its END line shows. Hidden before this branch, by accident.
 
 Claims left unchecked by the review: the six on the component page and in a test comment that rest on private transcripts
 or on the installed T3 Code. The design phase measured them (**Grounding**).
