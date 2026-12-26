@@ -63,7 +63,7 @@ const HOOKED = `---\nname: t\nhooks: '[{"event":"tool.starting","tools":["*"],"s
 test('renderSkillHooks writes the native skill hook for Claude Code', () => {
   assert.equal(
     renderSkillHooks(HOOKED, claude, dir).split('\n')[2],
-    'hooks: {"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"node","args":["${CLAUDE_PLUGIN_ROOT}/skills/t/scripts/w.mjs"]}]}]}',
+    'hooks: {"PreToolUse":[{"matcher":"*","hooks":[{"type":"command","command":"node","args":["${CLAUDE_PLUGIN_ROOT}/skills/t/scripts/w.mjs"],"onFailure":"block"}]}]}',
   );
 });
 test('renderSkillHooks leaves other text alone and refuses a bad hook', () => {
@@ -82,12 +82,11 @@ test('renderSkillHooks leaves other text alone and refuses a bad hook', () => {
     );
   assert.throws(() => renderSkillHooks(`---\nhooks : '[]'\n---\n`, claude, dir), /one hooks line|single-quoted/);
 });
-test('renderSkillHooks refuses a hook that would fail open', () => {
+test('renderSkillHooks takes foreground script hooks without a timeout only', () => {
   // a background hook can't deny
   for (const hook of [
     '{"event":"tool.starting","command":["true"]}',
     '{"event":"tool.starting","script":"skills/t/scripts/w.mjs","background":true}',
-    // a hook that times out doesn't deny
     '{"event":"tool.starting","script":"skills/t/scripts/w.mjs","timeoutSeconds":1}',
   ])
     assert.throws(

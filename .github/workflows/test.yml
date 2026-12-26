@@ -36,7 +36,7 @@ jobs:
           node-version-file: package.json
 
       - name: Claude Code, for plugin validate
-        run: npm install -g @anthropic-ai/claude-code@2.1.319
+        run: npm install -g @anthropic-ai/claude-code@2.1.334
 
       # npm's own cache, restored before npm ci so that it installs from disk.
       - id: npm-cache

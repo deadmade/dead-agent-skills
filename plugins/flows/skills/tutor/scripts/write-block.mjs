@@ -2,7 +2,7 @@
 // Claude Code runs this before every tool call while /tutor is on (a skill-scoped PreToolUse hook).
 // It denies by default: a denylist of writing tools let a subagent create a file (measured),
 // so only reading, web search and question tools, one read-only search and the learner record pass (docs/components/flows.md).
-// Bad input (empty, not JSON, null) denies. A crash at load time, or `node` missing from PATH, still fails open.
+// Bad input (empty, not JSON, null) denies, and so do a crash and a missing `node`: the build sets `onFailure: "block"`.
 import { lstatSync, readFileSync, realpathSync } from 'node:fs';
 import { basename, dirname, isAbsolute, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

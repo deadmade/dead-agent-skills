@@ -160,6 +160,13 @@ test('Code Mode defaults to on and keeps a value the user set', () => {
   assert.equal(off.env?.CLAUDE_CODE_EXPERIMENTAL_CODE_MODE, '0');
 });
 
+test('commits get no co-author unless the user chose an attribution', () => {
+  assert.deepEqual(mergeSettings({}, {}).attribution, { commit: '' });
+  for (const own of [false as const, { pr: '' }, { commit: 'By me' }])
+    assert.deepEqual(mergeSettings({ attribution: own }, {}).attribution, own);
+  assert.equal(mergeSettings({ includeCoAuthoredBy: false }, {}).attribution, undefined);
+});
+
 test('workflow concurrency defaults to 8, keeps a number the user set, and no subagent model is ever written', () => {
   assert.equal(mergeSettings({}, {}).env?.CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS, '8');
   const own = mergeSettings({ env: { CLAUDE_CODE_WORKFLOW_MAX_CONCURRENT_AGENTS: '3' } }, {});

@@ -13,9 +13,11 @@ interface Native {
   url?: string;
   async?: boolean;
   timeout?: number;
+  onFailure?: 'block';
 }
-export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): Record<string, object[]> {
-  const events: Record<string, { matcher?: string; hooks: Native[] }[]> = {};
+type NativeHooks = Record<string, { matcher?: string; hooks: Native[] }[]>;
+export function nativeHooks(hooks: Hook[], target: Target, pluginRoot: string): NativeHooks {
+  const events: NativeHooks = {};
   for (const hook of hooks) {
     const mapping = target.events![hook.event];
     const common = {
@@ -59,9 +61,9 @@ export function renderSkillHooks(text: string, target: Target, dest: string): st
     throw new SchemaError(`flows: ${lines[at]}: the hooks are not JSON`);
   }
   const { hooks } = parseHooks({ hooks: list }, 'flows');
-  // A missing script would let every tool run, and a source check passes one that never ships (emit/fs.ts).
+  // A missing script would refuse every tool, and a source check passes one that never ships (emit/fs.ts).
   for (const { script, background, timeoutSeconds } of hooks) {
-    // A background or timed-out hook can't deny: both would fail open.
+    // A background hook can't deny, and onFailure has no effect on one.
     if (!script || background || timeoutSeconds)
       throw new SchemaError(
         `flows: ${lines[at]}: script hooks only, foreground (no command, http, background or timeoutSeconds)`,
@@ -69,6 +71,10 @@ export function renderSkillHooks(text: string, target: Target, dest: string): st
     if (!statSync(join(dest, script), { throwIfNoEntry: false })?.isFile())
       throw new SchemaError(`flows: skill hook script ${script} is not in the built plugin`);
   }
-  lines[at] = `hooks: ${JSON.stringify(nativeHooks(hooks, target, target.pluginRoot!))}`;
+  const native = nativeHooks(hooks, target, target.pluginRoot!);
+  // A skill hook guards something: without this, a crash or a missing `node` would let the call through.
+  for (const hook of Object.values(native).flatMap((groups) => groups.flatMap((g) => g.hooks)))
+    hook.onFailure = 'block';
+  lines[at] = `hooks: ${JSON.stringify(native)}`;
   return lines.join('\n');
 }
