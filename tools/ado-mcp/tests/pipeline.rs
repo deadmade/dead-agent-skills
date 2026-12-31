@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
+use common::{Fixture, Mcp, Resp, clone_of, fixture, in_clone, own_remote};
 use serde_json::{Value, json};
 
 const INFO: &str = "/tfs/Coll/My%20Proj/_git/R/vsts/info";
@@ -15,8 +15,7 @@ const TIMEOUT: &str =
 
 fn env(fx: &Fixture) -> Mcp {
     fx.route(INFO, vec![fixture("vsts-info.json")]);
-    let clone = clone_of(&own_remote(fx));
-    ado(fx, &[("ADO_PROJECT_DIR", clone.to_str().unwrap())])
+    in_clone(fx, clone_of(&own_remote(fx)))
 }
 
 fn ok(mcp: &mut Mcp, tool: &str, args: Value) -> String {

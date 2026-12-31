@@ -87,8 +87,9 @@ browser-core -p web-mcp`, then browser-core against its own and web-mcp's tests 
   dash. A Chromium a test started can write into it after that (seen once after a failed dry run), so a `tmp.*` folder
   holding `.config/chromium` comes back: delete it.
 - A stopped Rust mutation run leaves its build folders, `cargo-mutants-<checkout folder>-*.tmp` in `$TMPDIR`
-  (`ls -d /tmp/cargo-mutants-* /tmp/nix-shell.*/cargo-mutants-*`): delete them. ado-mcp's tests also leave
-  `ado-mcp-it-*` folders there, and web-mcp's `web-mcp-browser-budget-*`, after any mutation run.
+  (`ls -d /tmp/cargo-mutants-* /tmp/nix-shell.*/cargo-mutants-*`): delete them. web-mcp's tests also leave
+  `web-mcp-browser-budget-*` folders there, after any mutation run, and a test that was killed at the time limit can
+  leave an `ado-mcp-it-*` folder.
 - A running sccache server keeps the `TMPDIR` of the shell that started it. Deleting that `/tmp/nix-shell.*` folder
   makes every later build fail with `sccache: Failed to create temp dir`: recreate the folder or restart the server.
 

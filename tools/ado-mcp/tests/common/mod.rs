@@ -5,6 +5,7 @@ use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpListener, TcpStream};
+use std::ops::Deref;
 use std::path::{Path, PathBuf};
 use std::process::{Child, ChildStdin, ChildStdout, Command, Stdio};
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -215,7 +216,23 @@ fn file(path: &str) -> Resp {
     Resp::new(200, ct, std::fs::read(p).unwrap())
 }
 
-pub fn tempdir() -> PathBuf {
+/// A temp folder that is deleted when dropped.
+pub struct TempDir(PathBuf);
+
+impl Deref for TempDir {
+    type Target = Path;
+    fn deref(&self) -> &Path {
+        &self.0
+    }
+}
+
+impl Drop for TempDir {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_dir_all(&self.0);
+    }
+}
+
+pub fn tempdir() -> TempDir {
     static N: AtomicU64 = AtomicU64::new(0);
     let d = std::env::temp_dir().join(format!(
         "ado-mcp-it-{}-{}",
@@ -224,7 +241,7 @@ pub fn tempdir() -> PathBuf {
     ));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
-    d
+    TempDir(d)
 }
 
 pub fn fixture(name: &str) -> Resp {
@@ -245,7 +262,7 @@ pub fn git(dir: &Path, args: &[&str]) {
 }
 
 /// A git clone (no commits) of `remote`, on branch `main`.
-pub fn clone_of(remote: &str) -> PathBuf {
+pub fn clone_of(remote: &str) -> TempDir {
     let dir = tempdir();
     git(&dir, &["init", "-q", "-b", "main"]);
     git(&dir, &["remote", "add", "origin", remote]);
@@ -260,32 +277,41 @@ pub fn own_remote(fx: &Fixture) -> String {
 
 /// The ado-mcp binary over stdio, initialized.
 pub struct Mcp {
-    pub project: PathBuf,
     child: Child,
     stdin: Option<ChildStdin>,
     out: BufReader<ChildStdout>,
     next_id: u64,
     /// The server's answer to `initialize`.
     pub init: Value,
+    /// Deleted after `drop` has stopped the server.
+    dirs: Vec<TempDir>,
 }
 
 /// A server for the fixture `fx` as the collection `/tfs/Coll/`, with `extra_env` on top, in a fresh temp project dir.
 pub fn ado(fx: &Fixture, extra_env: &[(&str, &str)]) -> Mcp {
     let org = fx.url("/tfs/Coll/");
     let project = tempdir();
+    let dir = project.to_str().unwrap().to_owned();
     let mut envs = vec![
         ("ADO_ORG_URL", org.as_str()),
         ("ADO_PAT", "test-pat"),
-        ("ADO_PROJECT_DIR", project.to_str().unwrap()),
+        ("ADO_PROJECT_DIR", dir.as_str()),
     ];
     envs.extend_from_slice(extra_env);
-    Mcp::start_with(project.clone(), &envs)
+    Mcp::start_with(project, &envs)
+}
+
+/// `ado` with `ADO_PROJECT_DIR` set to `clone`, which lives as long as the server.
+pub fn in_clone(fx: &Fixture, clone: TempDir) -> Mcp {
+    let mut mcp = ado(fx, &[("ADO_PROJECT_DIR", clone.to_str().unwrap())]);
+    mcp.dirs.push(clone);
+    mcp
 }
 
 #[allow(clippy::needless_pass_by_value)] // callers build the JSON inline with `json!`
 impl Mcp {
     /// With exactly `envs` as the ADO variables (the parent's are removed), in `project`.
-    pub fn start_with(project: PathBuf, envs: &[(&str, &str)]) -> Self {
+    pub fn start_with(project: TempDir, envs: &[(&str, &str)]) -> Self {
         let mut cmd = Command::new(env!("CARGO_BIN_EXE_ado-mcp"));
         for k in [
             "ADO_ORG_URL",
@@ -303,19 +329,19 @@ impl Mcp {
             cmd.env_remove(k);
         }
         cmd.envs(envs.iter().copied())
-            .current_dir(&project)
+            .current_dir(&*project)
             .stdin(Stdio::piped())
             .stdout(Stdio::piped());
         let mut child = cmd.spawn().unwrap();
         let stdin = child.stdin.take().unwrap();
         let out = BufReader::new(child.stdout.take().unwrap());
         let mut m = Self {
-            project,
             child,
             stdin: Some(stdin),
             out,
             next_id: 1,
             init: Value::Null,
+            dirs: vec![project],
         };
         m.init = m.request(
             "initialize",
