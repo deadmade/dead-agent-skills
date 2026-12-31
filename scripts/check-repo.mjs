@@ -16,6 +16,7 @@ import {
   checkOverrides,
   checkPackPaths,
   checkShapes,
+  checkSkillPaths,
   checkUseNames,
   currentDeps,
   expectedDeps,
@@ -109,7 +110,13 @@ try {
 } catch (error) {
   problems.push(`flows compose: ${error.message}`);
 }
-problems.push(...checkUseNames('.', uses ?? {}), ...checkOverrides('.'), ...checkPackPaths('.'), ...checkShapes('.'));
+problems.push(
+  ...checkUseNames('.', uses ?? {}),
+  ...checkOverrides('.'),
+  ...checkPackPaths('.'),
+  ...checkSkillPaths('.'),
+  ...checkShapes('.'),
+);
 const regen = 'run node scripts/flows-uses.mjs';
 if (uses && JSON.stringify(currentDeps('.')) !== JSON.stringify(expectedDeps(uses, packs('.'))))
   problems.push(

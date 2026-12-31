@@ -170,6 +170,22 @@ export function checkPackPaths(root) {
   return problems;
 }
 
+// Every `<file>` of `<plugin>:<skill>` a conductor names must exist in that skill's folder.
+const SKILL_PATH = /`([\w./-]+\.\w+)`\s+of\s+`([\w-]+):([\w-]+)`/g;
+export function checkSkillPaths(root) {
+  const catalog = JSON.parse(readFileSync(join(root, 'plugins/catalog.json'), 'utf8'));
+  const problems = [];
+  for (const file of conductorDocs(root)) {
+    const text = readFileSync(join(root, file), 'utf8');
+    for (const { 1: path, 2: plugin, 3: skill, index } of text.matchAll(SKILL_PATH)) {
+      const source = catalog.find((p) => p.name === plugin)?.source;
+      if (source && existsSync(join(root, source, 'skills', skill, path))) continue;
+      problems.push(`${file}:${text.slice(0, index).split('\n').length}: ${plugin}:${skill} has no ${path}`);
+    }
+  }
+  return problems;
+}
+
 // What flows depends on now: its catalog entry's plugins of this repository plus the external plugins of its
 // neutral plugin.json, as `name` or `name@marketplace`, sorted.
 export function currentDeps(root) {

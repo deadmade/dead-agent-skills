@@ -70,6 +70,9 @@ for the agent-browser pin bump, the skill scan itself before it opens the PR, so
 packages the Sync step built; a build that fails there fails that step, and the scan stays skipped. `sync.yml` has no
 cache access and names a Claude Code version.
 
+The repository checks (`check-repo.mjs`) cover the files of other plugins that a flow names. The tests for decision
+numbers and the Claude Code version are in the Node suite, so the weekly sync does not run them.
+
 ## How a release is made
 
 `release.yml` runs release-please on every push to main (ADR 0022).

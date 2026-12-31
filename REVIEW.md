@@ -13,8 +13,8 @@ Rules that no check in this repository enforces. AGENTS.md has the reasons and t
 - A changed vendored file comes with a change to its adapter in `tools/upstream-sync/src/adapters/`, or from the sync.
 - What is vendored, or its license, changed: THIRD_PARTY.md changed too.
 - `mermaid`, `bpmn-js` or `bpmn-auto-layout` was updated: `plugins/shared/diagrams/licences.txt` was too.
-- A new ADR has a number that no other file in `docs/adr/` uses.
-- Code that runs git on a repository of its own drops every `GIT_*` variable.
+- Code that runs git on a repository of its own drops every `GIT_*` variable except `GIT_CEILING_DIRECTORIES`, which
+  names no repository.
 - No version is changed by hand: release-please does that.
 
 ## Do not report

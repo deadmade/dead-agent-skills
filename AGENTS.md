@@ -142,7 +142,7 @@ Traps:
   `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.
 - Never edit the diagrams plugin's `scripts/glance.mjs`: change `plugins/flows/scripts/glance.mjs` and copy it over.
 - The commit hook sets `GIT_DIR` and `GIT_INDEX_FILE` for the tests. Code that runs git on a repository of its own must
-  drop every `GIT_*` variable, or it commits to this one.
+  drop every `GIT_*` variable, or it commits to this one. `GIT_CEILING_DIRECTORIES` may stay: it names no repository.
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
@@ -152,7 +152,7 @@ Traps:
 ## Docs
 
 - `docs/components/`: how one part works and what a change can break.
-- `docs/adr/`: decisions that are hard to undo or surprising. A new one takes the next free number; no check notices a
+- `docs/adr/`: decisions that are hard to undo or surprising. A new one takes the next free number; a check fails on a
   number used twice.
 - `docs/solutions/`: solved problems that can come back.
 - `docs/features/<slug>/`: a conductor run's working files. When the run is finished and nothing links to its folder,
