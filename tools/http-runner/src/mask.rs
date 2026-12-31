@@ -4,6 +4,7 @@ use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
+use std::ops::Range;
 use std::time::Instant;
 
 /// A shorter value is left alone: masking it would rewrite unrelated text.
@@ -83,17 +84,30 @@ fn hex(text: &str, at: usize, len: usize) -> Option<u32> {
     u32::from_str_radix(digits, 16).ok()
 }
 
+/// Where a long run of an entity's leading zeros ends, by its start, so a hostile reply can't make
+/// every secret count the same zeros again.
+type Zeros = HashMap<usize, usize>;
+
 /// The character that a numeric entity (`&#39;`, `&#x27;`) at byte `at` of `text` means, and its end.
-fn numeric_entity(text: &str, at: usize) -> Option<(char, usize)> {
+fn numeric_entity(text: &str, at: usize, zeros: &mut Zeros) -> Option<(char, usize)> {
     let body = text[at..].strip_prefix("&#")?;
     let (digits, radix) = body
         .strip_prefix(['x', 'X'])
         .map_or((body, 10), |digits| (digits, 16));
     let start = text.len() - digits.len();
+    let after_zeros = zeros.get(&start).copied().unwrap_or_else(|| {
+        let count = digits.bytes().take_while(|b| *b == b'0').count();
+        // A short run is counted faster than looked up.
+        if count > 16 {
+            zeros.insert(start, start + count);
+        }
+        start + count
+    });
     let mut n = 0;
-    for (i, c) in digits.char_indices() {
-        if c == ';' && i > 0 {
-            return Some((char::from_u32(n)?, start + i + 1));
+    for (i, c) in text[after_zeros..].char_indices() {
+        let end = after_zeros + i;
+        if c == ';' && end > start {
+            return Some((char::from_u32(n)?, end + 1));
         }
         n = n * radix + c.to_digit(radix)?;
         if n > u32::from(char::MAX) {
@@ -132,7 +146,7 @@ fn json_escape(text: &str, at: usize) -> Option<(char, usize)> {
 
 /// Fills `out` with every character that `text` can mean at byte `at`, each with the byte where its
 /// spelling ends: as it is, form-encoded, as an XML entity, as a JSON escape or percent-encoded.
-fn readings(text: &str, at: usize, out: &mut Vec<(char, usize)>) {
+fn readings(text: &str, at: usize, zeros: &mut Zeros, out: &mut Vec<(char, usize)>) {
     out.clear();
     let rest = &text[at..];
     let Some(c) = rest.chars().next() else {
@@ -148,7 +162,7 @@ fn readings(text: &str, at: usize, out: &mut Vec<(char, usize)>) {
                     .filter(|(_, entity)| rest.starts_with(entity))
                     .map(|(c, entity)| (*c, at + entity.len())),
             );
-            out.extend(numeric_entity(text, at));
+            out.extend(numeric_entity(text, at, zeros));
         }
         '\\' => out.extend(json_escape(text, at)),
         '%' => {
@@ -209,27 +223,54 @@ struct Reached {
     cdata: Cdata,
 }
 
-/// The last search for the end of a comment or an instruction: from where, and what it found.
-type Search = Option<(usize, Option<usize>)>;
-
 /// The rows of comments, instructions and CDATA marks in one text, which can split a value. It
 /// remembers what it has read, so a hostile reply can't make it read the same markup again.
 struct Gaps<'t> {
     text: &'t str,
     /// For every mark of a row read so far, the end of the row and the CDATA marks up to there.
     rows: HashMap<usize, Reached>,
-    comment: Search,
-    instruction: Search,
+    /// Every place where a comment or an instruction can end, in order.
+    comment_ends: Vec<usize>,
+    instruction_ends: Vec<usize>,
+    /// The contents of the CDATA sections, in order. In them only `]]>` is a mark.
+    sections: Vec<Range<usize>>,
+    zeros: Zeros,
 }
 
 impl<'t> Gaps<'t> {
     fn new(text: &'t str) -> Self {
-        Self {
+        let mut gaps = Self {
             text,
             rows: HashMap::new(),
-            comment: None,
-            instruction: None,
+            comment_ends: places(text, "-->"),
+            instruction_ends: places(text, "?>"),
+            sections: Vec::new(),
+            zeros: Zeros::new(),
+        };
+        gaps.sections = gaps.find_sections();
+        gaps
+    }
+
+    /// The contents of every CDATA section that ends and doesn't stand in a comment or an instruction.
+    fn find_sections(&self) -> Vec<Range<usize>> {
+        let closes = places(self.text, CDATA_CLOSE);
+        let mut sections = Vec::new();
+        let mut at = 0;
+        while let Some(i) = self.text[at..].find('<') {
+            at += i;
+            let Some(mark) = self.mark(at) else {
+                at += 1;
+                continue;
+            };
+            at = mark.at;
+            if mark.cdata.last == Some(CDATA_OPEN)
+                && let Some(close) = next_place(&closes, at)
+            {
+                sections.push(at..close);
+                at = close;
+            }
         }
+        sections
     }
 
     /// Where the row of marks that starts at byte `at` ends; `None` when none starts there.
@@ -262,8 +303,13 @@ impl<'t> Gaps<'t> {
     }
 
     /// The end of the one mark at byte `at`.
-    fn mark(&mut self, at: usize) -> Option<Reached> {
+    fn mark(&self, at: usize) -> Option<Reached> {
         let rest = &self.text[at..];
+        let section = self.sections.partition_point(|s| s.start <= at);
+        let in_section = section > 0 && at < self.sections[section - 1].end;
+        if in_section {
+            return None;
+        }
         for mark in [CDATA_OPEN, CDATA_CLOSE] {
             if rest.starts_with(mark) {
                 return Some(Reached {
@@ -273,9 +319,9 @@ impl<'t> Gaps<'t> {
             }
         }
         let end = if rest.starts_with("<!--") {
-            find(self.text, "-->", at + 4, &mut self.comment)? + 3
+            next_place(&self.comment_ends, at + 4)? + 3
         } else if rest.starts_with("<?") {
-            find(self.text, "?>", at + 2, &mut self.instruction)? + 2
+            next_place(&self.instruction_ends, at + 2)? + 2
         } else {
             return None;
         };
@@ -286,18 +332,14 @@ impl<'t> Gaps<'t> {
     }
 }
 
-/// Where `what` first stands in `text` from byte `from`, answered from `last` when that search
-/// already covers it.
-fn find(text: &str, what: &str, from: usize, last: &mut Search) -> Option<usize> {
-    if let Some((searched, found)) = *last
-        && searched <= from
-        && found.is_none_or(|found| from <= found)
-    {
-        return found;
-    }
-    let found = text[from..].find(what).map(|i| from + i);
-    *last = Some((from, found));
-    found
+/// Every place where `what` stands in `text`.
+fn places(text: &str, what: &str) -> Vec<usize> {
+    text.match_indices(what).map(|(i, _)| i).collect()
+}
+
+/// The first of `places` from byte `from` on.
+fn next_place(places: &[usize], from: usize) -> Option<usize> {
+    places.get(places.partition_point(|p| *p < from)).copied()
 }
 
 /// Whether `s` ends in a percent escape or a JSON unicode escape, whose last digit belongs to
@@ -352,7 +394,7 @@ impl Secret {
                     cdata: end.cdata.then(row.cdata),
                 });
                 for from in std::iter::once(end).chain(after_row) {
-                    readings(text, from.at, &mut read);
+                    readings(text, from.at, &mut gaps.zeros, &mut read);
                     next.extend(
                         read.iter()
                             .filter(|(c, _)| c == want)
@@ -457,7 +499,7 @@ impl Masker {
                 return None;
             }
             steps = steps.wrapping_add(1);
-            readings(text, i, &mut first);
+            readings(text, i, &mut gaps.zeros, &mut first);
             let longest = self
                 .secrets
                 .iter()
@@ -599,12 +641,63 @@ mod tests {
     fn hostile_markup_does_not_slow_masking() {
         let open = "a<!--".repeat(200_000);
         let row = format!("{open}-->{}", "<!---->".repeat(200_000));
-        for text in [open, row] {
+        // The end of the first marks is found, the end of the last one never.
+        let lost = |open: &str, close: &str| {
+            let tail = "x".repeat(1_000_000);
+            format!("{}{close}b{open}{tail}", format!("a{open}").repeat(100_000))
+        };
+        let mixed = format!("{}-->b<?", "a<!--a<?".repeat(100_000));
+        for text in [open, row, lost("<!--", "-->"), lost("<?", "?>"), mixed] {
             let until = Instant::now() + std::time::Duration::from_secs(10);
             assert_eq!(
                 masked_until(&["abcd"], &text, until).as_deref(),
                 Some(text.as_str())
             );
+        }
+    }
+
+    #[test]
+    fn long_entities_do_not_slow_masking() {
+        let same = "a".repeat(400);
+        let values: Vec<String> = (0..16).map(|i| format!("{same}{i:03}")).collect();
+        let values: Vec<&str> = values.iter().map(String::as_str).collect();
+        let zeros = "0".repeat(1_000_000);
+        for text in [
+            format!("{same}&#{zeros}"),
+            format!("{}&#{zeros}97;&#x{zeros}61;b", "a".repeat(398)),
+        ] {
+            let until = Instant::now() + std::time::Duration::from_secs(10);
+            assert!(masked_until(&values, &text, until).is_some_and(|out| out == text));
+        }
+        assert_eq!(masked(&["abcd"], &format!("a&#{zeros}98;cd")), "***");
+    }
+
+    #[test]
+    fn a_cdata_section_stays_whole() {
+        for text in [
+            "<r><t><![CDATA[1234<!--]]></t><!-- x -->abcd</r>",
+            "<r><![CDATA[1234<?]]><b/><?p q?>abcd</r>",
+            "<r><![CDATA[1234<![CDATA[abcd]]></r>",
+        ] {
+            assert_eq!(masked(&["1234abcd"], text), text);
+        }
+        // Not a section: it stands in a comment or an instruction, or never ends.
+        for (text, want) in [
+            (
+                "<!-- <![CDATA[ -->1234<!--x-->abcd",
+                "<!-- <![CDATA[ -->***",
+            ),
+            (
+                "<!-- <![CDATA[ -->1234<!--x-->abcd<b>]]></b>",
+                "<!-- <![CDATA[ -->***<b>]]></b>",
+            ),
+            (
+                "<?p <![CDATA[ ?>1234<!--x-->abcd<b>]]></b>",
+                "<?p <![CDATA[ ?>***<b>]]></b>",
+            ),
+            ("<![CDATA[1234<!--x-->abcd", "<![CDATA[***"),
+        ] {
+            assert_eq!(masked(&["1234abcd"], text), want, "{text}");
         }
     }
 
