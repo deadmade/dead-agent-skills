@@ -8,7 +8,9 @@ Which checks run is decided by path rules in the workflows, not by a script:
   installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
   rule skips stays pending and blocks the merge.
   npm's own cache (`npm config get cache`) is restored before `npm ci`; only main saves it, under
-  `npm-<os>-<hash of package-lock.json>`. `npm ci` brings about 520 MB, mostly the diagrams plugin's drawing libraries.
+  `npm-<os>-<hash of package-lock.json>`. When the lockfile changed, the newest older one is restored. That one grows
+  slowly, because npm never drops a package from it; a new key prefix empties it. `npm ci` brings about 520 MB, mostly
+  the diagrams plugin's drawing libraries.
   The Node suite runs `--test-concurrency=6`. The lock test holds its file with `pwsh` where
   it is on PATH, which cut that one test from about 10 s to 2 s. The tests that draw use the Chrome or Edge on the
   runner image and don't skip on CI.
@@ -23,9 +25,9 @@ Which checks run is decided by path rules in the workflows, not by a script:
 - Rust caches are saved from main only. `crates.yml` and `crates-build.yml` also run on main every Monday and Friday, so
   no cache goes 7 days unused and Friday's run catches a Thursday Rust release. `crates-build.yml` also runs on pushes
   to main under the same `paths:`. Pull requests restore main's caches and save none; a failed run on main saves too.
-  `crates-build.yml` saves only when it builds the checked-out commit (`inputs.ref` empty), so a release or a rebuilt
-  tag only restores. A release push runs `crates-build.yml` twice, by its push trigger and by `release.yml`'s call; only
-  the push run saves.
+  `crates-build.yml` uses the cache only when it builds the checked-out commit (`inputs.ref` empty): a release or a
+  rebuilt tag restores no Rust cache and builds from cold. A release push runs `crates-build.yml` twice, by its push
+  trigger and by `release.yml`'s call; only the push run uses the cache.
 - `crates.yml` installs a pinned `cargo-nextest` before the cache step. `scripts/test.mjs rust` runs the workspace
   tests with `cargo nextest run` and the doctests with `cargo test --doc`; without nextest the suite is NOT RUN, which
   fails under `--strict`. Nextest builds web-mcp's fake-agent-browser with the tests.
@@ -64,7 +66,9 @@ the main ruleset's required checks.
 GitHub holds the checks of a pull request opened with the workflow's own token, which are the sync ones and the release
 one: click "Approve workflows to run" on it, again after each refresh. Each sync job also runs check-repo and, except
 for the agent-browser pin bump, the skill scan itself before it opens the PR, so a broken sync becomes a
-`Sync <name> failing` issue, not a PR.
+`Sync <name> failing` issue, not a PR. The scan also runs after failed checks, so one run shows both. It reads the
+packages the Sync step built; a build that fails there fails that step, and the scan stays skipped. `sync.yml` has no
+cache access and names a Claude Code version.
 
 ## How a release is made
 

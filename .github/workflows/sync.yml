@@ -1,8 +1,8 @@
 name: Sync
 
 # Every vendored upstream, one job each (tools/upstream-sync/src/sources.ts lists them, tools/upstream-sync/src/cli.ts runs one): sync, check,
-# open or update its sync/<name> PR, open an issue per new upstream skill, and keep a "Sync <name> failing" issue open
-# while it fails. Runs only on schedule or manual dispatch.
+# open or update its sync/<name> PR, open an issue per new upstream skill or agent, and keep a "Sync <name> failing"
+# issue open while it fails. Runs only on schedule or manual dispatch.
 on:
   schedule:
     - cron: '0 6 * * 1' # Mondays 06:00 UTC
@@ -17,6 +17,9 @@ permissions:
   contents: write
   pull-requests: write
   issues: write
+
+# No job here uses a cache, and none may reach the ones that builds and tests on main restore.
+cache-mode: none
 
 jobs:
   list:
@@ -62,20 +65,21 @@ jobs:
         id: run
         run: node tools/upstream-sync/src/cli.ts apply --github-output ${{ matrix.source }}
 
-      - name: Issues for new upstream skills
+      - name: Issues for new upstream skills and agents
         if: steps.run.outcome == 'success'
         run: node tools/upstream-sync/src/cli.ts issues ${{ matrix.source }}
 
       # The other workflows wait for a click on a PR opened with the workflow's token. Checking here first turns a broken
       # sync into a failure issue instead of a PR.
       - name: Claude Code, for plugin validate
-        run: npm install -g @anthropic-ai/claude-code
+        run: npm install -g @anthropic-ai/claude-code@2.1.334
 
       - name: Repo checks
         run: node scripts/test.mjs --strict repo
 
+      # Also after failed checks, so that one run shows both.
       - name: Skill scan
-        if: steps.run.outputs.scan == 'true'
+        if: ${{ !cancelled() && steps.run.outputs.scan == 'true' }}
         run: npm run scan-skills
 
       - name: Open pull request

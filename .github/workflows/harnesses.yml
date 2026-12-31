@@ -10,7 +10,7 @@ on:
 permissions:
   contents: read
 
-# The harnesses' newest versions run here unpinned; they must not reach the caches the release builds restore.
+# The harnesses' newest versions run here unpinned; they must not reach the caches that builds and tests on main restore.
 cache-mode: none
 
 jobs:
