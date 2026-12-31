@@ -511,14 +511,19 @@ impl Masker {
     }
 
     /// The added values that stand in `text` in any spelling, also one inside another, in one pass.
-    pub(crate) fn into_found(mut self, text: &str) -> Vec<String> {
+    /// `None` once `until` passes.
+    pub(crate) fn into_found(mut self, text: &str, until: Instant) -> Option<Vec<String>> {
         let mut found = Vec::new();
         if self.secrets.is_empty() {
-            return found;
+            return Some(found);
         }
         let mut gaps = Gaps::new(text);
         let mut first = Vec::new();
-        for (at, _) in text.char_indices() {
+        for (step, (at, c)) in text.char_indices().enumerate() {
+            // As in `walk`: one position can cost milliseconds.
+            if (step.is_multiple_of(16) || matches!(c, '&' | '<')) && Instant::now() >= until {
+                return None;
+            }
             readings(text, at, &mut gaps.zeros, &mut first);
             for (c, _) in &first {
                 let Some(secrets) = self.secrets.get_mut(c) else {
@@ -534,7 +539,7 @@ impl Masker {
                 });
             }
         }
-        found
+        Some(found)
     }
 
     /// `text` with every added value replaced; where two start at one place, the longer wins.

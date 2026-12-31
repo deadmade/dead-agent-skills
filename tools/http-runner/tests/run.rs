@@ -5,7 +5,7 @@ mod common;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Barrier, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
@@ -993,6 +993,34 @@ async fn broken_text_is_not_taken_for_a_login_of_accents_only() {
     let result = rig.run(&file, "other").await;
     says(&result, "`other`: 200 OK");
     assert_eq!(rig.carrier.paths(), ["/login", "/other"]);
+}
+
+#[tokio::test]
+async fn value_whose_check_cannot_finish_in_the_deadline_is_not_sent() {
+    // Every place in the long row is almost the token, so each is slow to rule out. `big` runs before
+    // the token is known, so masking its own reply is quick.
+    let rig = rig("misread-deadline", TYPED_KEY, |s: &Seen| {
+        if s.path == "/big" {
+            ok(&format!(r#"{{"row":"{}"}}"#, "a".repeat(30_000)))
+        } else {
+            ok(&format!(r#"{{"token":"{}é"}}"#, "a".repeat(4_000)))
+        }
+    })
+    .deadline(Duration::from_secs(2));
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name big\nGET http://localhost:PORT/big\n\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{big.response.body.$.row}}}} {{{{login.response.body.$.token}}}}\n"
+    ));
+    let started = Instant::now();
+    let result = rig.run(&file, "use").await;
+    let took = started.elapsed();
+    says(&result, "was not sent");
+    says(
+        &result,
+        "checking the value from `big` did not finish before the call's deadline",
+    );
+    never(&result, "aaaa");
+    assert!(!rig.carrier.paths().contains(&"/use".to_string()));
+    assert!(took < Duration::from_secs(5), "took {took:?}");
 }
 
 #[tokio::test]

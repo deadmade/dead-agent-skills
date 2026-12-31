@@ -524,7 +524,7 @@ impl Sending<'_> {
                         .and_then(|reply| read(reply, source))
                         .map_err(|why| format!("cannot read from `{from}`: {why}"))?;
                     self.refuse_foreign(request, &value)?;
-                    self.add_misread(&request.origin.host, &value);
+                    self.add_misread(&request.origin.host, from, &value)?;
                     value
                 }
                 Part::Guid => new_guid()?,
@@ -559,8 +559,9 @@ impl Sending<'_> {
     }
 
     /// Makes every misread secret in `value`, which is about to be sent, a value of its own, so that
-    /// a second misreading of it is known too. A misread login stays a login of `host`.
-    fn add_misread(&mut self, host: &str, value: &str) {
+    /// a second misreading of it is known too. A misread login stays a login of `host`. An error
+    /// when the deadline passes first: `value`, read from the reply of `from`, must not go unchecked.
+    fn add_misread(&mut self, host: &str, from: &str, value: &str) -> Result<(), String> {
         let mut typed = Masker::new();
         for value in self.typed.values.get(host).into_iter().flatten() {
             typed.add(value);
@@ -576,7 +577,14 @@ impl Sending<'_> {
                 new.add(&form);
             }
         }
-        for form in new.into_found(value) {
+        let found = new
+            .into_found(value, self.started + self.ctx.deadline)
+            .ok_or_else(|| {
+                format!(
+                    "checking the value from `{from}` did not finish before the call's deadline"
+                )
+            })?;
+        for form in found {
             self.masker.add(&form);
             if typed_forms.contains(&form)
                 && let Some(values) = self.typed.values.get_mut(host)
@@ -584,6 +592,7 @@ impl Sending<'_> {
                 values.push(form);
             }
         }
+        Ok(())
     }
 
     /// A reply must not carry what the user typed for another host to this one, in any spelling or
