@@ -26,7 +26,9 @@ In a clone of a repo on the server, call `repo_list`. This covers TLS through ES
 - A certificate error means the TLS check through ESET failed.
 - A version error means the server needs 7.0, which `ado-mcp` cannot send.
 
-Paste back: the number of lines `repo_list` printed, or its error line.
+Then call `project_list`.
+
+Paste back: the number of lines `repo_list` and `project_list` each printed, or their error lines.
 
 ### Optional: the versions the server offers
 
@@ -127,14 +129,63 @@ Pick a run whose tests failed. Call `pipeline_view run=<run>`. After the stages,
 stack trace lines. Compare the counts with the run's Tests tab in the web UI.
 
 Then pick a run of a pipeline that publishes several result files, or has several test jobs, with failures in more
-than one of them, and call `pipeline_view run=<run>` again. Every test run's failures must show, and the counts must
+than one of them and some skipped tests too (without them the tool may send no extra request, and the waiting time
+then says little), and call `pipeline_view run=<run>` again. Every test run's failures must show, and the counts must
 match the Tests tab. If you find a run where a test job was rerun (Rerun failed jobs), check that only the rerun's
 results count.
 
+Last, pick a run with a failed test somebody has already analysed (in the web UI it has a failure type, a resolution or
+a linked bug). If you find none, leave this out and say so in the Result section. Call `pipeline_view run=<run>`: that
+test must count as failed and be listed. For this run, paste back the `tests:` line, the web UI's counts, whether that
+test was listed, and any line that starts `failed may be too low`.
+
 Paste back: the `tests:` line, whether the counts match the web UI (and, if not, the web UI's), how many failed tests
 were listed, and any `couldn't be read` line; for the second run, its `tests:` line, whether failures from each result
-file or job showed, and whether the counts match the web UI; for a rerun job, whether the first attempt's failures
-were left out.
+file or job showed, whether the counts match the web UI, how many test runs it has (the script below prints it) and how
+long the answer took to come (the seconds you waited, not the durations it prints); for a rerun job, whether the first
+attempt's failures were left out.
+
+### Optional: the field names of a test run's pipeline reference
+
+The tool's tests of reruns use invented data, so this asks what the server really sends. Run the script in PowerShell
+with your collection, project and run number; a run with a rerun job is best. It prints field names and two counts, on
+a refusal the status number, and one fixed line when there is no reference, no list or no answer. It never prints a
+value. If nothing appears after pasting, press Enter once more.
+
+```powershell
+$collection = "https://tfs.company/tfs/DefaultCollection"  # yours
+$project = "My%20Project"  # yours, a space as %20
+$run = 1234  # yours
+$pat = Read-Host "PAT" -AsSecureString
+$plain = [System.Net.NetworkCredential]::new("", $pat).Password
+$auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":$plain"))
+$plain = $null
+function Show-Names($o, $pad = "") {
+  foreach ($p in $o.PSObject.Properties) {
+    "$pad$($p.Name)"
+    if ($p.Value -is [System.Management.Automation.PSCustomObject]) { Show-Names $p.Value "$pad  " }
+  }
+}
+function Show-TestRuns {
+  $uri = [uri]::EscapeDataString("vstfs:///Build/Build/$run")
+  $url = "$collection/$project/_apis/test/runs?buildUri=$uri&includeRunDetails=true&api-version=7.1-preview"
+  try { $r = Invoke-RestMethod $url -Headers @{ Authorization = "Basic $auth" } }
+  catch {
+    $status = $_.Exception.Response.StatusCode
+    if ($status) { "request failed: $([int]$status)" } else { "request failed: no answer" }
+    return
+  }
+  if ($r.value -isnot [array]) { "no list of test runs"; return }
+  $runs = @($r.value | Where-Object { $_ })
+  "test runs: $($runs.Count)"
+  "with runStatistics: $(@($runs | Where-Object { $_.runStatistics }).Count)"
+  $named = $runs | Where-Object { $_.pipelineReference } | Select-Object -First 1
+  if ($named) { Show-Names $named.pipelineReference } else { "no pipelineReference" }
+}
+Show-TestRuns
+```
+
+Paste back: everything it prints.
 
 ### pr_files since
 
@@ -199,3 +250,18 @@ Make a second PAT with only the scopes the plugin's README lists, and set it wit
 Repeat steps 2, 5 and 6 with new scratch items. Afterwards, set your usual PAT again and revoke the minimal one.
 
 Paste back: every 403 line, with the tool it came from.
+
+## Result
+
+Write down here what came out, by the rule at the top: output lines, error lines, counts, waiting times and field names,
+never work data.
+
+| Section                                  | Date | What came out |
+| ---------------------------------------- | ---- | ------------- |
+| 1. Install                               |      |               |
+| 2. Connection                            |      |               |
+| 3. Remote resolution                     |      |               |
+| 4. Reads                                 |      |               |
+| 5. Search, files, wikis and test results |      |               |
+| 6. Writes                                |      |               |
+| 7. Minimal PAT                           |      |               |
