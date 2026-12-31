@@ -1337,6 +1337,53 @@ async fn reference_to_a_parent_element_is_not_sent() {
 }
 
 #[tokio::test]
+async fn dot_segment_made_by_a_reply_value_is_not_sent() {
+    let rig = rig("dot-segment", LOCAL, |_| {
+        ok(r#"{"one":".","two":"..","none":"","v":"v1.2"}"#)
+    });
+    let file = |path: &str| {
+        let path = path
+            .replace("V(", "{{login.response.body.$.")
+            .replace(')', "}}");
+        rig.file(&format!(
+            "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT{path}\n"
+        ))
+    };
+    for path in [
+        "/a/V(two)/b",
+        "/a/V(one)",
+        "/a/.V(one)/b",
+        "/a/V(one)%2E/b",
+        "/a/V(one)V(one)?x=1",
+        r"/a\V(two)\b",
+        "/a/x/.V(none)",
+        "/a/x/V(none)../b",
+        "/a/.\tV(one)/b",
+        "/a/V(one)%2\tE/b",
+        "/a/x/V(two)\u{1f}",
+    ] {
+        let before = rig.carrier.paths().len();
+        let result = rig.run(&file(path), "use").await;
+        assert_eq!(rig.carrier.paths()[before..], ["/login"], "{path:?}");
+        for want in ["was not sent", "`login`", "another page"] {
+            says(&result, want);
+        }
+    }
+    for (path, sent) in [
+        ("/a/V(v)/b", "/a/v1.2/b"),
+        ("/a/x?up=V(two)", "/a/x?up=.."),
+        ("/a/../b/V(v)", "/b/v1.2"),
+        ("/a/x.V(one)", "/a/x.."),
+        ("/a/xV(none)/b", "/a/x/b"),
+        ("/a/. V(one)/b", "/a/.%20./b"),
+    ] {
+        let before = rig.carrier.paths().len();
+        says(&rig.run(&file(path), "use").await, "200 OK");
+        assert_eq!(rig.carrier.paths()[before..], ["/login", sent], "{path:?}");
+    }
+}
+
+#[tokio::test]
 async fn digit_values_joined_to_each_other_are_masked_as_one_run() {
     let rig = rig(
         "joined-values",

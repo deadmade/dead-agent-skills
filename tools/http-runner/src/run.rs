@@ -501,6 +501,7 @@ impl Sending<'_> {
     fn fill(&mut self, request: &Request, text: &Text, place: Place) -> Result<String, String> {
         let mut out = String::new();
         let mut digit_values = Vec::new();
+        let mut reply_values = Vec::new();
         for part in &text.0 {
             let value = match part {
                 Part::Lit(lit) => {
@@ -547,12 +548,41 @@ impl Sending<'_> {
                 let start = out.len() + escape(&value[..at], place).len();
                 digit_values.push(start..start + secret.len());
             }
+            let start = out.len();
             out.push_str(&escape(&value, place));
+            if place == Place::Url
+                && let Part::Reply { request: from, .. } = part
+            {
+                reply_values.push((start..out.len(), from));
+            }
         }
         // A digit-only value matches only where no digit adjoins it, so one joined to digits needs its whole run masked.
         for span in digit_values {
             for run in digit_runs(&out, span) {
                 self.masker.add(run);
+            }
+        }
+        // Reads each segment as the URL parser will, which resolves `.` and `..` before sending.
+        let path_end = out.find(['?', '#']).unwrap_or(out.len());
+        let mut start = 0;
+        for segment in out[..path_end].split(['/', '\\']) {
+            let end = start + segment.len();
+            let from = reply_values
+                .iter()
+                .find(|(span, _)| start <= span.start && span.end <= end);
+            start = end + 1;
+            let Some((_, from)) = from else {
+                continue;
+            };
+            let mut segment = segment.replace(['\t', '\n', '\r'], "");
+            if end == out.len() {
+                segment.truncate(segment.trim_end_matches(|c| c <= ' ').len());
+            }
+            let segment = segment.to_ascii_lowercase().replace("%2e", ".");
+            if segment == "." || segment == ".." {
+                return Err(format!(
+                    "a value from `{from}` would make a part of the address `.` or `..`, which calls another page"
+                ));
             }
         }
         Ok(out)
