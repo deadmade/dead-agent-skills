@@ -11,7 +11,8 @@ among the files, but git keeps all of them. Below the runs are the tools we look
 - **Runs that still have a file here**, because another document cites it: `ado-mcp` (`flow.md`, `smoke.md`),
   `ado-mcp-next` and `shopping-search` (`spec.md`), `conductor-rework` and `web-mcp-human-and-injection` (`research.md`),
   `flows-compose` (`designs.md`), `web-mcp-google-block`, `web-mcp-one-window` and `web-mcp-search` (`findings.md`),
-  `later-flow-fixes` (the whole folder, until the parked items that cite it are done).
+  `later-flow-fixes` (the whole folder, until the planned runs `build-flow-follow-ups` and `other-flows-follow-ups`,
+  whose parked items cite it, are done; a review in `docs/audits/` links into it too).
 
 ## Runs
 

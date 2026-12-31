@@ -4,8 +4,13 @@ Run this at work, against the real Azure DevOps Server 2022.2, once a release ne
 0.7.0 still counts an analysed failure as skipped. Ask Claude to make each call; the calls are written the way the tools
 print them (`pipeline_log run=7 full=true`).
 
-Paste back only the tool's output lines and error lines. Never paste raw JSON, and never work data: replace names,
-titles and log text with `…`, or describe the problem in your own words. Each step ends with what to paste back.
+This file is in a public repository. So paste back and write down only the tool's own fixed words, numbers, dates,
+waiting times, the plugin's version, status and error codes, the reason for a network or certificate error without any
+name or address in it, the field and resource names the scripts print, and only where a step asks for it: the field
+named in a `missing field` line, the value named in an `unknown variant` line, a change type, a standard link type.
+Replace everything else with `…`: every name, address, path, title, comment, log or file text, and whatever the server
+itself says. So `can't reach tfs.company: operation timed out` becomes `can't reach …: operation timed out`. Never paste
+raw JSON. When in doubt, describe it in your own words. Each step ends with what to paste back, always by this rule.
 
 Writes run on scratch items only, and each says how to clean it up.
 
@@ -68,8 +73,8 @@ Paste back: for each tool, "ok" or what is noisy or wrong, in your own words, an
 Then check these in particular:
 
 - **Crate models (D1).** A line `unexpected answer from the server: missing field …` means the server leaves out a
-  field the crate's model requires. Paste back: the line and the tool. The fix is a small struct of ours for that
-  call.
+  field the crate's model requires. Paste back: the line, by the rule at the top, and the tool. The fix is a small
+  struct of ours for that call.
 - **pipeline_view.** The crate asks for the run's timeline at `…/timeline/` (an empty timeline id and a trailing
   slash), which only a real server can confirm. Paste back: whether stages and jobs show, or the error line.
 - **pipeline_log on the failed run.** The crate sends no `Accept: text/plain`. Check that the log reads as text and
@@ -88,8 +93,8 @@ Then check these in particular:
 `search`, `wiki` and `pipeline_view`'s test results go through the crate's search, wiki and test areas, which send
 `7.1-preview` like the rest; this section checks that the server accepts it for each. A line naming the API version
 means the server refuses it for that area, which then moves to hand-sent requests in a fix flow. A line
-`unexpected answer from the server: …` means the answer lacks a field the crate's model requires (D1) or holds an
-enum value it doesn't know (D8). Paste back every such line, with the tool it came from.
+`unexpected answer from the server: …` means the answer lacks a field the crate's model requires (D1) or holds an enum
+value it doesn't know (D8). Paste back every such line, by the rule at the top, with the tool it came from.
 
 ### search
 
@@ -100,9 +105,9 @@ enum value it doesn't know (D8). Paste back every such line, with the tool it ca
 
 Each answer starts with `1 hit` or `N hits`, after a line when the server reports something about the index or the
 query; with no hits, that line is the whole answer (an info code the tool doesn't know comes above `0 hits`). Paste
-back: for each call those first lines, how many hit lines followed, one hit line with names and paths replaced by `…`,
-and any error line. If Search isn't installed, paste back that line, take the `repo_file` path from `repo_list` and the
-repo's web UI, and skip step 3 of the wiki section.
+back: for each call those first lines by the rule at the top, how many hit lines followed, one hit line by the same rule
+(keep its shape, ids and counts, and replace the rest with `…`), and any error line. If Search isn't installed, paste
+back that line, take the `repo_file` path from `repo_list` and the repo's web UI, and skip step 3 of the wiki section.
 
 ### repo_file
 
@@ -150,42 +155,44 @@ attempt's failures were left out.
 ### The field names of a test run's pipeline reference
 
 Run this script in PowerShell with your collection, project and the number of the second run above: it prints the number
-of test runs asked for there. If you found a run with a rerun job, run it once more with that run's number. The tool's
+of test runs asked for there. If you found a run with a rerun job, paste it once more with that run's number. The tool's
 tests of reruns use invented data, so this also asks what the server really sends. It prints field names and two counts,
 on a refusal the status number, and one fixed line when there is no reference, no list or no answer. It never prints a
-value. If nothing appears after pasting, press Enter once more.
+value. If no `PAT:` prompt appears after pasting, press Enter once more. Type the token only at the `PAT:` prompt.
 
 ```powershell
-$collection = "https://tfs.company/tfs/DefaultCollection"  # yours
-$project = "My%20Project"  # yours, a space as %20
-$run = 1234  # yours
-$pat = Read-Host "PAT" -AsSecureString
-$plain = [System.Net.NetworkCredential]::new("", $pat).Password
-$auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":$plain"))
-$plain = $null
-function Show-Names($o, $pad = "") {
-  foreach ($p in $o.PSObject.Properties) {
-    "$pad$($p.Name)"
-    if ($p.Value -is [System.Management.Automation.PSCustomObject]) { Show-Names $p.Value "$pad  " }
+& {
+  $collection = "https://tfs.company/tfs/DefaultCollection"  # yours
+  $project = "My%20Project"  # yours, a space as %20
+  $run = 1234  # yours
+  $pat = Read-Host "PAT" -AsSecureString
+  $plain = [System.Net.NetworkCredential]::new("", $pat).Password
+  $auth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes(":$plain"))
+  $plain = $null
+  function Show-Names($o, $pad = "") {
+    foreach ($p in $o.PSObject.Properties) {
+      "$pad$($p.Name)"
+      if ($p.Value -is [System.Management.Automation.PSCustomObject]) { Show-Names $p.Value "$pad  " }
+    }
   }
-}
-function Show-TestRuns {
-  $uri = [uri]::EscapeDataString("vstfs:///Build/Build/$run")
-  $url = "$collection/$project/_apis/test/runs?buildUri=$uri&includeRunDetails=true&api-version=7.1-preview"
-  try { $r = Invoke-RestMethod $url -Headers @{ Authorization = "Basic $auth" } }
-  catch {
-    $status = $_.Exception.Response.StatusCode
-    if ($status) { "request failed: $([int]$status)" } else { "request failed: no answer" }
-    return
+  function Show-TestRuns {
+    $uri = [uri]::EscapeDataString("vstfs:///Build/Build/$run")
+    $url = "$collection/$project/_apis/test/runs?buildUri=$uri&includeRunDetails=true&api-version=7.1-preview"
+    try { $r = Invoke-RestMethod $url -Headers @{ Authorization = "Basic $auth" } }
+    catch {
+      $status = $_.Exception.Response.StatusCode
+      if ($status) { "request failed: $([int]$status)" } else { "request failed: no answer" }
+      return
+    }
+    if ($r.value -isnot [array]) { "no list of test runs"; return }
+    $runs = @($r.value | Where-Object { $_ })
+    "test runs: $($runs.Count)"
+    "with runStatistics: $(@($runs | Where-Object { $_.runStatistics }).Count)"
+    $named = $runs | Where-Object { $_.pipelineReference } | Select-Object -First 1
+    if ($named) { Show-Names $named.pipelineReference } else { "no pipelineReference" }
   }
-  if ($r.value -isnot [array]) { "no list of test runs"; return }
-  $runs = @($r.value | Where-Object { $_ })
-  "test runs: $($runs.Count)"
-  "with runStatistics: $(@($runs | Where-Object { $_.runStatistics }).Count)"
-  $named = $runs | Where-Object { $_.pipelineReference } | Select-Object -First 1
-  if ($named) { Show-Names $named.pipelineReference } else { "no pipelineReference" }
+  Show-TestRuns
 }
-Show-TestRuns
 ```
 
 Paste back: everything it prints, for each run.
@@ -204,9 +211,9 @@ and the `since=<n>` answer.
 Pick a work item linked to a commit and a branch (from the work item's Development section) and, if you find one,
 to a work item by a link other than parent or child (Related, Duplicate, …). Call `wi_view id=<wi>`.
 
-Paste back: the `commits:` and `branches:` lines with values replaced by `…`, the other link lines' names
-(`Related: …`), whether the counts on the `hyperlinks:`/`attachments:` line match the web UI, and any link the web UI
-shows that `wi_view` left out.
+Paste back: the `commits:` and `branches:` lines with values replaced by `…`, the other link lines' names (`Related: …`;
+a link type that isn't standard becomes `…`), whether the counts on the `hyperlinks:`/`attachments:` line match the web
+UI, and any link the web UI shows that `wi_view` left out.
 
 ## 6. Writes
 
@@ -244,8 +251,9 @@ Clean up:
 - The run: cancelled in step 10. If it already finished, there is nothing to undo.
 - The branches: `git push origin --delete smoke/base smoke/a` (and `smoke/b` if it is still there).
 
-Paste back: for each call its output or error line (they hold only the scratch titles), whether the prompt appeared
-every time, and especially any error line from step 3 or naming `lastMergeSourceCommit` from step 9.
+Paste back: for each call its output or error line, by the rule at the top (step 10's line names the pipeline, an error
+line of step 3 names people, and a refusal quotes the server: all become `…`), whether the prompt appeared every time,
+and especially any error line from step 3 or naming `lastMergeSourceCommit` from step 9.
 
 ## 7. Minimal PAT
 
