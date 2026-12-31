@@ -46,6 +46,12 @@ export interface NewSkillPolicy {
   include: (skill: string) => string;
   overlap: string;
   after?: string;
+  agent?: {
+    title: (name: string) => string;
+    lead: (agent: string) => string;
+    source: (agent: string) => string;
+    decide: string;
+  };
 }
 export interface Source {
   name: string;

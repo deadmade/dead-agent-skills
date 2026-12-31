@@ -72,6 +72,9 @@ export const SKIPPED = [
   'reframe',
   'session-pickup', // a poteto-mode playbook upstream, named by recall
 ];
+// Upstream agents deliberately not vendored. Apart from SKIPPED, which also drives the search for skipped names in the
+// vendored text.
+const SKIPPED_AGENTS = ['comment-sicko', 'poteto-agent'];
 // How a SKIPPED name can appear. A principle is named `x` or `principle-x`, or by its title ("Laziness Protocol").
 // shortcut: titles are derived from the name, so "Legacy APIs" and sentence-case titles are missed; the bare
 // hyphenated name still flags them, add a title by hand if one turns up.
@@ -216,6 +219,17 @@ export function run(ctx: SyncContext): AdapterResult {
   if (NEW.length) {
     for (const s of NEW) git('-C', up, 'sparse-checkout', 'add', `/pstack/skills/${s}/`);
     reportNew(NEW.map((s) => [s, description(join(UP, 'skills', s, 'SKILL.md'))]));
+  }
+
+  // New upstream agents: none is vendored, so every one that isn't skipped. A missing folder lists nothing.
+  const newAgents = git('-C', up, 'ls-tree', '--name-only', 'HEAD', 'pstack/agents/')
+    .split('\n')
+    .filter((f) => f.endsWith('.md'))
+    .map((f) => f.slice('pstack/agents/'.length, -'.md'.length))
+    .filter((a) => !SKIPPED_AGENTS.includes(a));
+  if (newAgents.length) {
+    for (const a of newAgents) git('-C', up, 'sparse-checkout', 'add', `/pstack/agents/${a}.md`);
+    reportNew(newAgents.map((a) => [`agents/${a}`, description(join(UP, 'agents', `${a}.md`))]));
   }
 
   // Build into a staging dir, rewrite, guard, then swap in.

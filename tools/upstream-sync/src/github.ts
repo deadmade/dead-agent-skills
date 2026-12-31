@@ -16,21 +16,29 @@ export function formatOutputs(values: Record<string, string>) {
 
 export function newSkillIssue(spec: NewSkillPolicy, skill: string, desc: string) {
   const name = skill.split('/').at(-1)!;
+  const agent = skill.startsWith('agents/') ? spec.agent : undefined;
+  const about = agent ?? spec;
+  const subject = agent ? name : skill;
+  const decide =
+    agent?.decide ??
+    [
+      `- **Include:** ${spec.include(skill)}, bump the skill count check in \`tools/upstream-sync/src/sources.ts\`, run the sync command.` +
+        (spec.after ? ` ${spec.after}` : ''),
+      `- **Skip:** add \`${skill}\` to \`SKIPPED\`.`,
+      '',
+      `Check for overlap with ${spec.overlap} before including it.`,
+    ].join('\n');
   const body = [
-    spec.lead(skill),
+    about.lead(subject),
     '',
     `> ${desc || 'no description'}`,
     '',
-    `Source: ${spec.source(skill)}`,
+    `Source: ${about.source(subject)}`,
     '',
     `Decide in \`${spec.script}\`:`,
-    `- **Include:** ${spec.include(skill)}, bump the skill count check in \`tools/upstream-sync/src/sources.ts\`, run the sync command.` +
-      (spec.after ? ` ${spec.after}` : ''),
-    `- **Skip:** add \`${skill}\` to \`SKIPPED\`.`,
-    '',
-    `Check for overlap with ${spec.overlap} before including it.`,
+    decide,
   ].join('\n');
-  return { name, title: spec.title(name), body };
+  return { name, title: about.title(name), body };
 }
 
 export const failingTitle = (name: string) => `Sync ${name} failing`;

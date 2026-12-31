@@ -387,6 +387,66 @@ test('release adapter vendors a local stable tag, carries no manifest and report
   assert.deepEqual(readdirSync(join(target.repo, dest, 'skills')), ['using-superpowers']);
 });
 
+const PSTACK = {
+  name: 'pstack-picks',
+  url: 'https://github.com/cursor/plugins.git',
+  at: 'pstack/skills/',
+  kept: [
+    'architect',
+    'arena',
+    'blast-radius',
+    'how',
+    'interrogate',
+    'principle-boundary-discipline',
+    'principle-redesign-from-first-principles',
+    'principle-separate-before-serializing-shared-state',
+    'recall',
+    'teach',
+    'unslop',
+    'why',
+  ],
+  skipped: [
+    'bro',
+    'no-comments',
+    'principle-make-operations-idempotent',
+    'principle-model-the-domain',
+    'principle-type-system-discipline',
+    'show-me-your-work',
+    'technical-writing',
+  ],
+  more: ['pstack/LICENSE', 'pstack/agents/comment-sicko.md'],
+};
+
+// Syncs a picks source from a local upstream that holds these skills and the `more` files.
+function syncPicks(t, { name, url, at, kept, skipped, more, agents = [] }) {
+  const upstream = fixture(t),
+    target = fixture(t);
+  const all = [...kept, ...skipped];
+  for (const s of all) upstream.write(`${at}${s}/SKILL.md`, '---\nname: x\ndescription: d\n---\nbody\n');
+  for (const path of more) upstream.write(path, 'x\n');
+  for (const a of agents) upstream.write(`pstack/agents/${a}.md`, agent);
+  upstream.write('.claude-plugin/plugin.json', JSON.stringify({ skills: all.map((s) => `./skills/${s}`) }));
+  upstream.commit();
+  const dest = `plugins/flows/packs/${name}`;
+  target.write('.claude-plugin/marketplace.json', '{}');
+  target.write(`${dest}/UPSTREAM`, 'old\n');
+  target.commit();
+  const { result } = sync(
+    target.repo,
+    source(target.repo, name),
+    join(target.dir, 'temp'),
+    undefined,
+    (program, args, cwd) =>
+      execute(
+        program,
+        args.map((a) => (a === url ? upstream.repo : a)),
+        cwd,
+      ),
+    () => {},
+  );
+  return { dest: join(target.repo, dest), result };
+}
+
 test('a picks sync leaves out the skipped skills and the agents, and reports none of them as new', (t) => {
   for (const { name, url, at, kept, skipped, more } of [
     {
@@ -412,62 +472,11 @@ test('a picks sync leaves out the skipped skills and the agents, and reports non
       ],
       more: ['LICENSE', 'skills/productivity/teach/agents/openai.yaml'],
     },
-    {
-      name: 'pstack-picks',
-      url: 'https://github.com/cursor/plugins.git',
-      at: 'pstack/skills/',
-      kept: [
-        'architect',
-        'arena',
-        'blast-radius',
-        'how',
-        'interrogate',
-        'principle-boundary-discipline',
-        'principle-redesign-from-first-principles',
-        'principle-separate-before-serializing-shared-state',
-        'recall',
-        'teach',
-        'unslop',
-        'why',
-      ],
-      skipped: [
-        'bro',
-        'no-comments',
-        'principle-make-operations-idempotent',
-        'principle-model-the-domain',
-        'principle-type-system-discipline',
-        'show-me-your-work',
-        'technical-writing',
-      ],
-      more: ['pstack/LICENSE', 'pstack/agents/comment-sicko.md'],
-    },
+    PSTACK,
   ]) {
-    const upstream = fixture(t),
-      target = fixture(t);
-    const all = [...kept, ...skipped];
-    for (const s of all) upstream.write(`${at}${s}/SKILL.md`, '---\nname: x\ndescription: d\n---\nbody\n');
-    for (const path of more) upstream.write(path, 'x\n');
-    upstream.write('.claude-plugin/plugin.json', JSON.stringify({ skills: all.map((s) => `./skills/${s}`) }));
-    upstream.commit();
-    const dest = `plugins/flows/packs/${name}`;
-    target.write('.claude-plugin/marketplace.json', '{}');
-    target.write(`${dest}/UPSTREAM`, 'old\n');
-    target.commit();
-    const { result } = sync(
-      target.repo,
-      source(target.repo, name),
-      join(target.dir, 'temp'),
-      undefined,
-      (program, args, cwd) =>
-        execute(
-          program,
-          args.map((a) => (a === url ? upstream.repo : a)),
-          cwd,
-        ),
-      () => {},
-    );
-    const files = readdirSync(join(target.repo, dest), { recursive: true, withFileTypes: true }).flatMap((e) =>
-      e.isFile() ? [relative(join(target.repo, dest), join(e.parentPath, e.name)).replaceAll('\\', '/')] : [],
+    const { dest, result } = syncPicks(t, { name, url, at, kept, skipped, more });
+    const files = readdirSync(dest, { recursive: true, withFileTypes: true }).flatMap((e) =>
+      e.isFile() ? [relative(dest, join(e.parentPath, e.name)).replaceAll('\\', '/')] : [],
     );
     assert.deepEqual(
       files.sort(),
@@ -475,6 +484,37 @@ test('a picks sync leaves out the skipped skills and the agents, and reports non
     );
     assert.deepEqual(result.newSkills, []);
   }
+});
+
+const vendored = (dest) => readdirSync(dest, { recursive: true }).map((f) => f.replaceAll('\\', '/'));
+const agent = '---\ndescription: d\n---\n';
+
+test('a new pstack agent is reported, a known one is not', (t) => {
+  const { dest, result } = syncPicks(t, {
+    ...PSTACK,
+    more: ['pstack/LICENSE'],
+    agents: ['poteto-agent', 'comment-sicko', 'new-agent'],
+  });
+  assert.deepEqual(result.newSkills, [{ name: 'agents/new-agent', description: 'd' }]);
+  assert.deepEqual(
+    vendored(dest).filter((f) => f.includes('agent')),
+    [],
+  );
+});
+
+test('a pstack without an agents folder syncs', (t) => {
+  const { result } = syncPicks(t, { ...PSTACK, more: ['pstack/LICENSE'] });
+  assert.deepEqual(result.newSkills, []);
+});
+
+test('an issue about an agent says so', () => {
+  const policy = source(ROOT, 'pstack-picks').newSkills;
+  const issue = newSkillIssue(policy, 'agents/new-agent', 'd');
+  assert.equal(issue.title, 'New upstream agent in cursor/plugins pstack: new-agent');
+  assert.match(issue.body, /tree\/main\/pstack\/agents\/new-agent\.md/);
+  assert.match(issue.body, /SKIPPED_AGENTS/);
+  assert.doesNotMatch(issue.body, /skill count/);
+  assert.equal(newSkillIssue(policy, 'x', 'd').title, 'New upstream skill in cursor/plugins pstack: x');
 });
 
 test('the native distribution rebuilds before validation and stays out of sync paths', (t) => {
