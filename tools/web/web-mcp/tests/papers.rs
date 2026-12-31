@@ -74,6 +74,42 @@ fn doi_query_merges_crossref_and_openalex() {
     assert!(!t.contains("Failed:"), "{t}");
 }
 
+/// The paper servers' host exists only for the proxy, so an answer can't have come past it.
+#[test]
+fn searches_through_a_proxy_named_by_a_private_host() {
+    let proxy = Fixture::start("127.0.0.1");
+    proxy.route(
+        "http://papers.invalid/openalex/doi:10.7717/peerj.4375",
+        ok("application/json", "openalex-doi.json"),
+    );
+    proxy.route(
+        "http://papers.invalid/crossref/10.7717%2Fpeerj.4375",
+        ok("application/json", "crossref-doi.json"),
+    );
+    let mut mcp = Mcp::start_with(
+        tempdir(),
+        &[
+            (
+                "HTTP_PROXY",
+                format!("http://localhost:{}", proxy.addr.port()),
+            ),
+            (
+                "WEB_MCP_OPENALEX_URL",
+                "http://papers.invalid/openalex".into(),
+            ),
+            (
+                "WEB_MCP_CROSSREF_URL",
+                "http://papers.invalid/crossref".into(),
+            ),
+        ],
+    );
+    let r = papers(&mut mcp, "doi:10.7717/peerj.4375");
+    assert!(!is_error(&r), "{r}");
+    let t = text(&r);
+    assert!(t.starts_with("Source: Crossref + OpenAlex "), "{t}");
+    assert!(!t.contains("Failed:"), "{t}");
+}
+
 #[cfg(debug_assertions)]
 #[test]
 fn one_source_failing_keeps_others() {
