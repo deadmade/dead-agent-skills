@@ -5,6 +5,7 @@ Rules that no check in this repository enforces. AGENTS.md has the reasons and t
 ## Always check
 
 - A new plugin has an entry in `plugins/catalog.json`. Without one it doesn't ship.
+- A new conductor is in the places that **A new conductor** in `docs/components/flows.md` lists.
 - A renamed plugin or marketplace is a finding: installs are keyed on these names.
 - A moved plugin folder leaves its old path nowhere in the repository.
 - README.md, the plugin READMEs and the `description`s still say what the changed code does.

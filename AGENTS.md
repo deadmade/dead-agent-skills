@@ -15,7 +15,7 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 - `plugins/default/`: dead-skills, the bundle every machine gets: the global rules (`rules.md`, a SessionStart hook),
   with web-mcp and diagrams as its dependencies.
 - `plugins/flows/`: the conductors (`/design-feature`, `/fix`, …). The rules they share are in `steps/*.toml` →
-  `flows.md`
+  `flows.md`. A new conductor has to be listed by hand in several places: **A new conductor** in `flows.md`.
 - `plugins/flows/packs/`: vendored skill packs that the conductors read by path → `packs.md`
 - `plugins/shared/web-mcp/` and `tools/web/web-mcp/`: MCP server (Rust) with `search`, `fetch`, `browser` and `rows`.
   The bundle, flows and shop depend on it → `web-mcp.md`
@@ -37,6 +37,7 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
   (ADR 0024)
 - `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies, the check in the
   other harnesses (`check-harnesses.mjs`). `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
+- `stryker.config.mjs` and `.cargo/mutants.toml`: what mutation testing changes and leaves out → `mutation-testing.md`
 - `.github/workflows/`: checks, releases, the weekly sync and harness check. Some job names in them are required checks
   → `ci.md`
 
@@ -113,8 +114,9 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
   stdout is the MCP channel, so `print!`/`println!` are denied (`print_stdout`); `unsafe` needs an `#[expect]` with its
   reason. Dependencies: `cargo deny check` (`deny.toml`; a new licence in the tree fails it).
-- One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. For browser-core, add
-  `-p web-mcp`: that build makes web-mcp's fake-agent-browser.
+- One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. browser-core's need
+  web-mcp's fake-agent-browser: build it once with `cargo build --locked -p web-mcp --bin fake-agent-browser`, or add
+  `-p web-mcp`, which also runs web-mcp's tests.
 - After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`). `nix develop` doesn't have it:
   `nix shell nixpkgs#pipx -c npm run scan-skills`.
 - Mutation testing, on demand only: `npm run mutate:node` and `npm run mutate:rust` → `mutation-testing.md`.
@@ -145,8 +147,7 @@ Traps:
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
 - Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with
-  `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it. `writeDeps … byte for byte` fails there too (CRLF
-  working copy against LF output, also on `main`): the machine, not your change.
+  `git checkout -- tools/harness-compiler/src/cli.ts`, don't commit it.
 
 ## Docs
 

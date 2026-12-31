@@ -321,6 +321,34 @@ to its build.
 - **Untested:** a T3 restart while a worker waits, a research run's ending, tasks that share a file, a new table line, the
   third repeat of a stop, a fourth task over the limit, a red check on the pull request.
 
+## A new conductor
+
+The build picks up a new folder in `plugins/flows/skills/`, and `node scripts/flows-uses.mjs` writes the README's tree
+and flows' dependencies; the repository checks fail until it has run. These places are kept by hand, and unless one names
+a check, nothing notices a missing entry. The list holds most of what earlier conductors needed, so also search the
+repository for the name of the one most like yours:
+
+- `plugins/flows/README.md`: a row in the table, and the first paragraphs where they say which conductors have no gate or
+  what each keeps, and the sentence about who runs /review-code as an agent, when it does
+- `GLOSSARY.md`: **Conductor**, when it keeps a record of its own or runs no other skill; and its own new terms
+- this page: the first paragraphs, when it has no steps or no `uses:`; the table under **Stage files** and who opens
+  `fix.md`, when it opens one of those files; the sentence about who runs /review-code as an agent, when it does; a
+  section of its own, when a change to it can break something its SKILL.md doesn't show
+- `plugins/flows/references/build-template.md`: its two lists of conductors, when it uses that template
+- `TEMPLATE_FILES` in `scripts/flows-uses.mjs`, when it brings a flow.md template of its own
+- when /factory may start it: the list and the description in `plugins/flows/skills/factory/SKILL.md`, the /factory
+  lines in `plugins/flows/README.md`, `WORKER_COMMANDS` in `scripts/factory.test.mjs`, and a line for each of its stops
+  in `plugins/flows/skills/factory/references/stop-table.md` (`factory.test.mjs` fails when a command in
+  `WORKER_COMMANDS` has no row in factory's SKILL.md or no line at all in the stop table, not when one stop is missing)
+- Claude-only wording: a `{{token}}` in `tools/harness-compiler/src/templates/hosts/` (the build stops on an unknown
+  one), and what it is for in `docs/components/harness-compiler.md`
+- a harness's own path, variable or command that it reads by design: `tools/harness-compiler/src/lint-allowlist.json`
+  (the lint fails without it)
+- something the skill scan reports although it is meant: `.github/skill-scanner.yaml` (the `skills` job fails without it
+  for a high or critical finding; `npm test` doesn't run it)
+- `README.md`, **What doesn't work yet**, when it does less in another harness
+- `AGENTS.md`, when it brings a script run by hand or writes to a folder named there, such as `docs/audits/`
+
 ## Trying a conductor
 
 After `npm run build:harnesses`, run one end to end in print mode:
