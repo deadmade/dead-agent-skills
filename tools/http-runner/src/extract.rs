@@ -367,15 +367,40 @@ pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec
     } else {
         xml_credentials(body, &mut found)?;
     }
-    within_limits(found)
+    checked(found)
 }
 
-/// `values` once each, without those too short to mask.
+/// `values` once each, without those too short to mask, and then the text `serde_json` writes for
+/// each number among them, where it differs: an object passed on whole holds `12345.10` as
+/// `12345.1`. These extra values don't count towards the limits.
 ///
 /// # Errors
 ///
 /// Returns why the reply is withheld when `values` is more than one reply may add to the mask.
-pub(crate) fn within_limits(mut values: Vec<String>) -> Result<Vec<String>, String> {
+pub(crate) fn within_limits(values: Vec<String>) -> Result<Vec<String>, String> {
+    let mut values = checked(values)?;
+    // Collected before any is added: a shortened number can shorten again, without end.
+    let shortened: Vec<String> = values.iter().filter_map(|v| shortened(v)).collect();
+    for text in shortened {
+        if maskable(&text) && !values.contains(&text) {
+            values.push(text);
+        }
+    }
+    Ok(values)
+}
+
+/// What `serde_json` writes for `value` when it is a JSON number and nothing else.
+fn shortened(value: &str) -> Option<String> {
+    // Parsing would skip whitespace around the number.
+    if value.trim() != value {
+        return None;
+    }
+    let number: serde_json::Number = serde_json::from_str(value).ok()?;
+    Some(number.to_string())
+}
+
+/// `values` once each, without those too short to mask, or why they are too many.
+fn checked(mut values: Vec<String>) -> Result<Vec<String>, String> {
     values.retain(|value| maskable(value));
     values.sort_unstable();
     values.dedup();
@@ -709,6 +734,19 @@ mod tests {
             if number.len() >= 4 {
                 assert_eq!(credentials(&body), [number]);
             }
+        }
+    }
+
+    #[test]
+    fn a_number_is_shortened_once_and_only_without_whitespace() {
+        // Shortening the second again would give 0.114007148193232.
+        let long = "0.11400714819323198485";
+        assert_eq!(
+            within_limits(vec![long.into()]).unwrap(),
+            [long, "0.11400714819323199"]
+        );
+        for text in [" 12345.10", "12345.10\n"] {
+            assert_eq!(within_limits(vec![text.into()]).unwrap(), [text]);
         }
     }
 

@@ -524,10 +524,47 @@ async fn long_number_token_is_hidden_and_sent_as_written() {
         rig.carrier.seen()[1].header("x-t"),
         Some("18446744073709551616")
     );
-    for gone in ["18446744073709551616", "18446744073709552"] {
+    // The second is part of both the rounded digits and `1.8446744073709552e+19`.
+    for gone in ["18446744073709551616", "8446744073709552"] {
         never(&result, gone);
         absent_from_saved(&rig, gone);
     }
+}
+
+#[tokio::test]
+async fn number_token_in_an_object_passed_on_is_hidden() {
+    let rig = rig("number-object", TYPED_KEY, |s: &Seen| {
+        if s.path == "/login" {
+            ok(r#"{"session":{"token":12345.10}}"#)
+        } else {
+            ok(&format!("echo {}", s.body))
+        }
+    });
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.$.session}}}}\n"
+    ));
+    let result = rig.run(&file, "use").await;
+    says(&rig.carrier.seen()[1].body, "12345.1");
+    never(&result, "12345.1");
+    absent_from_saved(&rig, "12345.1");
+}
+
+#[tokio::test]
+async fn exponent_token_is_hidden_when_a_later_reply_writes_it_out() {
+    let rig = rig("exponent", LOCAL, |s: &Seen| {
+        if s.path == "/login" {
+            ok(r#"{"token":1.5e10}"#)
+        } else {
+            ok(r#"{"seen":15000000000.0}"#)
+        }
+    });
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT/use\nX-T: {{login.response.body.$.token}}\n",
+    );
+    let result = rig.run(&file, "use").await;
+    assert_eq!(rig.carrier.seen()[1].header("x-t"), Some("1.5e10"));
+    never(&result, "15000000000");
+    absent_from_saved(&rig, "15000000000");
 }
 
 #[tokio::test]
