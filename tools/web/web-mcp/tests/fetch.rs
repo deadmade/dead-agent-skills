@@ -1,6 +1,9 @@
 mod common;
 
 use std::fmt::Write as _;
+use std::io::{Read, Write as _};
+use std::net::{Shutdown, SocketAddr, TcpListener, TcpStream};
+use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
 use common::{Fixture, Mcp, PUBLIC, Resp, guarded, images, is_error, text};
@@ -1413,4 +1416,62 @@ fn redirect_onto_private_names_only_its_host() {
     let t = text(&r);
     assert!(t.contains("127.0.0.1 is a private-network address"), "{t}");
     assert!(!t.contains("upstream-says"), "{t}");
+}
+
+/// A SOCKS5 proxy without a login, for IPv4 targets only: its address, and each target it connected to.
+fn socks5() -> (SocketAddr, mpsc::Receiver<SocketAddr>) {
+    let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let (tx, targets) = mpsc::channel();
+    std::thread::spawn(move || {
+        for client in listener.incoming().flatten() {
+            let tx = tx.clone();
+            std::thread::spawn(move || relay(client, &tx));
+        }
+    });
+    (addr, targets)
+}
+
+fn relay(mut client: TcpStream, targets: &mpsc::Sender<SocketAddr>) {
+    // Greeting: version, the number of login methods, the methods. The answer picks "no login".
+    let mut greeting = [0; 2];
+    client.read_exact(&mut greeting).unwrap();
+    assert_eq!(greeting[0], 5, "not SOCKS5");
+    client
+        .read_exact(&mut vec![0; usize::from(greeting[1])])
+        .unwrap();
+    client.write_all(&[5, 0]).unwrap();
+    // Request: version, CONNECT, reserved, IPv4, the address and the port.
+    let mut request = [0; 10];
+    client.read_exact(&mut request).unwrap();
+    let [5, 1, 0, 1, a, b, c, d, hi, lo] = request else {
+        panic!("not a CONNECT to an IPv4 address: {request:?}");
+    };
+    let target = SocketAddr::from(([a, b, c, d], u16::from_be_bytes([hi, lo])));
+    let mut server = TcpStream::connect(target).unwrap();
+    targets.send(target).unwrap();
+    client.write_all(&[5, 0, 0, 1, 0, 0, 0, 0, 0, 0]).unwrap();
+
+    let mut from_client = client.try_clone().unwrap();
+    let mut to_server = server.try_clone().unwrap();
+    std::thread::spawn(move || {
+        let _ = std::io::copy(&mut from_client, &mut to_server);
+        let _ = to_server.shutdown(Shutdown::Write);
+    });
+    let _ = std::io::copy(&mut server, &mut client);
+    let _ = client.shutdown(Shutdown::Write);
+}
+
+#[test]
+fn fetches_through_a_socks_proxy_from_the_environment() {
+    let fx = Fixture::start(PUBLIC);
+    let (proxy, targets) = socks5();
+    let mut mcp = Mcp::start_with(
+        common::tempdir(),
+        &[("ALL_PROXY", format!("socks5://{proxy}"))],
+    );
+    let r = fetch(&mut mcp, &fx.url("/article.html"));
+    assert!(!is_error(&r), "{r}");
+    assert!(text(&r).contains("borrow checker"), "{r}");
+    assert_eq!(targets.try_recv(), Ok(fx.addr));
 }

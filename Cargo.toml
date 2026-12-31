@@ -15,6 +15,7 @@ license = "MIT"
 publish = false
 
 # Versions live here; members select their own features and target conditions.
+# Only reqwest has a feature here, `socks`: every server must get through a SOCKS address in ALL_PROXY.
 # Keep Azure's exact pins coordinated: reqwest must match azure_core's version.
 [workspace.dependencies]
 anyhow = "1.0.104"
@@ -37,7 +38,9 @@ llm-guard = "0.2"
 mimalloc = "3.7.3"
 pdf_oxide = "=0.3.81"
 quick-xml = "0.43"
-reqwest = { version = "=0.13.5", default-features = false }
+reqwest = { version = "=0.13.5", default-features = false, features = [
+  "socks",
+] }
 # The members pick server, transport-io and macros; the defaults add chrono, base64 and sha2 helpers none of them calls.
 rmcp = { version = "=3.17.0", default-features = false }
 rustls = { version = "0.23", default-features = false }
