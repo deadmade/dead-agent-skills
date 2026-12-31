@@ -3,7 +3,9 @@ mod common;
 
 use std::time::{Duration, Instant};
 
-use common::{Fixture, Mcp, PUBLIC, Resp, guarded, is_error, pages, tempdir, text};
+use common::{
+    Fixture, Mcp, PUBLIC, Resp, command_of, guarded, is_error, logged, pages, tempdir, text,
+};
 use serde_json::json;
 use url::Url;
 
@@ -290,6 +292,9 @@ fn papers_merge_scholar_with_openalex_by_title() {
     assert!(t.contains("Scholar only study of zebra stripes"), "{t}");
     assert!(t.contains("DOI 10.5555/zebra.1"), "{t}");
     assert!(t.contains("Semantic only study of zebra stripes"), "{t}");
+    // OpenAlex's abstract wins for the shared paper, so only the Semantic-only paper shows a TLDR.
+    assert_eq!(t.matches("TLDR: Another study.").count(), 1, "{t}");
+    assert_eq!(t.matches("TLDR:").count(), 1, "{t}");
 }
 
 #[cfg(debug_assertions)]
@@ -312,6 +317,90 @@ fn browser_trouble_still_answers_from_apis() {
         "{t}"
     );
     assert!(t.contains("semanticscholar: WEB_MCP_CHROME"), "{t}");
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn slow_window_start_still_answers_from_apis() {
+    let fx = Fixture::start(PUBLIC);
+    route_attention(&fx);
+    let pages = pages(&fx);
+    let mut mcp = start_browser(&fx, &pages, &[("FAKE_AB_OWNER_DELAY_MS", "14000".into())]);
+    let ask = || ("search", json!({"query": "attention", "papers": true}));
+    let started = Instant::now();
+    let both = mcp.calls(vec![ask(), ask()]);
+    assert!(
+        started.elapsed() < Duration::from_secs(13),
+        "{:?}",
+        started.elapsed()
+    );
+    for r in &both {
+        let t = text(r);
+        assert!(
+            !is_error(r) && t.contains("## [1] Attention Is All You Need (2017)"),
+            "{t}"
+        );
+        assert!(
+            t.contains("skipped: scholar: the browser window did not open within 10 s, semanticscholar: the browser window did not open within 10 s"),
+            "{t}"
+        );
+    }
+    // The start went on: the third search joins it and finds the window open.
+    let third = papers(&mut mcp, "attention");
+    assert!(
+        text(&third)
+            .starts_with("Source: OpenAlex + arXiv + Google Scholar + Semantic Scholar (searched "),
+        "{third}"
+    );
+    let opens = logged(&pages.join("calls.jsonl"))
+        .iter()
+        .filter(|c| command_of(c) == "open about:blank")
+        .count();
+    assert_eq!(opens, 1);
+}
+
+#[cfg(debug_assertions)]
+#[test]
+fn failed_window_start_is_shared() {
+    let fx = Fixture::start(PUBLIC);
+    route_attention(&fx);
+    let pages = pages(&fx);
+    let mut mcp = start_browser(
+        &fx,
+        &pages,
+        &[
+            ("FAKE_AB_OWNER_DELAY_MS", "12000".into()),
+            ("FAKE_AB_OWNER_FAILS", "1".into()),
+        ],
+    );
+    let opens = || {
+        logged(&pages.join("calls.jsonl"))
+            .iter()
+            .filter(|c| command_of(c) == "open about:blank")
+            .count()
+    };
+    let gave_up = |r: &serde_json::Value| {
+        assert!(
+            text(r).contains("skipped: scholar: the browser window did not open within 10 s"),
+            "{r}"
+        );
+    };
+    let ask = || ("search", json!({"query": "attention", "papers": true}));
+    let started = Instant::now();
+    for r in &mcp.calls(vec![ask(), ask(), ask()]) {
+        gave_up(r);
+    }
+    assert!(
+        started.elapsed() < Duration::from_secs(13),
+        "{:?}",
+        started.elapsed()
+    );
+    // The start fails at 12 s, after every search gave up on it. No second start was queued behind it.
+    std::thread::sleep(Duration::from_secs(14).saturating_sub(started.elapsed()));
+    assert_eq!(opens(), 1);
+    // Nobody waited for that failure: the next search starts anew instead of answering it.
+    gave_up(&papers(&mut mcp, "attention"));
+    assert_eq!(opens(), 2);
 }
 
 #[cfg(debug_assertions)]

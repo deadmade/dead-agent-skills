@@ -15,8 +15,11 @@
 //! an `open` answers for the stored URL (its `engine_page`, its `get url`, the host lookups and `wait` failures
 //! keyed on the URL), and `tab new` removes it (a blank tab). `get cdp-url` answers
 //! `ws://127.0.0.1:<port>/devtools/browser/<chrome>`, `<chrome>` being the contents of `<state>/chrome` (a changed
-//! one: Chrome relaunched, default 1) and `<port>` those of `<state>/cdp-port` (default 9222, where nothing listens); with `$FAKE_AB_OWNER_DELAY_MS`, an owner's (`*-window`)
-//! `open` sleeps that long first. `<state>` is `$FAKE_AB_STATE`, else `--config`'s folder. On a `--cdp` call,
+//! one: Chrome relaunched, default 1) and `<port>` those of `<state>/cdp-port` (default 9222, where nothing listens);
+//! with `$FAKE_AB_OWNER_DELAY_MS`, an owner's (`*-window`) `open` sleeps that long first, and with
+//! `$FAKE_AB_OWNER_FAILS` also set it then fails, as any failing `open` does; with `$FAKE_AB_CLOSE_DELAY_MS` a
+//! `tab close` sleeps that long.
+//! `<state>` is `$FAKE_AB_STATE`, else `--config`'s folder. On a `--cdp` call,
 //! `<state>/dead-g<n>` makes a `-g<n>-` session answer agent-browser's dead-Chrome connect error, and
 //! `<state>/<session>.gone` makes a call other than `tab …` (in a batch: its first command) answer `tab_gone`,
 //! until a `tab new` removes it. With `--bail`, a batch's entries stop after its first failed one. A `tab list`
@@ -98,7 +101,17 @@ fn main() {
     let gone = state.join(format!("{session}.gone"));
     let tab_gone = attached && gone.exists();
     if session.ends_with("-window") && rest.first().is_some_and(|c| c == "open") {
-        owner_delay();
+        env_delay("FAKE_AB_OWNER_DELAY_MS");
+        if std::env::var_os("FAKE_AB_OWNER_FAILS").is_some() {
+            println!(
+                "{}",
+                json!({"success": false, "error": "boom: net::ERR_FAILED"})
+            );
+            std::process::exit(1);
+        }
+    }
+    if rest.starts_with(&["tab".to_owned(), "close".to_owned()]) {
+        env_delay("FAKE_AB_CLOSE_DELAY_MS");
     }
     let out = match rest.first().map(String::as_str) {
         Some("get") if rest.get(1).is_some_and(|a| a == "cdp-url") => cdp_url(&state),
@@ -412,12 +425,9 @@ fn command(args: &[String]) -> &[String] {
     rest
 }
 
-/// An owner's `open` waits `$FAKE_AB_OWNER_DELAY_MS`, if set.
-fn owner_delay() {
-    if let Some(ms) = std::env::var("FAKE_AB_OWNER_DELAY_MS")
-        .ok()
-        .and_then(|v| v.parse().ok())
-    {
+/// Sleeps the milliseconds in the environment variable `name`, if set.
+fn env_delay(name: &str) {
+    if let Some(ms) = std::env::var(name).ok().and_then(|v| v.parse().ok()) {
         std::thread::sleep(Duration::from_millis(ms));
     }
 }

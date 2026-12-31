@@ -19,7 +19,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use browser_core::browser;
+use browser_core::browser::{self, SessionAnswer};
 use url::Url;
 
 use crate::Ctx;
@@ -156,6 +156,9 @@ fn show(data: &Value) -> String {
     }
 }
 
+/// The note of a `browser` reply whose session lost its page.
+const PAGE_GONE: &str = "(This session's earlier page is gone: its tab was closed or the browser restarted, so this ran in a new tab. Open the page again.)";
+
 #[allow(clippy::too_many_lines)] // one flat match over the actions
 async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallToolResult> {
     use BrowserAction::{
@@ -273,19 +276,26 @@ async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallTool
     };
     // Free text goes through batch's stdin rather than the call's argv. agent-browser still reads each entry like
     // argv, and only `type` takes a `--` end-of-options marker (0.43.0), so `fill` rejects a leading `-`.
-    let data = if matches!(args.action, Fill | Type | Eval) {
+    let answer = if matches!(args.action, Fill | Type | Eval) {
         let cmd: Vec<&str> = cmd.iter().map(String::as_str).collect();
-        ctx.browser
-            .batch(&session, &[cmd])
-            .await
-            .map(|mut r| r.pop().unwrap_or(Value::Null))
+        let batch = ctx.browser.batch(&session, &[cmd]).await;
+        SessionAnswer {
+            result: batch.result.map(|mut r| r.pop().unwrap_or(Value::Null)),
+            page_gone: batch.page_gone,
+        }
     } else if matches!(args.action, Close) {
-        ctx.browser.close(&session).await
+        SessionAnswer {
+            result: ctx.browser.close(&session).await,
+            page_gone: false,
+        }
     } else {
         ctx.browser.run(&session, &cmd).await
-    }
+    };
+    let notes = if answer.page_gone { PAGE_GONE } else { "" };
     // A page script's thrown message lands here: guarded like the page text it may quote.
-    .map_err(|e| error(guard::reply(&source, &e.to_string(), "", Scan::Keep)))?;
+    let data = answer
+        .result
+        .map_err(|e| error(guard::reply(&source, &e.to_string(), notes, Scan::Keep)))?;
     if !matches!(args.action, Screenshot) {
         // The agent wrote an eval's script, and there is no archived original to recover a removal from.
         let scan = if matches!(args.action, Eval) {
@@ -294,16 +304,21 @@ async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallTool
             Scan::Remove
         };
         return Ok(CallToolResult::success(vec![ContentBlock::text(
-            guard::reply(&source, &show(&data), "", scan),
+            guard::reply(&source, &show(&data), notes, scan),
         )]));
     }
     let source = source("");
+    let end = if answer.page_gone {
+        format!("\n\n{PAGE_GONE}")
+    } else {
+        String::new()
+    };
     let jpeg = tokio::fs::read(shot.as_ref().map_or(Path::new(""), |s| &s.0))
         .await
-        .map_err(|e| error(format!("agent-browser wrote no screenshot: {e}")))?;
+        .map_err(|e| error(format!("agent-browser wrote no screenshot: {e}{end}")))?;
     // Shown downscaled like fetch's images; the archive keeps the original.
     let shown = images::downscale(&jpeg, 1024);
-    let not_archived = |e| error(format!("could not archive the screenshot: {e}"));
+    let not_archived = |e| error(format!("could not archive the screenshot: {e}{end}"));
     let archive = ctx.archives.current().map_err(not_archived)?;
     let archived = archive
         .put(Item::Screenshot {
@@ -314,7 +329,7 @@ async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallTool
         .map_err(not_archived)?;
     let path = archive.shown(&archived.path);
     let mut content = vec![ContentBlock::text(format!(
-        "{source}\n\nScreenshot archived at {path}"
+        "{source}\n\nScreenshot archived at {path}{end}"
     ))];
     match shown {
         Ok((bytes, mime)) => content.push(ContentBlock::image(
@@ -324,7 +339,7 @@ async fn browse(ctx: &Ctx, args: BrowserArgs) -> Result<CallToolResult, CallTool
         // The full-size image could blow the token budget, so it is not sent.
         Err(e) => {
             content[0] = ContentBlock::text(format!(
-                "{source}\n\nScreenshot archived at {path}\n\n(Not shown: it could not be downscaled: {e})"
+                "{source}\n\nScreenshot archived at {path}\n\n(Not shown: it could not be downscaled: {e}){end}"
             ));
         }
     }

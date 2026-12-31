@@ -59,11 +59,12 @@ value, so a task that `fetch` spawns has to be wrapped in `with_call_folder` aga
 Every reply that carries page text goes through `guard::reply` (`src/guard.rs`; the decision is
 `docs/adr/0017-web-mcp-guards-replies-keeps-capabilities.md`). A reply is the Source line, then the body between
 `<<untrusted-{nonce}>>` and `<</untrusted-{nonce}>>` (16 random hex digits, new for each reply), then web-mcp's own
-notes after the closer: truncation, failed sources, "Not fetched", "No results from …", the fetch retry's note. The
-Source line, body and notes all lose invisible characters (`guard::strip`): Unicode Tags, bidi controls, zero-width
-spaces, soft hyphens, invisible operators, deprecated format controls (U+206A–206F), interlinear annotations, the
-combining grapheme joiner, Hangul fillers and variation selectors 17–256. The joiners U+200C and U+200D and variation
-selectors 1–16 stay, because emoji need them.
+notes after the closer: truncation, failed sources, "Not fetched", "No results from …", the fetch retry's note, and
+`browser`'s note that the session's earlier page is gone (`PAGE_GONE` in `tools.rs`; a screenshot's text, which has no
+markers, ends with it). The Source line, body and notes all lose invisible characters (`guard::strip`): Unicode Tags,
+bidi controls, zero-width spaces, soft hyphens, invisible operators, deprecated format controls (U+206A–206F),
+interlinear annotations, the combining grapheme joiner, Hangul fillers and variation selectors 17–256. The joiners
+U+200C and U+200D and variation selectors 1–16 stay, because emoji need them.
 
 The body is then matched against three tables of our own, run through `llm-guard`'s `BanSubstrings`: `injection`
 (multi-word phrases such as "ignore all previous instructions"), `template` (chat-template sentinels such as
@@ -85,12 +86,15 @@ then by the excess, and after that the page is left out and only the notes remai
 ## fetch
 
 The plain request sends `Accept-Language: en-US,en;q=0.9`, matching the browser's `--lang=en-US`. A 429 or 503 is
-retried once after its `Retry-After` (at most 10 s). A public site's 403 or 503 that remains, when its Content-Type is
-HTML, is then loaded once in the browser, for the `fetch` tool (a search's pages: only a recognised bot check, see
-below): after the host's request slot and within what is left of the fetch's 30 s. A JSON, PDF or other non-HTML refusal
-keeps its error without a browser load. The reply names the URL the browser landed on, says it is the browser's
-rendering, and carries no images. A private or loopback host's status is its real answer and is not retried. A failed or near-empty rendering keeps the
-status with the browser's reason. The same batch that reads the rendering reads the browser's own navigation status
+retried once after its `Retry-After` (at most 10 s). A 406 to the Markdown request is asked again once, for HTML
+(`text/html, */*;q=0.8`), starting at the first URL and not at the redirect that answered 406: doi.org's own redirect
+depends on the `Accept` header. A search's pages get this too. A second 406 is the answer. A public site's 403 or 503
+that remains, when its Content-Type is HTML, is then loaded once in the browser, for the `fetch` tool (a search's pages:
+only a recognised bot check, see below): after the host's request slot and within what is left of the fetch's 30 s. A
+JSON, PDF or other non-HTML refusal keeps its error without a browser load. The reply names the URL the browser landed
+on, says it is the browser's rendering, and carries no images. A private or loopback host's status is its real answer
+and is not retried. A failed or near-empty rendering keeps the status with the browser's reason. The same batch that
+reads the rendering reads the browser's own navigation status
 (`performance.getEntriesByType('navigation')[0]?.responseStatus`, `STATUS_JS` in browser-core; agent-browser 0.43.0
 answered 403 for a 403 page, 200 for a 200 and a `data:` page): 400 or more keeps the error, naming both statuses,
 because the browser was refused too and the rendering is the refusal page. A status the browser can't tell (0,
@@ -126,37 +130,42 @@ A pass carries over. A host whose plain answer was a recognised check and whose 
 page it then read failed, unless that was a 403 or 503) goes into `Ctx::passed_hosts` for the life of the process (a 403
 or 503 the browser rescued without a check marker doesn't). Its later `OnRefusal` fetches with no `images` and no
 `.pdf`, `.json` or `.md` path go to the browser first, with no plain request, the note saying the host's check cleared
-earlier; the rendering is not cached. When that load fails, is refused (400 or more), reads near-empty or is still a
-check, the host is forgotten and the fetch makes the plain request at once as a `Never` fetch, so one fetch never waits
-on a check twice. When that plain request meets the check again, the fetch answers with the browser load's error (its
-HTTP 404, say), not that the host answered with a bot check. The pass is the check's cookie in the window's profile
-slot: another process's session in another slot doesn't have it, and a cookie that expires shows up as a browser-first
-load that is still a check. `Ctx::check_locks` holds one lock per host, taken before the browser load and held through
-the wait until the read is judged and a pass recorded, so one tab waits on a host's check at a time; the host's 4
-request slots can't do that. A caller that gets the lock after the host passed (two fetches of one checked host at once)
-releases it and loads without holding it. Each check `fetch` meets gets a block-log line (`Ctx::log_check`): a plain
-answer that was a check, cleared or not, and a passed host's browser-first load that is still one (not cleared); a
-browser-first load that met no check writes none, and so do a check the browser meets after a plain 403 or 503 with no
-check marker (`Reason::Refused`) and a check the plain retry meets after a passed host's browser-first load failed
-(`Never`).
+earlier; the rendering is not cached. That load gets what is left of the fetch's first 20 s, which still hold the 15 s
+wait for a check; the last 10 of its 30 s (`PLAIN_RESERVE`) are kept for the plain request. At the 20 s the fetch goes
+on without waiting for the tab. Its close runs in the background for at most 5 s, which a hanging tab used up (measured
+2026-12-24); its agent-browser process may then stay until its idle timeout. The waits for the host's check lock and a
+request slot have no limit of their own: they use up the browser load's 20 s first, and past that they cut into the
+plain request's 10 s too. A window that opens so slowly that the 20 s end is logged as a check that didn't clear, like a
+page that hangs. When that load fails, is refused (400 or more), reads near-empty or is still a check, the host is
+forgotten and the fetch makes the plain request at once as a `Never` fetch, so one fetch never waits on a check twice.
+When that plain request meets the check again, the fetch answers with the browser load's error (its HTTP 404, say), not
+that the host answered with a bot check. The pass is the check's cookie in the window's profile slot: another process's
+session in another slot doesn't have it, and a cookie that expires shows up as a browser-first load that is still a
+check. `Ctx::check_locks` holds one lock per host, taken before the browser load and held through the wait until the
+read is judged and a pass recorded, so one tab waits on a host's check at a time; the host's 4 request slots can't do
+that. A caller that gets the lock after the host passed (two fetches of one checked host at once) releases it and loads
+without holding it. Each check `fetch` meets gets a block-log line (`Ctx::log_check`): a plain answer that was a check,
+cleared or not, and a passed host's browser-first load that is still one (not cleared); a browser-first load that met no
+check writes none, and so do a check the browser meets after a plain 403 or 503 with no check marker (`Reason::Refused`)
+and a check the plain retry meets after a passed host's browser-first load failed (`Never`).
 
 ### A search's checked pages
 
 `search` fetches its top five pages with `Never` first, waiting `PAGE_WAIT` (3 s). The first `MAX_CHECKED_PAGES` (2)
-whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (8 s) as each
-fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 3 s (the deadline less
-`READ_MARGIN`, halved). That is often too short for the first visit to a host: in a live run Cloudflare's check cleared
-about 12 s after the page was opened (2026-12-14). `Only` is one browser load as above, under the host's check lock,
-with no plain request and no plain fallback; a private address, before the load or where the browser landed, is
-`FetchError::Blocked` and goes in the search's "Refused (private address)" note. The landing check runs after the load,
-so a result's redirect or script has already sent its requests, private addresses included: an accepted risk (ADR 0021).
-A read that cleared joins the passages and marks the host as passed, so the `fetch` tool's later loads of it go to the
-browser first. Those whose check didn't clear, that ran out of the 8 s, or beyond the two are named in a "Not fetched, a
-bot check:" note; one whose load failed otherwise (the browser failed, or the page read after its check cleared was 400
-or more, near-empty or not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two
-checked pages on one host wait one after the other: the second loads once the first passed, or is named when the 8 s run
-out. `Only` writes no block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose
-check cleared, also when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
+whose answer was `BotCheck` then go together through `UseBrowser::Only` (ADR 0021), with `CHECK_PAGE_WAIT` (12 s) as
+each fetch's deadline and as the most the search waits for them, so each `wait --fn` gets 5 s (the deadline less
+`READ_MARGIN`, halved). It was 8 s until 2026-12-24; the block log of 2026-12-21 to 12-24 showed 106 checks cleared, 102
+of them under 8 s and all under 11 s. `Only` is one browser load as above, under the host's check lock, with no plain
+request and no plain fallback; a private address, before the load or where the browser landed, is `FetchError::Blocked`
+and goes in the search's "Refused (private address)" note. The landing check runs after the load, so a result's redirect
+or script has already sent its requests, private addresses included: an accepted risk (ADR 0021). A read that cleared
+joins the passages and marks the host as passed, so the `fetch` tool's later loads of it go to the browser first. Those
+whose check didn't clear, that ran out of the 12 s, or beyond the two are named in a "Not fetched, a bot check:" note;
+one whose load failed otherwise (the browser failed, or the page read after its check cleared was 400 or more,
+near-empty or not archived) goes in the "Not fetched:" note with its error, like any page that failed. Two checked pages
+on one host wait one after the other: the second loads once the first passed, or is named when the 12 s run out. `Only`
+writes no block-log line of its own: `search` writes one per checked page, `cleared` true for a page whose check
+cleared, also when its page then failed (`FetchError::AfterCheck`), `ms` 0 for one it didn't try.
 
 Server-controlled text stays out of errors and notes outside the markers: an unsupported content type keeps only its
 token characters (`[a-z0-9!#$&^_.+/-]`, at most 100), a refused redirect to another scheme names only the scheme, and
@@ -194,11 +203,13 @@ web-mcp process). A block that started a rest adds `until`, the end of that rest
 true for both typed loads, so lines from an older web-mcp, which have neither, read the same. Every web-mcp process on
 the machine appends to the same file (`Ctx::append_block_log`), each line with one append-mode write; a failed write is
 ignored. A line holds no query and no URL. Nothing rotates or caps it (about 150 bytes a line). A search whose browser
-window can't start logs no line: the engines never run. A bot check `fetch` or a search's page met (see Bot checks; a
-search page whose check answers after `PAGE_WAIT`, a check met after a plain 403 or 503 with no marker, and a check met
-by a passed host's `Never` retry, add none) adds a line with `at`, `outcome` `check`, `host` (the host only, never a
-path, query or URL), `cleared`, `ms` (the browser step, waiting for the host's check lock and archiving included) and
-`pid`, and no `engine`.
+window can't start logs no line: the engines never run. The same holds for a paper search whose window takes longer than
+10 s to open (`WINDOW_WAIT` in `papers.rs`): it answers from the paper APIs, and the start goes on in the background.
+Paper searches share one running start: a search joins it, and starts a new one only when none runs, so starts that hang
+or fail never queue up. A bot check `fetch` or a search's page met (see Bot checks; a search page whose check answers
+after `PAGE_WAIT`, a check met after a plain 403 or 503 with no marker, and a check met by a passed host's `Never`
+retry, add none) adds a line with `at`, `outcome` `check`, `host` (the host only, never a path, query or URL),
+`cleared`, `ms` (the browser step, waiting for the host's check lock and archiving included) and `pid`, and no `engine`.
 
 | outcome        | meaning                                                                                      |
 | -------------- | -------------------------------------------------------------------------------------------- |
@@ -265,7 +276,8 @@ Tests drive a fake agent-browser (`tests/bin/fake_agent_browser.rs`, a `[[bin]]`
 `cargo build --locked -p web-mcp --bin fake-agent-browser`), which changes with any agent-browser
 answer web-mcp reads and doesn't model every upstream quirk
 (`docs/solutions/click-and-press-reach-nothing-in-a-hidden-tab.md`). Test-only hooks: the fake's `$FAKE_AB_PAGES` folder
-serves a result page for an engine host and, for any other host, `<last path segment of the URL>.html`;
+serves a result page for an engine host and, for any other host, `<last path segment of the URL>.html`; the fake's
+`$FAKE_AB_CLOSE_DELAY_MS` makes it wait that long before it closes a tab;
 `WEB_MCP_TEST_PUBLIC_IP` (debug builds only) treats a comma-separated list of IPs as public;
 `WEB_MCP_FALLBACK_MS` and `WEB_MCP_PAPERS_MS` (read in every build, release included) shorten the fetch fallback's and
 each paper source's deadline.

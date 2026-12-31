@@ -56,6 +56,7 @@ struct State {
     /// Scripted responses per path (with query); the front is served and popped until one is left.
     routes: HashMap<String, Vec<Resp>>,
     hits: HashMap<String, usize>,
+    accepts: HashMap<String, Vec<String>>,
 }
 
 /// Serves `tests/fixtures/` plus scripted routes, one thread per connection, `Connection: close`.
@@ -96,6 +97,17 @@ impl Fixture {
             .copied()
             .unwrap_or(0)
     }
+
+    /// The `Accept` header of each request to `path`, in order; `""` for a request without one.
+    pub fn accepts(&self, path: &str) -> Vec<String> {
+        self.state
+            .lock()
+            .unwrap()
+            .accepts
+            .get(path)
+            .cloned()
+            .unwrap_or_default()
+    }
 }
 
 fn fixtures() -> PathBuf {
@@ -109,15 +121,22 @@ fn serve(conn: TcpStream, state: &Mutex<State>) {
         return;
     }
     let path = line.split_whitespace().nth(1).unwrap_or("/").to_owned();
+    let mut accept = String::new();
     loop {
         let mut h = String::new();
         if reader.read_line(&mut h).unwrap_or(0) == 0 || h == "\r\n" {
             break;
         }
+        if let Some((k, v)) = h.split_once(':')
+            && k.eq_ignore_ascii_case("accept")
+        {
+            v.trim().clone_into(&mut accept);
+        }
     }
     let resp = {
         let mut st = state.lock().unwrap();
         *st.hits.entry(path.clone()).or_default() += 1;
+        st.accepts.entry(path.clone()).or_default().push(accept);
         match st.routes.get_mut(&path) {
             Some(v) if v.len() > 1 => Some(v.remove(0)),
             Some(v) => v.first().cloned(),

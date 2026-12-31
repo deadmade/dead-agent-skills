@@ -823,6 +823,23 @@ mod tests {
         std::fs::create_dir_all(path.parent().unwrap()).unwrap();
         std::fs::write(path, format!("#!/bin/sh\necho '{out}'\nexit {code}\n")).unwrap();
         std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o755)).unwrap();
+        wait_until_startable(path);
+    }
+
+    /// Waits until `path` can be started: a fork made while it was open for writing keeps it busy ("text file busy").
+    /// One successful start is enough, because no new process can hold it open for writing after that.
+    #[cfg(unix)]
+    fn wait_until_startable(path: &Path) {
+        let deadline = Instant::now() + Duration::from_secs(5);
+        loop {
+            match std::process::Command::new(path).arg("--version").output() {
+                Err(e) if e.kind() == io::ErrorKind::ExecutableFileBusy => {
+                    assert!(Instant::now() < deadline, "{} stays busy", path.display());
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                _ => return,
+            }
+        }
     }
 
     /// A search dir with the cookie extension already unpacked, so `ready` never downloads.
@@ -926,6 +943,27 @@ mod tests {
     }
 
     #[cfg(unix)]
+    #[test]
+    fn a_program_still_open_for_writing_is_waited_for() {
+        let dir = tempdir("busy");
+        let path = dir.join("prog");
+        exe(&path, "x", 0);
+        let open = std::fs::OpenOptions::new()
+            .append(true)
+            .open(&path)
+            .unwrap();
+        std::thread::spawn(move || {
+            std::thread::sleep(Duration::from_millis(200));
+            drop(open);
+        });
+        wait_until_startable(&path);
+        std::process::Command::new(&path)
+            .arg("--version")
+            .output()
+            .unwrap();
+    }
+
+    #[cfg(unix)]
     #[tokio::test]
     async fn helium_gets_a_wrapper() {
         use std::os::unix::fs::PermissionsExt as _;
@@ -940,6 +978,7 @@ mod tests {
         let path = std::env::join_paths([&bin]).unwrap();
         let r = p.ready_with(None, None, &path).await.unwrap();
         assert_eq!(r.chrome, dir.join("helium-wrap.sh"));
+        wait_until_startable(&r.chrome);
         let script = std::fs::read_to_string(&r.chrome).unwrap();
         let quoted = bin.join("helium").to_string_lossy().replace('\'', r"'\''");
         assert_eq!(script, format!("#!/bin/sh\n'{quoted}' \"$@\"\n"));

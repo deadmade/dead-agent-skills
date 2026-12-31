@@ -105,7 +105,8 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
   (`cargo install --locked cargo-nextest` without Nix), and `claude plugin validate` without `claude`.
 - `npm run typecheck`
 - After changing a target or a server: `npm run check:harnesses` (needs `cargo`) tries the packages in Codex, opencode
-  and Antigravity against a fake model and skips one that isn't on PATH (`ci.md`).
+  and Antigravity against a fake model and skips one that isn't on PATH (`ci.md`). For a missing opencode:
+  `nix develop -c nix shell nixpkgs#opencode -c npm run check:harnesses`.
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
   stdout is the MCP channel, so `print!`/`println!` are denied (`print_stdout`); `unsafe` needs an `#[expect]` with its
   reason. Dependencies: `cargo deny check` (`deny.toml`; a new licence in the tree fails it).
