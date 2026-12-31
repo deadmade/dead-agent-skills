@@ -3,6 +3,8 @@
 use jsonpath_rust::JsonPath;
 use jsonpath_rust::parser::model::{Segment, Selector};
 use jsonpath_rust::parser::parse_json_path;
+use quick_xml::Reader;
+use quick_xml::events::Event;
 use serde_json::Value as Json;
 use sxd_document::dom::Document;
 use sxd_xpath::Value as Xml;
@@ -16,6 +18,10 @@ const MAX_VALUE_BYTES: usize = 64 * 1024;
 
 /// Evaluating a path over deeper XML can exhaust the stack.
 const MAX_DEPTH: usize = 256;
+
+/// Reading a path recurses with its brackets and its operators, so both are limited.
+const MAX_PATH_CHARS: usize = 1000;
+const MAX_PATH_DEPTH: usize = 32;
 
 /// What may precede a `(` in a reference: node tests, the two name functions, and operators.
 const SELECTING: [&str; 10] = [
@@ -69,6 +75,9 @@ fn from_json(body: &str, path: &str) -> Result<String, String> {
 }
 
 fn from_xml(body: &str, path: &str) -> Result<String, String> {
+    if let Some(reason) = over_path_limit(path) {
+        return Err(reason);
+    }
     if has_prefix(path) {
         return Err(format!(
             "XPath `{path}` uses a namespace prefix, which has no namespace here; \
@@ -81,13 +90,21 @@ fn from_xml(body: &str, path: &str) -> Result<String, String> {
              use the plain path, where only local-name() and name() are allowed"
         ));
     }
+    let deep = || {
+        format!(
+            "the reply is nested deeper than {MAX_DEPTH} levels, so a reference cannot be read from it"
+        )
+    };
+    match nesting(body) {
+        Nesting::Fine => {}
+        Nesting::TooDeep => return Err(deep()),
+        Nesting::DeepButBroken => return Err("the reply is not valid XML".into()),
+    }
     let package = sxd_document::parser::parse(body)
         .map_err(|e| format!("the reply is not valid XML: {e}"))?;
     let document = package.as_document();
     if too_deep(document) {
-        return Err(format!(
-            "the reply is nested deeper than {MAX_DEPTH} levels, so a reference cannot be read from it"
-        ));
+        return Err(deep());
     }
     match sxd_xpath::evaluate_xpath(&document, path) {
         Err(e) => Err(format!("cannot use XPath `{path}`: {e}")),
@@ -150,7 +167,112 @@ fn computing_call(path: &str) -> Option<&str> {
     None
 }
 
+/// Why `path` is too long or too deeply nested to be read; the text never repeats the path.
+fn over_path_limit(path: &str) -> Option<String> {
+    let chars = path.chars().count();
+    if chars > MAX_PATH_CHARS {
+        return Some(format!(
+            "the XPath is {chars} characters long, but a reference may have at most {MAX_PATH_CHARS} characters"
+        ));
+    }
+    let mut quote = None;
+    let mut depth = 0_usize;
+    for c in path.chars() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None if c == '(' || c == '[' => {
+                depth += 1;
+                if depth > MAX_PATH_DEPTH {
+                    return Some(format!(
+                        "the XPath nests brackets deeper than {MAX_PATH_DEPTH} levels"
+                    ));
+                }
+            }
+            None if c == ')' || c == ']' => depth = depth.saturating_sub(1),
+            _ => {}
+        }
+    }
+    None
+}
+
+enum Nesting {
+    Fine,
+    TooDeep,
+    /// Past the limit, but not XML: an element stays open or a tag cannot be read.
+    DeepButBroken,
+}
+
+/// How deep `body` nests its elements, read before sxd parses it: sxd takes seconds for a deep text.
+/// Where the two disagree, quick-xml accepts more, so a deep reply is withheld rather than shown.
+fn nesting(body: &str) -> Nesting {
+    let mut reader = Reader::from_str(after_prolog(body));
+    let mut depth = 0_usize;
+    let mut deep = false;
+    let closed = loop {
+        match reader.read_event() {
+            Ok(Event::Start(_)) => {
+                depth += 1;
+                deep |= depth > MAX_DEPTH;
+            }
+            Ok(Event::Empty(_)) => deep |= depth >= MAX_DEPTH,
+            // The reader refuses an end without a start, so this never goes below zero.
+            Ok(Event::End(_)) => depth -= 1,
+            Ok(Event::Eof) => break depth == 0,
+            Ok(_) => {}
+            Err(_) => break false,
+        }
+    };
+    match (deep, closed) {
+        (false, _) => Nesting::Fine,
+        (true, true) => Nesting::TooDeep,
+        (true, false) => Nesting::DeepButBroken,
+    }
+}
+
+/// `body` from its first element on, skipping what precedes it the way sxd reads it: quick-xml ends
+/// a DOCTYPE at another place. Empty when a part of it never ends, which sxd refuses too.
+fn after_prolog(body: &str) -> &str {
+    let mut rest = body;
+    loop {
+        rest = rest.trim_start_matches([' ', '\t', '\r', '\n']);
+        let after = if let Some(comment) = rest.strip_prefix("<!--") {
+            comment.split_once("-->").map(|(_, after)| after)
+        } else if let Some(instruction) = rest.strip_prefix("<?") {
+            instruction.split_once("?>").map(|(_, after)| after)
+        } else if let Some(doctype) = rest.strip_prefix("<!DOCTYPE") {
+            after_doctype(doctype)
+        } else {
+            return rest;
+        };
+        let Some(after) = after else {
+            return "";
+        };
+        rest = after;
+    }
+}
+
+/// What follows the first `>` outside quotes. A `[` outside quotes first skips to the next `]`,
+/// whatever stands between.
+fn after_doctype(doctype: &str) -> Option<&str> {
+    let mut quote = None;
+    let mut chars = doctype.chars();
+    while let Some(c) = chars.next() {
+        match quote {
+            Some(q) if c == q => quote = None,
+            None if c == '"' || c == '\'' => quote = Some(c),
+            None if c == '[' => {
+                chars.find(|&c| c == ']')?;
+            }
+            None if c == '>' => return Some(chars.as_str()),
+            _ => {}
+        }
+    }
+    None
+}
+
 /// Whether any element of `document` sits deeper than `MAX_DEPTH`; a list, as depth is the danger.
+/// The backstop should `nesting` ever read a text otherwise than sxd: evaluating it would abort.
 fn too_deep(document: Document) -> bool {
     let roots = document.root().children();
     let mut todo: Vec<_> = roots
@@ -198,7 +320,8 @@ fn cookie_value(header: &str) -> &str {
 ///
 /// # Errors
 ///
-/// Returns why the reply is withheld when it holds more than one reply may add to the mask.
+/// Returns why the reply is withheld when it holds more than one reply may add to the mask, or is
+/// XML nested too deeply to be checked.
 pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec<String>, String> {
     let mut found: Vec<String> = headers
         .iter()
@@ -214,7 +337,7 @@ pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec
     if let Ok(json) = serde_json::from_str::<Json>(body) {
         json_credentials(&json, &mut found);
     } else {
-        xml_credentials(body, &mut found);
+        xml_credentials(body, &mut found)?;
     }
     within_limits(found)
 }
@@ -259,11 +382,28 @@ fn json_credentials(json: &Json, found: &mut Vec<String>) {
 }
 
 /// An element is a scalar when it holds only text.
-fn xml_credentials(body: &str, found: &mut Vec<String>) {
+///
+/// # Errors
+///
+/// Returns why the reply is withheld when it is nested too deeply to be checked.
+fn xml_credentials(body: &str, found: &mut Vec<String>) -> Result<(), String> {
+    let deep = || {
+        format!(
+            "this reply nests its tags deeper than {MAX_DEPTH} levels, so it cannot be checked for credentials."
+        )
+    };
+    match nesting(body) {
+        Nesting::Fine => {}
+        Nesting::TooDeep => return Err(deep()),
+        Nesting::DeepButBroken => return Ok(()),
+    }
     let Ok(package) = sxd_document::parser::parse(body) else {
-        return;
+        return Ok(());
     };
     let document = package.as_document();
+    if too_deep(document) {
+        return Err(deep());
+    }
     let roots = document.root().children();
     let mut todo: Vec<_> = roots.iter().filter_map(|c| c.element()).collect();
     while let Some(element) = todo.pop() {
@@ -279,6 +419,7 @@ fn xml_credentials(body: &str, found: &mut Vec<String>) {
             found.push(text.trim().to_owned());
         }
     }
+    Ok(())
 }
 
 /// Whether the path has a `:` outside quotes that is not part of `::`. sxd-xpath panics on a
@@ -431,10 +572,10 @@ mod tests {
         assert_eq!(from_body(r#"{"a?b":"c"}"#, "$['a?b']"), Ok("c".into()));
     }
 
-    fn on_a_small_stack(xml: String, path: &'static str) -> Result<String, String> {
+    fn on_a_small_stack(xml: String, path: String) -> Result<String, String> {
         std::thread::Builder::new()
             .stack_size(2 * 1024 * 1024)
-            .spawn(move || from_body(&xml, path))
+            .spawn(move || from_body(&xml, &path))
             .unwrap()
             .join()
             .unwrap()
@@ -446,14 +587,17 @@ mod tests {
 
     #[test]
     fn xml_nested_past_the_limit_is_refused_without_aborting() {
-        let err = on_a_small_stack(nested(20_000), "/a").unwrap_err();
+        let err = on_a_small_stack(nested(20_000), "/a".into()).unwrap_err();
         assert!(err.contains("256"), "{err}");
     }
 
     #[test]
     fn xml_at_the_nesting_limit_is_read() {
-        assert_eq!(on_a_small_stack(nested(256), "//a/text()"), Ok("x".into()));
-        let err = on_a_small_stack(nested(257), "//a/text()").unwrap_err();
+        assert_eq!(
+            on_a_small_stack(nested(256), "//a/text()".into()),
+            Ok("x".into())
+        );
+        let err = on_a_small_stack(nested(257), "//a/text()".into()).unwrap_err();
         assert!(err.contains("256"), "{err}");
     }
 
@@ -604,5 +748,204 @@ mod tests {
         assert!(from_body("not json", "$.a").is_err());
         assert!(from_body("{\"a\":1}", "$[").is_err());
         assert!(from_body("<a/>", "//[").is_err());
+    }
+
+    #[test]
+    fn xpath_nested_or_long_past_the_limit_is_refused_without_aborting() {
+        let nest =
+            |open: &str, close: &str, n| format!("//a{}a{}", open.repeat(n), close.repeat(n));
+        for path in [
+            nest("[", "]", 20_000),
+            format!("{}//a{}", "(".repeat(20_000), ")".repeat(20_000)),
+            format!("//a{}", "|//a".repeat(20_000)),
+            format!("{}1", "-".repeat(20_000)),
+        ] {
+            let err = on_a_small_stack("<a>x</a>".into(), path).unwrap_err();
+            assert!(err.contains("1000 characters") && err.len() < 300, "{err}");
+        }
+        for path in [
+            format!("{}//a{}", "(".repeat(33), ")".repeat(33)),
+            format!("//a{}{}", "[a".repeat(33), "]".repeat(33)),
+        ] {
+            let err = on_a_small_stack("<a>x</a>".into(), path).unwrap_err();
+            assert!(err.contains("32 levels"), "{err}");
+        }
+    }
+
+    #[test]
+    fn xpath_at_the_limits_is_read() {
+        let path = format!("{}//a{}", "(".repeat(32), ")".repeat(32));
+        assert_eq!(on_a_small_stack("<a>x</a>".into(), path), Ok("x".into()));
+        let quoted = format!("//a[@b='{}']", "(".repeat(40));
+        assert_eq!(
+            from_body(&format!("<a b='{}'>x</a>", "(".repeat(40)), &quoted),
+            Ok("x".into())
+        );
+        let longest = format!("//a[@b='{}']", "b".repeat(1000 - 10));
+        assert!(
+            from_body("<a/>", &longest)
+                .unwrap_err()
+                .contains("matches nothing")
+        );
+        // Both limits at once need the most stack; the result is a number, so it is refused, but only after it was evaluated.
+        let worst = format!(
+            "{}{}1{}",
+            "(".repeat(32),
+            "-".repeat(1000 - 65),
+            ")".repeat(32)
+        );
+        assert!(
+            on_a_small_stack("<a>x</a>".into(), worst)
+                .unwrap_err()
+                .contains("computed result")
+        );
+    }
+
+    #[test]
+    fn brackets_side_by_side_are_not_nested() {
+        let steps = "/*[local-name()='a']".repeat(17);
+        let body = format!("{}x{}", "<a>".repeat(17), "</a>".repeat(17));
+        assert_eq!(from_body(&body, &steps), Ok("x".into()));
+        assert_eq!(
+            from_body("<a>x</a>", &format!("//a{}", "[1]".repeat(40))),
+            Ok("x".into())
+        );
+    }
+
+    #[test]
+    fn deep_xml_is_refused_before_it_is_parsed() {
+        let started = std::time::Instant::now();
+        assert!(
+            on_a_small_stack(nested(40_000), "/a".into())
+                .unwrap_err()
+                .contains("256")
+        );
+        assert!(
+            credential_values(&[], &nested(40_000))
+                .unwrap_err()
+                .contains("256")
+        );
+        assert_eq!(credentials(&"<a>".repeat(40_000)), NONE);
+        assert!(started.elapsed() < std::time::Duration::from_secs(3));
+    }
+
+    #[test]
+    fn what_only_looks_deep_is_not_withheld() {
+        let html = format!("<html><body>{}</body></html>", "<br>".repeat(400));
+        let wide = format!("<r>{}<token>TOK1</token></r>", "<a/>".repeat(400));
+        let hidden = format!(
+            "<r><!--{0}--><![CDATA[{0}]]><?p {0}?><a b=\"{1}\"/><token>TOK1</token></r>",
+            "<a>".repeat(400),
+            ">".repeat(9)
+        );
+        assert_eq!(credentials(&html), NONE);
+        assert_eq!(credentials(&wide), ["TOK1"]);
+        assert_eq!(credentials(&hidden), ["TOK1"]);
+    }
+
+    /// quick-xml ends a DOCTYPE at another place than sxd, so `after_prolog` ends it.
+    #[test]
+    fn a_doctype_is_skipped_where_the_parser_ends_it() {
+        let started = std::time::Instant::now();
+        for doctype in [
+            "<!DOCTYPE a [<]>",
+            "<!DOCTYPE a [<!ENTITY x \"y\">]>",
+            "<!DOCTYPE a []>",
+            "<!DOCTYPE a SYSTEM \">\" [<]>",
+            "<!DOCTYPE a SYSTEM '\"' [<]>",
+            "<!--<!DOCTYPE a>--><!DOCTYPE a [<]>",
+            "<?p <!DOCTYPE a>?><!DOCTYPE a [<]>",
+            "<!DOCTYPE a><!DOCTYPE a [<]>",
+            "<!--<!DOCTYPE '--><!DOCTYPE a [<]>",
+            "<!DOCTYPE a [><b]>",
+            "<!DOCTYPE a [']>",
+        ] {
+            let body = |levels| {
+                format!(
+                    "<?xml version=\"1.0\"?>{doctype}{}<token>TOK1</token>{}",
+                    "<a>".repeat(levels),
+                    "</a>".repeat(levels)
+                )
+            };
+            assert_eq!(credentials(&body(2)), ["TOK1"], "{doctype}");
+            assert_eq!(
+                from_body(&body(2), "//token"),
+                Ok("TOK1".into()),
+                "{doctype}"
+            );
+            assert!(
+                credential_values(&[], &body(40_000))
+                    .unwrap_err()
+                    .contains("256"),
+                "{doctype}"
+            );
+            assert!(
+                from_body(&body(40_000), "//token")
+                    .unwrap_err()
+                    .contains("256"),
+                "{doctype}"
+            );
+        }
+        assert_eq!(
+            credentials(
+                "<a><!--<!DOCTYPE a [--><![CDATA[<!DOCTYPE a [<]>]]><token>TOK1</token></a>"
+            ),
+            ["TOK1"]
+        );
+        assert_eq!(
+            credentials("<!DOCTYPE html><html><body>[<br></body></html>"),
+            NONE
+        );
+        // A comment may begin with `>`; its end is searched after `<!--`.
+        assert_eq!(
+            credentials(&format!(
+                "<?xml version=\"1.0\"?><!-->{}--><r><token>TOK1</token></r>",
+                "<a>".repeat(300)
+            )),
+            ["TOK1"]
+        );
+        // Two documents in a row are not XML, but too deep to be shown unchecked.
+        assert!(
+            credential_values(&[], &format!("<r/>{}", nested(300)))
+                .unwrap_err()
+                .contains("256")
+        );
+        // A wrong end of a DOCTYPE shows only here: the check after the parse gives the same answers, in 15 seconds and more.
+        assert!(started.elapsed() < std::time::Duration::from_secs(10));
+    }
+
+    /// A deep reply sxd would read must never count as broken: it would be shown unchecked.
+    #[test]
+    fn deep_xml_the_parser_reads_is_never_called_broken() {
+        for inner in [
+            "<t>x</t >",
+            "<t\n>x</t>",
+            "<t b='\"' c=\"'\">x</t>",
+            "<t>a>b\"c'd</t>",
+            "<t>x<!--->y--></t>",
+            "<t b='>'>x</t>",
+            "<t/>",
+            "<t b='1' />",
+            "<t><![CDATA[a]]]]></t>",
+            "<t><?p <b> ?></t>",
+            "<n:t xmlns:n='u'>x</n:t>",
+        ] {
+            for (before, after) in [
+                ("", ""),
+                (" \n", ""),
+                ("<?xml version=\"1.0\"?>\n", ""),
+                ("", "<!--c-->\n"),
+            ] {
+                let deep = |n| {
+                    format!(
+                        "{before}{}{inner}{}{after}",
+                        "<a>".repeat(n),
+                        "</a>".repeat(n)
+                    )
+                };
+                assert!(sxd_document::parser::parse(&deep(2)).is_ok(), "{inner}");
+                assert!(credential_values(&[], &deep(256)).is_err(), "{inner}");
+            }
+        }
     }
 }

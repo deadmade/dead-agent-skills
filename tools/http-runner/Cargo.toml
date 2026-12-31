@@ -13,6 +13,7 @@ encoding_rs = { workspace = true }
 getrandom = { workspace = true }
 jiff = { workspace = true }
 jsonpath-rust = { workspace = true }
+quick-xml = { workspace = true }
 reqwest = { workspace = true, features = [
   "rustls-no-provider",
   "http2",

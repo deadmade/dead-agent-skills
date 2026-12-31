@@ -622,6 +622,22 @@ const COMPLETED: &str = "completed at the carrier";
 const LOGIN_ONLY: &str = "# @name login\nGET http://localhost:PORT/login\n";
 
 #[tokio::test]
+async fn deep_xml_reply_is_withheld_only_when_it_must_be_checked() {
+    let answer = |_: &Seen| {
+        let body = format!("{}body-marker{}", "<a>".repeat(300), "</a>".repeat(300));
+        reply("201 Created", &[("X-Marker", "head-marker")], &body)
+    };
+    let checked = rig("deep-checked", TYPED_KEY, answer);
+    let file = checked.file(TYPED_LOGIN);
+    let result = checked.run(&file, "login").await;
+    assert_withheld(&checked, &result, "body-marker");
+
+    let unchecked = rig("deep-unchecked", LOCAL, answer);
+    let file = unchecked.file(LOGIN_ONLY);
+    says(&unchecked.run(&file, "login").await, "body-marker");
+}
+
+#[tokio::test]
 async fn reply_over_the_size_cap_is_withheld() {
     let rig = rig("over-cap", LOCAL, |_| {
         let body = format!("body-marker{}", "x".repeat(32 * 1024 * 1024));
