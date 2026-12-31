@@ -29,10 +29,10 @@ overridden `navigator` properties, and hiding the CDP connection.
 
 ## Consequences
 
-- **The risk is named.** Google's terms forbid "bypassing our systems or protective measures", and turning the flag
-  off can be read that way. The line held here: the switch is Chromium's own, only withholds the flag the debugging
-  port raises and supplies no value of its own, the window stays a headed browser on the user's own machine, and an
-  engine that blocks anyway rests for 30 minutes instead of being worked around further.
+- **The risk is named.** Google's terms forbid "bypassing our systems or protective measures", and turning the flag off
+  can be read that way. The line held here: the switch is Chromium's own, only withholds the flag the debugging port
+  raises and supplies no value of its own, the window stays a headed browser on the user's own machine, and an engine
+  that blocks anyway rests, for 1 minute to 2 hours by the kind of block, instead of being worked around further.
 - **What remains visible.** deviceandbrowserinfo still flags the CDP connection and two timing and worker
   inconsistencies (the latter may be Helium's fingerprint randomization). Google ignored them in the spike. Hiding
   them would be patching and stays out.

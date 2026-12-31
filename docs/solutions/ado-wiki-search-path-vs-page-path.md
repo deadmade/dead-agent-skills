@@ -5,7 +5,7 @@
 - **Cause:** Search returns the wiki's git file path. That path ends in `.md`, writes a space as `-` and a literal
   `-` as `%2D` (other reserved characters percent-encoded too), and for a code wiki starts with the folder it is
   published from (`wiki.mappedPath`). The page API takes the page path relative to the wiki root.
-- **Fix:** `search::page_path` (`crates/ado-mcp/src/search.rs:160`) cuts the mapped folder (any case, only when followed
+- **Fix:** `search::page_path` (`tools/ado-mcp/src/search.rs:160`) cuts the mapped folder (any case, only when followed
   by `/`) and `.md`, turns `-` into a space, then percent-decodes. A path that won't decode as UTF-8 stays raw.
   Commits fb0ad4b and 50bb8b9.
 - **Spot it next time:** when one tool's output is meant as another's input, test the round trip. The mapped-folder

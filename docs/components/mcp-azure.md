@@ -23,15 +23,17 @@ settings itself (`SELF_CONFIGURED` in `core/config.ts`) and saves them in one
   only together with the crate. The crate compiles in aws-lc-rs (C code). Its repo was
   archived on 2026-10-26, so no fix comes from upstream: a model the server's answer doesn't fit is read from the raw
   body into our own struct (`api::json`; `Batch` and `RawComments` in `wi.rs`, `Props` beside the crate model in
-  `pr.rs`).
+  `pr.rs`, `Statistics` in `pipeline.rs`).
 - The crate's enums are closed (D8 in `docs/features/ado-mcp/flow.md`): one value it doesn't know in a `search`, `wiki`
   or test answer fails that whole answer. Fixtures can't show it, so `docs/features/ado-mcp/smoke.md` checks live
-  answers; the fix is the D1 fallback.
+  answers; the fix is the D1 fallback. The answer to a test run's Statistics request is the exception, since it is read
+  by hand; `runStatistics` inside the list of test runs is not.
 - Where the crate falls short a call is sent or read by hand (`pr_list status=all`, `pr_threads`, the work-item batch,
-  work-item comments, build log text, `pipeline_cancel`, `/vsts/info`, `connectionData`, `repo_file`'s items GET); why
-  each is in `docs/features/ado-mcp/flow.md` (D2, D3, D5, D7), for `/vsts/info` and `connectionData` in `api.rs` (the
-  crate doesn't cover them), and for `repo_file` in `file.rs` (the crate puts `path` into the URL twice). `pr_update`
-  has no draft flag and `pr_complete` sends no `lastMergeSourceCommit`, because the crate's model carries neither.
+  work-item comments, a test run's Statistics request, build log text, `pipeline_cancel`, `/vsts/info`,
+  `connectionData`, `repo_file`'s items GET); why each is in `docs/features/ado-mcp/flow.md` (D2, D3, D5, D7), for
+  `/vsts/info` and `connectionData` in `api.rs` (the crate doesn't cover them), for the Statistics request in
+  `pipeline.rs`, and for `repo_file` in `file.rs` (the crate puts `path` into the URL twice). `pr_update` has no draft
+  flag and `pr_complete` sends no `lastMergeSourceCommit`, because the crate's model carries neither.
 - The PAT goes only to `ADO_ORG_URL`: crate calls pass the `Guard` policy, hand-sent ones `Api::url`'s check (`api.rs`),
   and redirects aren't followed.
 - Writes carry `anthropic/requiresUserInteraction` through `WRITES` in `tools.rs`; a new write tool goes there. A new

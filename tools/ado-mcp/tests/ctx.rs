@@ -3,7 +3,7 @@ mod common;
 use std::path::Path;
 use std::time::Duration;
 
-use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote, tempdir};
+use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, in_clone, own_remote, tempdir};
 use serde_json::{Value, json};
 use url::Url;
 
@@ -18,10 +18,6 @@ const BUILDS: &str = "/tfs/Coll/b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455/_apis/build
 /// `repo.json`'s project and repo, by name.
 const BY_NAME: &str = "/tfs/Coll/P/_apis/git/repositories/R";
 const NO_PROJECT: &str = "no project: pass project (project_list names them), or work in a clone of an Azure DevOps repo";
-
-fn in_clone(fx: &Fixture, dir: &Path) -> Mcp {
-    ado(fx, &[("ADO_PROJECT_DIR", dir.to_str().unwrap())])
-}
 
 fn file_url(dir: &Path) -> String {
     Url::from_file_path(dir).unwrap().into()
@@ -93,7 +89,7 @@ fn resolves_from_remote() {
     let fx = Fixture::start();
     fx.route(INFO, vec![fixture("vsts-info.json")]);
     fx.route(PRS, vec![no_prs()]);
-    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let mut mcp = in_clone(&fx, clone_of(&own_remote(&fx)));
     // `pr_view` without an id looks for the branch's PR in the remote's repo.
     let (err, text) = mcp.call("pr_view", json!({}));
     assert!(err);
@@ -107,7 +103,8 @@ fn the_folder_codex_names_decides_the_project_and_branch() {
     let fx = Fixture::start();
     fx.route(INFO, vec![fixture("vsts-info.json")]);
     fx.route(PRS, vec![no_prs()]);
-    let clone = file_url(&clone_of(&own_remote(&fx)));
+    let repo = clone_of(&own_remote(&fx));
+    let clone = file_url(&repo);
     // `ado` sets `ADO_PROJECT_DIR` to an empty folder.
     let mut mcp = ado(&fx, &[]);
     // `pr_view` without an id also reads the clone's branch.
@@ -128,7 +125,7 @@ fn the_folder_codex_names_decides_the_project_and_branch() {
 fn an_unusable_folder_is_skipped() {
     let fx = Fixture::start();
     scripted(&fx);
-    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let mut mcp = in_clone(&fx, clone_of(&own_remote(&fx)));
     let other = tempdir();
     let not_a_file = file_url(&other).replace("file://", "http://localhost");
     for cwd in ["nonsense", &file_url(&other.join("gone")), &not_a_file] {
@@ -157,7 +154,7 @@ fn the_folder_it_started_in_decides_when_nothing_names_one() {
 fn ctx_uses_ids_not_names() {
     let fx = Fixture::start();
     scripted(&fx);
-    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let mut mcp = in_clone(&fx, clone_of(&own_remote(&fx)));
     let (err, text) = mcp.call("pr_list", json!({}));
     assert!(!err, "{text}");
     let all = paths(&fx);
@@ -176,7 +173,7 @@ fn other_server_sends_nothing() {
     let fx = Fixture::start();
     scripted(&fx);
     let clone = clone_of("https://evil.invalid/tfs/Coll/P/_git/R");
-    let mut mcp = in_clone(&fx, &clone);
+    let mut mcp = in_clone(&fx, clone);
     let (err, text) = mcp.call("pr_list", json!({}));
     assert!(err);
     assert!(text.contains("evil.invalid"), "{text}");
@@ -193,7 +190,7 @@ fn explicit_args_win() {
         vec![fixture("repo.json")],
     );
     fx.route(PRS, vec![no_prs()]);
-    let mut mcp = in_clone(&fx, &clone);
+    let mut mcp = in_clone(&fx, clone);
     let (err, text) = mcp.call(
         "pr_view",
         json!({"project": "My Proj", "repo": "R", "branch": "feat/x"}),
@@ -342,7 +339,7 @@ fn pipeline_env(fx: &Fixture) -> (Mcp, Value) {
     fx.route(INFO, vec![fixture("vsts-info.json")]);
     fx.route(BUILDS, vec![fixture("builds-empty.json")]);
     (
-        in_clone(fx, &clone_of(&own_remote(fx))),
+        in_clone(fx, clone_of(&own_remote(fx))),
         json!({"pipeline": "CI"}),
     )
 }
@@ -437,7 +434,7 @@ fn stale_id_retried_once() {
         &format!("{base}/new-repo/pullrequests"),
         vec![fixture("pr-list.json")],
     );
-    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let mut mcp = in_clone(&fx, clone_of(&own_remote(&fx)));
     let (err, text) = mcp.call("pr_list", json!({}));
     assert!(!err, "{text}");
     assert!(text.starts_with('!'), "{text}");
@@ -449,7 +446,7 @@ fn stale_id_retried_once() {
     let fx = Fixture::start();
     fx.route(INFO, vec![fixture("vsts-info.json")]);
     fx.route(PRS, vec![Resp::new(404, "text/plain", "gone")]);
-    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let mut mcp = in_clone(&fx, clone_of(&own_remote(&fx)));
     let (err, text) = mcp.call("pr_list", json!({}));
     assert!(err);
     assert!(text.starts_with("not found"), "{text}");
@@ -465,7 +462,7 @@ fn concurrent_scopes_all_ok() {
         vec![fixture("vsts-info.json").delay(Duration::from_millis(200))],
     );
     fx.route(PRS, vec![fixture("pr-list.json")]);
-    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let mut mcp = in_clone(&fx, clone_of(&own_remote(&fx)));
     let results = mcp.call_all("pr_list", vec![json!({}); 8]);
     for (err, text) in &results {
         assert!(!err, "{text}");
@@ -560,7 +557,7 @@ fn negative_pipeline_is_a_name() {
 fn unknown_repo_in_clone_names_project() {
     let fx = Fixture::start();
     fx.route(INFO, vec![fixture("vsts-info.json")]);
-    let mut mcp = in_clone(&fx, &clone_of(&own_remote(&fx)));
+    let mut mcp = in_clone(&fx, clone_of(&own_remote(&fx)));
     for (tool, args) in [
         ("repo_file", json!({"repo": "Nope", "path": "/a"})),
         (

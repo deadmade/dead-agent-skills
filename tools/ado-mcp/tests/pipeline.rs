@@ -1,6 +1,6 @@
 mod common;
 
-use common::{Fixture, Mcp, Resp, ado, clone_of, fixture, own_remote};
+use common::{Fixture, Mcp, Resp, clone_of, fixture, in_clone, own_remote};
 use serde_json::{Value, json};
 
 const INFO: &str = "/tfs/Coll/My%20Proj/_git/R/vsts/info";
@@ -15,8 +15,7 @@ const TIMEOUT: &str =
 
 fn env(fx: &Fixture) -> Mcp {
     fx.route(INFO, vec![fixture("vsts-info.json")]);
-    let clone = clone_of(&own_remote(fx));
-    ado(fx, &[("ADO_PROJECT_DIR", clone.to_str().unwrap())])
+    in_clone(fx, clone_of(&own_remote(fx)))
 }
 
 fn ok(mcp: &mut Mcp, tool: &str, args: Value) -> String {
@@ -66,6 +65,11 @@ fn results(id: u32) -> String {
     format!("/tfs/Coll/b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455/_apis/test/Runs/{id}/results")
 }
 
+/// A test run's results by outcome.
+fn statistics(id: u32) -> String {
+    format!("/tfs/Coll/b5d2a1e7-6c40-4f8b-8a3d-2e9c7f10a455/_apis/test/runs/{id}/Statistics")
+}
+
 /// `pipeline_view run=77`'s reply without test results.
 fn view_base() -> String {
     format!(
@@ -78,6 +82,13 @@ fn view_base() -> String {
 fn test_routes(fx: &Fixture) {
     fx.route(TEST_RUNS, vec![fixture("test-runs.json")]);
     fx.route(&results(42), vec![fixture("test-results.json")]);
+    fx.route(
+        &statistics(43),
+        vec![Resp::json(&json!({"runStatistics": [
+            {"outcome": "Passed", "count": 3},
+            {"outcome": "NotExecuted", "count": 2},
+        ]}))],
+    );
 }
 
 #[test]
@@ -227,10 +238,11 @@ fn retried_job_counts_latest_attempt() {
     ok(&mut mcp, "pipeline_view", json!({"run": 77}));
     assert_eq!(sent(&fx, &results(41)).len(), 0);
     assert_eq!(sent(&fx, &results(43)).len(), 0, "no failures in it");
-    // The retry passed: the first attempt's 3 failures don't show.
+    // The retry passed: the first attempt's 3 failures don't show, and tests it left unaccounted for aren't asked for.
     let mut runs: Value = serde_json::from_slice(&fixture("test-runs.json").body).unwrap();
     runs["value"][1]["passedTests"] = json!(10);
     runs["value"][1]["unanalyzedTests"] = json!(0);
+    runs["value"][0]["totalTests"] = json!(12);
     fx.route(TEST_RUNS, vec![Resp::json(&runs)]);
     let text = ok(&mut mcp, "pipeline_view", json!({"run": 77}));
     assert!(
@@ -238,7 +250,9 @@ fn retried_job_counts_latest_attempt() {
         "{text}"
     );
     assert_eq!(sent(&fx, &results(41)).len(), 0);
+    assert_eq!(sent(&fx, &statistics(41)).len(), 0);
     // Run 41 renamed to another job: it counts too.
+    runs["value"][0]["totalTests"] = json!(10);
     runs["value"][0]["pipelineReference"]["phaseReference"]["phaseName"] = json!("Test Linux");
     fx.route(TEST_RUNS, vec![Resp::json(&runs)]);
     fx.route(&results(41), vec![fixture("test-results.json")]);
@@ -335,7 +349,8 @@ fn failed_cap_across_runs() {
     assert_eq!(tests[21], "  … 5 more failed tests: pipeline_log run=77");
 }
 
-/// A results call that fails after another run's were read keeps the failures read so far, and no more line.
+/// A results call that fails after another run's were read keeps the failures read so far, and no more line. Later
+/// test runs aren't asked.
 #[test]
 fn results_failure_keeps_failures_read() {
     let fx = Fixture::start();
@@ -344,11 +359,12 @@ fn results_failure_keeps_failures_read() {
     fx.route(
         TEST_RUNS,
         vec![Resp::json(
-            &json!({"count": 2, "value": [run(50, "A", 2), run(51, "B", 3)]}),
+            &json!({"count": 3, "value": [run(50, "A", 2), run(51, "B", 3), run(52, "C", 1)]}),
         )],
     );
     fx.route(&results(50), vec![failed_results("a", 2)]);
     fx.route(&results(51), vec![Resp::new(500, "text/plain", "down")]);
+    fx.route(&results(52), vec![failed_results("c", 1)]);
     let text = ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
     let tests: Vec<&str> = text
         .lines()
@@ -357,10 +373,168 @@ fn results_failure_keeps_failures_read() {
     assert_eq!(
         tests,
         [
-            "tests: 0 passed, 5 failed, 0 skipped",
+            "tests: 0 passed, 6 failed, 0 skipped",
             "  a0",
             "  a1",
             "  failed tests couldn't be read (the server failed (500); try again)"
+        ]
+    );
+    assert_eq!(sent(&fx, &results(52)).len(), 0);
+}
+
+/// The reply's lines from `tests:` on.
+fn test_part(text: &str) -> Vec<&str> {
+    text.lines()
+        .skip_while(|l| !l.starts_with("tests:"))
+        .collect()
+}
+
+/// A test run as the list gives it.
+fn test_run(id: u32, total: u32, passed: u32, unanalyzed: u32) -> Value {
+    json!({"id": id, "name": "A", "totalTests": total, "passedTests": passed, "unanalyzedTests": unanalyzed})
+}
+
+fn route_test_runs(fx: &Fixture, runs: &[Value]) {
+    fx.route(
+        TEST_RUNS,
+        vec![Resp::json(&json!({"count": runs.len(), "value": runs}))],
+    );
+}
+
+/// An analysed failure isn't in `unanalyzedTests`: the outcomes count it, and it is listed.
+#[test]
+fn every_failed_outcome_counts_and_is_listed() {
+    let fx = Fixture::start();
+    run_routes(&fx);
+    route_test_runs(&fx, &[test_run(50, 9, 2, 0)]);
+    fx.route(
+        &statistics(50),
+        vec![Resp::json(&json!({"runStatistics": [
+            {"outcome": "Passed", "count": 2},
+            {"outcome": "Failed", "count": 1, "resolutionState": {"id": 1, "name": "Product issue"}},
+            {"outcome": "Failed", "count": 1, "resultMetadata": "Flaky"},
+            {"outcome": "Aborted", "count": 1},
+            {"outcome": "Timeout", "count": 1},
+            {"outcome": "error", "count": 1},
+            {"outcome": "NotExecuted", "count": 2},
+        ]}))],
+    );
+    fx.route(&results(50), vec![failed_results("a", 5)]);
+    let text = ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
+    assert_eq!(
+        test_part(&text),
+        [
+            "tests: 2 passed, 5 failed, 2 skipped",
+            "  a0",
+            "  a1",
+            "  a2",
+            "  a3",
+            "  a4"
+        ]
+    );
+    let q = &queries(&fx, &results(50))[0];
+    assert!(
+        q.contains("outcomes=Failed%2CAborted%2CTimeout%2CError"),
+        "{q}"
+    );
+}
+
+#[test]
+fn statistics_only_when_tests_are_unaccounted_for() {
+    let fx = Fixture::start();
+    run_routes(&fx);
+    route_test_runs(&fx, &[test_run(50, 3, 3, 0), test_run(51, 3, 2, 1)]);
+    fx.route(&results(51), vec![failed_results("b", 1)]);
+    ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
+    assert_eq!(sent(&fx, &statistics(50)).len(), 0);
+    assert_eq!(sent(&fx, &statistics(51)).len(), 0);
+}
+
+/// An answer without outcomes leaves the list's counts and says so; the next test run is still asked about.
+#[test]
+fn empty_statistics_keep_the_list_counts() {
+    let fx = Fixture::start();
+    run_routes(&fx);
+    route_test_runs(&fx, &[test_run(50, 4, 1, 2), test_run(51, 3, 1, 1)]);
+    let empty = [
+        json!({"runStatistics": []}),
+        json!({"runStatistics": null}),
+        json!({}),
+    ];
+    fx.route(&statistics(50), empty.iter().map(Resp::json).collect());
+    fx.route(
+        &statistics(51),
+        vec![Resp::json(&json!({"runStatistics": [
+            {"outcome": "Passed", "count": 1},
+            {"outcome": "NotExecuted", "count": 1},
+        ]}))],
+    );
+    fx.route(&results(50), vec![failed_results("a", 2)]);
+    fx.route(&results(51), vec![failed_results("b", 1)]);
+    let mut mcp = env(&fx);
+    for asked in 1..=empty.len() {
+        let text = ok(&mut mcp, "pipeline_view", json!({"run": 77}));
+        assert_eq!(
+            test_part(&text),
+            [
+                "tests: 2 passed, 3 failed, 2 skipped",
+                "  a0",
+                "  a1",
+                "  b0",
+                "  failed may be too low: the server didn't say how the tests ended"
+            ]
+        );
+        assert_eq!(sent(&fx, &statistics(51)).len(), asked);
+    }
+}
+
+/// The first failed request ends the asking; what was answered before keeps its real count.
+#[test]
+fn failed_statistics_keep_the_list_counts() {
+    let fx = Fixture::start();
+    run_routes(&fx);
+    let runs = [
+        test_run(50, 3, 1, 0),
+        test_run(51, 2, 1, 0),
+        test_run(52, 2, 1, 0),
+    ];
+    route_test_runs(&fx, &runs);
+    fx.route(
+        &statistics(50),
+        vec![Resp::json(&json!({"runStatistics": [
+            {"outcome": "Passed", "count": 1},
+            {"outcome": "Failed", "count": 1},
+            {"outcome": "NotExecuted", "count": 1},
+        ]}))],
+    );
+    fx.route(&statistics(51), vec![Resp::new(500, "text/plain", "down")]);
+    fx.route(&results(50), vec![failed_results("a", 1)]);
+    let text = ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
+    assert_eq!(
+        test_part(&text),
+        [
+            "tests: 3 passed, 1 failed, 3 skipped",
+            "  a0",
+            "  failed may be too low: how the tests ended couldn't be read (the server failed (500); try again)"
+        ]
+    );
+    assert_eq!(sent(&fx, &statistics(52)).len(), 0);
+}
+
+#[test]
+fn failed_statistics_and_results_give_two_lines() {
+    let fx = Fixture::start();
+    run_routes(&fx);
+    route_test_runs(&fx, &[test_run(50, 3, 1, 1)]);
+    fx.route(&statistics(50), vec![Resp::new(404, "text/plain", "gone")]);
+    fx.route(&results(50), vec![Resp::new(500, "text/plain", "down")]);
+    let text = ok(&mut env(&fx), "pipeline_view", json!({"run": 77}));
+    assert_eq!(
+        test_part(&text),
+        [
+            "tests: 1 passed, 1 failed, 1 skipped",
+            "  failed tests couldn't be read (the server failed (500); try again)",
+            "  failed may be too low: how the tests ended couldn't be read (not found: test statistics)"
         ]
     );
 }

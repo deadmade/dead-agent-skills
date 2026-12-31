@@ -6,7 +6,7 @@
   all named alike (one per `TEST-*.xml` under Maven or Gradle). Several jobs that use the default title share a name
   too. So "newest per name" dropped real runs and their failures. A retry is told apart only by the run's
   `pipelineReference`: stage, phase and job names, each with an attempt.
-- **Fix:** `latest_attempts` (`crates/ado-mcp/src/pipeline.rs:404`, key from `job_attempt` at `:377`) keeps every run of a
+- **Fix:** `latest_attempts` (`tools/ado-mcp/src/pipeline.rs`, key from `job_attempt`) keeps every run of a
   job's highest (stage, phase, job) attempt, and every run without a usable reference. Commit 50bf5a4; spec goal 3 in
   `docs/features/ado-mcp-next/spec.md`.
 - **Spot it next time:** a run name is not an identity. Ask what publishes several runs per job before

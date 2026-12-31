@@ -207,12 +207,13 @@ fn unreachable_names_the_host() {
         .port();
     let org = format!("http://127.0.0.1:{port}/tfs/Coll/");
     let dir = common::tempdir();
+    let path = dir.to_str().unwrap().to_owned();
     let mut mcp = common::Mcp::start_with(
-        dir.clone(),
+        dir,
         &[
             ("ADO_ORG_URL", org.as_str()),
             ("ADO_PAT", "test-pat"),
-            ("ADO_PROJECT_DIR", dir.to_str().unwrap()),
+            ("ADO_PROJECT_DIR", path.as_str()),
         ],
     );
     let (err, text) = mcp.call("repo_list", json!({"project": "P"}));
@@ -231,12 +232,13 @@ fn root_hosted_collection() {
     );
     let org = fx.url("/Coll/");
     let dir = common::tempdir();
+    let path = dir.to_str().unwrap().to_owned();
     let mut mcp = common::Mcp::start_with(
-        dir.clone(),
+        dir,
         &[
             ("ADO_ORG_URL", org.as_str()),
             ("ADO_PAT", "test-pat"),
-            ("ADO_PROJECT_DIR", dir.to_str().unwrap()),
+            ("ADO_PROJECT_DIR", path.as_str()),
         ],
     );
     let (err, text) = mcp.call("repo_list", json!({"project": "P"}));
