@@ -670,6 +670,27 @@ async fn reply_at_the_value_limit_is_masked_normally() {
 }
 
 #[tokio::test]
+async fn other_forms_of_a_value_do_not_count_towards_the_value_limit() {
+    for (tag, before, after) in [("number", "", ".10"), ("padded", "\" tok-", " \"")] {
+        let items: Vec<_> = (10_000..10_256)
+            .map(|n| format!(r#"{{"token":{before}{n}{after}}}"#))
+            .collect();
+        let body = format!(
+            r#"{{"items":[{}],"marker":"body-marker"}}"#,
+            items.join(",")
+        );
+        let rig = rig(&format!("at-count-{tag}"), TYPED_KEY, move |_| ok(&body));
+        let file = rig.file(TYPED_LOGIN);
+        let result = rig.run(&file, "login").await;
+        says(&result, "body-marker");
+        for gone in ["10000", "10255"] {
+            never(&result, gone);
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
+#[tokio::test]
 async fn chain_stops_at_a_withheld_reply() {
     let answer = tokens_reply(&numbered_tokens(257));
     let rig = rig("withheld-chain", TYPED_KEY, move |_| answer.clone());
@@ -886,6 +907,34 @@ async fn earlier_files_lose_their_content_when_the_later_reply_is_too_slow() {
 }
 
 #[tokio::test]
+async fn earlier_file_loses_its_content_when_a_reply_checked_only_for_a_header_is_too_slow() {
+    let tokens: Vec<_> = (0..4)
+        .map(|n| format!("{}{n}", "a".repeat(1_900)))
+        .collect();
+    let slow = serde_json::json!({ "items": tokens, "padding": "a".repeat(256 * 1024) });
+    let rig = rig("late-header-only", LOCAL, move |s: &Seen| {
+        if s.path == "/z" {
+            ok(r#"{"id":"other","note":"body-marker"}"#)
+        } else {
+            ok(&slow.to_string())
+        }
+    })
+    .deadline(Duration::from_secs(2));
+    let headers: String = (0..4)
+        .map(|n| format!("X-{n}: {{{{a.response.body.$.items[{n}]}}}}\n"))
+        .collect();
+    let file = rig.file(&format!(
+        "# @name z\nGET http://localhost:PORT/z\n\n###\n# @name a\nGET http://localhost:PORT/a/{{{{z.response.body.$.id}}}}\n\n###\n# @name b\nGET http://localhost:PORT/b\n{headers}"
+    ));
+    let result = rig.run(&file, "b").await;
+    assert_eq!(rig.carrier.paths(), ["/z", "/a/other"]);
+    says(&result, "Withheld");
+    says(&result, REMOVED);
+    says(&rig.saved_for("z")[0], "Withheld: a later step of this run");
+    absent_from_saved(&rig, "body-marker");
+}
+
+#[tokio::test]
 async fn earlier_file_that_cannot_be_rewritten_is_named() {
     let quick = r#"{"token":"late-tok-1"}"#.to_string();
     for (tag, extension, answer) in [
@@ -935,6 +984,39 @@ async fn earlier_file_that_cannot_be_rewritten_is_named() {
             says(&rig.saved_for("a")[0], "seen");
         }
     }
+}
+
+#[tokio::test]
+async fn side_file_that_cannot_be_deleted_is_named_when_its_reply_no_longer_needs_one() {
+    // Masking splits the run into two short ones, so only deleting the old side file can fail.
+    let half = "QUJD".repeat(750);
+    let folder: Arc<OnceLock<PathBuf>> = Arc::default();
+    let of_a = folder.clone();
+    let rig = rig("late-undeleted", TYPED_KEY, move |s: &Seen| {
+        if s.path == "/a" {
+            return ok(&format!(
+                r#"{{"id":"seen","long":"{half}latetok1x{half}"}}"#
+            ));
+        }
+        let side = std::fs::read_dir(of_a.get().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|p| p.extension().is_some_and(|e| e == "b64"))
+            .unwrap();
+        std::fs::remove_file(&side).unwrap();
+        std::fs::create_dir(&side).unwrap();
+        ok(r#"{"token":"latetok1x"}"#)
+    });
+    folder
+        .set(rig.dir.join("http-replies").join("t").join("a"))
+        .unwrap();
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "may hold a secret");
+    never(&result, REMOVED);
+    never(&result, "latetok1x");
+    absent_from_saved(&rig, "latetok1x");
+    says(&rig.saved_for("a")[0], "seen");
 }
 
 #[tokio::test]
@@ -1862,6 +1944,8 @@ async fn dot_segment_made_by_a_reply_value_is_not_sent() {
         ("/a/x.V(one)", "/a/x.."),
         ("/a/xV(none)/b", "/a/x/b"),
         ("/a/. V(one)/b", "/a/.%20./b"),
+        ("/a\nX-V: V(two)", "/a"),
+        ("/a\n\nV(two)", "/a"),
     ] {
         let before = rig.carrier.paths().len();
         says(&rig.run(&file(path), "use").await, "200 OK");
