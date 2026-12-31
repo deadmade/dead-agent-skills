@@ -49,7 +49,9 @@ Rules:
   `treefmt.toml`, `dependabot.yml`, `upstream-sync`, `lint-allowlist.json`). Renaming a plugin or the marketplace
   (`dead-claude-skills`; `dead-agent-skills` in Codex) breaks installs: they are keyed on these names. `package.json`'s
   `repository` owns the GitHub name; README.md repeats it by hand. Claude Code uninstalls a removed or renamed plugin's
-  old name at its next start after it refreshed its marketplace copy, except where managed settings installed it.
+  old name at its next start after it refreshed its marketplace copy, except where managed settings installed it. The
+  plugin's saved settings, secret, data and entry in a project's `.claude/settings.json` go too, and the new name is not
+  installed.
 - The Rust crates are one Cargo workspace. Dependency versions go only in the root `Cargo.toml`'s
   `[workspace.dependencies]`; no check enforces it.
 

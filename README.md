@@ -214,7 +214,8 @@ without a display also needs Xvfb.
 ### Azure DevOps
 
 For `mcp-azure` in Codex and opencode, set `ADO_ORG_URL` (the collection's URL) and `ADO_PAT` (your access token) in the
-shell you start them from. Commands the agent runs may be able to read both.
+shell you start them from. Commands the agent runs may be able to read both. With a proxy set, list `localhost`,
+`127.0.0.1` and your internal hosts in `NO_PROXY`, or requests to them go through the proxy.
 
 Antigravity keeps the plugin off until you turn it on under `/plugin`, where it asks for the two values. It can't hide
 the token, so it is readable on the screen while you type it, and it is saved as plain text in
@@ -253,7 +254,7 @@ writes `settings.json`, and values you set yourself stay. Every run also:
 - updates this repository's plugins that are out of date, and removes those it no longer offers
 - points the marketplace at the `release` branch, so Claude Code updates the plugins and their servers on its own. At
   its next start after such an update, Claude Code also uninstalls plugins this repository no longer offers, those
-  dropped in earlier releases included; plugins from managed settings stay
+  dropped in earlier releases included, with their saved settings; plugins from managed settings stay
 - denies Claude reading `.env` files and credential folders such as `~/.ssh`
 - keeps session transcripts, which Claude Code deletes after 30 days otherwise
 - lets at most 8 workflow agents run at once
