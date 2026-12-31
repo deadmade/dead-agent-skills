@@ -24,8 +24,9 @@ What keeps a secret out of a reply and its file:
 
 - `mask.rs` reads the reply's own spelling character by character and compares it, instead of listing the spellings of a
   secret. It reads over comments, processing instructions and CDATA marks, and keeps the marks in pairs.
-- `Masker::misread_forms` gives what a secret becomes when UTF-8 and Latin-1 are mixed up, for the character sets the
-  run has read replies in. The same forms count when `run.rs` refuses to send a value typed for another host or port.
+- `Masker::misread_forms` gives what a secret becomes when UTF-8 and Latin-1 are mixed up: by the server, which may read
+  a request as windows-1252 or byte for character, or by this server, in the character sets the run has read replies
+  in. The same forms count when `run.rs` refuses to send a value typed for another host or port.
 - When a run learns a secret, `remask_earlier` (`run.rs`) masks the files it saved before again from the raw replies,
   before the next request goes out. Without the time for that, or after a reply that had to be checked and wasn't in
   time, it empties them.

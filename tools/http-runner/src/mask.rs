@@ -2,6 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use encoding_rs::mem::decode_latin1;
 use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
@@ -513,9 +514,9 @@ impl Masker {
         self.add(&STANDARD.encode(format!("{user}:{password}")));
     }
 
-    /// What each value becomes when it is sent as UTF-8 or Latin-1 and read as one of `read_as`,
-    /// where that differs from the value and is long enough to mask. A form of nothing but U+FFFD is
-    /// left out: any broken text reads like that.
+    /// What each value becomes when it is sent as UTF-8 or Latin-1 and read as one of `read_as` or
+    /// byte for character, where that differs from the value and is long enough to mask. A form of
+    /// nothing but U+FFFD is left out: any broken text reads like that.
     #[must_use]
     pub fn misread_forms(&self, read_as: &[&'static Encoding]) -> Vec<String> {
         let mut forms = Vec::new();
@@ -525,8 +526,12 @@ impl Masker {
                 if unwritable {
                     continue;
                 }
-                for reader in read_as {
-                    let form = reader.decode_without_bom_handling(&bytes).0;
+                let read = read_as
+                    .iter()
+                    .map(|reader| reader.decode_without_bom_handling(&bytes).0);
+                // `WINDOWS_1252` reads 0x80 to 0x9F as other characters than a server that makes each
+                // byte one character.
+                for form in read.chain([decode_latin1(&bytes)]) {
                     if form != value.as_str()
                         && maskable(&form)
                         && form.chars().any(|c| c != char::REPLACEMENT_CHARACTER)

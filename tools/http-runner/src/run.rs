@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use encoding_rs::{Encoding, UTF_8};
+use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 use reqwest::{Client, Method, StatusCode};
 use tokio::task::spawn_blocking;
 
@@ -116,7 +116,7 @@ async fn go(ctx: &Ctx, args: &RunArgs, masker: &mut Masker) -> Result<String, St
         typed,
         masked: masked_sources(&file),
         replies: HashMap::new(),
-        read_as: vec![UTF_8],
+        read_as: vec![UTF_8, WINDOWS_1252],
         ran: Vec::new(),
     };
     Ok(sending.send(&chain).await)
@@ -417,7 +417,8 @@ struct Sending<'a> {
     typed: Typed,
     masked: Vec<(String, Source)>,
     replies: HashMap<String, Arc<Reply>>,
-    /// Every encoding a reply of this run was read in; headers are always read as UTF-8.
+    /// Every encoding a reply of this run was read in, and the two in which a server may read a request
+    /// before it repeats it; headers are always read as UTF-8.
     read_as: Vec<&'static Encoding>,
     ran: Vec<Ran>,
 }
@@ -1012,7 +1013,7 @@ fn withheld_exchange(method: String, status: StatusCode, why: &str) -> Exchange 
     }
 }
 
-/// Hides what `masker` holds, also as misread in one of `read_as`. `None` when `until` passes first.
+/// Hides what `masker` holds, also in its `misread_forms`. `None` when `until` passes first.
 fn masked_exchange(
     masker: &Masker,
     read_as: &[&'static Encoding],

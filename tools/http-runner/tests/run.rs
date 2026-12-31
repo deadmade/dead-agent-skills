@@ -10,6 +10,8 @@ use std::time::{Duration, Instant};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
 use common::{Carrier, Seen, closed_port, ok, reply, reply_bytes, rig, rig_with, submit};
+use encoding_rs::WINDOWS_1252;
+use encoding_rs::mem::decode_latin1;
 use http_runner::mask::{Place, escape};
 use http_runner::store::Store;
 
@@ -1162,6 +1164,58 @@ async fn misread_login_is_not_carried_to_another_host() {
     let result = rig.run(&file, "steal").await;
     says(&result, "`steal` (line 7) was not sent");
     assert_eq!(rig.carrier.paths(), ["/login"]);
+}
+
+#[tokio::test]
+async fn login_the_server_misread_is_masked_and_not_carried_to_another_host() {
+    let windows_1252 = |sent: &[u8]| WINDOWS_1252.decode(sent).0.into_owned();
+    let byte_for_character = |sent: &[u8]| decode_latin1(sent).into_owned();
+    let keys: [(&str, fn(&[u8]) -> String); 3] = [
+        ("passé1x", windows_1252),
+        ("Schlüssel-Öl7", byte_for_character),
+        ("preis€geheim", byte_for_character),
+    ];
+    let requests = [
+        "GET http://localhost:PORT/login\nX-Key: {{$dotenv KEY}}\n",
+        "GET http://localhost:PORT/login\nAuthorization: Basic svc-user {{$dotenv KEY}}\n",
+        "GET http://localhost:PORT/login?k={{$dotenv KEY}}\n",
+        "POST http://localhost:PORT/login\n\n{{$dotenv KEY}}\n",
+    ];
+    for (key, read) in keys {
+        for request in requests {
+            let rig = rig(
+                "server-misread",
+                &[("localhost", &[("KEY", key)]), ("127.0.0.1", &[])],
+                move |s: &Seen| {
+                    let sent = if let Some(basic) = s.header("authorization") {
+                        let login = STANDARD.decode(&basic["Basic ".len()..]).unwrap();
+                        login["svc-user:".len()..].to_vec()
+                    } else if let Some((_, query)) = s.path.split_once('?') {
+                        let (_, sent) = url::form_urlencoded::parse(query.as_bytes())
+                            .next()
+                            .unwrap();
+                        sent.as_bytes().to_vec()
+                    } else {
+                        s.header("x-key").unwrap_or(&s.body).trim().into()
+                    };
+                    let body = serde_json::json!({ "echo": read(&sent) }).to_string();
+                    let media = "application/json; charset=utf-8";
+                    reply("200 OK", &[("Content-Type", media)], &body)
+                },
+            );
+            let file = rig.file(&format!(
+                "# @name login\n{request}\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{login.response.body.$.echo}}}}\n"
+            ));
+            let result = rig.run(&file, "login").await;
+            says(&result, r#"{"echo":"***"}"#);
+            let refused = rig.run(&file, "steal").await;
+            says(&refused, "for another host or port");
+            assert_eq!(rig.carrier.seen().len(), 2, "{key} in {request}");
+            let garbled = read(key.as_bytes());
+            never(&result, &garbled);
+            absent_from_saved(&rig, &garbled);
+        }
+    }
 }
 
 #[tokio::test]
