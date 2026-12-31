@@ -42,4 +42,6 @@ jobs:
       - run: npm ci
 
       - name: Check
-        run: npm run check:harnesses -- --strict
+        env:
+          WEB_MCP_CHROME: /usr/bin/google-chrome
+        run: xvfb-run --auto-servernum npm run check:harnesses -- --strict

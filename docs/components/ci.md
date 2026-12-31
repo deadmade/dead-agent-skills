@@ -49,8 +49,20 @@ hand; no pull request runs it. It calls `npm run check:harnesses -- --strict` (`
 harness gets the packages in a throwaway home and runs one prompt against a fake model in the script, without an
 account. A change on their side shows as a failed run; how a real model follows a flow doesn't show. Locally the command
 skips a harness that isn't on PATH, and `node scripts/check-harnesses.mjs codex` tries one, once `target/debug/` and
-`.agents/` are built. When Antigravity no longer saves the page in the home folder, README.md, `web-mcp.md` and
+`.agents/` are built. It also compares the longest flow, whichever that is, with what reaches the model, and notes when
+it arrives cut. When Antigravity no longer saves the page in the home folder, README.md, `web-mcp.md` and
 `mcp-azure.md` are out of date.
+
+The page that the fake model fetches is written by a script, so only a browser can read it. `WEB_MCP_CHROME` names that
+browser: in the weekly run it is GitHub's Chrome, on a virtual screen. Without the variable the page is plain and the
+check says that it didn't try the browser, which fails under `--strict`. With it, a run needs GitHub: agent-browser once
+per pin (kept in `~/.cache/check-harnesses/`, its sha256 checked before each run) and web-mcp's cookie extension once
+per harness. So GitHub is open to everything the check starts, the harnesses too, and all other traffic ends at the fake
+model. That is done with proxy variables, which hold back only programs that get and honour them.
+
+Start a local run with `WEB_MCP_CHROME` on a screen: without `DISPLAY`, agent-browser starts an `Xvfb` of its own, which
+stays when the check ends the rest. Such a run also leaves agent-browser's session files in
+`$XDG_RUNTIME_DIR/agent-browser`, a folder that live sessions share, and Chromium's `org.chromium.*` folders in `/tmp`.
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests

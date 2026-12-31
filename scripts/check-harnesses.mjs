@@ -1,14 +1,27 @@
 // Tries the built package (.agents/) in Codex, opencode and Antigravity: each installs it in a throwaway home and runs
 // one prompt against a fake model in this script, which records what the harness sends and calls web-mcp's fetch.
 // It shows what a harness does with the package, not how a real model follows a flow.
-import { spawn } from 'node:child_process';
-import { cpSync, globSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { spawn, spawnSync } from 'node:child_process';
+import {
+  cpSync,
+  globSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  readdirSync,
+  renameSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { createServer } from 'node:http';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isConductor } from '../tools/harness-compiler/src/flows/compose.ts';
 import { loadPlugins } from '../tools/harness-compiler/src/load.ts';
+import { sha256Matches } from '../tools/installer/core/binaries.ts';
+import { resolveTool } from '../tools/installer/core/tools.ts';
+import { downloaded } from './place-binaries.mjs';
 
 const ROOT = join(import.meta.dirname, '..');
 const LIMIT = 120_000; // ms for one command of a harness
@@ -16,7 +29,15 @@ const CLONE = '.local/share/dead-agent-skills';
 const WEB_TOOLS = ['browser', 'fetch', 'rows', 'search'];
 const AZURE = { ADO_ORG_URL: 'https://localhost/x', ADO_PAT: 'x' };
 const PAGE = 'The page the fake model asked for.';
-const FLOW = 'fix'; // a long one, to see whether it arrives whole
+// The longest conductor as built, to see whether it arrives whole.
+const [FLOW] = globSync('.agents/plugins/flows/skills/*/SKILL.md', { cwd: ROOT })
+  .map((file) => [basename(dirname(file)), readFileSync(join(ROOT, file), 'utf8')])
+  .filter(([, text]) => isConductor(text))
+  .reduce((longest, flow) => (flow[1].length > longest[1].length ? flow : longest), ['', '']);
+// web-mcp's browser is tried when WEB_MCP_CHROME names one and there is an agent-browser for this machine.
+const agentBrowser = process.env.WEB_MCP_CHROME
+  ? resolveTool('agent-browser', process.platform, process.arch)
+  : undefined;
 
 const plugins = loadPlugins(ROOT);
 const shipped = plugins.filter(({ source }) => !source.startsWith('plugins/opt-in/'));
@@ -189,9 +210,13 @@ usage: node scripts/check-harnesses.mjs [codex|opencode|antigravity ...] [--web-
 const cache = join(homedir(), '.cache/check-harnesses');
 let home; // the throwaway home of the harness being tried
 let stop = () => {}; // ends its running command
+// agent-browser and the browser run in process groups of their own.
+const endBrowser = () => spawnSync('pkill', ['-KILL', '-f', home]);
 const cleanUp = () => {
   stop();
-  if (home) rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+  if (!home) return;
+  endBrowser();
+  rmSync(home, { recursive: true, force: true, maxRetries: 10 });
 };
 process.on('exit', cleanUp);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1));
@@ -210,7 +235,13 @@ let requests;
 const server = createServer(async (req, res) => {
   let body = '';
   for await (const chunk of req) body += chunk;
-  if (req.url === '/page') return res.setHeader('content-type', 'text/html').end(`<h1>Page</h1><p>${PAGE}</p>`);
+  if (req.url === '/page') {
+    const half = PAGE.length / 2;
+    // In two strings, so that only a browser that runs the script shows the text.
+    const script = `<script>p.textContent = '${PAGE.slice(0, half)}' + '${PAGE.slice(half)}'</script>`;
+    const text = agentBrowser ? `<p id=p></p>${script}` : `<p>${PAGE}</p>`;
+    return res.setHeader('content-type', 'text/html').end(`<h1>Page</h1>${text}`);
+  }
   if (req.method !== 'POST') return res.writeHead(404).end();
   const request = JSON.parse(body);
   // A request without tools only asks for the session's title.
@@ -221,15 +252,23 @@ const server = createServer(async (req, res) => {
 await new Promise((ready) => server.listen(0, '127.0.0.1', ready));
 const url = `http://127.0.0.1:${server.address().port}`;
 
-// Runs the harness's command in its throwaway home and ends everything it started.
+const browserEnv = Object.fromEntries(
+  ['WEB_MCP_CHROME', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR']
+    .filter((name) => process.env[name])
+    .map((name) => [name, process.env[name]]),
+);
+
+// Runs the harness's command in its throwaway home and ends its process group.
 function runIn(project, args) {
   const env = {
     HOME: home,
     PATH: process.env.PATH,
-    // Nothing goes out: any other address ends at the fake model.
+    // Any other address ends at the fake model, for programs that get these variables and honour them. With a browser,
+    // GitHub is open to all of them: web-mcp downloads its cookie extension there on first use.
     HTTP_PROXY: url,
     HTTPS_PROXY: url,
-    NO_PROXY: '127.0.0.1,localhost',
+    NO_PROXY: `127.0.0.1,localhost${agentBrowser ? ',github.com,githubusercontent.com' : ''}`,
+    ...(agentBrowser && browserEnv),
     ...harness.env(),
   };
   return new Promise((done, hung) => {
@@ -283,6 +322,25 @@ function report(what, problems) {
   console.log(found.length ? `  FAIL  ${what}: ${found.join('; ')}` : `  ok    ${what}`);
 }
 
+// The pinned agent-browser's bytes, from the cache folder or downloaded into it.
+async function loadAgentBrowser() {
+  const name = `agent-browser-${agentBrowser.digest.slice(0, 8)}`;
+  const file = join(cache, name);
+  try {
+    const stored = readFileSync(file);
+    if (sha256Matches(stored, agentBrowser.digest)) return stored;
+  } catch {} // not there, or just deleted by a check with another pin
+  const bytes = await downloaded('agent-browser', agentBrowser);
+  // Another check may read or store it now: the rename shows it whole or not at all.
+  const partial = join(cache, `.${name}-${process.pid}`);
+  write(partial, bytes);
+  renameSync(partial, file);
+  for (const other of readdirSync(cache))
+    if (other !== name && /^agent-browser-[0-9a-f]{8}$/.test(other)) rmSync(join(cache, other), { force: true });
+  return bytes;
+}
+
+let agentBrowserBytes; // kept for the whole run: a check with another pin may delete the file
 async function check(name) {
   harness = HARNESSES[name];
   mkdirSync(cache, { recursive: true });
@@ -303,6 +361,8 @@ async function check(name) {
   const webMcp = resolve(options['web-mcp']);
   cpSync(join(ROOT, '.agents'), built, { recursive: true });
   cpSync(webMcp, join(built, 'plugins/web-mcp/libexec/web-mcp'));
+  if (agentBrowser)
+    writeFileSync(join(built, 'plugins/web-mcp/libexec', agentBrowser.exe), agentBrowserBytes, { mode: 0o755 });
   cpSync(join(dirname(webMcp), 'ado-mcp'), join(built, 'plugins/mcp-azure/libexec/ado-mcp'));
 
   report(...(await harness.prepare(run)));
@@ -332,13 +392,24 @@ async function check(name) {
     WEB_TOOLS.filter((tool) => !offered.includes(harness.web + tool)).map((tool) => `${tool} is missing`),
   );
   const saves = harness.homeSaves ?? 'project/.web';
+  endBrowser(); // a folder it deletes meanwhile would stop the listing
   const files = readdirSync(home, { recursive: true });
   const stray = files.filter((file) => basename(file) === '.web' && file !== saves);
   const page = files.find((file) => file.startsWith(`${saves}/`) && basename(file) === 'page.md');
+  const saved = page ? readFileSync(join(home, page), 'utf8') : '';
   report(`a fetched page is saved in the ${harness.homeSaves ? 'home folder' : 'project'}`, [
-    !(page && readFileSync(join(home, page), 'utf8').includes(PAGE)) && `it is not in ${saves}/`,
+    !/^#+ Page$/m.test(saved) && `it is not in ${saves}/`,
     stray.length && `there is a ${stray.join(' and a ')}`,
   ]);
+  if (agentBrowser) {
+    const [, reason] = /browser fallback failed: (.*?)\)?$/m.exec(requests.map(texts).join('\n')) ?? [];
+    report("the page opens in web-mcp's browser", [
+      !saved.includes(PAGE) && (reason ?? "the script's text is missing"),
+    ]);
+  } else {
+    if (options.strict) failed = true;
+    console.log(`  ${options.strict ? 'FAIL' : 'note'}  the browser is not tried: set WEB_MCP_CHROME`);
+  }
   if (harness.azure)
     report('the Azure tools are offered', [!offered.includes(`${harness.azure}wi_view`) && 'wi_view is missing']);
   if (harness.agents) {
@@ -365,6 +436,13 @@ async function check(name) {
     console.log(`  note  the ${FLOW} flow arrives cut: ${length} of ${flow.length} characters`);
 }
 
+if (agentBrowser)
+  try {
+    agentBrowserBytes = await loadAgentBrowser();
+  } catch (error) {
+    report('agent-browser is there', [error.message]);
+    process.exit(1);
+  }
 for (const name of positionals.length ? positionals : Object.keys(HARNESSES)) {
   await check(name).catch((error) => report('the checks finish', [error.message]));
   cleanUp();
