@@ -13,7 +13,8 @@ reports are for reading.
 
 ## Install
 
-- `npm ci` installs StrykerJS (`@stryker-mutator/core` and `tap-runner`, exact versions in `package.json`).
+- `npm ci` installs StrykerJS (`@stryker-mutator/core` and `@stryker-mutator/tap-runner`, exact versions in
+  `package.json`).
 - `nix develop` gives cargo-mutants; without Nix, `cargo install --locked cargo-mutants`.
 - Disk: cargo-mutants builds in 4 folders under `TMPDIR` (`nix develop` sets it to `/tmp/nix-shell.*`), one per job. The
   servers' mutation run copies its baseline build into them (one measured 1.8 GB while still building); browser-core's
@@ -105,8 +106,9 @@ browser-core -p web-mcp`, then browser-core against its own and web-mcp's tests 
   and a process that a test starts runs the mutant too. That also hides the browser web-mcp downloads: without a browser
   on PATH or in `WEB_MCP_CHROME` the tests that look at pictures skip, and their mutants come out uncovered or
   surviving. It sets `GIT_CEILING_DIRECTORIES` to `.stryker-tmp` (a mutant that drops a `cwd` would reach the real
-  repository), clears the Claude credentials and the Bedrock and Vertex switches, and puts `CLAUDE_CONFIG_DIR` inside
-  the temporary HOME. Keep all of it in the script, not in the config or the sources.
+  repository; upstream-sync lets this variable through to git for this reason), clears every variable that starts with
+  `ANTHROPIC_` or `CLAUDE_CODE_` (credentials and provider switches), and puts `CLAUDE_CONFIG_DIR` inside the temporary
+  HOME. Keep all of it in the script, not in the config or the sources.
 - A test of a script calls the script's exported function (`main`, `draw`). It starts the command only for what one
   process can't show: the exit status, the streams, the working directory, a symlinked or copied folder, two processes
   at once, a fresh memory, or a result needed outside a test.
