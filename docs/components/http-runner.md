@@ -12,6 +12,7 @@ take absolute paths. Built for Windows and Linux x64 only (`crates-build.yml`). 
 `libexec/` and starts it from there directly.
 
 The user types the login for each host and port once on a loopback page the server opens (`login_page.rs`); the values
+The user types the login for each host and port once on a loopback page the server opens (`login_page.rs`); the values
 live in `logins.json` in `HTTP_RUNNER_DIR`, else the per-user data folder, never in the project. `HTTP_RUNNER_DIR`
 reaches the server in Codex too, by the list in `codex-antigravity.ts`. `Origin::login_key` (`parse.rs`) names the
 entry: the host alone for https on port 443, else `host:port`. So a login saved before ports counted is one for port
@@ -29,10 +30,10 @@ What keeps a secret out of a reply and its file:
   before the next request goes out. Without the time for that, or after a reply that had to be checked and wasn't in
   time, it empties them.
 
-`extract.rs` checks its limits before it parses, because the parsers are slow or run out of stack on deep input: an XPath
-has at most 1,000 characters and 32 nested brackets, XML at most 256 levels. `nesting` reads the depth with quick-xml
-and must never call a deep reply broken that sxd-document can read, or it is shown unchecked. No limit stops an XPath
-that is only slow. `fill` (`run.rs`) refuses a reply value that turns a part of the address into `.` or `..`.
+`extract.rs` checks its limits before it parses, because the parsers are slow or run out of stack on deep input: an
+XPath has at most 1,000 characters and 32 nested brackets, XML at most 256 levels. `nesting` reads the depth with
+quick-xml and must never call a deep reply broken that sxd-document can read, or it is shown unchecked. No limit stops
+an XPath that is only slow. `fill` (`run.rs`) refuses a reply value that turns a part of the address into `.` or `..`.
 
 Tests run the binary over stdio and the library against a fake carrier (`tests/common/mod.rs`), with a fake browser
 (`tests/bin/fake_browser.rs`, a `[[bin]]`). Test-only hooks (debug builds): `HTTP_RUNNER_OPEN` names a program that

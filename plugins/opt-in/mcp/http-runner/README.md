@@ -12,8 +12,8 @@ The `http-runner` binary ships with the plugin, which starts it directly. A plug
 ## Where typed values live
 
 The agent never sees a login. The server opens a page in your browser and you type the values for each host and port
-there. They are saved unencrypted in `logins.json`, never in the project. The server creates the folder so that only your user can
-read it; a folder that already exists keeps its own permissions, so check any folder you pick yourself:
+there. They are saved unencrypted in `logins.json`, never in the project. The server creates the folder so that only
+your user can read it; a folder that already exists keeps its own permissions, so check any folder you pick yourself:
 
 - Linux: `$XDG_DATA_HOME/http-runner/`, or `~/.local/share/http-runner/` when that is not set.
 - Windows: `%LOCALAPPDATA%\http-runner\`.
@@ -79,20 +79,27 @@ Values it does not look for:
 
 - A credential under an unusual name, in an XML attribute or as an item of a JSON list, unless a request of the file
   sends it in a header or a SOAP header.
+- A credential inside an object or a list under a credential name, such as `{"token":{"value":"…"}}`, because only the
+  value's own name counts, with the same exception.
 - A credential in the reply to a request that carried neither a typed value nor a masked reply value, with the same
-  exception.
+  exception. A whole object that holds a masked value doesn't count as one, unless a request sends that object in a
+  header.
+- A credential in the body of a reply that is neither valid JSON nor valid XML, such as `access_token=…`, one JSON
+  document per line, or HTML with an unclosed tag. What you typed is still masked there.
 - A credential in the body of a JSON reply nested deeper than 127 levels, which is not searched for names. What you
   typed is still masked there.
 - A reply value shorter than four characters.
-- A login shorter than four characters. The page takes none, but you can write one into `logins.json` by hand. Garbled by
-  a wrong character set, it can also be sent to another host or port.
+- A login shorter than four characters. The page takes none, but you can write one into `logins.json` by hand. Garbled
+  by a wrong character set, it can also be sent to another host or port.
 - A value saved for a host or port the run did not call.
 - Names, addresses and other personal data, which stay readable because fixtures need them.
 
 Secrets written in another way:
 
-- A secret the carrier hashed, split over several fields, escaped twice or encoded in some other way, such as Base64 of a
-  token.
+- A secret the carrier hashed, split over several fields, escaped twice or encoded in some other way, such as Base64 of
+  a token.
+- A secret of digits only where another digit stands right beside it, such as `0012345678` for `12345678`, unless a
+  request of the run sent them joined like that.
 - A number written in another way than the reply that brought it or this server writes it, such as `15000000000` for
   `1.5e10`.
 - The other form this server gives a number, when the number or that form is under four characters: `1000000000.0` for
@@ -107,8 +114,8 @@ Secrets written in another way:
 Files it does not clean:
 
 - A file saved by an earlier run, which a later run never rewrites.
-- The earlier files of a run, when a later reply is withheld because it holds too many values, is nested too deeply or is
-  over 32 MiB: they are not searched for the tokens of that reply.
+- The earlier files of a run, when a later reply is withheld because it holds too many values, is nested too deeply or
+  is over 32 MiB: they are not searched for the tokens of that reply.
 
 ## Limits
 
@@ -134,3 +141,6 @@ past masking. These are refused:
 
 An XPath within these limits can still be slow, and no time limit stops it. On a 1.8 KB reply of 256 nested elements,
 three nested `//a[…]` can take about 10 seconds and four more than a minute, and the server can be blocked meanwhile.
+
+When you typed the same value for two hosts or ports that one run calls, a reply value that holds it is refused for
+both, although the file is right.
