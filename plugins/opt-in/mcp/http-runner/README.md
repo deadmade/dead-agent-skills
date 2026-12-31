@@ -53,8 +53,8 @@ It masks these secrets there and in its result:
   `sid`, `Set-Cookie` and `Authorization`.
 
 A secret is masked whether the reply writes its characters plain, XML-escaped, JSON-escaped, percent-encoded or mixed,
-also with XML comments or CDATA marks between them, and also when the server or its
-reply mixes up UTF-8 and Latin-1.
+also with XML comments or CDATA marks between them, and also when the server or its reply mixes up
+UTF-8 and Latin-1.
 
 A real field with a credential-like name shows as `***` in the saved reply, or as nines when it holds only digits. A
 masked value is replaced everywhere in that run, not only in its own field: a `token_type` of `Bearer` also hides the
@@ -89,7 +89,8 @@ Values it does not look for:
   document per line, or HTML with an unclosed tag. What you typed is still masked there.
 - A credential in the body of a JSON reply nested deeper than 127 levels, which is not searched for names. What you
   typed is still masked there.
-- A reply value shorter than four characters.
+- A reply value shorter than four characters. With spaces around it, it can be hidden together with them, but never
+  alone.
 - A login shorter than four characters. The page takes none, but you can write one into `logins.json` by hand. Garbled
   by a wrong character set, it can also be sent to another host or port.
 - A value saved for a host or port the run did not call.
@@ -109,8 +110,8 @@ Secrets written in another way:
   `12345.10`, a reply that writes `1212345.1` shows as `12***`.
 - Most of a secret that starts or ends with a character outside ASCII, such as `ß`, when a reply sends Latin-1 without
   saying so and has another such character right beside it, such as `©` or a curly quote.
-- A secret that ends in a letter such as `à` and was garbled by a wrong character set, when the API cuts the no-break
-  space off its end before repeating it. It can also be sent to another host or port.
+- A secret that ends in a letter such as `à`, when the API reads it in a wrong character set and cuts the no-break space
+  off its end before repeating it. A login like that can also be sent to another host or port.
 
 Files it does not clean:
 

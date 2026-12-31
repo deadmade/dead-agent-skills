@@ -1110,6 +1110,69 @@ async fn padded_reply_value_sent_in_a_soap_header_is_masked_without_its_padding(
     absent_from_saved(&rig, "abcd-ticket-9876");
 }
 
+#[tokio::test]
+async fn padded_token_is_masked_also_without_its_padding() {
+    let json = |token: &str| {
+        let body = serde_json::json!({ "id": "seen", "token": token });
+        ok(&body.to_string()).into_bytes()
+    };
+    let xml = |token: &str| {
+        let body = format!("<r><id>seen</id><token>{token}</token></r>");
+        misread("application/xml", &body)
+    };
+    // The last byte of `à`, `Š` and `†` reads as a no-break space.
+    for (tag, answer, path, bare) in [
+        ("spaces", json(" abcdef12 "), "$.id", "abcdef12"),
+        ("lines", json("\r\n\tabcdef12\n"), "$.id", "abcdef12"),
+        ("a-grave", xml("tok-9f-à"), "//id", "tok-9f-à"),
+        ("s-caron", xml("\n  tok-9f-MILOŠ\n"), "//id", "tok-9f-MILOŠ"),
+        ("dagger", xml("tok-9f-end†"), "//id", "tok-9f-end†"),
+        ("nbsp", xml("&#xA0;abcdef12&#xA0;"), "//id", "abcdef12"),
+        ("em-space", xml("abcdef12&#x2003;"), "//id", "abcdef12"),
+        ("wide-space", xml("&#x3000;abcdef12"), "//id", "abcdef12"),
+    ] {
+        let rig = rig(&format!("padded-{tag}"), TYPED_KEY, move |s: &Seen| {
+            if s.path == "/login" {
+                answer.clone()
+            } else {
+                ok(&format!(r#"{{"echo":"{bare}"}}"#)).into_bytes()
+            }
+        });
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{{{{login.response.body.{path}}}}}\n"
+        ));
+        let result = rig.run(&file, "use").await;
+        says(&result, r#"{"echo":"***"}"#);
+        absent_from_saved(&rig, bare);
+    }
+}
+
+#[tokio::test]
+async fn short_token_is_masked_with_its_padding_and_gets_its_reply_checked() {
+    let body = "POST http://localhost:PORT/use\n\n{{login.response.body.$.token}}\n";
+    let header = "POST http://localhost:PORT/use\nContent-Type: text/xml\n\n<Header>{{login.response.body.$.ticket}}</Header>\n";
+    for (tag, login, field, request) in [
+        ("named", TYPED_LOGIN, "token", body),
+        ("sent", LOGIN_ONLY, "ticket", header),
+    ] {
+        let rig = rig(&format!("short-{tag}"), TYPED_KEY, move |s: &Seen| {
+            if s.path == "/login" {
+                ok(&format!(r#"{{"{field}":" ab1 "}}"#))
+            } else {
+                ok(r#"{"token":"fresh-tok-777"}"#)
+            }
+        });
+        let file = rig.file(&format!("{login}\n###\n# @name use\n{request}"));
+        let result = rig.run(&file, "login").await;
+        says(&result, &format!(r#"{{"{field}":"***"}}"#));
+        let result = rig.run(&file, "use").await;
+        says(&result, r#"{"token":"***"}"#);
+        for gone in ["ab1", "fresh-tok-777"] {
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
 const ACCENTED_KEY: common::Confirmed =
     &[("localhost", &[("KEY", "café-key-1")]), ("127.0.0.1", &[])];
 
@@ -1170,7 +1233,8 @@ async fn misread_login_is_not_carried_to_another_host() {
 async fn login_the_server_misread_is_masked_and_not_carried_to_another_host() {
     let windows_1252 = |sent: &[u8]| WINDOWS_1252.decode(sent).0.into_owned();
     let byte_for_character = |sent: &[u8]| decode_latin1(sent).into_owned();
-    let keys: [(&str, fn(&[u8]) -> String); 3] = [
+    type Read = fn(&[u8]) -> String;
+    let keys: [(&str, Read); 3] = [
         ("passé1x", windows_1252),
         ("Schlüssel-Öl7", byte_for_character),
         ("preis€geheim", byte_for_character),

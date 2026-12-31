@@ -13,7 +13,7 @@ use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 use reqwest::{Client, Method, StatusCode};
 use tokio::task::spawn_blocking;
 
-use crate::extract::{credential_values, from_body, within_limits};
+use crate::extract::{PADDING, credential_values, from_body, within_limits};
 use crate::login_page::{Ask, HostFields, Outcome, Pages};
 use crate::mask::{Masker, Place, ends_with_escape, escape, maskable};
 use crate::parse::{ParsedFile, Part, Request, Source, Text, parse};
@@ -983,8 +983,7 @@ fn reply_values(
             return Err(OUT_OF_TIME.to_string());
         }
         if let Ok(value) = read(reply, source) {
-            // The next reply may repeat it without the padding.
-            values.push(value.trim_matches(PADDING).to_owned());
+            values.push(value);
         }
     }
     within_limits(values)
@@ -1065,9 +1064,6 @@ fn charset(headers: &[(String, String)]) -> &'static Encoding {
 fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
     charset(headers).decode(bytes).0.into_owned()
 }
-
-/// What an XML reply may pad a value with. Not a no-break space, in which a misread `à` ends.
-const PADDING: [char; 4] = [' ', '\t', '\r', '\n'];
 
 /// Whether `masker` holds `value`, whole or without the spaces an XML reply may pad it with.
 fn held(masker: &Masker, value: &str) -> bool {

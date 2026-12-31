@@ -23,6 +23,9 @@ const MAX_DEPTH: usize = 256;
 const MAX_PATH_CHARS: usize = 1000;
 const MAX_PATH_DEPTH: usize = 32;
 
+/// What a reply may pad a value with. Not a no-break space, in which a misread `à` ends.
+pub(crate) const PADDING: [char; 4] = [' ', '\t', '\r', '\n'];
+
 /// What may precede a `(` in a reference: node tests, the two name functions, and operators.
 const SELECTING: [&str; 10] = [
     "local-name",
@@ -375,9 +378,9 @@ pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec
     checked(found)
 }
 
-/// `values` once each, without those too short to mask, and then the text `serde_json` writes for
-/// each number among them, where it differs: an object passed on whole holds `12345.10` as
-/// `12345.1`. These extra values don't count towards the limits.
+/// `values` once each, without those too short to mask, and then the other forms of each that a later
+/// reply may hold: without its padding, and a number as `serde_json` writes it, because an object
+/// passed on whole holds `12345.10` as `12345.1`. These extra values don't count towards the limits.
 ///
 /// # Errors
 ///
@@ -385,8 +388,15 @@ pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec
 pub(crate) fn within_limits(values: Vec<String>) -> Result<Vec<String>, String> {
     let mut values = checked(values)?;
     // Collected before any is added: a shortened number can shorten again, without end.
-    let shortened: Vec<String> = values.iter().filter_map(|v| shortened(v)).collect();
-    for text in shortened {
+    let others: Vec<String> = values
+        .iter()
+        .flat_map(|v| {
+            // An XML reply may also pad with `&#xA0;`.
+            let cut = [v.trim_matches(PADDING), v.trim()].map(str::to_owned);
+            cut.into_iter().chain(shortened(v))
+        })
+        .collect();
+    for text in others {
         if maskable(&text) && !values.contains(&text) {
             values.push(text);
         }
@@ -394,12 +404,8 @@ pub(crate) fn within_limits(values: Vec<String>) -> Result<Vec<String>, String> 
     Ok(values)
 }
 
-/// What `serde_json` writes for `value` when it is a JSON number and nothing else.
+/// What `serde_json` writes for `value` when it is a JSON number, padded or not.
 fn shortened(value: &str) -> Option<String> {
-    // Parsing would skip whitespace around the number.
-    if value.trim() != value {
-        return None;
-    }
     let number: serde_json::Number = serde_json::from_str(value).ok()?;
     Some(number.to_string())
 }
@@ -474,7 +480,7 @@ fn xml_credentials(body: &str, found: &mut Vec<String>) -> Result<(), String> {
                 .filter_map(|c| c.text())
                 .map(|t| t.text())
                 .collect();
-            found.push(text.trim().to_owned());
+            found.push(text.trim_matches(PADDING).to_owned());
         }
     }
     Ok(())
@@ -743,7 +749,7 @@ mod tests {
     }
 
     #[test]
-    fn a_number_is_shortened_once_and_only_without_whitespace() {
+    fn a_number_is_shortened_once_and_also_without_its_padding() {
         // Shortening the second again would give 0.114007148193232.
         let long = "0.11400714819323198485";
         assert_eq!(
@@ -751,7 +757,10 @@ mod tests {
             [long, "0.11400714819323199"]
         );
         for text in [" 12345.10", "12345.10\n"] {
-            assert_eq!(within_limits(vec![text.into()]).unwrap(), [text]);
+            assert_eq!(
+                within_limits(vec![text.into()]).unwrap(),
+                [text, "12345.10", "12345.1"]
+            );
         }
     }
 
