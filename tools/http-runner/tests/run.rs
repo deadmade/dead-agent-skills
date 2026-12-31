@@ -508,6 +508,29 @@ async fn named_token_is_sent_real_and_masked_from_its_reply_onward() {
 }
 
 #[tokio::test]
+async fn long_number_token_is_hidden_and_sent_as_written() {
+    let rig = rig("long-number", LOCAL, |s: &Seen| {
+        if s.path == "/login" {
+            ok(r#"{"token":18446744073709551616}"#)
+        } else {
+            ok(&format!("echo {}", s.header("x-t").unwrap_or_default()))
+        }
+    });
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT/use\nX-T: {{login.response.body.$.token}}\n",
+    );
+    let result = rig.run(&file, "use").await;
+    assert_eq!(
+        rig.carrier.seen()[1].header("x-t"),
+        Some("18446744073709551616")
+    );
+    for gone in ["18446744073709551616", "18446744073709552"] {
+        never(&result, gone);
+        absent_from_saved(&rig, gone);
+    }
+}
+
+#[tokio::test]
 async fn chained_refresh_token_is_masked() {
     let rig = rig("refresh", TYPED_KEY, |s: &Seen| {
         if s.path == "/login" {

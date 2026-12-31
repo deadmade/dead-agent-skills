@@ -41,8 +41,8 @@ const SELECTING: [&str; 10] = [
 /// selects and never computes, so a `JSONPath` filter, any `XPath` function but `local-name` and
 /// `name`, an `XPath` whose result is not a node-set, and one that reads the document root or an
 /// element with element children are refused. The first match wins: a JSON string yields its
-/// content, any other JSON value its JSON text; an `XPath` node its text content (an attribute its
-/// value).
+/// content, a number the text the reply wrote, any other JSON value its JSON text; an `XPath` node
+/// its text content (an attribute its value).
 ///
 /// # Errors
 ///
@@ -70,8 +70,36 @@ fn from_json(body: &str, path: &str) -> Result<String, String> {
     match found.first() {
         None => Err(format!("JSONPath `{path}` matches nothing in the reply")),
         Some(Json::String(s)) => Ok(s.clone()),
+        // Parsing rounds a number, so its text comes from the quoted copy, where it is a string.
+        Some(Json::Number(_)) => from_json(&quote_numbers(body), path),
         Some(other) => Ok(other.to_string()),
     }
+}
+
+/// `body` with quotes around every number outside a string, so that parsing keeps its digits.
+fn quote_numbers(body: &str) -> String {
+    let mut quoted = String::with_capacity(body.len());
+    let (mut in_string, mut escaped, mut in_number) = (false, false, false);
+    for c in body.chars() {
+        if in_number && !matches!(c, '0'..='9' | '+' | '-' | '.' | 'e' | 'E') {
+            quoted.push('"');
+            in_number = false;
+        }
+        if in_string {
+            in_string = escaped || c != '"';
+            escaped = !escaped && c == '\\';
+        } else if c == '"' {
+            in_string = true;
+        } else if !in_number && matches!(c, '0'..='9' | '-') {
+            quoted.push('"');
+            in_number = true;
+        }
+        quoted.push(c);
+    }
+    if in_number {
+        quoted.push('"');
+    }
+    quoted
 }
 
 fn from_xml(body: &str, path: &str) -> Result<String, String> {
@@ -334,7 +362,7 @@ pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec
             }
         })
         .collect();
-    if let Ok(json) = serde_json::from_str::<Json>(body) {
+    if let Ok(json) = serde_json::from_str::<Json>(&quote_numbers(body)) {
         json_credentials(&json, &mut found);
     } else {
         xml_credentials(body, &mut found)?;
@@ -361,7 +389,8 @@ pub(crate) fn within_limits(mut values: Vec<String>) -> Result<Vec<String>, Stri
     Ok(values)
 }
 
-/// Walks with a list, not recursion, as a reply decides how deep it goes.
+/// Walks with a list, not recursion, as a reply decides how deep it goes. Expects the text of
+/// `quote_numbers`, in which a number is a string.
 fn json_credentials(json: &Json, found: &mut Vec<String>) {
     let mut todo = vec![json];
     while let Some(value) = todo.pop() {
@@ -370,7 +399,6 @@ fn json_credentials(json: &Json, found: &mut Vec<String>) {
                 for (key, value) in fields {
                     match value {
                         Json::String(s) if credential_name(key) => found.push(s.clone()),
-                        Json::Number(n) if credential_name(key) => found.push(n.to_string()),
                         other => todo.push(other),
                     }
                 }
@@ -663,6 +691,42 @@ mod tests {
     fn json_scalars_named_like_credentials_are_found_at_any_depth() {
         let body = r#"{"a":{"token":"TOK1","n":"keep"},"list":[{"sid":12345}],"apiKey":"KEY2"}"#;
         assert_eq!(credentials(body), ["12345", "KEY2", "TOK1"]);
+    }
+
+    #[test]
+    fn numbers_keep_the_text_the_reply_wrote() {
+        for number in [
+            "18446744073709551616",
+            "1.5e10",
+            "12345.10",
+            "-0",
+            "12345",
+            "-12345",
+        ] {
+            let body = format!(r#" {{"x":[1,{{"token": {number} }}], "a\"b":0.10}} "#);
+            assert_eq!(from_body(&body, "$.x[1].token"), Ok(number.into()));
+            assert_eq!(from_body(&body, r#"$['a"b']"#), Ok("0.10".into()));
+            if number.len() >= 4 {
+                assert_eq!(credentials(&body), [number]);
+            }
+        }
+    }
+
+    #[test]
+    fn numbers_in_a_nested_reply_are_read_in_linear_time() {
+        let body = format!(
+            r#"{}{}{{"token":1.5e10}}{}"#,
+            "[".repeat(120),
+            "1.25,".repeat(400_000),
+            "]".repeat(120)
+        );
+        let start = std::time::Instant::now();
+        assert_eq!(credentials(&body), ["1.5e10"]);
+        assert!(start.elapsed().as_secs() < 5, "{:?}", start.elapsed());
+        assert_eq!(
+            credentials(r#"{"token":"abcd-secret","x":1e999}"#),
+            ["abcd-secret"]
+        );
     }
 
     #[test]
