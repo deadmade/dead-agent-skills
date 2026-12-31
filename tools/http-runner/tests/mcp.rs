@@ -35,7 +35,7 @@ fn at(text: &str, carrier: &Carrier) -> String {
 }
 
 /// What the user types for `KEYED` and `LOGIN_AND_SHIP`.
-fn typing(carrier: &Carrier) -> Vec<(String, String)> {
+fn login_fields(carrier: &Carrier) -> Vec<(String, String)> {
     vec![(format!("localhost:{}/KEY", carrier.port), TYPED.into())]
 }
 
@@ -67,7 +67,7 @@ fn run_through_the_tool() {
         Carrier::start(|s| ok(&json!({"echo": s.header("x-key"), "kept": "visible"}).to_string()));
     let mut mcp = Mcp::start("run", &[], &[]);
     let file = mcp.file(&at(KEYED, &carrier));
-    let typing = mcp.type_login(typing(&carrier));
+    let typing = mcp.type_login(login_fields(&carrier));
     let result = mcp.call("run", json!({"file": file, "request": "a"}));
     typing.join().unwrap();
     says(&result, "200 OK");
@@ -98,7 +98,7 @@ fn page_address_never_in_a_result() {
     for (tag, env, types, want) in cases {
         let mut mcp = Mcp::start(tag, &[], env.as_slice());
         let file = mcp.file(&at(KEYED, &carrier));
-        let typing = types.then(|| mcp.type_login(typing(&carrier)));
+        let typing = types.then(|| mcp.type_login(login_fields(&carrier)));
         let result = mcp.call("run", json!({"file": file, "request": "a"}));
         if let Some(typing) = typing {
             typing.join().unwrap();
@@ -121,7 +121,7 @@ fn secrets_and_address_absent_from_stderr() {
     });
     let mut mcp = Mcp::start("stderr", &[], &[]);
     let file = mcp.file(&at(LOGIN_AND_SHIP, &carrier));
-    let typing = mcp.type_login(typing(&carrier));
+    let typing = mcp.type_login(login_fields(&carrier));
     says(
         &mcp.call("run", json!({"file": file, "request": "ship"})),
         "200 OK",

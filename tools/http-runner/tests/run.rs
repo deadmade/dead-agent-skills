@@ -767,10 +767,10 @@ fn joined_digits_reply() -> String {
 fn assert_joined_digits_gone(rig: &common::Rig) {
     absent_from_saved(rig, "33333333330101");
     says(&rig.saved_for("a")[0], "seen");
-    assert_eq!(side_files(rig), 1);
+    assert_eq!(side_file_count(rig), 1);
 }
 
-fn side_files(rig: &common::Rig) -> usize {
+fn side_file_count(rig: &common::Rig) -> usize {
     let saved = rig.saved();
     let side = saved
         .iter()
@@ -854,7 +854,7 @@ async fn earlier_file_loses_its_content_when_there_is_no_time() {
     says(&rig.saved_for("a")[0], "Withheld");
     absent_from_saved(&rig, "body-marker");
     absent_from_saved(&rig, "aaaa");
-    assert_eq!(side_files(&rig), 0);
+    assert_eq!(side_file_count(&rig), 0);
 }
 
 #[tokio::test]
@@ -1231,9 +1231,10 @@ async fn misread_login_is_not_carried_to_another_host() {
 
 #[tokio::test]
 async fn login_the_server_misread_is_masked_and_not_carried_to_another_host() {
+    type Read = fn(&[u8]) -> String;
+
     let windows_1252 = |sent: &[u8]| WINDOWS_1252.decode(sent).0.into_owned();
     let byte_for_character = |sent: &[u8]| decode_latin1(sent).into_owned();
-    type Read = fn(&[u8]) -> String;
     let keys: [(&str, Read); 3] = [
         ("passé1x", windows_1252),
         ("Schlüssel-Öl7", byte_for_character),

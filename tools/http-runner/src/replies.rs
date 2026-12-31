@@ -83,7 +83,7 @@ fn side_file(path: &Path, n: usize) -> PathBuf {
 
 /// Writes the side files and the JSON of `exchange`. Returns the first error, after trying the rest.
 fn write(path: &Path, exchange: &Exchange) -> Result<(), String> {
-    let (body, side_files) = side_files(&exchange.response_body, path);
+    let (body, sides_written) = side_files(&exchange.response_body, path);
     let saved = json!({
         "request": {
             "method": exchange.method,
@@ -100,7 +100,7 @@ fn write(path: &Path, exchange: &Exchange) -> Result<(), String> {
     let text = serde_json::to_vec_pretty(&saved).map_err(|e| format!("cannot encode: {e}"))?;
     let written =
         std::fs::write(path, text).map_err(|e| format!("cannot write {}: {e}", path.display()));
-    side_files.and(written)
+    sides_written.and(written)
 }
 
 /// Creates `<stamp>.json`, or the next of `<stamp>-2.json` and so on when the name is taken.

@@ -375,7 +375,7 @@ pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec
     } else {
         xml_credentials(body, &mut found)?;
     }
-    checked(found)
+    distinct_within_limits(found)
 }
 
 /// `values` once each, without those too short to mask, and then the other forms of each that a later
@@ -386,14 +386,14 @@ pub fn credential_values(headers: &[(String, String)], body: &str) -> Result<Vec
 ///
 /// Returns why the reply is withheld when `values` is more than one reply may add to the mask.
 pub(crate) fn within_limits(values: Vec<String>) -> Result<Vec<String>, String> {
-    let mut values = checked(values)?;
-    // Collected before any is added: a shortened number can shorten again, without end.
+    let mut values = distinct_within_limits(values)?;
+    // Collected before any is added: a reserialized number can change again, without end.
     let others: Vec<String> = values
         .iter()
         .flat_map(|v| {
             // An XML reply may also pad with `&#xA0;`.
             let cut = [v.trim_matches(PADDING), v.trim()].map(str::to_owned);
-            cut.into_iter().chain(shortened(v))
+            cut.into_iter().chain(reserialized(v))
         })
         .collect();
     for text in others {
@@ -405,13 +405,13 @@ pub(crate) fn within_limits(values: Vec<String>) -> Result<Vec<String>, String> 
 }
 
 /// What `serde_json` writes for `value` when it is a JSON number, padded or not.
-fn shortened(value: &str) -> Option<String> {
+fn reserialized(value: &str) -> Option<String> {
     let number: serde_json::Number = serde_json::from_str(value).ok()?;
     Some(number.to_string())
 }
 
 /// `values` once each, without those too short to mask, or why they are too many.
-fn checked(mut values: Vec<String>) -> Result<Vec<String>, String> {
+fn distinct_within_limits(mut values: Vec<String>) -> Result<Vec<String>, String> {
     values.retain(|value| maskable(value));
     values.sort_unstable();
     values.dedup();
@@ -749,8 +749,8 @@ mod tests {
     }
 
     #[test]
-    fn a_number_is_shortened_once_and_also_without_its_padding() {
-        // Shortening the second again would give 0.114007148193232.
+    fn a_number_is_reserialized_once_and_also_without_its_padding() {
+        // Reserializing the second again would give 0.114007148193232.
         let long = "0.11400714819323198485";
         assert_eq!(
             within_limits(vec![long.into()]).unwrap(),

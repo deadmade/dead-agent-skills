@@ -614,7 +614,7 @@ impl Sending<'_> {
         let key = request.origin.login_key();
         let mut out = String::new();
         let mut digit_values = Vec::new();
-        let mut reply_values = Vec::new();
+        let mut reply_spans = Vec::new();
         for part in &text.0 {
             let value = match part {
                 Part::Lit(lit) => {
@@ -666,7 +666,7 @@ impl Sending<'_> {
             if place == Place::Url
                 && let Part::Reply { request: from, .. } = part
             {
-                reply_values.push((start..out.len(), from));
+                reply_spans.push((start..out.len(), from));
             }
         }
         // A digit-only value matches only where no digit adjoins it, so one joined to digits needs its whole run masked.
@@ -680,7 +680,7 @@ impl Sending<'_> {
         let mut start = 0;
         for segment in out[..path_end].split(['/', '\\']) {
             let end = start + segment.len();
-            let from = reply_values
+            let from = reply_spans
                 .iter()
                 .find(|(span, _)| start <= span.start && span.end <= end);
             start = end + 1;
@@ -705,12 +705,12 @@ impl Sending<'_> {
     /// a second misreading of it is known too. A misread login stays a login of `key`. An error
     /// when the deadline passes first: `value`, read from the reply of `from`, must not go unchecked.
     fn add_misread(&mut self, key: &str, from: &str, value: &str) -> Result<(), String> {
-        let mut typed = Masker::new();
+        let mut typed_mask = Masker::new();
         for value in self.typed.values.get(key).into_iter().flatten() {
-            typed.add(value);
+            typed_mask.add(value);
         }
-        let mut typed_forms = typed.misread_forms(&self.read_as);
-        typed_forms.retain(|form| !typed.holds(form));
+        let mut typed_forms = typed_mask.misread_forms(&self.read_as);
+        typed_forms.retain(|form| !typed_mask.holds(form));
         let mut new = Masker::new();
         for form in &typed_forms {
             new.add(form);
@@ -813,7 +813,7 @@ impl Sending<'_> {
             read_as: self.read_as.clone(),
             until: self.started + self.ctx.deadline,
         };
-        let unread = job.reply.is_some() && (job.scan || !job.sources.is_empty());
+        let must_check = job.reply.is_some() && (job.scan || !job.sources.is_empty());
         let remaining = self.ctx.deadline.saturating_sub(self.started.elapsed());
         let done = tokio::time::timeout(remaining, spawn_blocking(move || job.run())).await;
         if let Ok(Ok(Some((masker, masked)))) = done {
@@ -824,7 +824,7 @@ impl Sending<'_> {
             reply: Arc::new(withheld_reply(OUT_OF_TIME)),
             exchange: withheld_exchange(method, status, OUT_OF_TIME),
             withheld: true,
-            unread,
+            unread: must_check,
         }
     }
 
