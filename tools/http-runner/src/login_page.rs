@@ -483,7 +483,7 @@ fn shell(title: &str, body: &str) -> String {
 /// The form, one fieldset per host with the host in large type. Nothing typed is ever written back.
 fn render(hosts: &[HostFields], refused: bool) -> String {
     let mut body = String::from(
-        "<h1>Confirm where your login goes</h1><p>Requests will go to the hosts below. A value you type is kept for its host only.</p>",
+        "<h1>Confirm where your login goes</h1><p>Requests will go to the hosts below. A value you type is kept for its host and port only.</p>",
     );
     if refused {
         body.push_str("<p class=\"error\" role=\"alert\">Nothing was saved. Every value needs at least four characters on one line.</p>");
@@ -500,7 +500,9 @@ fn render(hosts: &[HostFields], refused: bool) -> String {
             );
         }
         if host.names.is_empty() {
-            body.push_str("<p>Nothing to type. This only allows requests to the host.</p>");
+            body.push_str(
+                "<p>Nothing to type. This only allows requests to this host and port.</p>",
+            );
         }
         body.push_str("</fieldset>");
     }

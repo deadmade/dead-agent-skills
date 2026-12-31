@@ -95,7 +95,18 @@ async fn go(ctx: &Ctx, args: &RunArgs, masker: &mut Masker) -> Result<String, St
     let hosts = hosts(&chain);
     add_typed(ctx, &hosts, masker)?;
     login(ctx, &hosts, args.retype_login, started).await?;
-    let typed = add_typed(ctx, &hosts, masker)?;
+    let mut typed = add_typed(ctx, &hosts, masker)?;
+    // Noted before anything is sent: a reply to an earlier request may already carry a later login.
+    for request in &chain {
+        if let Some(basic) = &request.basic {
+            let key = request.origin.login_key();
+            if let Some(user) = typed.known(&key, &basic.user)
+                && let Some(password) = typed.known(&key, &basic.password)
+            {
+                add_basic_login(masker, &mut typed, key, &user, &password);
+            }
+        }
+    }
     let sending = Sending {
         ctx,
         file: &args.file,
@@ -185,20 +196,18 @@ fn visit<'a>(
     Ok(())
 }
 
-/// Each host of the chain, once, with every secret name its requests use.
+/// Each host and port of the chain, once, with every secret name its requests use.
 fn hosts(chain: &[&Request]) -> Vec<HostFields> {
     let mut hosts: Vec<HostFields> = Vec::new();
     for request in chain {
-        let index = hosts
-            .iter()
-            .position(|h| h.host == request.origin.host)
-            .unwrap_or_else(|| {
-                hosts.push(HostFields {
-                    host: request.origin.host.clone(),
-                    names: Vec::new(),
-                });
-                hosts.len() - 1
+        let key = request.origin.login_key();
+        let index = hosts.iter().position(|h| h.host == key).unwrap_or_else(|| {
+            hosts.push(HostFields {
+                host: key,
+                names: Vec::new(),
             });
+            hosts.len() - 1
+        });
         for part in parts(request) {
             if let Part::Secret(secret) = part
                 && !hosts[index].names.contains(secret)
@@ -213,10 +222,43 @@ fn hosts(chain: &[&Request]) -> Vec<HostFields> {
 /// The store as sending began: requests fill from this alone, so what is sent is what is masked.
 #[derive(Default)]
 struct Typed {
-    /// Every value of each host, for the check on reply values.
+    /// Every value of each `Origin::login_key`, for the check on reply values.
     values: HashMap<String, Vec<String>>,
-    /// The value for each `(host, name)` the chain uses.
+    /// The value for each `(login key, name)` the chain uses.
     secrets: HashMap<(String, String), String>,
+}
+
+impl Typed {
+    /// `text` as a request to `key` sends it, or `None` when it needs more than literals and typed
+    /// values.
+    fn known(&self, key: &str, text: &Text) -> Option<String> {
+        text.0
+            .iter()
+            .map(|part| match part {
+                Part::Lit(lit) => Some(lit.as_str()),
+                Part::Secret(secret) => self
+                    .secrets
+                    .get(&(key.to_string(), secret.clone()))
+                    .map(String::as_str),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// Adds a Basic login of `key` to the mask, and its Base64, which it returns, to what a reply must
+/// not carry elsewhere.
+fn add_basic_login(
+    masker: &mut Masker,
+    typed: &mut Typed,
+    key: String,
+    user: &str,
+    password: &str,
+) -> String {
+    masker.add_basic(user, password);
+    let token = STANDARD.encode(format!("{user}:{password}"));
+    typed.values.entry(key).or_default().push(token.clone());
+    token
 }
 
 /// Adds every saved value of `hosts` to `masker` and returns them.
@@ -474,15 +516,8 @@ impl Sending<'_> {
         if let Some(basic) = &request.basic {
             let user = self.fill(request, &basic.user, Place::Other)?;
             let password = self.fill(request, &basic.password, Place::Other)?;
-            self.masker.add_basic(&user, &password);
-            let token = STANDARD.encode(format!("{user}:{password}"));
-            // shortcut: noted when sent, so it misses a Basic header later in the chain; note them all before sending if a carrier ever replays stored credentials.
-            let host = request.origin.host.clone();
-            self.typed
-                .values
-                .entry(host)
-                .or_default()
-                .push(token.clone());
+            let key = request.origin.login_key();
+            let token = add_basic_login(self.masker, &mut self.typed, key, &user, &password);
             headers.push(("Authorization".into(), format!("Basic {token}")));
         }
         let place = body_place(&headers);
@@ -499,6 +534,7 @@ impl Sending<'_> {
     }
 
     fn fill(&mut self, request: &Request, text: &Text, place: Place) -> Result<String, String> {
+        let key = request.origin.login_key();
         let mut out = String::new();
         let mut digit_values = Vec::new();
         let mut reply_values = Vec::new();
@@ -511,7 +547,7 @@ impl Sending<'_> {
                 Part::Secret(secret) => self
                     .typed
                     .secrets
-                    .get(&(request.origin.host.clone(), secret.clone()))
+                    .get(&(key.clone(), secret.clone()))
                     .cloned()
                     .ok_or_else(|| format!("no value is saved for `{secret}`"))?,
                 Part::Reply {
@@ -525,7 +561,7 @@ impl Sending<'_> {
                         .and_then(|reply| read(reply, source))
                         .map_err(|why| format!("cannot read from `{from}`: {why}"))?;
                     self.refuse_foreign(request, &value)?;
-                    self.add_misread(&request.origin.host, from, &value)?;
+                    self.add_misread(&key, from, &value)?;
                     value
                 }
                 Part::Guid => new_guid()?,
@@ -589,11 +625,11 @@ impl Sending<'_> {
     }
 
     /// Makes every misread secret in `value`, which is about to be sent, a value of its own, so that
-    /// a second misreading of it is known too. A misread login stays a login of `host`. An error
+    /// a second misreading of it is known too. A misread login stays a login of `key`. An error
     /// when the deadline passes first: `value`, read from the reply of `from`, must not go unchecked.
-    fn add_misread(&mut self, host: &str, from: &str, value: &str) -> Result<(), String> {
+    fn add_misread(&mut self, key: &str, from: &str, value: &str) -> Result<(), String> {
         let mut typed = Masker::new();
-        for value in self.typed.values.get(host).into_iter().flatten() {
+        for value in self.typed.values.get(key).into_iter().flatten() {
             typed.add(value);
         }
         let mut typed_forms = typed.misread_forms(&self.read_as);
@@ -617,7 +653,7 @@ impl Sending<'_> {
         for form in found {
             self.masker.add(&form);
             if typed_forms.contains(&form)
-                && let Some(values) = self.typed.values.get_mut(host)
+                && let Some(values) = self.typed.values.get_mut(key)
             {
                 values.push(form);
             }
@@ -625,23 +661,19 @@ impl Sending<'_> {
         Ok(())
     }
 
-    /// A reply must not carry what the user typed for another host to this one, in any spelling or
-    /// read in the wrong character set.
+    /// A reply must not carry what the user typed for another host or port to this one, in any
+    /// spelling or read in the wrong character set.
     fn refuse_foreign(&self, request: &Request, value: &str) -> Result<(), String> {
-        let others = self
-            .typed
-            .values
-            .iter()
-            .filter(|(host, _)| **host != request.origin.host);
+        let key = request.origin.login_key();
+        let others = self.typed.values.iter().filter(|(other, _)| **other != key);
         for typed in others.flat_map(|(_, values)| values) {
             let mut masker = Masker::new();
             masker.add(typed);
             let masker = masker.with_misread(&self.read_as);
             if value.contains(typed.as_str()) || masker.apply(value) != value {
                 return Err(format!(
-                    "a value from a reply holds what the user typed for another host, so `{}` must not carry it to {}",
-                    name(request),
-                    request.origin.host
+                    "a value from a reply holds what the user typed for another host or port, so `{}` must not carry it to {key}",
+                    name(request)
                 ));
             }
         }

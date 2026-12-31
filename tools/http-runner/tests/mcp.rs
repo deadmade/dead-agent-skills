@@ -7,7 +7,6 @@ use serde_json::json;
 
 const LOCAL: common::Confirmed = &[("localhost", &[])];
 const TYPED: &str = "typed-key-4711";
-const TYPING: &[(&str, &str)] = &[("localhost/KEY", TYPED)];
 const KEYED: &str = "# @name a\nGET http://localhost:PORT/a\nX-Key: {{$dotenv KEY}}\n";
 const LOGIN_AND_SHIP: &str = "# @name login\nGET http://localhost:PORT/login\nX-Key: {{$dotenv KEY}}\n\n###\n# @name ship\nGET http://localhost:PORT/ship\nAuthorization: Bearer {{login.response.body.$.token}}\n";
 const SPEC: &str = "openapi: 3.0.3
@@ -33,6 +32,11 @@ fn never(result: &str, gone: &str) {
 
 fn at(text: &str, carrier: &Carrier) -> String {
     text.replace("PORT", &carrier.port.to_string())
+}
+
+/// What the user types for `KEYED` and `LOGIN_AND_SHIP`.
+fn typing(carrier: &Carrier) -> Vec<(String, String)> {
+    vec![(format!("localhost:{}/KEY", carrier.port), TYPED.into())]
 }
 
 /// The one-time part of a page's address.
@@ -63,7 +67,7 @@ fn run_through_the_tool() {
         Carrier::start(|s| ok(&json!({"echo": s.header("x-key"), "kept": "visible"}).to_string()));
     let mut mcp = Mcp::start("run", &[], &[]);
     let file = mcp.file(&at(KEYED, &carrier));
-    let typing = mcp.type_login(TYPING);
+    let typing = mcp.type_login(typing(&carrier));
     let result = mcp.call("run", json!({"file": file, "request": "a"}));
     typing.join().unwrap();
     says(&result, "200 OK");
@@ -94,7 +98,7 @@ fn page_address_never_in_a_result() {
     for (tag, env, types, want) in cases {
         let mut mcp = Mcp::start(tag, &[], env.as_slice());
         let file = mcp.file(&at(KEYED, &carrier));
-        let typing = types.then(|| mcp.type_login(TYPING));
+        let typing = types.then(|| mcp.type_login(typing(&carrier)));
         let result = mcp.call("run", json!({"file": file, "request": "a"}));
         if let Some(typing) = typing {
             typing.join().unwrap();
@@ -117,7 +121,7 @@ fn secrets_and_address_absent_from_stderr() {
     });
     let mut mcp = Mcp::start("stderr", &[], &[]);
     let file = mcp.file(&at(LOGIN_AND_SHIP, &carrier));
-    let typing = mcp.type_login(TYPING);
+    let typing = mcp.type_login(typing(&carrier));
     says(
         &mcp.call("run", json!({"file": file, "request": "ship"})),
         "200 OK",
@@ -175,7 +179,8 @@ fn run_refuses_a_file_that_is_not_http() {
 #[test]
 fn generate_writes_a_file_run_can_parse() {
     let carrier = Carrier::start(|_| ok("made"));
-    let mut mcp = Mcp::start("generate", LOCAL, &[]);
+    let host = format!("localhost:{}", carrier.port);
+    let mut mcp = Mcp::start("generate", &[(&host, &[])], &[]);
     let spec = mcp.dir.join("api.yaml");
     std::fs::write(&spec, SPEC).unwrap();
     let output = mcp.dir.join("out");

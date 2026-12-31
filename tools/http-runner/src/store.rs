@@ -1,4 +1,5 @@
-//! What the user typed on the login page, kept per host in a per-user file outside the project.
+//! What the user typed on the login page, kept per host and port in a per-user file outside the
+//! project. Every `host` here is a name from `Origin::login_key`: a host or `host:port`.
 
 use std::collections::BTreeMap;
 use std::ffi::OsString;
@@ -8,7 +9,8 @@ use std::io::{ErrorKind, Write};
 use std::os::unix::fs::{DirBuilderExt, OpenOptionsExt};
 use std::path::PathBuf;
 
-/// The saved logins: host, then value name, then the typed value. A host with a key is confirmed.
+/// The saved logins: `Origin::login_key` (a host or `host:port`), then value name, then the typed
+/// value. A name with an entry is confirmed.
 type Logins = BTreeMap<String, BTreeMap<String, String>>;
 
 /// The folder that holds `logins.json`.
@@ -57,7 +59,8 @@ impl Store {
         Ok(self.load()?.contains_key(host))
     }
 
-    /// The value saved for `name` on `host`; a value never leaves the host it was typed for.
+    /// The value saved for `name` on `host`, an `Origin::login_key`: a host or `host:port`. A value
+    /// never leaves the host and port it was typed for.
     ///
     /// # Errors
     /// Returns why the saved logins cannot be read.

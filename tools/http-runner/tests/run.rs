@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use common::{Seen, closed_port, ok, reply, reply_bytes, rig, rig_with, submit};
+use common::{Carrier, Seen, closed_port, ok, reply, reply_bytes, rig, rig_with, submit};
 use http_runner::mask::{Place, escape};
 use http_runner::store::Store;
 
@@ -168,7 +168,7 @@ async fn host_without_secrets_needs_confirming() {
     assert_eq!(rig.carrier.connections(), 0);
     submit(&page, &[]);
     says(&running.await.unwrap(), "answer");
-    assert!(rig.store.is_confirmed("localhost").unwrap());
+    assert!(rig.store.is_confirmed(&rig.login_key("localhost")).unwrap());
 }
 
 #[tokio::test]
@@ -196,7 +196,8 @@ async fn retype_login_reopens_before_sending() {
     let running = rig.start(&file, "a", true);
     let page = rig.address(1).await;
     assert_eq!(rig.carrier.connections(), 0);
-    submit(&page, &[("localhost/KEY", "new-key-value")]);
+    let field = format!("{}/KEY", rig.login_key("localhost"));
+    submit(&page, &[(&field, "new-key-value")]);
     says(&running.await.unwrap(), "answer");
     assert_eq!(rig.carrier.seen()[0].header("x-key"), Some("new-key-value"));
 }
@@ -218,7 +219,8 @@ async fn retype_retried_while_the_page_is_open_sends_nothing() {
     says(&second, "Keep `retype_login` on");
     assert_eq!(rig.carrier.connections(), 0);
     // A retry that had replaced the page would leave this address answering 404.
-    submit(&page, &[("localhost/KEY", "new-key-value")]);
+    let field = format!("{}/KEY", rig.login_key("localhost"));
+    submit(&page, &[(&field, "new-key-value")]);
 }
 
 #[tokio::test]
@@ -231,7 +233,8 @@ async fn replaced_page_sends_nothing() {
     rig.address(1).await;
     let second = rig.start(&file, "b", false);
     let page = rig.address(2).await;
-    submit(&page, &[("127.0.0.1/KEY", "second-value")]);
+    let field = format!("{}/KEY", rig.login_key("127.0.0.1"));
+    submit(&page, &[(&field, "second-value")]);
     let replaced = first.await.unwrap();
     says(&replaced, "replaced");
     says(&replaced, CALL_AGAIN);
@@ -1137,9 +1140,12 @@ async fn saved_path_survives_a_typed_value_equal_to_one_of_its_folders() {
         &[("localhost", &[("KEY", "http-replies")])],
         |_| ok(r#"{"v":"seen"}"#),
     );
+    let closed = closed_port();
+    rig.store
+        .save(&format!("localhost:{closed}"), &BTreeMap::new())
+        .unwrap();
     let text = format!(
-        "# @name a\nGET http://localhost:PORT/a\nX-Key: {{{{$dotenv KEY}}}}\n\n###\n# @name b\nGET http://localhost:{}/b/{{{{a.response.body.$.v}}}}\n",
-        closed_port()
+        "# @name a\nGET http://localhost:PORT/a\nX-Key: {{{{$dotenv KEY}}}}\n\n###\n# @name b\nGET http://localhost:{closed}/b/{{{{a.response.body.$.v}}}}\n"
     );
     let file = rig.file(&text);
     let result = rig.run(&file, "b").await;
@@ -1151,15 +1157,14 @@ async fn saved_path_survives_a_typed_value_equal_to_one_of_its_folders() {
 
 #[tokio::test]
 async fn transport_error_holds_no_secret() {
-    let rig = rig(
-        "transport",
-        &[("localhost", &[("KEY", "query-secret-1")])],
-        |_| ok(""),
-    );
-    let text = format!(
-        "# @name a\nGET http://localhost:{}/x?k={{{{$dotenv KEY}}}}&visible=1\n",
-        closed_port()
-    );
+    let rig = rig("transport", &[], |_| ok(""));
+    let closed = closed_port();
+    let typed = BTreeMap::from([("KEY".to_string(), "query-secret-1".to_string())]);
+    rig.store
+        .save(&format!("localhost:{closed}"), &typed)
+        .unwrap();
+    let text =
+        format!("# @name a\nGET http://localhost:{closed}/x?k={{{{$dotenv KEY}}}}&visible=1\n");
     let file = rig.file(&text);
     let result = rig.run(&file, "a").await;
     says(&result, "line 2");
@@ -1221,7 +1226,7 @@ async fn value_saved_mid_run_is_not_sent() {
         move |s: &Seen| {
             if s.path == "/login" {
                 let retyped = BTreeMap::from([("KEY".to_string(), "second-typed-key".to_string())]);
-                store.get().unwrap().save("localhost", &retyped).unwrap();
+                store.get().unwrap().save(s.host(), &retyped).unwrap();
             }
             let echo = s.header("x-key").unwrap_or_default();
             ok(&serde_json::json!({"id": "seen", "echo": echo}).to_string())
@@ -1270,6 +1275,105 @@ async fn reply_echoing_another_hosts_basic_is_refused() {
             .iter()
             .all(|s| s.host().starts_with("localhost"))
     );
+}
+
+#[tokio::test]
+async fn another_port_of_a_confirmed_host_asks_first() {
+    let rig = rig("other-port", TYPED_KEY, |_| ok("")).deadline(Duration::from_millis(400));
+    let second = Carrier::start(|_| ok(""));
+    let file = rig.file(&TYPED_LOGIN.replace("PORT", &second.port.to_string()));
+    let result = rig.run(&file, "login").await;
+    says(&result, CALL_AGAIN);
+    says(&result, &format!("localhost:{}", second.port));
+    assert_eq!(second.connections(), 0);
+}
+
+#[tokio::test]
+async fn a_login_saved_by_host_name_is_not_used_for_another_port() {
+    let rig = rig("saved-by-host", &[], |_| ok("")).deadline(Duration::from_millis(400));
+    let typed = BTreeMap::from([("KEY".to_string(), "typed-key-value".to_string())]);
+    rig.store.save("localhost", &typed).unwrap();
+    let file = rig.file(TYPED_LOGIN);
+    let result = rig.run(&file, "login").await;
+    says(&result, CALL_AGAIN);
+    says(&result, &rig.login_key("localhost"));
+    assert_eq!(rig.carrier.connections(), 0);
+}
+
+#[tokio::test]
+async fn reply_value_typed_for_another_port_is_not_sent() {
+    let rig = rig("foreign-port", TYPED_KEY, |s: &Seen| {
+        ok(&serde_json::json!({"echo": s.header("x-key")}).to_string())
+    });
+    let second = Carrier::start(|_| ok(""));
+    let key = format!("localhost:{}", second.port);
+    rig.store.save(&key, &BTreeMap::new()).unwrap();
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nPOST http://{key}/use\n\n{{{{login.response.body.$.echo}}}}\n"
+    ));
+    let result = rig.run(&file, "use").await;
+    says(&result, "was not sent");
+    says(&result, "for another host or port");
+    says(&result, &key);
+    assert_eq!(rig.carrier.paths(), ["/login"]);
+    assert_eq!(second.connections(), 0);
+}
+
+#[tokio::test]
+async fn basic_login_is_known_before_it_is_sent() {
+    let token = STANDARD.encode("basic-user-1:basic-pass-1");
+    let answer = serde_json::json!({ "v": token }).to_string();
+    let rig = rig(
+        "basic-early",
+        &[
+            (
+                "localhost",
+                &[("USER", "basic-user-1"), ("PASS", "basic-pass-1")],
+            ),
+            ("127.0.0.1", &[]),
+        ],
+        move |_| ok(&answer),
+    );
+    let file = rig.file(
+        "# @name first\nGET http://127.0.0.1:PORT/first\n\n###\n# @name leak\nPOST http://127.0.0.1:PORT/leak\n\n{{first.response.body.$.v}}\n\n###\n# @name last\nPOST http://localhost:PORT/last\nAuthorization: Basic {{$dotenv USER}} {{$dotenv PASS}}\n\n{{leak.response.body.$.v}}\n",
+    );
+    let result = rig.run(&file, "last").await;
+    says(&result, "`leak` (line 6) was not sent");
+    assert_eq!(rig.carrier.paths(), ["/first"]);
+    never(&result, &token);
+    absent_from_saved(&rig, &token);
+}
+
+#[tokio::test]
+async fn basic_login_with_a_reply_value_is_hidden_and_kept_to_its_host() {
+    let token = STANDARD.encode("basic-user-2:typed-key-value");
+    let rig = rig(
+        "basic-reply",
+        &[
+            ("localhost", &[("KEY", "typed-key-value")]),
+            ("127.0.0.1", &[]),
+        ],
+        |s: &Seen| match s.header("authorization") {
+            Some(sent) => {
+                let echo = sent.trim_start_matches("Basic ");
+                ok(&serde_json::json!({ "echo": echo }).to_string())
+            }
+            None => ok(r#"{"user":"basic-user-2"}"#),
+        },
+    );
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT/use\nAuthorization: Basic {{login.response.body.$.user}} {{$dotenv KEY}}\n\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{use.response.body.$.echo}}\n",
+    );
+    let result = rig.run(&file, "steal").await;
+    says(&result, "`steal` (line 11) was not sent");
+    let seen = rig.carrier.seen();
+    assert_eq!(rig.carrier.paths(), ["/login", "/use"]);
+    assert_eq!(
+        seen[1].header("authorization"),
+        Some(format!("Basic {token}").as_str())
+    );
+    never(&result, &token);
+    absent_from_saved(&rig, &token);
 }
 
 fn echo(s: &Seen) -> String {
