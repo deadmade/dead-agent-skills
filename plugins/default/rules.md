@@ -3,4 +3,5 @@
 - After finishing a feature, check whether the project's AGENTS.md and CLAUDE.md are still accurate and update them with anything a future session needs.
 - Before stating a claim as a conclusion, classify it as measured, verified against source, inferred, or assumed; what code does at runtime, concluded from reading it, is inferred. Test the gaps the user would rely on when you can; otherwise label them as hypotheses.
 - A subagent's "done" or "tests pass" is a claim: check its artifact or rerun its check yourself before relying on it.
+- Tests and scripts you write delete the temp folders they create, also when they fail. Before you finish, delete the build folders, clones and caches you made outside the project.
 - Build only what the task needs: no file, abstraction, helper, option or fallback it doesn't call for, and one implementation gets no interface. Validate at trust boundaries, not between your own functions.
