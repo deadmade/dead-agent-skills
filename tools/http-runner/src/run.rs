@@ -983,7 +983,13 @@ fn reply_values(
             return Err(OUT_OF_TIME.to_string());
         }
         if let Ok(value) = read(reply, source) {
-            values.push(value);
+            // Whole only when it is known like that, so that it counts once, or too short without its padding.
+            let cut = value.trim_matches(PADDING);
+            if maskable(cut) && !values.contains(&value) {
+                values.push(cut.to_owned());
+            } else {
+                values.push(value);
+            }
         }
     }
     within_limits(values)

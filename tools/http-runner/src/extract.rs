@@ -393,7 +393,7 @@ pub(crate) fn within_limits(values: Vec<String>) -> Result<Vec<String>, String> 
         .flat_map(|v| {
             // An XML reply may also pad with `&#xA0;`.
             let cut = [v.trim_matches(PADDING), v.trim()].map(str::to_owned);
-            cut.into_iter().chain(reserialized(v))
+            cut.into_iter().chain(reserialized(v.trim()))
         })
         .collect();
     for text in others {
@@ -404,7 +404,7 @@ pub(crate) fn within_limits(values: Vec<String>) -> Result<Vec<String>, String> 
     Ok(values)
 }
 
-/// What `serde_json` writes for `value` when it is a JSON number, padded or not.
+/// What `serde_json` writes for `value` when it is a JSON number.
 fn reserialized(value: &str) -> Option<String> {
     let number: serde_json::Number = serde_json::from_str(value).ok()?;
     Some(number.to_string())

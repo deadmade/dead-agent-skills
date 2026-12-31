@@ -1194,6 +1194,40 @@ async fn padded_reply_value_sent_in_a_soap_header_is_masked_without_its_padding(
 }
 
 #[tokio::test]
+async fn padded_token_that_is_also_sent_in_a_header_counts_once() {
+    let tokens: Vec<_> = numbered_tokens(256)
+        .iter()
+        .map(|t| format!(" {t} "))
+        .collect();
+    let xml: Vec<_> = tokens
+        .iter()
+        .map(|t| format!("<token>{t}</token>"))
+        .collect();
+    let json: Vec<_> = tokens
+        .iter()
+        .map(|t| serde_json::json!({ "token": t }))
+        .collect();
+    let json = serde_json::json!({ "items": json, "marker": "body-marker" });
+    for (tag, body, path) in [
+        (
+            "xml",
+            format!("<r>{}<marker>body-marker</marker></r>", xml.concat()),
+            "//token",
+        ),
+        ("json", json.to_string(), "$.items[0].token"),
+    ] {
+        let rig = rig(&format!("once-{tag}"), TYPED_KEY, move |_| ok(&body));
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\nContent-Type: text/xml\n\n<Header>{{{{login.response.body.{path}}}}}</Header>\n"
+        ));
+        let result = rig.run(&file, "login").await;
+        says(&result, "body-marker");
+        never(&result, "many-tok-");
+        absent_from_saved(&rig, "many-tok-");
+    }
+}
+
+#[tokio::test]
 async fn padded_token_is_masked_also_without_its_padding() {
     let json = |token: &str| {
         let body = serde_json::json!({ "id": "seen", "token": token });
@@ -1213,6 +1247,8 @@ async fn padded_token_is_masked_also_without_its_padding() {
         ("nbsp", xml("&#xA0;abcdef12&#xA0;"), "//id", "abcdef12"),
         ("em-space", xml("abcdef12&#x2003;"), "//id", "abcdef12"),
         ("wide-space", xml("&#x3000;abcdef12"), "//id", "abcdef12"),
+        // The other form of a number, which an object passed on whole holds.
+        ("number", xml("&#xA0;12345.10"), "//id", "12345.1"),
     ] {
         let rig = rig(&format!("padded-{tag}"), TYPED_KEY, move |s: &Seen| {
             if s.path == "/login" {
@@ -1318,8 +1354,9 @@ async fn login_the_server_misread_is_masked_and_not_carried_to_another_host() {
 
     let windows_1252 = |sent: &[u8]| WINDOWS_1252.decode(sent).0.into_owned();
     let byte_for_character = |sent: &[u8]| decode_latin1(sent).into_owned();
-    let keys: [(&str, Read); 3] = [
+    let keys: [(&str, Read); 4] = [
         ("passé1x", windows_1252),
+        ("preis€geheim", windows_1252),
         ("Schlüssel-Öl7", byte_for_character),
         ("preis€geheim", byte_for_character),
     ];
