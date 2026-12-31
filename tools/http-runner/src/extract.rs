@@ -71,7 +71,12 @@ fn from_json(body: &str, path: &str) -> Result<String, String> {
         None => Err(format!("JSONPath `{path}` matches nothing in the reply")),
         Some(Json::String(s)) => Ok(s.clone()),
         // Parsing rounds a number, so its text comes from the quoted copy, where it is a string.
-        Some(Json::Number(_)) => from_json(&quote_numbers(body), path),
+        Some(Json::Number(_)) => {
+            // Freed first: a large reply parsed twice at once takes gigabytes.
+            drop(found);
+            drop(json);
+            from_json(&quote_numbers(body), path)
+        }
         Some(other) => Ok(other.to_string()),
     }
 }

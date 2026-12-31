@@ -982,7 +982,8 @@ fn reply_values(
             return Err(OUT_OF_TIME.to_string());
         }
         if let Ok(value) = read(reply, source) {
-            values.push(value);
+            // The next reply may repeat it without the padding.
+            values.push(value.trim_matches(PADDING).to_owned());
         }
     }
     within_limits(values)
@@ -1064,16 +1065,14 @@ fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
     charset(headers).decode(bytes).0.into_owned()
 }
 
-/// Whether `masker` holds `value`, whole or without the spaces an XML reply may pad it with. The
-/// second cut leaves a no-break space, in which a misread `à` ends.
+/// What an XML reply may pad a value with. Not a no-break space, in which a misread `à` ends.
+const PADDING: [char; 4] = [' ', '\t', '\r', '\n'];
+
+/// Whether `masker` holds `value`, whole or without the spaces an XML reply may pad it with.
 fn held(masker: &Masker, value: &str) -> bool {
-    [
-        value,
-        value.trim_matches([' ', '\t', '\r', '\n']),
-        value.trim(),
-    ]
-    .into_iter()
-    .any(|v| masker.holds(v))
+    [value, value.trim_matches(PADDING), value.trim()]
+        .into_iter()
+        .any(|v| masker.holds(v))
 }
 
 /// The runs of digits around `span`, which holds only digits: from the last escape on, whose digits

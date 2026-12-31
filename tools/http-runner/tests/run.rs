@@ -954,6 +954,21 @@ async fn earlier_file_is_cleaned_before_the_next_request_goes_out() {
 }
 
 #[tokio::test]
+async fn earlier_file_is_cleaned_when_filling_the_next_request_fails() {
+    let rig = rig(
+        "late-unfilled",
+        &[("localhost", &[("ACCT", "3333333333")])],
+        |_| joined_digits_reply(),
+    );
+    let filled = EARLIER.replace("{{$dotenv KEY}}", "{{$dotenv ACCT}}0101");
+    let file = rig.file(&format!("{filled}X-Gone: {{{{a.response.body.$.nope}}}}\n"));
+    let result = rig.run(&file, "b").await;
+    says(&result, "was not sent: cannot read from `a`");
+    assert_eq!(rig.carrier.paths(), ["/a"]);
+    assert_joined_digits_gone(&rig);
+}
+
+#[tokio::test]
 async fn earlier_file_stays_when_a_later_reply_is_withheld_for_its_size() {
     let answer = tokens_reply(&numbered_tokens(257));
     let rig = rig("late-over-count", TYPED_KEY, move |s: &Seen| {
@@ -1072,6 +1087,25 @@ async fn padded_xml_token_in_an_address_gets_its_reply_checked() {
         never(&result, gone);
         absent_from_saved(&rig, gone);
     }
+}
+
+#[tokio::test]
+async fn padded_reply_value_sent_in_a_soap_header_is_masked_without_its_padding() {
+    let rig = rig("padded-soap", LOCAL, |s: &Seen| {
+        if s.path == "/login" {
+            ok("<r><ticket>\n   abcd-ticket-9876\n  </ticket></r>")
+        } else {
+            ok("<r><echo>abcd-ticket-9876</echo></r>")
+        }
+    });
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nPOST http://localhost:PORT/use\nContent-Type: text/xml\n\n<Envelope><Header><t>{{login.response.body.//ticket}}</t></Header></Envelope>\n",
+    );
+    let result = rig.run(&file, "use").await;
+    says(&rig.carrier.seen()[1].body, "\n   abcd-ticket-9876\n  </t>");
+    says(&result, "<echo>***</echo>");
+    never(&result, "abcd-ticket-9876");
+    absent_from_saved(&rig, "abcd-ticket-9876");
 }
 
 const ACCENTED_KEY: common::Confirmed =
@@ -1293,7 +1327,7 @@ async fn padded_digits_joined_to_a_digit_are_masked_as_one_run() {
             "9912345678",
             "/use/9999999999%0A",
         ),
-        // The header makes the mask hold the padded text itself.
+        // The same token, now also one that a request sends in a header.
         (
             "header",
             "12345678\n",
