@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for installer-and-packages-follow-ups.'
 ---
 
 # Installer and packages follow-ups: flow
@@ -18,7 +18,7 @@ plugins and dcg's hook at a clean slate, removing dropped plugins, proxy variabl
 setting, the Azure token prompt in Antigravity). This run's part of the batch is the 9 items in [items.md](items.md):
 all of them, and nothing that is not in it. The cut and the plain wording are the supervisor's.
 
-The branch starts at `git merge-base origin/main HEAD` (9be6ff9a when it was cut, 1bb5d91a from 2026-12-26, bd4c8d17 since the rebase of 2026-12-31). The run never pushes and never opens a pull request:
+The branch starts at `git merge-base origin/main HEAD` (9be6ff9a when it was cut, 1bb5d91a from 2026-12-26, bd7c5063 since the rebases of 2026-12-31). The run never pushes and never opens a pull request:
 the supervisor does both.
 
 ## Artifacts
@@ -37,12 +37,13 @@ the supervisor does both.
 - Gate 3, /review-code's findings: 2026-12-31, by the supervisor (review-code/findings); 1, 6 and 14 by the user
 - Gate 4, decisions approved: 2026-12-31, by the supervisor (decide/decisions, decide/parking-lot); the opencode check and the Windows tests that did not run by the user
 - Gate 5, commits: 2026-12-31, by the supervisor (decide/commits); the rebase before the last one by the user
+- Gate 6, pull request approved: 2026-12-31, by the supervisor (close/menu, close/pr-text, close/closing-commit)
 
 ## Skipped
 
 - The Windows legs of `test.yml` and `crates.yml` ran nowhere, although this run changed Node tests and Rust code; the pull request's own
   checks run them. Accepted 2026-12-31: User: "1 accept".
-- /review-code never saw Task 6 or the twelve fixes: they came after it and had smaller checks of their own (**Review**). The rebase onto bd4c8d17
+- /review-code never saw Task 6 or the twelve fixes: they came after it and had smaller checks of their own (**Review**). The rebases of 2026-12-31
   had none either, only the checks again.
 - Not tried: a real Codex session with proxy variables, a proxy in Chrome or agent-browser, plugins from managed settings, the interactive
   installer as a whole.
@@ -181,12 +182,13 @@ Before the build (2026-12-26): Supervisor (start/base-moved): rebase first. Reba
 - Task 3: base 9a6881bed1c8b6a49185564f5f75805c9a2ae1ee, end 2ef35c86c1d04c853cab51b5ef956fed307e7559: files clean, c05046d9
 - Task 4: base 450453e609d1d498d62d5163edcb62a783f28f1b, end 2a83642b149cecdce870dcee6f24997559db2ba0: files clean, 5d9bec6b
 - Task 5: base 675834e608b69497fac438fcf919a887b24f3508, end 0773c1e09e8d58d8877c3123f9550d2c15791be2: files clean, 4fbe705e
-- Fix 1, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 15: base 66e556f44c7d512bdbd9ce7e363d248387c2fdae, end 2507aca04961cbd0c15b34e1bc01dc90697d6b7a: files clean, 50ccb6b1, c8b7820e, 3744bb7a
-- Task 6: base 2507aca04961cbd0c15b34e1bc01dc90697d6b7a, end 68435934009f2756f4a731f1008e64fa81ce8553: files clean, c134abd0
+- Fix 1, 2, 3, 4, 5, 6, 8, 10, 12, 13, 14, 15: base 66e556f44c7d512bdbd9ce7e363d248387c2fdae, end 2507aca04961cbd0c15b34e1bc01dc90697d6b7a: files clean, b398377f, 653c175e, d61d0236
+- Task 6: base 2507aca04961cbd0c15b34e1bc01dc90697d6b7a, end 68435934009f2756f4a731f1008e64fa81ce8553: files clean, 7c237d56
 
 Rebased onto bd4c8d17 on 2026-12-31, at the user's word ("1 rebase"). Two conflicts, both resolved as the union: `Cargo.toml` (main's versions plus
-the `socks` feature) and the imports of `tools/web/web-mcp/tests/fetch.rs`. The commits named above for Tasks 1 to 5 are now 466adc50, 0e3f16b1,
-ef34edf8, 58a9ce09 and fb48a3ce.
+the `socks` feature) and the imports of `tools/web/web-mcp/tests/fetch.rs`. Rebased once more the same day, onto bd7c5063, without a conflict:
+Supervisor (start/base-moved). The commits named above for Tasks 1 to 5 are now 6a25af87, f4a18003,
+6f8a8f0a, e99506c5 and 822e35e9.
 
 ## Rulings
 
@@ -262,7 +264,7 @@ Each task had its own review, all approved without a Critical or Important findi
 ready to merge, no Critical or Important finding, six minor points; they are under **Parking lot** and went to the
 review below as undecided candidates.
 
-Checks after the rebase onto bd4c8d17, on 3744bb7a (2026-12-31), all green: `npm ci`, `node scripts/test.mjs repo node` (780 tests, 777 pass, 0 fail,
+Checks after the last rebase, onto bd7c5063, on 5626dfbd (2026-12-31), all green: `npm ci`, `node scripts/test.mjs repo node` (780 tests, 777 pass, 0 fail,
 3 skipped), `node scripts/test.mjs rust` (877 pass), `npm run typecheck`, clippy, `cargo fmt --check`, `cargo deny check` (`Cargo.lock` as on
 `main`), the harness check with `--strict` (Codex 0.180.0, Antigravity 1.5.13, opencode 2.3.0), the installer package check of `test.yml`,
 `npm run scan-skills` and `claude plugin validate .`.
