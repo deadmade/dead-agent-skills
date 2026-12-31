@@ -448,7 +448,7 @@ impl Sending<'_> {
                 .replies
                 .get(from)
                 .and_then(|reply| read(reply, source).ok())
-                .is_some_and(|value| held(self.masker, &value).is_some()),
+                .is_some_and(|value| held(self.masker, &value)),
             _ => false,
         })
     }
@@ -535,7 +535,8 @@ impl Sending<'_> {
             };
             let secret = match part {
                 Part::Secret(_) => Some(value.as_str()),
-                Part::Reply { .. } => held(self.masker, &value),
+                // The server may trim the padding, so the digits count also when the mask holds it.
+                Part::Reply { .. } if held(self.masker, &value) => Some(value.trim()),
                 _ => None,
             };
             if let Some(secret) = secret
@@ -550,7 +551,9 @@ impl Sending<'_> {
         }
         // A digit-only value matches only where no digit adjoins it, so one joined to digits needs its whole run masked.
         for span in digit_values {
-            self.masker.add(digit_run(&out, span));
+            for run in digit_runs(&out, span) {
+                self.masker.add(run);
+            }
         }
         Ok(out)
     }
@@ -558,20 +561,27 @@ impl Sending<'_> {
     /// Makes every misread secret in `value`, which is about to be sent, a value of its own, so that
     /// a second misreading of it is known too. A misread login stays a login of `host`.
     fn add_misread(&mut self, host: &str, value: &str) {
-        if let Some(values) = self.typed.values.get_mut(host) {
-            let mut typed = Masker::new();
-            for value in values.iter() {
-                typed.add(value);
-            }
-            for form in typed.misread_forms(&self.read_as) {
-                if value.contains(&form) && !values.contains(&form) {
-                    values.push(form);
-                }
-            }
+        let mut typed = Masker::new();
+        for value in self.typed.values.get(host).into_iter().flatten() {
+            typed.add(value);
+        }
+        let mut typed_forms = typed.misread_forms(&self.read_as);
+        typed_forms.retain(|form| !typed.holds(form));
+        let mut new = Masker::new();
+        for form in &typed_forms {
+            new.add(form);
         }
         for form in self.masker.misread_forms(&self.read_as) {
-            if value.contains(&form) {
-                self.masker.add(&form);
+            if !self.masker.holds(&form) {
+                new.add(&form);
+            }
+        }
+        for form in new.into_found(value) {
+            self.masker.add(&form);
+            if typed_forms.contains(&form)
+                && let Some(values) = self.typed.values.get_mut(host)
+            {
+                values.push(form);
             }
         }
     }
@@ -897,30 +907,30 @@ fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
     charset(headers).decode(bytes).0.into_owned()
 }
 
-/// `value` as `masker` holds it: whole, or without the spaces an XML reply may pad it with. The
+/// Whether `masker` holds `value`, whole or without the spaces an XML reply may pad it with. The
 /// second cut leaves a no-break space, in which a misread `à` ends.
-fn held<'v>(masker: &Masker, value: &'v str) -> Option<&'v str> {
+fn held(masker: &Masker, value: &str) -> bool {
     [
         value,
         value.trim_matches([' ', '\t', '\r', '\n']),
         value.trim(),
     ]
     .into_iter()
-    .find(|v| masker.holds(v))
+    .any(|v| masker.holds(v))
 }
 
-/// The maximal run of digits around `span`, which holds only digits. The digits of an escape right
-/// before it are no part of the run.
-fn digit_run(text: &str, span: Range<usize>) -> &str {
+/// The runs of digits around `span`, which holds only digits: from the last escape on, whose digits
+/// a server decodes, and the maximal one, for a server that drops the escape's `%`.
+fn digit_runs(text: &str, span: Range<usize>) -> [&str; 2] {
     let digit = |c: char| c.is_ascii_digit();
     let before = &text[..span.start];
-    let start = if ends_with_escape(before) {
-        before.len()
-    } else {
-        before.trim_end_matches(digit).len()
-    };
+    let whole = before.trim_end_matches(digit).len();
+    let decoded = (whole..=before.len())
+        .rev()
+        .find(|at| ends_with_escape(&before[..*at]))
+        .unwrap_or(whole);
     let end = text.len() - text[span.end..].trim_start_matches(digit).len();
-    &text[start..end]
+    [&text[decoded..end], &text[whole..end]]
 }
 
 /// `result` of a withheld reply, with the requests the chain will not send after it.

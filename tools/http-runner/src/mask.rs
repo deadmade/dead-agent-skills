@@ -475,7 +475,8 @@ impl Masker {
     }
 
     /// What each value becomes when it is sent as UTF-8 or Latin-1 and read as one of `read_as`,
-    /// where that differs from the value and is long enough to mask.
+    /// where that differs from the value and is long enough to mask. A form of nothing but U+FFFD is
+    /// left out: any broken text reads like that.
     #[must_use]
     pub fn misread_forms(&self, read_as: &[&'static Encoding]) -> Vec<String> {
         let mut forms = Vec::new();
@@ -487,7 +488,10 @@ impl Masker {
                 }
                 for reader in read_as {
                     let form = reader.decode_without_bom_handling(&bytes).0;
-                    if form != value.as_str() && maskable(&form) {
+                    if form != value.as_str()
+                        && maskable(&form)
+                        && form.chars().any(|c| c != char::REPLACEMENT_CHARACTER)
+                    {
                         forms.push(form.into_owned());
                     }
                 }
@@ -504,6 +508,33 @@ impl Masker {
             masker.add(&form);
         }
         masker
+    }
+
+    /// The added values that stand in `text` in any spelling, also one inside another, in one pass.
+    pub(crate) fn into_found(mut self, text: &str) -> Vec<String> {
+        let mut found = Vec::new();
+        if self.secrets.is_empty() {
+            return found;
+        }
+        let mut gaps = Gaps::new(text);
+        let mut first = Vec::new();
+        for (at, _) in text.char_indices() {
+            readings(text, at, &mut gaps.zeros, &mut first);
+            for (c, _) in &first {
+                let Some(secrets) = self.secrets.get_mut(c) else {
+                    continue;
+                };
+                // Once found, a value is not looked for again.
+                secrets.retain(|secret| {
+                    let stands = secret.end_at(at, &first, &mut gaps).is_some();
+                    if stands {
+                        found.push(secret.chars.iter().collect());
+                    }
+                    !stands
+                });
+            }
+        }
+        found
     }
 
     /// `text` with every added value replaced; where two start at one place, the longer wins.

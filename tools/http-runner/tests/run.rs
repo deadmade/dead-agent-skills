@@ -951,6 +951,51 @@ async fn login_misread_twice_is_not_carried_to_another_host() {
 }
 
 #[tokio::test]
+async fn login_misread_twice_inside_an_object_is_not_carried_to_another_host() {
+    // Inside the object the quote is written `\"`, so the garbled key never stands there literally.
+    let rig = rig(
+        "misread-twice-object",
+        &[
+            ("localhost", &[("KEY", "caf\"é-key-1")]),
+            ("127.0.0.1", &[]),
+        ],
+        |s: &Seen| {
+            let echo = if s.path == "/login" {
+                r#"{"k":"caf\"é-key-1"}"#
+            } else {
+                &s.body
+            };
+            misread("application/json", &format!(r#"{{"echo":{echo}}}"#))
+        },
+    );
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.$.echo}}}}\n\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{use.response.body.$.echo.k}}}}\n"
+    ));
+    let result = rig.run(&file, "steal").await;
+    says(&result, "`steal` (line 13) was not sent");
+    assert_eq!(rig.carrier.paths(), ["/login", "/use"]);
+    absent_from_saved(&rig, "-key-1");
+}
+
+#[tokio::test]
+async fn broken_text_is_not_taken_for_a_login_of_accents_only() {
+    let rig = rig(
+        "broken-text",
+        &[("localhost", &[("KEY", "ÄÖÜß")]), ("127.0.0.1", &[])],
+        |_| {
+            let body = b"{\"note\":\"\xE4\xE4\xE4\xE4\"}";
+            reply_bytes("200 OK", &[("Content-Type", "application/json")], body)
+        },
+    );
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name other\nPOST http://127.0.0.1:PORT/other\n\n{{{{login.response.body.$.note}}}}\n"
+    ));
+    let result = rig.run(&file, "other").await;
+    says(&result, "`other`: 200 OK");
+    assert_eq!(rig.carrier.paths(), ["/login", "/other"]);
+}
+
+#[tokio::test]
 async fn padded_misread_token_gets_its_reply_checked() {
     for (tag, token) in [("bare", "tok-key-à"), ("line", "\n  tok-key-à\n")] {
         let rig = rig(
@@ -978,21 +1023,33 @@ async fn padded_misread_token_gets_its_reply_checked() {
 
 #[tokio::test]
 async fn padded_digits_joined_to_a_digit_are_masked_as_one_run() {
-    for (tag, token, path, gone, saved) in [
+    let header = "\n###\n# @name other\nGET http://localhost:PORT/other\nX-T: {{login.response.body.//token}}\n";
+    for (tag, token, path, other, gone, saved) in [
         (
             "left",
             "12345678\n",
             "99{{login.response.body.//token}}",
+            "",
             "9912345678",
             "/use/9999999999%0A",
         ),
-        // The `20` of the last escaped space is no part of the number.
+        // The header makes the mask hold the padded text itself.
+        (
+            "header",
+            "12345678\n",
+            "99{{login.response.body.//token}}",
+            header,
+            "9912345678",
+            "/use/9999999999%0A",
+        ),
+        // The `20` of the last escaped space is hidden too, for a server that drops the `%`.
         (
             "line",
             "\n  12345678\n",
             "{{login.response.body.//token}}7",
+            "",
             "12345678",
-            "/use/%0A%20%2099999999%0A7",
+            "/use/%0A%20%9999999999%0A7",
         ),
     ] {
         let rig = rig(
@@ -1003,18 +1060,44 @@ async fn padded_digits_joined_to_a_digit_are_masked_as_one_run() {
                     ok(&format!("<r><token>{token}</token></r>"))
                 } else {
                     let decoded = s.path.replace("%0A", "\n").replace("%20", " ");
-                    ok(&format!("echo {} {decoded}", s.path))
+                    ok(&format!("echo {} {}", s.path, decoded.trim()))
                 }
             },
         );
         let file = rig.file(&format!(
-            "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{path}\n"
+            "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{path}\n{other}"
         ));
         let result = rig.run(&file, "use").await;
         says(&result, &format!("echo {saved}"));
         never(&result, gone);
         absent_from_saved(&rig, gone);
         says(&rig.saved_for("use")[0], saved);
+    }
+}
+
+#[tokio::test]
+async fn digits_after_an_escape_are_masked_decoded_and_without_its_percent_sign() {
+    for (tag, before) in [("bare", "%20"), ("digits", "%2099")] {
+        for (server, percent) in [("decodes", "%20"), ("drops", "%")] {
+            let rig = rig(
+                &format!("escape-{tag}-{server}"),
+                TYPED_KEY,
+                move |s: &Seen| {
+                    if s.path == "/login" {
+                        ok("<r><token>12345678</token></r>")
+                    } else {
+                        ok(&format!("echo {}", s.path.replace(percent, "")))
+                    }
+                },
+            );
+            let file = rig.file(&format!(
+                "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{before}{{{{login.response.body.//token}}}}\n"
+            ));
+            let result = rig.run(&file, "use").await;
+            says(&result, "echo /use/99999999");
+            never(&result, "12345678");
+            absent_from_saved(&rig, "12345678");
+        }
     }
 }
 
