@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for docs-and-azure-follow-ups.'
 ---
 
 # Docs and Azure follow-ups: flow
@@ -41,6 +41,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
   settle finding 1 after its second failed fix by the user
 - Gate 4, decisions approved: 2026-12-31, by the supervisor (decide/decisions, decide/parking-lot); the checklist's rule and its two
   older sentences by the user, who also accepted that the Windows tests don't run here
+- Gate 5, pull request approved: 2027-01-01, by the supervisor (close/pr-text, close/closing-commit, close/menu)
 
 ## Skipped
 
@@ -48,7 +49,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 
 - The Windows tests (the `windows-latest` jobs of `test.yml` and `crates.yml`): they can't run on this machine; the pull request's own
   checks run them. Accepted by the user, 2026-12-31 ("1 accept").
-- opencode in `npm run check:harnesses`: not on PATH; it runs after the rebase.
+- opencode in `npm run check:harnesses`: skipped before the rebase (not on PATH), run after it: green.
 
 ## Grounding
 
@@ -86,6 +87,10 @@ supported (corrected), 0 couldn't open. Four ways: `unanalyzedTests` as failed (
 **Checks** (2026-12-31, first at 735f7b49 and again with the review's fixes on top, with this run's folder and the review's report untracked; all measured): `npm test` green (repository checks, 772 Node tests, 3 of them skipped, 864 Rust tests with 1 skipped), `npm run typecheck`, clippy over the workspace, `cargo fmt --check` and `cargo deny
 check` green, `npm run check:harnesses` green for Codex and Antigravity, opencode skipped (not on PATH). `npm run scan-skills` not run:
 no skill changed.
+
+**Checks after the rebase** onto origin/main at 03aff474 (no conflict; run on 7aadb36a on 2026-12-31, all measured): the repository checks, 780
+Node tests, 3 of them skipped, 882 Rust tests, `npm run typecheck`, clippy over the workspace, `cargo fmt --check`, `cargo deny check` and
+`npm run check:harnesses` for Codex, opencode and Antigravity: all green.
 
 ## Options
 
