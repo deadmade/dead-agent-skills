@@ -1,0 +1,72 @@
+{
+  $schema: "https://docs.renovatebot.com/renovate-schema.json",
+  extends: ["config:recommended"],
+  minimumReleaseAge: "3 days",
+  enabledManagers: ["cargo", "github-actions", "npm"],
+  semanticCommits: "enabled",
+
+  packageRules: [
+    {
+      description: "Only the actions themselves, not runner or tool versions",
+      matchManagers: ["github-actions"],
+      matchDepTypes: ["!action"],
+      enabled: false,
+    },
+    {
+      description: "Node's version is chosen by hand",
+      matchManagers: ["npm"],
+      matchDepTypes: ["engines", "devEngines.runtime"],
+      enabled: false,
+    },
+    {
+      description: "Actions make no release",
+      matchManagers: ["github-actions"],
+      groupName: "actions",
+      separateMajorMinor: false,
+      semanticCommitType: "ci",
+    },
+    {
+      description: "Shipped with the diagrams plugin, so an update makes a release",
+      matchManagers: ["npm"],
+      matchDepTypes: ["dependencies"],
+      groupName: "diagrams",
+      separateMajorMinor: false,
+      semanticCommitType: "fix",
+    },
+    {
+      description: "Development tools make no release",
+      matchManagers: ["npm"],
+      matchDepTypes: ["devDependencies"],
+      groupName: "tools",
+      separateMajorMinor: false,
+      semanticCommitType: "build",
+    },
+    {
+      description: "One workspace and lockfile",
+      matchManagers: ["cargo"],
+      groupName: "cargo",
+      separateMajorMinor: false,
+      semanticCommitType: "fix",
+    },
+    {
+      description: "An alpha, chosen by hand",
+      matchPackageNames: ["bpmn-auto-layout"],
+      enabled: false,
+    },
+    {
+      description: "From 13 on it lacks the call the syntax check uses",
+      matchPackageNames: ["mermaid"],
+      allowedVersions: "<13",
+    },
+    {
+      description: "From 0.25 on it nests what follows a file-scoped namespace, which outline.mjs doesn't read yet",
+      matchPackageNames: ["tree-sitter-c-sharp"],
+      allowedVersions: "<0.25",
+    },
+    {
+      description: "Azure's reqwest and azure_core must move together, with azure_devops_rust_api",
+      matchPackageNames: ["reqwest", "azure_core"],
+      enabled: false,
+    },
+  ],
+}

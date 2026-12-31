@@ -52,7 +52,7 @@ skips a harness that isn't on PATH, and `node scripts/check-harnesses.mjs codex`
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
-get their type from `.github/dependabot.yml` (`commit-message`) and `tools/upstream-sync/src/sources.ts` (`title`).
+get their type from `renovate.json5` (`semanticCommitType`) and `tools/upstream-sync/src/sources.ts` (`title`).
 
 The repo's merge settings and rulesets live in its GitHub settings (Settings → General and Rules), not in the repo. Pull
 requests merge by squash only, with the title as the whole commit message. main takes one once `test (ubuntu-latest)`,

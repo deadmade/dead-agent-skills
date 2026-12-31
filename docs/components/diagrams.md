@@ -36,10 +36,10 @@ scripts open into the gitignored `lib/`. It runs at the start of every build and
   test keeps both out of `plugins/catalog.json`.
 - **No library under `skills/`.** The skill scan, a required check, doesn't finish on Mermaid's file.
 
-Dependabot puts all of them into one pull request, so one library that fails a test holds up every update. The tests
+Renovate puts all of them into one pull request, so one library that fails a test holds up every update. The tests
 draw the BPMN samples byte for byte (`skills/bpmn/tests/fixtures/`) and compare saved Mermaid verdicts
 (`skills/pages/tests/syntax.json`), so a changed layout or verdict fails them. Three are left out in
-`.github/dependabot.yml`:
+`renovate.json5`:
 
 - `bpmn-auto-layout`, an alpha that is updated by hand.
 - tree-sitter-c-sharp from 0.25 on: it puts the declarations after a C# `namespace X;` inside the namespace, no longer
@@ -146,8 +146,7 @@ both on request.
 
 ## What Mermaid 13 needs
 
-Dependabot ignores it, because it no longer has the `mermaidAPI` object. Before the `ignore` in `.github/dependabot.yml`
-goes:
+Renovate leaves it out, because it no longer has the `mermaidAPI` object. Before its rule in `renovate.json5` goes:
 
 - `parse.mjs` needs another source for the nodes, edges and participants it counts. `mermaid.parse` gives only the
   verdict, though without a browser and without the fakes.
