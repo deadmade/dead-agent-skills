@@ -46,7 +46,7 @@ Rules:
   picked. A new plugin needs an entry in `plugins/catalog.json`: without one it doesn't ship, and no check says so. An
   opt-in one also needs its opencode block in README.md.
 - Moving a plugin's folder doesn't touch installs, but search the repository for its old path (`catalog.json`,
-  `treefmt.toml`, `dependabot.yml`, `upstream-sync`, `lint-allowlist.json`). Renaming a plugin or the marketplace
+  `treefmt.toml`, `upstream-sync`, `lint-allowlist.json`). Renaming a plugin or the marketplace
   (`dead-claude-skills`; `dead-agent-skills` in Codex) breaks installs: they are keyed on these names. `package.json`'s
   `repository` owns the GitHub name; README.md repeats it by hand.
 - The Rust crates are one Cargo workspace. Dependency versions go only in the root `Cargo.toml`'s
@@ -79,7 +79,7 @@ When what is vendored or its license changes, update THIRD_PARTY.md. For a new p
 
 ## Dependency updates
 
-Dependabot and the weekly sync open pull requests for most things. Update these by hand:
+Renovate and the weekly sync open pull requests for most things. Update these by hand:
 
 - the Nix inputs (`flake.lock`), which also update cargo-mutants
 - `reqwest` and `azure_core`, only together with `azure_devops_rust_api` (`mcp-azure.md`)

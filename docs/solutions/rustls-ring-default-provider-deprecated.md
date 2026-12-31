@@ -11,6 +11,6 @@
   since reqwest is `rustls-no-provider`). ring had been picked for "no cmake or C toolchain", which no longer held:
   aws-lc-sys 0.47 builds with `cc`, and ado-mcp already compiled it on every CI target. Cost: about +0.7 MB gzipped
   per binary (http-runner, measured). Pushed to the PR branch `dependabot/cargo/cargo-6f88c4bd38`.
-- **Spot it next time:** a red `rust` job on a Dependabot cargo PR with only `use of deprecated` errors is an upstream
-  deprecation, not a break: read the crate's release notes for the replacement before reaching for
+- **Spot it next time:** a red `rust` job on a dependency update of the crates with only `use of deprecated` errors is
+  an upstream deprecation, not a break: read the crate's release notes for the replacement before reaching for
   `#[allow(deprecated)]`, and grep the call sites' comments for why the old API was chosen.
