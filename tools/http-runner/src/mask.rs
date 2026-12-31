@@ -2,7 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::time::Instant;
 
@@ -73,45 +73,231 @@ fn xml_entity(c: char) -> Option<&'static str> {
     XML.iter().find(|(x, _)| *x == c).map(|(_, entity)| *entity)
 }
 
-fn json_short_escape(c: char) -> Option<&'static str> {
-    Some(match c {
-        '"' => "\\\"",
-        '\\' => "\\\\",
-        '/' => "\\/",
-        '\n' => "\\n",
-        '\r' => "\\r",
-        '\t' => "\\t",
-        '\u{8}' => "\\b",
-        '\u{c}' => "\\f",
-        _ => return None,
-    })
+/// The number that exactly `len` hex digits write at byte `at` of `text`.
+fn hex(text: &str, at: usize, len: usize) -> Option<u32> {
+    let digits = text.get(at..at + len)?;
+    // `from_str_radix` alone would take a sign.
+    if !digits.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    u32::from_str_radix(digits, 16).ok()
 }
 
-/// Every way a reply can write `c`: as it is, as an XML entity, as a JSON escape or percent-encoded,
-/// with either case of hex digit. One reply may escape some characters of a value and not others.
-fn spellings(c: char) -> Vec<String> {
-    let n = u32::from(c);
-    let mut units = [0; 2];
-    let mut json_u = String::new();
-    for unit in c.encode_utf16(&mut units).iter() {
-        let _ = write!(json_u, "\\u{unit:04X}");
+/// The character that a numeric entity (`&#39;`, `&#x27;`) at byte `at` of `text` means, and its end.
+fn numeric_entity(text: &str, at: usize) -> Option<(char, usize)> {
+    let body = text[at..].strip_prefix("&#")?;
+    let (digits, radix) = body
+        .strip_prefix(['x', 'X'])
+        .map_or((body, 10), |digits| (digits, 16));
+    let start = text.len() - digits.len();
+    let mut n = 0;
+    for (i, c) in digits.char_indices() {
+        if c == ';' && i > 0 {
+            return Some((char::from_u32(n)?, start + i + 1));
+        }
+        n = n * radix + c.to_digit(radix)?;
+        if n > u32::from(char::MAX) {
+            return None;
+        }
     }
-    let mut hex = vec![format!("&#x{n:X};"), json_u];
-    if !unreserved(c) {
-        hex.push(percent(c));
+    None
+}
+
+/// The character that a JSON escape at byte `at` of `text` means, and its end.
+fn json_escape(text: &str, at: usize) -> Option<(char, usize)> {
+    let c = match text.as_bytes().get(at + 1)? {
+        b'"' => '"',
+        b'\\' => '\\',
+        b'/' => '/',
+        b'n' => '\n',
+        b'r' => '\r',
+        b't' => '\t',
+        b'b' => '\u{8}',
+        b'f' => '\u{c}',
+        b'u' => {
+            let unit = |at: usize| {
+                let unit = text.get(at..)?.starts_with("\\u").then_some(at + 2)?;
+                u16::try_from(hex(text, unit, 4)?).ok()
+            };
+            let units = [Some(unit(at)?), unit(at + 6)];
+            let c = char::decode_utf16(units.into_iter().flatten())
+                .next()?
+                .ok()?;
+            return Some((c, at + 6 * c.len_utf16()));
+        }
+        _ => return None,
+    };
+    Some((c, at + 2))
+}
+
+/// Fills `out` with every character that `text` can mean at byte `at`, each with the byte where its
+/// spelling ends: as it is, form-encoded, as an XML entity, as a JSON escape or percent-encoded.
+fn readings(text: &str, at: usize, out: &mut Vec<(char, usize)>) {
+    out.clear();
+    let rest = &text[at..];
+    let Some(c) = rest.chars().next() else {
+        return;
+    };
+    out.push((c, at + c.len_utf8()));
+    match c {
+        // A form-encoded body writes a space as `+`.
+        '+' => out.push((' ', at + 1)),
+        '&' => {
+            out.extend(
+                XML.iter()
+                    .filter(|(_, entity)| rest.starts_with(entity))
+                    .map(|(c, entity)| (*c, at + entity.len())),
+            );
+            out.extend(numeric_entity(text, at));
+        }
+        '\\' => out.extend(json_escape(text, at)),
+        '%' => {
+            let byte = |at: usize| {
+                let digits = text.get(at..)?.starts_with('%').then_some(at + 1)?;
+                u8::try_from(hex(text, digits, 2)?).ok()
+            };
+            let mut bytes = [0; 4];
+            for n in 0..bytes.len() {
+                let Some(b) = byte(at + 3 * n) else {
+                    break;
+                };
+                bytes[n] = b;
+                if let Ok(s) = std::str::from_utf8(&bytes[..=n]) {
+                    out.extend(s.chars().map(|c| (c, at + 3 * (n + 1))));
+                    break;
+                }
+            }
+            // The same byte can be a whole character of a Latin-1 reply.
+            if bytes[0] >= 0xA0 {
+                out.push((char::from(bytes[0]), at + 3));
+            }
+        }
+        _ => {}
     }
-    let mut all = vec![c.to_string(), format!("&#{n};")];
-    all.extend(xml_entity(c).map(String::from));
-    all.extend(json_short_escape(c).map(String::from));
-    // A form-encoded body writes a space as `+`.
-    if c == ' ' {
-        all.push("+".into());
+}
+
+const CDATA_OPEN: &str = "<![CDATA[";
+const CDATA_CLOSE: &str = "]]>";
+
+/// The first and the last CDATA mark that a match skipped.
+#[derive(Clone, Copy, Default)]
+struct Cdata {
+    first: Option<&'static str>,
+    last: Option<&'static str>,
+}
+
+impl Cdata {
+    fn one(mark: &'static str) -> Self {
+        Self {
+            first: Some(mark),
+            last: Some(mark),
+        }
     }
-    all.extend(hex.iter().map(|s| s.to_lowercase()));
-    all.extend(hex);
-    all.sort_unstable();
-    all.dedup();
-    all
+
+    fn then(self, next: Self) -> Self {
+        Self {
+            first: self.first.or(next.first),
+            last: next.last.or(self.last),
+        }
+    }
+}
+
+/// A place in the text that a match has reached.
+#[derive(Clone, Copy)]
+struct Reached {
+    at: usize,
+    cdata: Cdata,
+}
+
+/// The last search for the end of a comment or an instruction: from where, and what it found.
+type Search = Option<(usize, Option<usize>)>;
+
+/// The rows of comments, instructions and CDATA marks in one text, which can split a value. It
+/// remembers what it has read, so a hostile reply can't make it read the same markup again.
+struct Gaps<'t> {
+    text: &'t str,
+    /// For every mark of a row read so far, the end of the row and the CDATA marks up to there.
+    rows: HashMap<usize, Reached>,
+    comment: Search,
+    instruction: Search,
+}
+
+impl<'t> Gaps<'t> {
+    fn new(text: &'t str) -> Self {
+        Self {
+            text,
+            rows: HashMap::new(),
+            comment: None,
+            instruction: None,
+        }
+    }
+
+    /// Where the row of marks that starts at byte `at` ends; `None` when none starts there.
+    fn row(&mut self, at: usize) -> Option<Reached> {
+        let mut marks = Vec::new();
+        let mut end = at;
+        let mut row = loop {
+            // Checked first, because this runs for nearly every character of a match.
+            if !matches!(self.text.as_bytes().get(end), Some(b'<' | b']')) {
+                break None;
+            }
+            if let Some(&known) = self.rows.get(&end) {
+                break Some(known);
+            }
+            let Some(mark) = self.mark(end) else {
+                break None;
+            };
+            marks.push((end, mark.cdata));
+            end = mark.at;
+        }
+        .unwrap_or(Reached {
+            at: end,
+            cdata: Cdata::default(),
+        });
+        for (start, cdata) in marks.into_iter().rev() {
+            row.cdata = cdata.then(row.cdata);
+            self.rows.insert(start, row);
+        }
+        (row.at > at).then_some(row)
+    }
+
+    /// The end of the one mark at byte `at`.
+    fn mark(&mut self, at: usize) -> Option<Reached> {
+        let rest = &self.text[at..];
+        for mark in [CDATA_OPEN, CDATA_CLOSE] {
+            if rest.starts_with(mark) {
+                return Some(Reached {
+                    at: at + mark.len(),
+                    cdata: Cdata::one(mark),
+                });
+            }
+        }
+        let end = if rest.starts_with("<!--") {
+            find(self.text, "-->", at + 4, &mut self.comment)? + 3
+        } else if rest.starts_with("<?") {
+            find(self.text, "?>", at + 2, &mut self.instruction)? + 2
+        } else {
+            return None;
+        };
+        Some(Reached {
+            at: end,
+            cdata: Cdata::default(),
+        })
+    }
+}
+
+/// Where `what` first stands in `text` from byte `from`, answered from `last` when that search
+/// already covers it.
+fn find(text: &str, what: &str, from: usize, last: &mut Search) -> Option<usize> {
+    if let Some((searched, found)) = *last
+        && searched <= from
+        && found.is_none_or(|found| from <= found)
+    {
+        return found;
+    }
+    let found = text[from..].find(what).map(|i| from + i);
+    *last = Some((from, found));
+    found
 }
 
 /// Whether `s` ends in a percent escape or a JSON unicode escape, whose last digit belongs to
@@ -133,49 +319,59 @@ pub fn maskable(value: &str) -> bool {
     value.chars().count() >= MIN_CHARS
 }
 
-/// One value to remove, as the spellings of each of its characters.
+/// One value to remove.
 #[derive(Clone)]
 struct Secret {
-    chars: Vec<Vec<String>>,
+    chars: Vec<char>,
     mask: String,
     digits: bool,
 }
 
 impl Secret {
-    /// Where the longest spelling of the value that starts at byte `start` of `text` ends.
-    fn end_at(&self, text: &str, start: usize) -> Option<usize> {
-        // Nearly every position fails on its first character; this spares it the allocations below.
-        if !self.chars[0]
-            .iter()
-            .any(|s| text[start..].starts_with(s.as_str()))
-        {
-            return None;
-        }
+    /// Where the longest spelling of the value that starts at byte `start` of the text ends, where
+    /// `first` are the text's readings at `start`.
+    fn end_at(&self, start: usize, first: &[(char, usize)], gaps: &mut Gaps) -> Option<Reached> {
+        let text = gaps.text;
         // The places the spelling so far can end, since one spelling may begin another
         // (`&` and `&amp;`).
-        let mut ends = vec![start];
-        for spellings in &self.chars {
-            let mut next: Vec<usize> = ends
-                .iter()
-                .flat_map(|&e| {
-                    spellings
-                        .iter()
-                        .filter(move |s| text[e..].starts_with(s.as_str()))
-                        .map(move |s| e + s.len())
-                })
-                .collect();
-            next.sort_unstable();
-            next.dedup();
+        let mut ends: Vec<Reached> = first
+            .iter()
+            .filter(|(c, _)| *c == self.chars[0])
+            .map(|&(_, at)| Reached {
+                at,
+                cdata: Cdata::default(),
+            })
+            .collect();
+        let mut next = Vec::new();
+        let mut read = Vec::new();
+        for want in &self.chars[1..] {
+            next.clear();
+            for &end in &ends {
+                let after_row = gaps.row(end.at).map(|row| Reached {
+                    at: row.at,
+                    cdata: end.cdata.then(row.cdata),
+                });
+                for from in std::iter::once(end).chain(after_row) {
+                    readings(text, from.at, &mut read);
+                    next.extend(
+                        read.iter()
+                            .filter(|(c, _)| c == want)
+                            .map(|&(_, at)| Reached { at, ..from }),
+                    );
+                }
+            }
+            next.sort_unstable_by_key(|end| end.at);
+            next.dedup_by_key(|end| end.at);
             if next.is_empty() {
                 return None;
             }
-            ends = next;
+            std::mem::swap(&mut ends, &mut next);
         }
         let end = *ends.last()?;
         let digit = |c: char| c.is_ascii_digit();
         let before = &text[..start];
         let inside_number = (before.ends_with(digit) && !ends_with_escape(before))
-            || text[end..].starts_with(digit);
+            || text[end.at..].starts_with(digit);
         (!(self.digits && inside_number)).then_some(end)
     }
 }
@@ -212,7 +408,7 @@ impl Masker {
         }
         let digits = value.chars().all(|c| c.is_ascii_digit());
         self.secrets.push(Secret {
-            chars: value.chars().map(spellings).collect(),
+            chars: value.chars().collect(),
             mask: if digits {
                 "9".repeat(value.len())
             } else {
@@ -250,20 +446,34 @@ impl Masker {
         let mut out = String::with_capacity(text.len());
         let mut i = 0;
         let mut steps = 0_u32;
+        let mut gaps = Gaps::new(text);
+        let mut first = Vec::new();
         while let Some(c) = text[i..].chars().next() {
-            // One position can cost milliseconds against many long values that share a prefix.
-            if steps.is_multiple_of(16) && until.is_some_and(|until| Instant::now() >= until) {
+            // One position can cost milliseconds against many long values that share a prefix, and
+            // an entity or a mark can be long to read.
+            if (steps.is_multiple_of(16) || matches!(c, '&' | '<'))
+                && until.is_some_and(|until| Instant::now() >= until)
+            {
                 return None;
             }
             steps = steps.wrapping_add(1);
+            readings(text, i, &mut first);
             let longest = self
                 .secrets
                 .iter()
-                .filter_map(|s| s.end_at(text, i).map(|end| (end, &s.mask)))
-                .max_by_key(|(end, _)| *end);
+                .filter(|s| first.iter().any(|(c, _)| *c == s.chars[0]))
+                .filter_map(|s| s.end_at(i, &first, &mut gaps).map(|end| (end, &s.mask)))
+                .max_by_key(|(end, _)| end.at);
             if let Some((end, mask)) = longest {
                 out.push_str(mask);
-                i = end;
+                // The marks skipped inside the match, so the CDATA sections around it stay paired.
+                if end.cdata.first == Some(CDATA_CLOSE) {
+                    out.push_str(CDATA_CLOSE);
+                }
+                if end.cdata.last == Some(CDATA_OPEN) {
+                    out.push_str(CDATA_OPEN);
+                }
+                i = end.at;
             } else {
                 out.push(c);
                 i += c.len_utf8();
@@ -285,6 +495,14 @@ mod tests {
             m.add(v);
         }
         m.apply(text)
+    }
+
+    fn masked_until(values: &[&str], text: &str, until: Instant) -> Option<String> {
+        let mut m = Masker::new();
+        for v in values {
+            m.add(v);
+        }
+        m.apply_until(text, until)
     }
 
     #[test]
@@ -331,6 +549,63 @@ mod tests {
         }
         // Python's JSON writes every non-ASCII character as an escape, an emoji as a surrogate pair.
         assert_eq!(masked(&["pé😀x1"], "p\\u00e9\\ud83d\\ude00x1"), "***");
+    }
+
+    #[test]
+    fn ordinary_characters_are_masked_in_every_encoding() {
+        for form in [
+            "a%7Eb%27cd",
+            "a%7eb'cd",
+            "%61~b'cd",
+            "a~b&#039;cd",
+            "a~b&#0000039;cd",
+            "a~b&#x0027;cd",
+            "a~b&#X27;cd",
+            "\\u0061~b'cd",
+        ] {
+            assert_eq!(masked(&["a~b'cd"], &format!("<{form}>")), "<***>", "{form}");
+        }
+        assert_eq!(masked(&["1234"], "x%31%32%33%34y"), "x9999y");
+        for form in ["caf%C3%A9-key", "caf%E9-key", "caf%e9-key"] {
+            assert_eq!(masked(&["café-key"], form), "***", "{form}");
+        }
+    }
+
+    #[test]
+    fn a_value_split_by_markup_is_masked() {
+        for (text, want) in [
+            ("<t>1234<!--x-->abcd</t>", "<t>***</t>"),
+            ("<t>12<!--x--><!--y-->34abcd</t>", "<t>***</t>"),
+            ("<t>1234<?p q?>abcd</t>", "<t>***</t>"),
+            ("<t><![CDATA[1234abcd]]></t>", "<t><![CDATA[***]]></t>"),
+            ("<t>1234<![CDATA[abcd]]></t>", "<t>***<![CDATA[]]></t>"),
+            ("<t><![CDATA[1234]]>abcd</t>", "<t><![CDATA[***]]></t>"),
+            ("<t>12<![CDATA[34]]>abcd</t>", "<t>***</t>"),
+            (
+                "<t><![CDATA[12]]>34<![CDATA[abcd]]></t>",
+                "<t><![CDATA[***]]><![CDATA[]]></t>",
+            ),
+            ("<t>1234<!-- ]]> -->abcd</t>", "<t>***</t>"),
+        ] {
+            assert_eq!(masked(&["1234abcd"], text), want, "{text}");
+        }
+        assert_eq!(
+            masked(&["12345678"], "<t>1234<!--x-->5678</t>"),
+            "<t>99999999</t>"
+        );
+    }
+
+    #[test]
+    fn hostile_markup_does_not_slow_masking() {
+        let open = "a<!--".repeat(200_000);
+        let row = format!("{open}-->{}", "<!---->".repeat(200_000));
+        for text in [open, row] {
+            let until = Instant::now() + std::time::Duration::from_secs(10);
+            assert_eq!(
+                masked_until(&["abcd"], &text, until).as_deref(),
+                Some(text.as_str())
+            );
+        }
     }
 
     #[test]
