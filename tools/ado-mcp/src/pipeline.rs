@@ -15,7 +15,7 @@ use serde::Deserialize;
 use serde::de::IgnoredAny;
 use serde_json::json;
 
-use crate::api::{ApiError, V71_PREVIEW};
+use crate::api::{ApiError, V71_PREVIEW, json};
 use crate::ctx::{Ctx, given, seg};
 use crate::out::{REPLY_MAX, args, cut, full_ref, more, ref_name, strip_ansi};
 
@@ -92,6 +92,8 @@ const LINE_MAX: usize = 1000;
 const ISSUES_MAX: usize = 20;
 /// Failed tests `pipeline_view` shows, and the stack trace lines of each.
 const FAILED_MAX: usize = 20;
+/// The outcomes of a failed test. `unanalyzedTests` leaves out a failure once somebody has analysed it.
+const FAILED_OUTCOMES: &str = "Failed,Aborted,Timeout,Error";
 const STACK_MAX: usize = 5;
 /// Step names an error lists.
 const NAMES_MAX: usize = 20;
@@ -397,6 +399,20 @@ fn job_attempt(r: &TestRun) -> Option<(JobKey<'_>, (i32, i32, i32))> {
     Some((key, attempt))
 }
 
+/// A test run's results by outcome, read by hand: one `resultMetadata` spelling the crate's model doesn't know
+/// loses the whole answer.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Statistics {
+    run_statistics: Option<Vec<Outcome>>,
+}
+
+#[derive(Deserialize)]
+struct Outcome {
+    outcome: Option<String>,
+    count: Option<usize>,
+}
+
 type JobKey<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 
 /// The test runs that count, by id: a retried job publishes again, so of one job's runs only those of its latest
@@ -418,17 +434,23 @@ fn latest_attempts(mut runs: Vec<TestRun>) -> Vec<TestRun> {
         .collect()
 }
 
-/// `tests: <passed> passed, <failed> failed, <skipped> skipped` over `runs`, then the first `FAILED_MAX` failed tests
-/// (the error's first line, the stack trace's first `STACK_MAX` lines), then how many of the counted failures weren't
-/// shown, when `rest` is given (the failed tests couldn't all be read otherwise).
-fn test_lines(runs: &[TestRun], failed: &[TestCaseResult], rest: Option<&str>) -> Vec<String> {
+/// `tests: <passed> passed, <failed> failed, <skipped> skipped` over `runs`, each with its number of failed tests,
+/// then the first `FAILED_MAX` failed tests (the error's first line, the stack trace's first `STACK_MAX` lines), then
+/// how many of the counted failures weren't shown, when `rest` is given (the failed tests couldn't all be read
+/// otherwise).
+fn test_lines(
+    runs: &[(TestRun, usize)],
+    failed: &[TestCaseResult],
+    rest: Option<&str>,
+) -> Vec<String> {
     let n = |v: Option<i32>| usize::try_from(v.unwrap_or(0)).unwrap_or(0);
     let (mut passed, mut fails, mut skipped) = (0, 0, 0);
-    for r in runs {
-        let (p, f) = (n(r.passed_tests), n(r.unanalyzed_tests));
+    for &(ref r, f) in runs {
+        let p = n(r.passed_tests);
         passed += p;
         fails += f;
-        // A skipped test is published as `NotExecuted`: neither `notApplicableTests` nor `incompleteTests` counts it.
+        // A skipped test is published as `NotExecuted`: neither `notApplicableTests` nor `incompleteTests` counts it,
+        // so it is what is left of the total after the passed and the failed.
         skipped += n(r.total_tests).saturating_sub(p + f);
     }
     let mut lines = vec![format!(
@@ -466,7 +488,8 @@ fn test_lines(runs: &[TestRun], failed: &[TestCaseResult], rest: Option<&str>) -
 }
 
 /// The test result lines of run `run`: none when it published no tests or the server has no test area, one line when
-/// its test runs can't be read, the summary and one line more when their failed tests can't.
+/// its test runs can't be read, the summary and one line more when their failed tests can't, and a last line when the
+/// failed count may be too low.
 async fn test_results(ctx: &Ctx, proj: &str, run: u32, rest: &str) -> Vec<String> {
     let unread = |e: ApiError| vec![format!("tests: couldn't be read ({e})")];
     let api = &ctx.api;
@@ -487,13 +510,48 @@ async fn test_results(ctx: &Ctx, proj: &str, run: u32, rest: &str) -> Vec<String
         Err(e) if e.status != Some(404) => return unread(e),
         _ => return Vec::new(),
     };
+    let mut counted = Vec::with_capacity(runs.len());
+    let (mut unanswered, mut silent) = (None, false);
+    for r in runs {
+        let passed = r.passed_tests.unwrap_or(0);
+        let unanalyzed = r.unanalyzed_tests.unwrap_or(0);
+        let mut fails = usize::try_from(unanalyzed).unwrap_or(0);
+        let unaccounted = r.total_tests.unwrap_or(0) > passed.saturating_add(unanalyzed);
+        if let Some(id) = r.id.filter(|_| unaccounted && unanswered.is_none()) {
+            let statistics = api
+                .az(|| {
+                    api.test
+                        .runs_client()
+                        .get_test_run_statistics(&api.org, proj, id)
+                        .send()
+                })
+                .await
+                .and_then(|a| json::<Statistics>(&a.into_raw_response().into_body()));
+            match statistics {
+                Ok(s) => {
+                    let outcomes = s.run_statistics.unwrap_or_default();
+                    silent |= outcomes.is_empty();
+                    let failures = outcomes.iter().filter(|o| {
+                        let name = o.outcome.as_deref().unwrap_or_default();
+                        FAILED_OUTCOMES
+                            .split(',')
+                            .any(|f| f.eq_ignore_ascii_case(name))
+                    });
+                    fails = fails.max(failures.filter_map(|o| o.count).sum());
+                }
+                Err(e) => unanswered = Some(e.with_what("test statistics")),
+            }
+        }
+        counted.push((r, fails));
+    }
     let mut failed = Vec::new();
-    for r in &runs {
+    let mut unlisted = None;
+    for &(ref r, fails) in &counted {
         let remaining = FAILED_MAX.saturating_sub(failed.len());
         if remaining == 0 {
             break;
         }
-        let Some(id) = r.id.filter(|_| r.unanalyzed_tests.unwrap_or(0) > 0) else {
+        let Some(id) = r.id.filter(|_| fails > 0) else {
             continue;
         };
         let top = i32::try_from(remaining).unwrap_or(i32::MAX);
@@ -502,7 +560,7 @@ async fn test_results(ctx: &Ctx, proj: &str, run: u32, rest: &str) -> Vec<String
                 api.test
                     .results_client()
                     .list(&api.org, proj, id)
-                    .outcomes("Failed")
+                    .outcomes(FAILED_OUTCOMES)
                     .top(top)
                     .into_future()
             })
@@ -510,14 +568,20 @@ async fn test_results(ctx: &Ctx, proj: &str, run: u32, rest: &str) -> Vec<String
         match page {
             Ok(l) => failed.extend(l.value.into_iter().take(remaining)),
             Err(e) => {
-                let mut lines = test_lines(&runs, &failed, None);
                 let e = e.with_what("test results");
-                lines.push(format!("  failed tests couldn't be read ({e})"));
-                return lines;
+                unlisted = Some(format!("  failed tests couldn't be read ({e})"));
+                break;
             }
         }
     }
-    test_lines(&runs, &failed, Some(rest))
+    let mut lines = test_lines(&counted, &failed, unlisted.is_none().then_some(rest));
+    lines.extend(unlisted);
+    let why = match unanswered {
+        Some(e) => Some(format!("how the tests ended couldn't be read ({e})")),
+        None => silent.then(|| "the server didn't say how the tests ended".into()),
+    };
+    lines.extend(why.map(|w| format!("  failed may be too low: {w}")));
+    lines
 }
 
 /// # Errors
@@ -1443,7 +1507,7 @@ mod tests {
             .collect();
         // Skipped: 30 − 4 − 25.
         let lines = test_lines(
-            &[test_run(1, "Unit", 30, 4, 25)],
+            &[(test_run(1, "Unit", 30, 4, 25), 25)],
             &failed,
             Some(": pipeline_log run=7"),
         );
@@ -1459,15 +1523,19 @@ mod tests {
             lines[lines.len() - 1],
             "  … 5 more failed tests: pipeline_log run=7"
         );
-        let lines = test_lines(&[test_run(1, "Unit", 21, 0, 21)], &failed, Some(""));
+        let lines = test_lines(&[(test_run(1, "Unit", 21, 0, 21), 21)], &failed, Some(""));
         assert_eq!(lines[lines.len() - 1], "  … 1 more failed test");
         // Fewer results than the counts promise: the rest is counted from those shown.
-        let lines = test_lines(&[test_run(1, "Unit", 25, 0, 25)], &failed[..10], Some(""));
+        let lines = test_lines(
+            &[(test_run(1, "Unit", 25, 0, 25), 25)],
+            &failed[..10],
+            Some(""),
+        );
         assert_eq!(lines[lines.len() - 1], "  … 15 more failed tests");
         // No error message, no stack trace: the name alone.
         let bare: TestCaseResult =
             serde_json::from_value(serde_json::json!({"testCaseTitle": "t"})).unwrap();
-        let lines = test_lines(&[test_run(1, "Unit", 1, 0, 1)], &[bare], Some(""));
+        let lines = test_lines(&[(test_run(1, "Unit", 1, 0, 1), 1)], &[bare], Some(""));
         assert_eq!(lines, ["tests: 0 passed, 1 failed, 0 skipped", "  t"]);
     }
 
