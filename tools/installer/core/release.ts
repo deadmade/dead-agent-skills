@@ -13,7 +13,7 @@ export const marketplaceArg = () => `${REPO}@${RELEASE_BRANCH}`;
 export const marketplaceSource = () => ({ source: 'github', repo: REPO, ref: RELEASE_BRANCH });
 
 // Release assets: the binaries and the installer, attached to each vX.Y.Z by release.yml.
-export const RELEASES = `https://github.com/${REPO}/releases/download`;
+const RELEASES = `https://github.com/${REPO}/releases/download`;
 // The installer itself, built to JS and attached to every release by release.yml. npx caches by URL, so the README's
 // latest/ link keeps running the first installer it fetched: each run hands over to a newer release (newerInstaller).
 export const installerUrl = (version: string) => `${RELEASES}/v${version}/installer.tgz`;

@@ -9,14 +9,11 @@ const json = (p: string) => JSON.parse(text(p));
 const releaseTools = () => Object.entries(TOOLS.tools).filter(([, t]) => t.source === 'release');
 
 test('release tool: the archive built for this machine', () => {
-  const win = resolveTool('web-mcp', 'win32', 'x64', '1.2.3')!;
-  assert.equal(
-    win.url,
-    'https://github.com/deadmade/dead-agent-skills/releases/download/v1.2.3/web-mcp-x86_64-pc-windows-msvc.zip',
-  );
+  const win = resolveTool('web-mcp', 'win32', 'x64')!;
+  assert.equal(win.url, undefined);
   assert.equal(win.file, 'web-mcp-x86_64-pc-windows-msvc.zip');
   assert.equal(win.exe, 'web-mcp.exe');
-  const linux = resolveTool('ado-mcp', 'linux', 'x64', '1.0.0')!;
+  const linux = resolveTool('ado-mcp', 'linux', 'x64')!;
   assert.equal(linux.file, 'ado-mcp-x86_64-unknown-linux-musl.tar.gz');
   assert.equal(linux.exe, 'ado-mcp');
   assert.equal(linux.digest, undefined);
@@ -28,30 +25,30 @@ test('release tool: no asset where no build exists', () => {
     ['linux', 'ia32'],
     ['freebsd', 'x64'],
   ])
-    assert.equal(resolveTool('web-mcp', platform, arch, '1.0.0'), undefined, `no build for ${platform}-${arch}`);
+    assert.equal(resolveTool('web-mcp', platform, arch), undefined, `no build for ${platform}-${arch}`);
 });
 
 test('github tool: the pinned archive, url derived from repo, prefix and version, only with a sha256 for the platform', () => {
   type Github = Extract<(typeof TOOLS.tools)[string], { source: 'github' }>;
   const ab = TOOLS.tools['agent-browser'] as Github;
-  const linux = resolveTool('agent-browser', 'linux', 'x64', '9.9.9')!;
+  const linux = resolveTool('agent-browser', 'linux', 'x64')!;
   assert.equal(
     linux.url,
     `https://github.com/vercel-labs/agent-browser/releases/download/v${ab.version}/agent-browser-linux-musl-x64`,
   );
   assert.equal(linux.digest, ab.files['linux-x64'].sha256);
   assert.equal(linux.raw, true);
-  assert.equal(resolveTool('agent-browser', 'win32', 'x64', '9.9.9')!.exe, 'agent-browser.exe');
-  assert.equal(resolveTool('agent-browser', 'darwin', 'arm64', '9.9.9'), undefined);
+  assert.equal(resolveTool('agent-browser', 'win32', 'x64')!.exe, 'agent-browser.exe');
+  assert.equal(resolveTool('agent-browser', 'darwin', 'arm64'), undefined);
 
   const clone = () => structuredClone(TOOLS);
 
   const noHash = clone();
   (noHash.tools['agent-browser'] as Github).files['linux-x64'].sha256 = '';
-  assert.equal(resolveTool('agent-browser', 'linux', 'x64', '9.9.9', noHash), undefined);
+  assert.equal(resolveTool('agent-browser', 'linux', 'x64', noHash), undefined);
   const badVersion = clone();
   (badVersion.tools['agent-browser'] as Github).version = '0.13; rm';
-  assert.equal(resolveTool('agent-browser', 'linux', 'x64', '9.9.9', badVersion), undefined);
+  assert.equal(resolveTool('agent-browser', 'linux', 'x64', badVersion), undefined);
 });
 
 test('shippedToolPath: libexec/<name>(.exe) in the plugin folder', () => {
@@ -66,7 +63,7 @@ test('crates-build.yml packs the archive names resolveTool builds', () => {
   const pack = yml.split('      - name: Package\n')[1];
   for (const [name] of releaseTools())
     for (const platform of ['win32', 'linux']) {
-      const file = resolveTool(name, platform, 'x64', '1.2.3')!.file;
+      const file = resolveTool(name, platform, 'x64')!.file;
       const [, target, archive] = /^.+?-(x86_64-.+)\.(zip|tar\.gz)$/.exec(file)!;
       assert.ok(plan.includes(`"target":"${target}","archive":"${archive}"`), file);
       assert.ok(pack.includes(`"$RUNNER_TEMP/dist/$name.${archive}"`), file);

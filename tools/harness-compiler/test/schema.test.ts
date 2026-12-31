@@ -33,6 +33,7 @@ test('manifest accepts the neutral shape and rejects harness leftovers', () => {
       { url: 'https://x', oauth: { clientId: 'c', callbackPort: 1.5 } },
       { url: 'https://x', oauth: { clientId: 'c', callbackPort: 1, clientSecret: 's' } },
     ].map((a) => ({ description: 'd', mcpServers: { a } })),
+    { description: 'd', config: { token: { type: 'string', title: 'T', env: 'TOKEN' } } },
     { description: 'd', themes: [] },
     { description: 'd', extensions: [] },
     { description: '' },

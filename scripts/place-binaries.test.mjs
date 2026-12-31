@@ -68,7 +68,7 @@ test('places github tools from the injected download', async () => {
     readFileSync(join(root, '.agents', 'plugins', 'web-mcp', 'libexec', 'agent-browser'), 'utf8'),
     'agent-browser-linux-musl-x64',
   );
-  const want = ['linux', 'win32'].map((platform) => resolveTool('agent-browser', platform, 'x64', '', tools).url);
+  const want = ['linux', 'win32'].map((platform) => resolveTool('agent-browser', platform, 'x64', tools).url);
   assert.deepEqual(urls.toSorted(), want.toSorted());
 });
 

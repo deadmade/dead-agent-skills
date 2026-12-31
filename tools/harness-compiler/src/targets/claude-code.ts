@@ -111,6 +111,8 @@ export const claudeCode: Target = {
         "deadmade's personal Claude Code setup: own skills plus the third-party plugins used on every machine.",
       metadata: { version },
       owner: { name: 'deadmade', url: 'https://github.com/deadmade' },
+      // Claude Code then uninstalls a plugin that is no longer listed, at its next start.
+      forceRemoveDeletedPlugins: true,
       plugins: plugins.map((p) => ({
         name: p.name,
         description: p.description,

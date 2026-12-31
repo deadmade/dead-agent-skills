@@ -57,13 +57,23 @@ export const planPlugins = (selected: string[], installedIds: string[]) => ({
   uninstall: installedIds.filter((id) => !selected.includes(id)),
 });
 
-// Everything not from our marketplace, except the official plugins we use.
+// Everything not from our marketplace, except the official plugins we use and the built-ins, which Claude Code can't
+// uninstall.
 export const foreignPlugins = (installedIds: string[], managedIds: string[]) =>
-  installedIds.filter((id) => marketOf(id) !== MARKETPLACE && !managedIds.includes(id));
+  installedIds.filter((id) => ![MARKETPLACE, 'builtin'].includes(marketOf(id)) && !managedIds.includes(id));
 
 // Ours but gone from the marketplace (dev-feature): nothing can update them, so every run removes them.
 export const retiredPlugins = (installedIds: string[], managedIds: string[]) =>
   installedIds.filter((id) => marketOf(id) === MARKETPLACE && !managedIds.includes(id));
+
+// The version a plugin has after `claude plugin update --json`; undefined when the answer names none.
+export function reachedVersion(out: string): string | undefined {
+  try {
+    return JSON.parse(out)?.newVersion;
+  } catch {
+    return undefined;
+  }
+}
 
 // Where Claude Code installed plugin `id`, from its installed_plugins.json; undefined when it isn't installed.
 // The user-scope install wins, else the first.

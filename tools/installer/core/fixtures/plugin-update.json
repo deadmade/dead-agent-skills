@@ -1,0 +1,25 @@
+{
+  "_source": "Answers of `claude plugin update a@tmk --json` (Claude Code 2.1.358, 2026-12-26, a test marketplace), both with exit 0. up_to_date: the marketplace copy could not be refreshed and 2.0.0 was out. updated: after a refresh.",
+  "up_to_date": {
+    "command": "update",
+    "outcome": "ok",
+    "plugin": "a@tmk",
+    "pluginId": "a@tmk",
+    "scope": "user",
+    "message": "a is already at the latest version (1.0.0).",
+    "updateOutcome": "up_to_date",
+    "oldVersion": "1.0.0",
+    "newVersion": "1.0.0"
+  },
+  "updated": {
+    "command": "update",
+    "outcome": "ok",
+    "plugin": "a@tmk",
+    "pluginId": "a@tmk",
+    "scope": "user",
+    "message": "Plugin \"a\" updated from 1.0.0 to 2.0.0 for scope user. Restart to apply changes.",
+    "updateOutcome": "updated",
+    "oldVersion": "1.0.0",
+    "newVersion": "2.0.0"
+  }
+}

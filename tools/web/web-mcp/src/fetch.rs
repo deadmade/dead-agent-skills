@@ -146,7 +146,8 @@ fn shown_type(mime: &str) -> String {
 
 /// The HTTP client. It follows no redirects (`send` does, checking each hop). With `public_only`
 /// its resolver drops private addresses, so a host that rebinds to one between our check and the
-/// connect still can't be reached.
+/// connect still can't be reached, unless a proxy resolves it. Only the hosts of the environment's
+/// proxies may have a private address.
 ///
 /// # Errors
 /// When reqwest can't build the client (no TLS provider).
@@ -159,14 +160,19 @@ pub fn client(public_only: bool) -> reqwest::Result<reqwest::Client> {
         )]))
         .redirect(reqwest::redirect::Policy::none());
     if public_only {
-        b.dns_resolver(Arc::new(PublicOnly))
+        b.dns_resolver(Arc::new(PublicOnly {
+            proxies: proxy_values().filter_map(|v| proxy_host(&v)).collect(),
+        }))
     } else {
         b
     }
     .build()
 }
 
-struct PublicOnly;
+struct PublicOnly {
+    /// The host names that may resolve to a private address.
+    proxies: Vec<String>,
+}
 
 /// The resolver's refusal; `send` turns it into `FetchError::Blocked`.
 #[derive(Debug)]
@@ -183,10 +189,11 @@ impl std::error::Error for OnlyPrivate {}
 impl reqwest::dns::Resolve for PublicOnly {
     fn resolve(&self, name: reqwest::dns::Name) -> reqwest::dns::Resolving {
         let host = name.as_str().to_owned();
+        let is_proxy = self.proxies.iter().any(|p| p.eq_ignore_ascii_case(&host));
         Box::pin(async move {
             let public: Vec<_> = tokio::net::lookup_host((host.as_str(), 0))
                 .await?
-                .filter(|a| !is_private_ip(a.ip()))
+                .filter(|a| is_proxy || !is_private_ip(a.ip()))
                 .collect();
             if public.is_empty() {
                 return Err(Box::new(OnlyPrivate(host)) as Box<dyn std::error::Error + Send + Sync>);
@@ -896,11 +903,26 @@ pub(crate) fn location(resp: &reqwest::Response, url: &Url) -> Option<Url> {
 /// A proxy in the environment (any case), which makes the connected peer the proxy, not the server.
 // shortcut: NO_PROXY is ignored, so a bypassed host is judged by its resolved address too; that's still right.
 fn proxied() -> bool {
-    ["http_proxy", "https_proxy", "all_proxy"].iter().any(|k| {
-        [k.to_string(), k.to_uppercase()]
-            .iter()
-            .any(|k| std::env::var(k).is_ok_and(|v| !v.is_empty()))
-    })
+    proxy_values().next().is_some()
+}
+
+/// The proxy variables that are set, in both cases.
+fn proxy_values() -> impl Iterator<Item = String> {
+    ["http_proxy", "https_proxy", "all_proxy"]
+        .into_iter()
+        .flat_map(|k| [k.to_owned(), k.to_uppercase()])
+        .filter_map(|k| std::env::var(k).ok())
+        .filter(|v| !v.is_empty())
+}
+
+/// The host in a proxy variable's value, which may lack its scheme (`proxy.company:8080`).
+fn proxy_host(value: &str) -> Option<String> {
+    let url = if value.contains("://") {
+        Url::parse(value)
+    } else {
+        Url::parse(&format!("http://{value}"))
+    };
+    url.ok()?.host_str().map(str::to_owned)
 }
 
 /// The host's addresses, or `None` when it doesn't resolve.
@@ -1391,6 +1413,26 @@ pub(crate) mod tests {
         );
         tokio::time::sleep(Duration::from_millis(200)).await;
         assert_eq!(accepted.load(std::sync::atomic::Ordering::SeqCst), 0);
+    }
+
+    #[tokio::test]
+    async fn public_only_lets_no_private_name_through_but_the_proxys() {
+        use reqwest::dns::Resolve as _;
+        for value in [
+            "http://user:pw@LocalHost:8080",
+            "LocalHost:8080",
+            "socks5h://LocalHost:1080",
+        ] {
+            let resolver = PublicOnly {
+                proxies: proxy_host(value).into_iter().collect(),
+            };
+            let proxy = resolver.resolve("localhost".parse().unwrap()).await;
+            assert!(proxy.is_ok(), "{value}: {:?}", proxy.err());
+            // The proxy's own address, under a name the variable doesn't hold.
+            let other = resolver.resolve("127.0.0.1".parse().unwrap()).await;
+            let e = other.err().expect(value);
+            assert!(e.is::<OnlyPrivate>(), "{value}: {e}");
+        }
     }
 
     #[test]

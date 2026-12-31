@@ -36,7 +36,25 @@ function antigravityAgent(agent: string, text: string) {
   return header + text.slice(end);
 }
 
-const BROWSER_VARS = ['WEB_MCP_CHROME', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR'];
+const PASSED_VARS = [
+  'WEB_MCP_CHROME',
+  'WEB_MCP_SEARCH_DIR',
+  'WEB_MCP_AGENT_BROWSER',
+  'HTTP_RUNNER_DIR',
+  'DISPLAY',
+  'WAYLAND_DISPLAY',
+  'XAUTHORITY',
+  'XDG_RUNTIME_DIR',
+  'XDG_DATA_HOME',
+  'HTTP_PROXY',
+  'HTTPS_PROXY',
+  'ALL_PROXY',
+  'NO_PROXY',
+  'http_proxy',
+  'https_proxy',
+  'all_proxy',
+  'no_proxy',
+];
 
 // One server as each harness's file writes it.
 // The user signs in to a url server in the harness, so its oauth and a header with a setting stay out.
@@ -57,8 +75,8 @@ function server(plugin: Plugin, s: McpServer) {
     ...(s.args ? { args: s.args } : {}),
   };
   return {
-    // Codex passes only HOME, LANG and PATH, and web-mcp needs these to find a browser and the screen.
-    codex: { ...start, cwd: '.', env_vars: [...settings.map(({ name }) => name), ...BROWSER_VARS] },
+    // Codex passes a server only basics such as HOME, PATH and LANG: browser, screen, folder and proxy are named here.
+    codex: { ...start, cwd: '.', env_vars: [...settings.map(({ name }) => name), ...PASSED_VARS] },
     antigravity: {
       ...start,
       cwd: '${PLUGIN_ROOT}',

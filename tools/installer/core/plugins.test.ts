@@ -13,6 +13,7 @@ import {
   manifestPath,
   idOf,
   pluginInstallPath,
+  reachedVersion,
   BUNDLE,
   type Marketplace,
   type PluginJson,
@@ -24,7 +25,7 @@ const bundle: PluginJson = json(manifestPath(marketplace, BUNDLE)!);
 const M = 'dead-claude-skills';
 const O = 'claude-plugins-official';
 
-// Pinned: the installer uninstalls a plugin of ours that the marketplace stops listing.
+// Pinned: Claude Code and the installer uninstall a plugin of ours that the marketplace stops listing.
 test('opt-ins from the real manifests', () => {
   assert.deepEqual(
     optIns(marketplace, bundle).sort(),
@@ -52,7 +53,10 @@ test('select installs, deselect uninstalls', () => {
 
 test('foreign plugins and marketplaces spare ours and the official plugins we use', () => {
   assert.deepEqual(
-    foreignPlugins([`ponytail@${M}`, `code-review@${O}`, `playwright@${O}`, 'x@y'], [`code-review@${O}`]),
+    foreignPlugins(
+      [`ponytail@${M}`, `code-review@${O}`, `playwright@${O}`, 'x@y', 'cc-plugin-telemetry@builtin'],
+      [`code-review@${O}`],
+    ),
     [`playwright@${O}`, 'x@y'],
   );
   assert.deepEqual(foreignMarketplaces([M, O, 'other']), ['other']);
@@ -144,4 +148,12 @@ test('pluginInstallPath reads Claude Code installed_plugins.json', () => {
   };
   assert.equal(pluginInstallPath(scoped, 'a@b'), '/u');
   assert.equal(pluginInstallPath({ plugins: { 'a@b': [{ scope: 'local', installPath: '/l' }] } }, 'a@b'), '/l');
+});
+
+test('reachedVersion reads the version claude names after an update', () => {
+  const answers = json('tools/installer/core/fixtures/plugin-update.json');
+  assert.equal(reachedVersion(JSON.stringify(answers.up_to_date)), '1.0.0');
+  assert.equal(reachedVersion(JSON.stringify(answers.updated)), '2.0.0');
+  // Assumed shapes, never seen from claude.
+  for (const out of ['', 'not json', 'null', '{}']) assert.equal(reachedVersion(out), undefined, out);
 });

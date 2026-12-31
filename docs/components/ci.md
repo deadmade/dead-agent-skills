@@ -125,7 +125,8 @@ The run's jobs, all from the tag:
 
 The installer points the marketplace at that branch (`RELEASE_BRANCH`, `core/release.ts`), so Claude Code's marketplace
 auto-update brings plugin updates, binaries included, without a rerun. Removing a plugin from the marketplace is enough
-to retire it: the installer uninstalls installed plugins of ours that the manifest no longer lists.
+to retire it: Claude Code uninstalls it at its next start after it refreshed its marketplace copy, or the installer
+does. Plugins from managed settings stay.
 
 ## Trying a release's packages locally
 

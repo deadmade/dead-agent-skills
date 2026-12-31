@@ -29,9 +29,11 @@ through the `run-workers` token in `claude-code.ts`.
 
 - **Codex**: `.codex-plugin/plugin.json` with the servers inside, the session hook, and an `agents/openai.yaml` beside
   each conductor, so that only the user starts it. A server gets none of the user's variables unless `env_vars` names
-  them. Every command server names its settings first, then always `WEB_MCP_CHROME`, `DISPLAY`, `WAYLAND_DISPLAY`,
-  `XAUTHORITY` and `XDG_RUNTIME_DIR`: Codex passes only `HOME`, `LANG` and `PATH`, and web-mcp's browser needs these
-  to find Chrome and the screen. An unset name does no harm.
+  them. Every command server names its settings first, then always `WEB_MCP_CHROME`, `WEB_MCP_SEARCH_DIR`,
+  `WEB_MCP_AGENT_BROWSER`, `HTTP_RUNNER_DIR`, `DISPLAY`, `WAYLAND_DISPLAY`, `XAUTHORITY`, `XDG_RUNTIME_DIR`,
+  `XDG_DATA_HOME`, `HTTP_PROXY`, `HTTPS_PROXY`, `ALL_PROXY`, `NO_PROXY`, `http_proxy`, `https_proxy`, `all_proxy` and
+  `no_proxy`: Codex passes a server only basics such as `HOME`, `PATH` and `LANG`, so the browser, screen, folder and
+  proxy variables are named here. An unset name does no harm.
 - **Antigravity**: `.antigravity-plugin/plugin.json`, `mcp_config.json` (its `variables` are what it asks the user for)
   and `rules/AGENTS.md`, a copy of `rules.md`. The helper agents get Antigravity's tool names, and `run_command` for
   `Grep` and `Glob`, because it has no search tool. A tool without a name there stops the build: an unknown one can hang
@@ -55,7 +57,11 @@ change here, run `npm run check:harnesses` (`ci.md`).
 ## The neutral form
 
 - `plugins/catalog.json`: which plugins exist: `name`, `source`, `resources` (the files and folders that ship) and
-  `dependencies`.
+  `dependencies`. Once a plugin is taken out of this list or renamed, Claude Code uninstalls the old name at its next
+  start after it refreshed its marketplace copy (`forceRemoveDeletedPlugins` in its marketplace file). The plugin's
+  saved settings, its saved secret, its data and its entry in a project's `.claude/settings.json` are deleted with it. A
+  renamed plugin is not installed under its new name. Plugins from managed settings stay. Seen with a dropped plugin on
+  Claude Code 2.1.358. `tools/installer/core/plugins.test.ts` fails when a plugin is missing.
 - `plugin.json`: `description` (required), `author`, `homepage`, `license`, `keywords`, `dependencies`, `config` (values
   the user is asked for), `mcpServers`, and `hooks` (the path of the hook file).
 - `hooks/hooks.json`: a list of hooks, each with an `event` (`session.started`, `tool.starting`, …) and one of `script`,

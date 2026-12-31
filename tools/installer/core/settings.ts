@@ -58,16 +58,14 @@ const hookProgram = (command: string) => {
   return quoted ? (quoted[2] ?? quoted[1].replaceAll("''", "'")) : c.split(/\s+/)[0];
 };
 
-export const hasDcgHook = (s: Settings) =>
-  (s?.hooks?.PreToolUse ?? []).some((e) =>
-    e?.hooks?.some((h) =>
-      /^dcg(\.exe)?$/i.test(
-        hookProgram(h?.command ?? '')
-          .split(/[\\/]/)
-          .pop()!,
-      ),
-    ),
+const isDcg = (h: { command?: string }) =>
+  /^dcg(\.exe)?$/i.test(
+    hookProgram(h?.command ?? '')
+      .split(/[\\/]/)
+      .pop()!,
   );
+
+export const hasDcgHook = (s: Settings) => (s?.hooks?.PreToolUse ?? []).some((e) => e?.hooks?.some(isDcg));
 
 const KEEP_SESSIONS_DAYS = 36500;
 
@@ -165,7 +163,7 @@ export function stripDefaults(settings: Settings): Settings {
 
 // Clean slate: only our settings survive, plus the official marketplace's entry and enabledPlugins entries from ours
 // and it (claude plugin install writes them; strip already uninstalled the official plugins we don't use)
-// and dcg's hook (nothing here would put it back, so dropping it would disable dcg).
+// and dcg's own hook command (nothing here would put it back, so dropping it would disable dcg).
 export function resetSettings(settings: Settings, toggles: Toggles) {
   const out = stripDefaults(mergeSettings({}, toggles));
   for (const [id, v] of Object.entries(settings.enabledPlugins ?? {})) {
@@ -177,7 +175,11 @@ export function resetSettings(settings: Settings, toggles: Toggles) {
   const official = settings.extraKnownMarketplaces?.[OFFICIAL];
   if (official) out.extraKnownMarketplaces![OFFICIAL] = official;
   if (hasDcgHook(settings)) {
-    out.hooks = { PreToolUse: settings.hooks!.PreToolUse!.filter((e) => hasDcgHook({ hooks: { PreToolUse: [e] } })) };
+    const PreToolUse = settings.hooks!.PreToolUse!.flatMap((e) => {
+      const hooks = e?.hooks?.filter(isDcg);
+      return hooks?.length ? [{ ...e, hooks }] : [];
+    });
+    out.hooks = { PreToolUse };
   }
   return out;
 }

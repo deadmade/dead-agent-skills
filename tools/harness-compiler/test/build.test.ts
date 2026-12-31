@@ -81,6 +81,7 @@ test('the neutral sources compile to the native distribution and its marketplace
   assert.deepEqual(cc('b/.claude-plugin/plugin.json').dependencies, ['a']);
   assert.match(readFileSync(join(out, '.claude-plugin/a/skills/s/SKILL.md'), 'utf8'), /AskUserQuestion/);
   assert.equal(cc('marketplace.json').plugins[0].source, './.claude-plugin/a');
+  assert.equal(cc('marketplace.json').forceRemoveDeletedPlugins, true);
 });
 test('the same sources compile to a package Codex installs', () => {
   const root = fixture();
@@ -109,7 +110,26 @@ test('the same sources compile to a package Codex installs', () => {
       s: {
         command: './libexec/x',
         cwd: '.',
-        env_vars: ['TOKEN', 'WEB_MCP_CHROME', 'DISPLAY', 'WAYLAND_DISPLAY', 'XAUTHORITY', 'XDG_RUNTIME_DIR'],
+        env_vars: [
+          'TOKEN',
+          'WEB_MCP_CHROME',
+          'WEB_MCP_SEARCH_DIR',
+          'WEB_MCP_AGENT_BROWSER',
+          'HTTP_RUNNER_DIR',
+          'DISPLAY',
+          'WAYLAND_DISPLAY',
+          'XAUTHORITY',
+          'XDG_RUNTIME_DIR',
+          'XDG_DATA_HOME',
+          'HTTP_PROXY',
+          'HTTPS_PROXY',
+          'ALL_PROXY',
+          'NO_PROXY',
+          'http_proxy',
+          'https_proxy',
+          'all_proxy',
+          'no_proxy',
+        ],
       },
     },
   });

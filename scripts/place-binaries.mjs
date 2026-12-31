@@ -25,8 +25,7 @@ export async function placeBinaries({ dist, root, tools = TOOLS, download = fetc
     for (const dir of dirs) if (!existsSync(dir)) throw new Error(`${name}: no package at ${dir}`);
     for (const key of Object.keys(tools.targets)) {
       const [platform, arch] = key.split('-');
-      // No version: a release tool's archive is read from dist by its file name, never from its URL.
-      const asset = resolveTool(name, platform, arch, '', tools);
+      const asset = resolveTool(name, platform, arch, tools);
       if (!asset) throw new Error(`${name}: no pinned asset for ${key}`);
       const bytes = tool.source === 'release' ? fromDist(dist, asset) : await downloaded(name, asset, download);
       const binary = asset.raw ? bytes : asset.file.endsWith('.zip') ? fromZip(bytes, asset) : fromTar(bytes, asset);

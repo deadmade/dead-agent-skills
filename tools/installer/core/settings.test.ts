@@ -138,6 +138,19 @@ test("reset keeps only our settings plus dcg's hook", () => {
   assert.deepEqual(resetSettings(out, {}), out);
 });
 
+test("a clean slate keeps dcg's command, not the one beside it", () => {
+  const dcg = { type: 'command', command: '/home/me/.local/bin/dcg' };
+  const other = { type: 'command', command: 'fmt.sh' };
+  const reset = (PreToolUse: unknown) => resetSettings({ hooks: { PreToolUse } } as Settings, {}).hooks;
+  assert.deepEqual(reset([{ matcher: 'Bash', hooks: [other, dcg] }]), {
+    PreToolUse: [{ matcher: 'Bash', hooks: [dcg] }],
+  });
+  assert.deepEqual(reset([{ matcher: 'Edit' }, { matcher: 'Bash', hooks: [dcg] }]), {
+    PreToolUse: [{ matcher: 'Bash', hooks: [dcg] }],
+  });
+  assert.equal(reset([{ matcher: 'Edit', hooks: [other] }]), undefined);
+});
+
 test('settings changes: invalid JSON is never written, unchanged is null, line endings are kept', () => {
   const add = (s: Settings) => ({ ...s, a: 1 });
   assert.equal(settingsChange('{"model": "x",}', add), undefined);
