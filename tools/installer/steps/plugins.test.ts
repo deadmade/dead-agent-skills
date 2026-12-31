@@ -52,10 +52,12 @@ test('a refresh that fails is a problem in the summary, and the run goes on', { 
 });
 
 const ANSWERS = JSON.parse(readFileSync(new URL('../core/fixtures/plugin-update.json', import.meta.url), 'utf8'));
-const answer = (name: 'up_to_date' | 'updated') => `echo '${JSON.stringify(ANSWERS[name])}'`;
+// Answers only the exact update call, so a dropped `--json` shows.
+const echoAnswer = (name: 'up_to_date' | 'updated') =>
+  `[ "$*" = 'plugin update a@tmk --json' ] && echo '${JSON.stringify(ANSWERS[name])}'`;
 
 // One update of a@tmk from 1.0.0 to the version `to` of this release, by a claude that is the shell script `body`.
-const update = (to: string, body: string) =>
+const runUpdate = (to: string, body: string) =>
   withClaude(body, () =>
     applyPlugins({
       install: [],
@@ -67,14 +69,14 @@ const update = (to: string, body: string) =>
   );
 
 test('an update that reached its version is done', { skip: NO_SCRIPTS }, async () => {
-  await update('2.0.0', answer('updated'));
+  await runUpdate('2.0.0', echoAnswer('updated'));
   assert.deepEqual(done, ['updated a@tmk 1.0.0 → 2.0.0']);
   assert.deepEqual(failures, []);
 });
 
 test('an update that stayed behind is a problem, though claude exits 0', { skip: NO_SCRIPTS }, async (t) => {
   const write = t.mock.method(process.stdout, 'write');
-  await update('2.0.0', answer('up_to_date'));
+  await runUpdate('2.0.0', echoAnswer('up_to_date'));
   // The test runner reports through stdout too, in buffers: the progress line is the strings.
   const printed = write.mock.calls
     .map((c) => c.arguments[0])
@@ -88,26 +90,26 @@ test('an update that stayed behind is a problem, though claude exits 0', { skip:
 });
 
 test('an update that got only part of the way names where it is', { skip: NO_SCRIPTS }, async () => {
-  await update('3.0.0', answer('updated'));
+  await runUpdate('3.0.0', echoAnswer('updated'));
   assert.deepEqual(done, []);
   assert.deepEqual(failures, ['a@tmk is still at 2.0.0; this release has 3.0.0']);
 });
 
 test('an update to a newer version than this release has names that one', { skip: NO_SCRIPTS }, async () => {
-  await update('1.5.0', answer('updated'));
+  await runUpdate('1.5.0', echoAnswer('updated'));
   assert.deepEqual(done, ['updated a@tmk 1.0.0 → 2.0.0']);
   assert.deepEqual(failures, []);
 });
 
 // An assumed shape, never seen from claude.
 test('an update whose answer names no version is a problem', { skip: NO_SCRIPTS }, async () => {
-  await update('2.0.0', 'exit 0');
+  await runUpdate('2.0.0', 'exit 0');
   assert.deepEqual(done, []);
   assert.deepEqual(failures, ['a@tmk: claude named no version after the update; this release has 2.0.0']);
 });
 
 test("an update that fails keeps claude's error", { skip: NO_SCRIPTS }, async () => {
-  await update('2.0.0', 'echo offline >&2; exit 1');
+  await runUpdate('2.0.0', 'echo offline >&2; exit 1');
   assert.deepEqual(done, []);
   assert.deepEqual(failures, ['updated a@tmk 1.0.0 → 2.0.0: offline']);
 });

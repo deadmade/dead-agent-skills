@@ -91,18 +91,18 @@ export async function applyPlugins({
   for (const u of updates) {
     // claude also exits 0 when its marketplace copy has nothing newer, so the version in its answer decides.
     let reached: string | undefined;
-    let behind: string | undefined;
+    let problem: string | undefined;
     const r = await progress(`Updating ${nameOf(u.id)} ${u.from} → ${u.to}`, async () => {
       const answer = await claude(undefined, 'plugin', 'update', u.id, '--json');
       if (!answer.ok) return answer;
       reached = reachedVersion(answer.out);
       if (reached === u.to || newer(reached, u.to)) return answer;
-      behind = reached
+      problem = reached
         ? `${u.id} is still at ${reached}; this release has ${u.to}`
         : `${u.id}: claude named no version after the update; this release has ${u.to}`;
-      return { ok: false, err: behind };
+      return { ok: false, err: problem };
     });
-    if (behind) failures.push(behind);
+    if (problem) failures.push(problem);
     else record(`updated ${u.id} ${u.from} → ${reached ?? u.to}`, r);
   }
   // After the updates, so an old dead-skills or flows no longer lists a retired plugin as a dependency.

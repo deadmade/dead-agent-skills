@@ -25,7 +25,7 @@ const bundle: PluginJson = json(manifestPath(marketplace, BUNDLE)!);
 const M = 'dead-claude-skills';
 const O = 'claude-plugins-official';
 
-// Pinned: the installer uninstalls a plugin of ours that the marketplace stops listing.
+// Pinned: Claude Code and the installer uninstall a plugin of ours that the marketplace stops listing.
 test('opt-ins from the real manifests', () => {
   assert.deepEqual(
     optIns(marketplace, bundle).sort(),
