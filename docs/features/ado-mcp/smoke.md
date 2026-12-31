@@ -134,10 +134,10 @@ then says little), and call `pipeline_view run=<run>` again. Every test run's fa
 match the Tests tab. If you find a run where a test job was rerun (Rerun failed jobs), check that only the rerun's
 results count.
 
-Last, pick a run with a failed test somebody has already analysed (in the web UI it has a failure type, a resolution or
-a linked bug). If you find none, leave this out and say so in the Result section. Call `pipeline_view run=<run>`: that
-test must count as failed and be listed. For this run, paste back the `tests:` line, the web UI's counts, whether that
-test was listed, and any line that starts `failed may be too low`.
+Last, pick a run with at most 20 failed tests (the tool lists no more), one of which somebody has already analysed (in
+the web UI it has a failure type, a resolution or a linked bug). If you find none, leave this out and say so in the
+Result section. Call `pipeline_view run=<run>`: that test must count as failed and be listed. For this run, paste back
+the `tests:` line, the web UI's counts, whether that test was listed, and any line that starts `failed may be too low`.
 
 Paste back: the `tests:` line, whether the counts match the web UI (and, if not, the web UI's), how many failed tests
 were listed, and any `couldn't be read` line; for the second run, its `tests:` line, whether failures from each result
@@ -145,11 +145,12 @@ file or job showed, whether the counts match the web UI, how many test runs it h
 long the answer took to come (the seconds you waited, not the durations it prints); for a rerun job, whether the first
 attempt's failures were left out.
 
-### Optional: the field names of a test run's pipeline reference
+### The field names of a test run's pipeline reference
 
-The tool's tests of reruns use invented data, so this asks what the server really sends. Run the script in PowerShell
-with your collection, project and run number; a run with a rerun job is best. It prints field names and two counts, on
-a refusal the status number, and one fixed line when there is no reference, no list or no answer. It never prints a
+Run this script in PowerShell with your collection, project and the number of the second run above: it prints the number
+of test runs asked for there. If you found a run with a rerun job, run it once more with that run's number. The tool's
+tests of reruns use invented data, so this also asks what the server really sends. It prints field names and two counts,
+on a refusal the status number, and one fixed line when there is no reference, no list or no answer. It never prints a
 value. If nothing appears after pasting, press Enter once more.
 
 ```powershell
@@ -185,7 +186,7 @@ function Show-TestRuns {
 Show-TestRuns
 ```
 
-Paste back: everything it prints.
+Paste back: everything it prints, for each run.
 
 ### pr_files since
 
