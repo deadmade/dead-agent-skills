@@ -1,7 +1,8 @@
 # ado MCP server: smoke checklist
 
-Run this at work, against the real Azure DevOps Server 2022.2, once a release with `ado-mcp` exists. Ask Claude to
-make each call; the calls are written the way the tools print them (`pipeline_log run=7 full=true`).
+Run this at work, against the real Azure DevOps Server 2022.2, once a release newer than 0.7.0 is installed, because
+0.7.0 still counts an analysed failure as skipped. Ask Claude to make each call; the calls are written the way the tools
+print them (`pipeline_log run=7 full=true`).
 
 Paste back only the tool's output lines and error lines. Never paste raw JSON, and never work data: replace names,
 titles and log text with `…`, or describe the problem in your own words. Each step ends with what to paste back.
@@ -16,7 +17,8 @@ Writes run on scratch items only, and each says how to clean it up.
    The PAT prompt must not echo what you type.
 3. Start Claude Code and check that `/mcp` shows the `ado` server as connected.
 
-Paste back: the installer's lines that name mcp-azure or ado-mcp, and the `/mcp` line for `ado`.
+Paste back: the installer's lines that name mcp-azure or ado-mcp, the `/mcp` line for `ado`, and the installed version
+of the mcp-azure plugin (`claude plugin list` shows it).
 
 ## 2. Connection
 

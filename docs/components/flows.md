@@ -329,7 +329,7 @@ a check, nothing notices a missing entry. The list holds most of what earlier co
 repository for the name of the one most like yours:
 
 - `plugins/flows/README.md`: a row in the table, and the first paragraphs where they say which conductors have no gate or
-  what each keeps, and the sentence about who runs /review-code as an agent, when it does
+  what each keeps, and, when it runs /review-code as an agent, the sentence that says who does
 - `GLOSSARY.md`: **Conductor**, when it keeps a record of its own or runs no other skill; and its own new terms
 - this page: the first paragraphs, when it has no steps or no `uses:`; the table under **Stage files** and who opens
   `fix.md`, when it opens one of those files; the sentence about who runs /review-code as an agent, when it does; a
@@ -340,8 +340,8 @@ repository for the name of the one most like yours:
   lines in `plugins/flows/README.md`, `WORKER_COMMANDS` in `scripts/factory.test.mjs`, and a line for each of its stops
   in `plugins/flows/skills/factory/references/stop-table.md` (`factory.test.mjs` fails when a command in
   `WORKER_COMMANDS` has no row in factory's SKILL.md or no line at all in the stop table, not when one stop is missing)
-- Claude-only wording: a `{{token}}` in `tools/harness-compiler/src/templates/hosts/` (the build stops on an unknown
-  one), and what it is for in `docs/components/harness-compiler.md`
+- Claude-only wording: a `{{token}}` in the source, its text in `tools/harness-compiler/src/templates/hosts/` (the build
+  stops on an unknown one), and what it is for in `docs/components/harness-compiler.md`
 - a harness's own path, variable or command that it reads by design: `tools/harness-compiler/src/lint-allowlist.json`
   (the lint fails without it)
 - something the skill scan reports although it is meant: `.github/skill-scanner.yaml` (the `skills` job fails without it

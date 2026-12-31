@@ -92,9 +92,9 @@ const LINE_MAX: usize = 1000;
 const ISSUES_MAX: usize = 20;
 /// Failed tests `pipeline_view` shows, and the stack trace lines of each.
 const FAILED_MAX: usize = 20;
+const STACK_MAX: usize = 5;
 /// The outcomes of a failed test. `unanalyzedTests` leaves out a failure once somebody has analysed it.
 const FAILED_OUTCOMES: &str = "Failed,Aborted,Timeout,Error";
-const STACK_MAX: usize = 5;
 /// Step names an error lists.
 const NAMES_MAX: usize = 20;
 /// Lines of error context an excerpt shows before it points at the full log.
@@ -399,20 +399,6 @@ fn job_attempt(r: &TestRun) -> Option<(JobKey<'_>, (i32, i32, i32))> {
     Some((key, attempt))
 }
 
-/// A test run's results by outcome, read by hand: one `resultMetadata` spelling the crate's model doesn't know
-/// loses the whole answer.
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Statistics {
-    run_statistics: Option<Vec<Outcome>>,
-}
-
-#[derive(Deserialize)]
-struct Outcome {
-    outcome: Option<String>,
-    count: Option<usize>,
-}
-
 type JobKey<'a> = (Option<&'a str>, Option<&'a str>, Option<&'a str>);
 
 /// The test runs that count, by id: a retried job publishes again, so of one job's runs only those of its latest
@@ -485,6 +471,20 @@ fn test_lines(
         lines.push(format!("  … {left} more failed test{s}{rest}"));
     }
     lines
+}
+
+/// A test run's results by outcome, read by hand: one `resultMetadata` spelling the crate's model doesn't know
+/// loses the whole answer.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct Statistics {
+    run_statistics: Option<Vec<Outcome>>,
+}
+
+#[derive(Deserialize)]
+struct Outcome {
+    outcome: Option<String>,
+    count: Option<usize>,
 }
 
 /// The test result lines of run `run`: none when it published no tests or the server has no test area, one line when

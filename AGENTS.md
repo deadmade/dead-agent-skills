@@ -114,9 +114,9 @@ releases by merging that one (ADR 0022). When a release fails, read `ci.md` befo
 - Rust lints: `cargo clippy --workspace --all-targets --locked -- -D warnings` and `cargo fmt --all -- --check`.
   stdout is the MCP channel, so `print!`/`println!` are denied (`print_stdout`); `unsafe` needs an `#[expect]` with its
   reason. Dependencies: `cargo deny check` (`deny.toml`; a new licence in the tree fails it).
-- One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. browser-core's need
-  web-mcp's fake-agent-browser: build it once with `cargo build --locked -p web-mcp --bin fake-agent-browser`, or add
-  `-p web-mcp`, which also runs web-mcp's tests.
+- One crate's tests, `cargo nextest run -p <crate>`; doctests are `cargo test --doc -p <crate>`. browser-core's tests
+  need web-mcp's fake-agent-browser: build it once with `cargo build --locked -p web-mcp --bin fake-agent-browser`, or
+  add `-p web-mcp`, which also runs web-mcp's tests.
 - After changing a skill: `npm run scan-skills` (needs `pipx`; `ci.md`). `nix develop` doesn't have it:
   `nix shell nixpkgs#pipx -c npm run scan-skills`.
 - Mutation testing, on demand only: `npm run mutate:node` and `npm run mutate:rust` → `mutation-testing.md`.
