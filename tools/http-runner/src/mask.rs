@@ -232,7 +232,8 @@ struct Gaps<'t> {
     /// Every place where a comment or an instruction can end, in order.
     comment_ends: Vec<usize>,
     instruction_ends: Vec<usize>,
-    /// The contents of the CDATA sections, in order. In them only `]]>` is a mark.
+    /// The contents of the CDATA sections, in order. In them `<![CDATA[` is text, and so is a
+    /// comment or an instruction that doesn't end there.
     sections: Vec<Range<usize>>,
     zeros: Zeros,
 }
@@ -305,13 +306,10 @@ impl<'t> Gaps<'t> {
     /// The end of the one mark at byte `at`.
     fn mark(&self, at: usize) -> Option<Reached> {
         let rest = &self.text[at..];
-        let section = self.sections.partition_point(|s| s.start <= at);
-        let in_section = section > 0 && at < self.sections[section - 1].end;
-        if in_section {
-            return None;
-        }
+        let begun = self.sections.partition_point(|s| s.start <= at);
+        let section = self.sections[..begun].last().filter(|s| at < s.end);
         for mark in [CDATA_OPEN, CDATA_CLOSE] {
-            if rest.starts_with(mark) {
+            if section.is_none() && rest.starts_with(mark) {
                 return Some(Reached {
                     at: at + mark.len(),
                     cdata: Cdata::one(mark),
@@ -325,7 +323,7 @@ impl<'t> Gaps<'t> {
         } else {
             return None;
         };
-        Some(Reached {
+        section.is_none_or(|s| end <= s.end).then_some(Reached {
             at: end,
             cdata: Cdata::default(),
         })
@@ -628,6 +626,23 @@ mod tests {
                 "<t><![CDATA[***]]><![CDATA[]]></t>",
             ),
             ("<t>1234<!-- ]]> -->abcd</t>", "<t>***</t>"),
+            // An XML document in a CDATA section, and an opening mark that is only text.
+            (
+                "<![CDATA[<t>1234<!--x-->abcd</t>]]>",
+                "<![CDATA[<t>***</t>]]>",
+            ),
+            (
+                "<![CDATA[<t>1234<?p q?>abcd</t>]]>",
+                "<![CDATA[<t>***</t>]]>",
+            ),
+            (
+                "<a t='<![CDATA['>1234<!--x-->abcd<b><![CDATA[y]]></b></a>",
+                "<a t='<![CDATA['>***<b><![CDATA[y]]></b></a>",
+            ),
+            (
+                r#"{"a":"<![CDATA[","b":"1234<!--x-->abcd","c":"]]>"}"#,
+                r#"{"a":"<![CDATA[","b":"***","c":"]]>"}"#,
+            ),
         ] {
             assert_eq!(masked(&["1234abcd"], text), want, "{text}");
         }
