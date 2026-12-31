@@ -53,8 +53,8 @@ It masks these secrets there and in its result:
   `sid`, `Set-Cookie` and `Authorization`.
 
 A secret is masked whether the reply writes its characters plain, XML-escaped, JSON-escaped, percent-encoded or mixed,
-also with XML comments or CDATA marks between them, and also when the server or its reply mixes up
-UTF-8 and Latin-1.
+also with XML comments or CDATA marks between them, and also when the server or its reply mixes up UTF-8
+and Latin-1.
 
 A real field with a credential-like name shows as `***` in the saved reply, or as nines when it holds only digits. A
 masked value is replaced everywhere in that run, not only in its own field: a `token_type` of `Bearer` also hides the
@@ -126,8 +126,8 @@ A reply is withheld when:
 - It adds more than 256 values named like credentials or sent in a header to the mask, or more than 64 KiB of them.
 - It is over 32 MiB once decompressed.
 - Its masking cannot finish before the call's deadline.
-- It must be checked for credentials and nests XML tags deeper than 256 levels, also when it is not valid XML, such as
-  two documents in a row.
+- It must be checked for credentials and nests XML tags deeper than 256 levels. Some replies that are not valid XML are
+  withheld for this too, such as two documents in a row; one with an unclosed tag is shown.
 
 The result and the saved file keep its status, say why and that the request completed at the carrier, hold none of its
 body or headers, and the chain stops there. A reply withheld for masking time also saves none of the request's text.
@@ -140,6 +140,8 @@ past masking. These are refused:
 - An XPath of more than 1,000 characters or with more than 32 nested brackets.
 - A reference into XML nested deeper than 256 levels.
 - A reply value that turns a part of the address into `.` or `..`, because that calls another page.
+- A request with a reply value that could not be checked for a garbled login before the call's deadline. This can only
+  happen when the run knows a secret with a character outside ASCII.
 
 An XPath within these limits can still be slow, and no time limit stops it. On a 1.8 KB reply of 256 nested elements,
 three nested `//a[…]` can take about 10 seconds and four more than a minute, and the server can be blocked meanwhile.
