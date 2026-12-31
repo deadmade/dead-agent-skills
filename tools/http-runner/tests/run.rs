@@ -920,11 +920,12 @@ async fn earlier_file_loses_its_content_when_a_reply_checked_only_for_a_header_i
         }
     })
     .deadline(Duration::from_secs(2));
-    let headers: String = (0..4)
+    let headers: Vec<_> = (0..4)
         .map(|n| format!("X-{n}: {{{{a.response.body.$.items[{n}]}}}}\n"))
         .collect();
     let file = rig.file(&format!(
-        "# @name z\nGET http://localhost:PORT/z\n\n###\n# @name a\nGET http://localhost:PORT/a/{{{{z.response.body.$.id}}}}\n\n###\n# @name b\nGET http://localhost:PORT/b\n{headers}"
+        "# @name z\nGET http://localhost:PORT/z\n\n###\n# @name a\nGET http://localhost:PORT/a/{{{{z.response.body.$.id}}}}\n\n###\n# @name b\nGET http://localhost:PORT/b\n{}",
+        headers.concat()
     ));
     let result = rig.run(&file, "b").await;
     assert_eq!(rig.carrier.paths(), ["/z", "/a/other"]);
