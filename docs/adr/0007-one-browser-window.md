@@ -5,9 +5,10 @@ agent-browser treats a Chrome with extensions as headed. So on Windows every sea
 again after the search.
 
 Now each web-mcp server keeps one **owner** agent-browser session. agent-browser launches its Chrome on the server's
-first need for a browser, and the server keeps it until it exits. Every engine, `browser` session and fetch fallback
-is a tab of that Chrome: it attaches with `--cdp <the owner's get cdp-url> --pin-tab`. The user wanted one window to
-manage, accepted that it is visible (engines reject hidden browsers anyway) and does not mind cookies being shared.
+first need for a browser, and the server keeps it until it exits. Every engine, `browser` session, `rows` page and fetch
+fallback is a tab of that Chrome: it attaches with `--cdp <the owner's get cdp-url> --pin-tab`. The user wanted one
+window to manage, accepted that it is visible (engines reject hidden browsers anyway) and does not mind cookies being
+shared.
 
 This partly supersedes ADR 0004: pages Claude opens now share a profile with the searches and can set cookies later
 searches see.
@@ -32,5 +33,5 @@ searches see.
   generation goes up, and no session keeps pointing at the dead Chrome. A tab closed by hand comes back through
   `tab new`.
 - **One extension for every tab.** A single Chrome can't load it for some engines and not others.
-- **The `browser` tool and the fetch fallback need the window too:** a search folder, a non-branded browser and,
-  on Linux, a display or Xvfb. The installer warns when they are missing.
+- **The `browser` and `rows` tools and the fetch fallback need the window too:** a search folder, a non-branded browser
+  and, on Linux, a display or Xvfb. The installer warns when they are missing.
