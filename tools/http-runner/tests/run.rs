@@ -997,13 +997,14 @@ async fn broken_text_is_not_taken_for_a_login_of_accents_only() {
 
 #[tokio::test]
 async fn value_whose_check_cannot_finish_in_the_deadline_is_not_sent() {
-    // Every place in the long row is almost the token, so each is slow to rule out. `big` runs before
-    // the token is known, so masking its own reply is quick.
+    // Every `\` in the row reads as itself or as the start of `\\`, which makes ruling out the token
+    // slow on any machine. `big` runs before the token is known, and the login's reply spells each one
+    // as `\u005c`, which reads one way only, so masking the two replies is quick.
     let rig = rig("misread-deadline", TYPED_KEY, |s: &Seen| {
         if s.path == "/big" {
-            ok(&format!(r#"{{"row":"{}"}}"#, "a".repeat(30_000)))
+            ok(&format!(r#"{{"row":"{}"}}"#, r"\\".repeat(12_000)))
         } else {
-            ok(&format!(r#"{{"token":"{}é"}}"#, "a".repeat(4_000)))
+            ok(&format!(r#"{{"token":"{}é"}}"#, r"\u005c".repeat(4_000)))
         }
     })
     .deadline(Duration::from_secs(2));
@@ -1018,7 +1019,7 @@ async fn value_whose_check_cannot_finish_in_the_deadline_is_not_sent() {
         &result,
         "checking the value from `big` did not finish before the call's deadline",
     );
-    never(&result, "aaaa");
+    never(&result, r"\\\\");
     assert!(!rig.carrier.paths().contains(&"/use".to_string()));
     assert!(took < Duration::from_secs(5), "took {took:?}");
 }

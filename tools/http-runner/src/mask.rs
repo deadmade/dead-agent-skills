@@ -224,6 +224,26 @@ struct Reached {
     cdata: Cdata,
 }
 
+/// The time ran out before the text was read, which says nothing about whether a value stands in it.
+struct OutOfTime;
+
+/// Looks at the time only every so many steps, because a look costs more than most steps.
+struct Clock {
+    until: Option<Instant>,
+    steps: u32,
+}
+
+impl Clock {
+    fn step(&mut self) -> Result<(), OutOfTime> {
+        let look = self.steps.is_multiple_of(64);
+        self.steps = self.steps.wrapping_add(1);
+        if look && self.until.is_some_and(|until| Instant::now() >= until) {
+            return Err(OutOfTime);
+        }
+        Ok(())
+    }
+}
+
 /// The rows of comments, instructions and CDATA marks in one text, which can split a value. It
 /// remembers what it has read, so a hostile reply can't make it read the same markup again.
 struct Gaps<'t> {
@@ -237,10 +257,12 @@ struct Gaps<'t> {
     /// comment or an instruction that doesn't end there.
     sections: Vec<Range<usize>>,
     zeros: Zeros,
+    /// Steps on in every loop over the text or a value: one comparison alone can take minutes.
+    clock: Clock,
 }
 
 impl<'t> Gaps<'t> {
-    fn new(text: &'t str) -> Self {
+    fn new(text: &'t str, until: Option<Instant>) -> Result<Self, OutOfTime> {
         let mut gaps = Self {
             text,
             rows: HashMap::new(),
@@ -248,17 +270,19 @@ impl<'t> Gaps<'t> {
             instruction_ends: places(text, "?>"),
             sections: Vec::new(),
             zeros: Zeros::new(),
+            clock: Clock { until, steps: 0 },
         };
-        gaps.sections = gaps.find_sections();
-        gaps
+        gaps.sections = gaps.find_sections()?;
+        Ok(gaps)
     }
 
     /// The contents of every CDATA section that ends and doesn't stand in a comment or an instruction.
-    fn find_sections(&self) -> Vec<Range<usize>> {
+    fn find_sections(&mut self) -> Result<Vec<Range<usize>>, OutOfTime> {
         let closes = places(self.text, CDATA_CLOSE);
         let mut sections = Vec::new();
         let mut at = 0;
         while let Some(i) = self.text[at..].find('<') {
+            self.clock.step()?;
             at += i;
             let Some(mark) = self.mark(at) else {
                 at += 1;
@@ -272,11 +296,11 @@ impl<'t> Gaps<'t> {
                 at = close;
             }
         }
-        sections
+        Ok(sections)
     }
 
     /// Where the row of marks that starts at byte `at` ends; `None` when none starts there.
-    fn row(&mut self, at: usize) -> Option<Reached> {
+    fn row(&mut self, at: usize) -> Result<Option<Reached>, OutOfTime> {
         let mut marks = Vec::new();
         let mut end = at;
         let mut row = loop {
@@ -290,6 +314,7 @@ impl<'t> Gaps<'t> {
             let Some(mark) = self.mark(end) else {
                 break None;
             };
+            self.clock.step()?;
             marks.push((end, mark.cdata));
             end = mark.at;
         }
@@ -301,7 +326,7 @@ impl<'t> Gaps<'t> {
             row.cdata = cdata.then(row.cdata);
             self.rows.insert(start, row);
         }
-        (row.at > at).then_some(row)
+        Ok((row.at > at).then_some(row))
     }
 
     /// The end of the one mark at byte `at`.
@@ -371,7 +396,12 @@ struct Secret {
 impl Secret {
     /// Where the longest spelling of the value that starts at byte `start` of the text ends, where
     /// `first` are the text's readings at `start`.
-    fn end_at(&self, start: usize, first: &[(char, usize)], gaps: &mut Gaps) -> Option<Reached> {
+    fn end_at(
+        &self,
+        start: usize,
+        first: &[(char, usize)],
+        gaps: &mut Gaps,
+    ) -> Result<Option<Reached>, OutOfTime> {
         let text = gaps.text;
         // The places the spelling so far can end, since one spelling may begin another
         // (`&` and `&amp;`).
@@ -388,7 +418,8 @@ impl Secret {
         for want in &self.chars[1..] {
             next.clear();
             for &end in &ends {
-                let after_row = gaps.row(end.at).map(|row| Reached {
+                gaps.clock.step()?;
+                let after_row = gaps.row(end.at)?.map(|row| Reached {
                     at: row.at,
                     cdata: end.cdata.then(row.cdata),
                 });
@@ -404,16 +435,18 @@ impl Secret {
             next.sort_unstable_by_key(|end| end.at);
             next.dedup_by_key(|end| end.at);
             if next.is_empty() {
-                return None;
+                return Ok(None);
             }
             std::mem::swap(&mut ends, &mut next);
         }
-        let end = *ends.last()?;
+        let Some(&end) = ends.last() else {
+            return Ok(None);
+        };
         let digit = |c: char| c.is_ascii_digit();
         let before = &text[..start];
         let inside_number = (before.ends_with(digit) && !ends_with_escape(before))
             || text[end.at..].starts_with(digit);
-        (!(self.digits && inside_number)).then_some(end)
+        Ok((!(self.digits && inside_number)).then_some(end))
     }
 }
 
@@ -517,26 +550,24 @@ impl Masker {
         if self.secrets.is_empty() {
             return Some(found);
         }
-        let mut gaps = Gaps::new(text);
+        let mut gaps = Gaps::new(text, Some(until)).ok()?;
         let mut first = Vec::new();
-        for (step, (at, c)) in text.char_indices().enumerate() {
-            // As in `walk`: one position can cost milliseconds.
-            if (step.is_multiple_of(16) || matches!(c, '&' | '<')) && Instant::now() >= until {
-                return None;
-            }
+        for (at, _) in text.char_indices() {
+            gaps.clock.step().ok()?;
             readings(text, at, &mut gaps.zeros, &mut first);
             for (c, _) in &first {
                 let Some(secrets) = self.secrets.get_mut(c) else {
                     continue;
                 };
-                // Once found, a value is not looked for again.
-                secrets.retain(|secret| {
-                    let stands = secret.end_at(at, &first, &mut gaps).is_some();
-                    if stands {
-                        found.push(secret.chars.iter().collect());
+                let mut i = 0;
+                while let Some(secret) = secrets.get(i) {
+                    if secret.end_at(at, &first, &mut gaps).ok()?.is_some() {
+                        // Once found, a value is not looked for again.
+                        found.push(secrets.swap_remove(i).chars.iter().collect());
+                    } else {
+                        i += 1;
                     }
-                    !stands
-                });
+                }
             }
         }
         Some(found)
@@ -550,31 +581,29 @@ impl Masker {
 
     /// `apply`, giving up with `None` once `until` passes, so masking leaves no thread running.
     pub(crate) fn apply_until(&self, text: &str, until: Instant) -> Option<String> {
-        self.walk(text, Some(until))
+        self.walk(text, Some(until)).ok()
     }
 
-    fn walk(&self, text: &str, until: Option<Instant>) -> Option<String> {
+    fn walk(&self, text: &str, until: Option<Instant>) -> Result<String, OutOfTime> {
         let mut out = String::with_capacity(text.len());
         let mut i = 0;
-        let mut steps = 0_u32;
-        let mut gaps = Gaps::new(text);
+        let mut gaps = Gaps::new(text, until)?;
         let mut first = Vec::new();
         while let Some(c) = text[i..].chars().next() {
-            // One position can cost milliseconds against many long values that share a prefix, and
-            // an entity or a mark can be long to read.
-            if (steps.is_multiple_of(16) || matches!(c, '&' | '<'))
-                && until.is_some_and(|until| Instant::now() >= until)
-            {
-                return None;
-            }
-            steps = steps.wrapping_add(1);
+            gaps.clock.step()?;
             readings(text, i, &mut gaps.zeros, &mut first);
-            let longest = first
+            let mut longest: Option<(Reached, &str)> = None;
+            for secret in first
                 .iter()
                 .filter_map(|(c, _)| self.secrets.get(c))
                 .flatten()
-                .filter_map(|s| s.end_at(i, &first, &mut gaps).map(|end| (end, &s.mask)))
-                .max_by_key(|(end, _)| end.at);
+            {
+                if let Some(end) = secret.end_at(i, &first, &mut gaps)?
+                    && longest.is_none_or(|(so_far, _)| so_far.at <= end.at)
+                {
+                    longest = Some((end, &secret.mask));
+                }
+            }
             if let Some((end, mask)) = longest {
                 out.push_str(mask);
                 // The marks skipped inside the match, so the CDATA sections around it stay paired.
@@ -590,7 +619,7 @@ impl Masker {
                 i += c.len_utf8();
             }
         }
-        Some(out)
+        Ok(out)
     }
 }
 
@@ -835,6 +864,21 @@ mod tests {
             Some("a *** b".to_string())
         );
         assert_eq!(m.apply_until("a secret b", Instant::now()), None);
+    }
+
+    #[test]
+    fn one_long_comparison_stops_when_the_time_is_up() {
+        // Every `\` reads as itself or as the start of `\\`, so the ends to follow grow with each one.
+        let value = format!("{}Z", "\\".repeat(4_000));
+        let text = "\\".repeat(12_000);
+        let mut m = Masker::new();
+        m.add(&value);
+        let started = Instant::now();
+        let limit = || Instant::now() + std::time::Duration::from_millis(100);
+        assert_eq!(m.apply_until(&text, limit()), None);
+        assert_eq!(m.into_found(&text, limit()), None);
+        let took = started.elapsed();
+        assert!(took < std::time::Duration::from_secs(5), "took {took:?}");
     }
 
     #[test]
