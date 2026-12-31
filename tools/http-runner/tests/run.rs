@@ -742,6 +742,234 @@ async fn reply_whose_masking_cannot_finish_in_the_deadline_is_withheld() {
     absent_from_saved(&rig, "typed-key-value");
 }
 
+/// `a`, which sends no secret, and `b`, which needs a harmless value of `a` and carries the typed key.
+const EARLIER: &str = "\
+# @name a
+GET http://localhost:PORT/a
+
+###
+# @name b
+GET http://localhost:PORT/b/{{a.response.body.$.id}}
+X-Key: {{$dotenv KEY}}
+";
+const REMOVED: &str = "its content was removed";
+
+/// An answer to `a` that holds a number only a later request makes a secret, also in a `.b64` file.
+fn joined_digits_reply() -> String {
+    let long = "QUJD".repeat(2000);
+    ok(&format!(
+        r#"{{"id":"seen","echo":"33333333330101","long":"{long}33333333330101"}}"#
+    ))
+}
+
+fn assert_joined_digits_gone(rig: &common::Rig) {
+    absent_from_saved(rig, "33333333330101");
+    says(&rig.saved_for("a")[0], "seen");
+    assert_eq!(side_files(rig), 1);
+}
+
+fn side_files(rig: &common::Rig) -> usize {
+    let saved = rig.saved();
+    let side = saved
+        .iter()
+        .filter(|(p, _)| p.extension().is_some_and(|e| e == "b64"));
+    side.count()
+}
+
+/// A body that names `late-tok-1` and takes longer to mask than a test's deadline.
+fn slow_late_token_body() -> String {
+    let mut items: Vec<_> = (0..255)
+        .map(|n| serde_json::json!({ "token": format!("{}{n:04}", "a".repeat(252)) }))
+        .collect();
+    items.push(serde_json::json!({ "token": "late-tok-1" }));
+    serde_json::json!({ "items": items, "padding": "a".repeat(256 * 1024) }).to_string()
+}
+
+#[tokio::test]
+async fn secret_learned_while_filling_is_removed_from_an_earlier_file() {
+    let rig = rig(
+        "late-fill",
+        &[("localhost", &[("ACCT", "3333333333")])],
+        |s: &Seen| {
+            if s.path == "/a" {
+                joined_digits_reply()
+            } else {
+                ok("done")
+            }
+        },
+    );
+    let file = rig.file(&EARLIER.replace("{{$dotenv KEY}}", "{{$dotenv ACCT}}0101"));
+    let result = rig.run(&file, "b").await;
+    says(&result, "done");
+    assert_eq!(
+        rig.carrier.seen()[1].header("x-key"),
+        Some("33333333330101")
+    );
+    assert_joined_digits_gone(&rig);
+}
+
+#[tokio::test]
+async fn secret_learned_from_a_later_reply_is_removed_from_an_earlier_file() {
+    let rig = rig("late-reply", TYPED_KEY, |s: &Seen| {
+        if s.path == "/a" {
+            ok(r#"{"id":"seen","note":"late-tok-1"}"#)
+        } else {
+            ok(r#"{"token":"late-tok-1"}"#)
+        }
+    });
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "`b`: 200 OK");
+    never(&result, "late-tok-1");
+    never(&result, REMOVED);
+    absent_from_saved(&rig, "late-tok-1");
+    says(&rig.saved_for("a")[0], "seen");
+}
+
+#[tokio::test]
+async fn earlier_file_loses_its_content_when_there_is_no_time() {
+    let rig = rig("late-no-time", TYPED_KEY, |s: &Seen| {
+        let body = if s.path == "/a" {
+            serde_json::json!({
+                "id": "seen",
+                "marker": "body-marker",
+                "padding": "a".repeat(256 * 1024),
+            })
+        } else {
+            let tokens: Vec<_> = (0..4)
+                .map(|n| serde_json::json!({ "token": format!("{}{n}", "a".repeat(1_900)) }))
+                .collect();
+            serde_json::json!(tokens)
+        };
+        ok(&body.to_string())
+    })
+    .deadline(Duration::from_secs(3));
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "`b`: 200 OK");
+    never(&result, "Withheld");
+    says(&result, REMOVED);
+    says(&rig.saved_for("a")[0], "Withheld");
+    absent_from_saved(&rig, "body-marker");
+    absent_from_saved(&rig, "aaaa");
+    assert_eq!(side_files(&rig), 0);
+}
+
+#[tokio::test]
+async fn earlier_files_lose_their_content_when_the_later_reply_is_too_slow() {
+    let slow = slow_late_token_body();
+    let rig = rig("late-too-slow", TYPED_KEY, move |s: &Seen| {
+        match s.path.as_str() {
+            "/z" => ok(r#"{"id":"other"}"#),
+            "/a/other" => ok(r#"{"id":"seen","note":"late-tok-1"}"#),
+            _ => ok(&slow),
+        }
+    })
+    .deadline(Duration::from_secs(2));
+    let file = rig.file(&format!(
+        "# @name z\nGET http://localhost:PORT/z\n\n###\n{}",
+        EARLIER.replace("PORT/a\n", "PORT/a/{{z.response.body.$.id}}\n")
+    ));
+    let result = rig.run(&file, "b").await;
+    says(&result, "Withheld");
+    never(&result, "late-tok-1");
+    absent_from_saved(&rig, "late-tok-1");
+    for earlier in ["z", "a"] {
+        says(
+            &rig.saved_for(earlier)[0],
+            "Withheld: a later step of this run",
+        );
+    }
+    assert_eq!(result.matches(REMOVED).count(), 2, "{result}");
+}
+
+#[tokio::test]
+async fn earlier_file_that_cannot_be_rewritten_is_named() {
+    let quick = r#"{"token":"late-tok-1"}"#.to_string();
+    for (tag, extension, answer) in [
+        ("json", "json", quick.clone()),
+        ("slow", "json", slow_late_token_body()),
+        ("side", "b64", quick),
+    ] {
+        let folder: Arc<OnceLock<PathBuf>> = Arc::default();
+        let of_a = folder.clone();
+        let rig = rig(
+            &format!("late-blocked-{tag}"),
+            TYPED_KEY,
+            move |s: &Seen| {
+                if s.path == "/a" {
+                    let long = "QUJD".repeat(2000);
+                    return ok(&format!(
+                        r#"{{"id":"seen","note":"late-tok-1","long":"{long}"}}"#
+                    ));
+                }
+                // A folder in the place of a file can be neither deleted as one nor written over.
+                let blocked = std::fs::read_dir(of_a.get().unwrap())
+                    .unwrap()
+                    .map(|entry| entry.unwrap().path())
+                    .find(|p| p.extension().is_some_and(|e| e == extension))
+                    .unwrap();
+                std::fs::remove_file(&blocked).unwrap();
+                std::fs::create_dir(&blocked).unwrap();
+                ok(&answer)
+            },
+        )
+        .deadline(Duration::from_secs(if tag == "slow" { 2 } else { 55 }));
+        let saved = rig.dir.join("http-replies").join("t").join("a");
+        folder.set(saved.clone()).unwrap();
+        let file = rig.file(EARLIER);
+        let result = rig.run(&file, "b").await;
+        says(&result, "may hold a secret");
+        never(&result, REMOVED);
+        never(&result, "late-tok-1");
+        let json = std::fs::read_dir(&saved)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|p| p.extension().is_some_and(|e| e == "json"))
+            .unwrap();
+        says(&result, &json.display().to_string());
+        absent_from_saved(&rig, "late-tok-1");
+        if tag == "side" {
+            says(&rig.saved_for("a")[0], "seen");
+        }
+    }
+}
+
+#[tokio::test]
+async fn earlier_file_is_cleaned_before_the_next_request_goes_out() {
+    let rig = rig("late-closed", LOCAL, |_| joined_digits_reply());
+    let closed = closed_port();
+    let typed = BTreeMap::from([("ACCT".to_string(), "3333333333".to_string())]);
+    rig.store
+        .save(&format!("localhost:{closed}"), &typed)
+        .unwrap();
+    let file = rig.file(
+        &EARLIER
+            .replace("PORT/b", &format!("{closed}/b"))
+            .replace("{{$dotenv KEY}}", "{{$dotenv ACCT}}0101"),
+    );
+    let result = rig.run(&file, "b").await;
+    says(&result, "It did not reach the carrier");
+    assert_joined_digits_gone(&rig);
+}
+
+#[tokio::test]
+async fn earlier_file_stays_when_a_later_reply_is_withheld_for_its_size() {
+    let answer = tokens_reply(&numbered_tokens(257));
+    let rig = rig("late-over-count", TYPED_KEY, move |s: &Seen| {
+        if s.path == "/a" {
+            ok(r#"{"id":"seen"}"#)
+        } else {
+            answer.clone()
+        }
+    });
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "Withheld");
+    never(&result, REMOVED);
+    says(&rig.saved_for("a")[0], "seen");
+}
+
 /// A file whose `use` request sends `$.<path>` of the login reply in a header, once per path.
 fn file_referencing(paths: impl Iterator<Item = String>) -> String {
     let headers: Vec<String> = paths

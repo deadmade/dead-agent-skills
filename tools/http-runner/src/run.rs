@@ -26,6 +26,7 @@ const MAX_RESULT: usize = 40_000;
 /// Compression makes a large reply cheap to send, and everything after reading it grows with its size.
 const MAX_REPLY_BYTES: usize = 32 * 1024 * 1024;
 const OUT_OF_TIME: &str = "masking this reply did not finish before the call's deadline.";
+const FOUND_LATE: &str = "a later step of this run may have named a secret in this one, and there was no time left to hide it.";
 const CALL_AGAIN: &str = "call `run` again";
 
 /// What every run shares.
@@ -415,10 +416,23 @@ struct Sending<'a> {
     masker: &'a mut Masker,
     typed: Typed,
     masked: Vec<(String, Source)>,
-    replies: HashMap<String, Reply>,
+    replies: HashMap<String, Arc<Reply>>,
     /// Every encoding a reply of this run was read in; headers are always read as UTF-8.
     read_as: Vec<&'static Encoding>,
-    ran: Vec<String>,
+    ran: Vec<Ran>,
+}
+
+/// A request of this run that got its reply, with what masking its file again needs.
+struct Ran {
+    name: String,
+    /// Its line in the result.
+    summary: String,
+    /// `None` when there is no file, or none with content that could hold a secret.
+    saved_to: Option<PathBuf>,
+    outgoing: Arc<Outgoing>,
+    status: StatusCode,
+    /// The mask's `value_count` when the file was written.
+    masked_with: usize,
 }
 
 impl Sending<'_> {
@@ -426,14 +440,17 @@ impl Sending<'_> {
     async fn send(mut self, chain: &[&Request]) -> String {
         let mut result = String::new();
         for (i, request) in chain.iter().enumerate() {
+            let outgoing = self.outgoing(request);
+            // Also when filling failed: it may have found a secret before that.
+            self.remask_earlier(false).await;
+            let outgoing = match outgoing {
+                Ok(outgoing) => Arc::new(outgoing),
+                Err(why) => return self.stopped(request, &format!("was not sent: {why}")),
+            };
             let remaining = self.ctx.deadline.saturating_sub(self.started.elapsed());
             if remaining.is_zero() {
                 return self.out_of_time(None, &chain[i..]);
             }
-            let outgoing = match self.outgoing(request) {
-                Ok(outgoing) => outgoing,
-                Err(why) => return self.stopped(request, &format!("was not sent: {why}")),
-            };
             let answer = match tokio::time::timeout(remaining, self.fetch(&outgoing)).await {
                 Err(_) => return self.out_of_time(Some(name(request)), &chain[i + 1..]),
                 Ok(Err(e)) => {
@@ -458,9 +475,13 @@ impl Sending<'_> {
                 reply,
                 exchange,
                 withheld,
-            } = self.mask(request, outgoing, status, reply).await;
-            let saved = replies::save(self.file, name(request), &exchange);
-            let saved = match &saved {
+                unread,
+            } = self
+                .mask(request, outgoing.clone(), status, reply.map(Arc::new))
+                .await;
+            let saved_to = replies::save(self.file, name(request), &exchange);
+            self.remask_earlier(unread).await;
+            let saved = match &saved_to {
                 Ok(path) => path.display().to_string(),
                 Err(why) => format!("not saved: {}", self.masker.apply(why)),
             };
@@ -469,14 +490,69 @@ impl Sending<'_> {
                 return with_unsent(result, &chain[i + 1..]);
             }
             if i + 1 < chain.len() {
-                self.ran.push(format!(
-                    "{}: received, {status}, saved to {saved}",
-                    name(request)
-                ));
+                self.ran.push(Ran {
+                    name: name(request).to_string(),
+                    summary: format!("{}: received, {status}, saved to {saved}", name(request)),
+                    saved_to: saved_to.ok(),
+                    outgoing,
+                    status,
+                    masked_with: self.masker.value_count(),
+                });
             }
             self.replies.insert(name(request).to_string(), reply);
         }
         result
+    }
+
+    /// Hides what the mask has learned since in the files this run saved earlier. They lose their
+    /// content when the time is up, or when `unread`: a reply may have named a secret nobody read.
+    async fn remask_earlier(&mut self, unread: bool) {
+        let count = self.masker.value_count();
+        let until = self.started + self.ctx.deadline;
+        for ran in &mut self.ran {
+            let Some(path) = &ran.saved_to else {
+                continue;
+            };
+            if !unread && ran.masked_with == count {
+                continue;
+            }
+            let masked = match self.replies.get(&ran.name) {
+                Some(reply) if !unread => {
+                    let (masker, read_as) = (self.masker.clone(), self.read_as.clone());
+                    let (outgoing, status, reply) =
+                        (ran.outgoing.clone(), ran.status, reply.clone());
+                    // From the raw reply: a value masked before could hide the start of a longer one.
+                    let job = spawn_blocking(move || {
+                        masked_exchange(&masker, &read_as, &outgoing, status, &reply, until)
+                    });
+                    let done = tokio::time::timeout_at(until.into(), job).await;
+                    done.ok().and_then(Result::ok).flatten()
+                }
+                _ => None,
+            };
+            let removed = masked.is_none();
+            let exchange = masked.unwrap_or_else(|| {
+                withheld_exchange(ran.outgoing.method.to_string(), ran.status, FOUND_LATE)
+            });
+            match replies::rewrite(path, &exchange) {
+                Ok(()) if removed => {
+                    ran.summary.push_str("; its content was removed, because a later step of this run may have named a secret in it and there was no time left to hide it");
+                    ran.saved_to = None;
+                }
+                Ok(()) => {}
+                Err(why) => {
+                    let note = format!(
+                        "; it may hold a secret found later, because it cannot be written again: {}",
+                        self.masker.apply(&why)
+                    );
+                    // A second secret can fail on the same file.
+                    if !ran.summary.ends_with(&note) {
+                        ran.summary.push_str(&note);
+                    }
+                }
+            }
+            ran.masked_with = count;
+        }
     }
 
     /// Whether `request` carries a typed value, or a reply value that is in the mask.
@@ -716,9 +792,9 @@ impl Sending<'_> {
     async fn mask(
         &mut self,
         request: &Request,
-        outgoing: Outgoing,
+        outgoing: Arc<Outgoing>,
         status: StatusCode,
-        reply: Option<Reply>,
+        reply: Option<Arc<Reply>>,
     ) -> Masked {
         let method = outgoing.method.to_string();
         let job = MaskJob {
@@ -736,27 +812,18 @@ impl Sending<'_> {
             read_as: self.read_as.clone(),
             until: self.started + self.ctx.deadline,
         };
+        let unread = job.reply.is_some() && (job.scan || !job.sources.is_empty());
         let remaining = self.ctx.deadline.saturating_sub(self.started.elapsed());
         let done = tokio::time::timeout(remaining, spawn_blocking(move || job.run())).await;
         if let Ok(Ok(Some((masker, masked)))) = done {
             *self.masker = masker;
             return masked;
         }
-        let reply = withheld_reply(OUT_OF_TIME);
-        // The request's own text is left out too: masking it is what ran out of time.
-        let exchange = Exchange {
-            method,
-            url: "(not kept: masking ran out of time)".into(),
-            request_headers: Vec::new(),
-            request_body: None,
-            status: status.as_u16(),
-            response_headers: Vec::new(),
-            response_body: reply.body.clone(),
-        };
         Masked {
-            reply,
-            exchange,
+            reply: Arc::new(withheld_reply(OUT_OF_TIME)),
+            exchange: withheld_exchange(method, status, OUT_OF_TIME),
             withheld: true,
+            unread,
         }
     }
 
@@ -764,7 +831,8 @@ impl Sending<'_> {
         if self.ran.is_empty() {
             return String::new();
         }
-        format!("\nRan first:\n  {}\n", self.ran.join("\n  "))
+        let lines: Vec<&str> = self.ran.iter().map(|ran| ran.summary.as_str()).collect();
+        format!("\nRan first:\n  {}\n", lines.join("\n  "))
     }
 
     fn report(
@@ -811,8 +879,8 @@ impl Sending<'_> {
             return format!("The call ran out of time before anything was sent; {CALL_AGAIN}.");
         }
         let mut text = String::from("The call ran out of time.\n");
-        for line in &self.ran {
-            let _ = writeln!(text, "{line}");
+        for ran in &self.ran {
+            let _ = writeln!(text, "{}", ran.summary);
         }
         if let Some(name) = in_flight {
             let _ = writeln!(
@@ -830,10 +898,10 @@ impl Sending<'_> {
 /// A finished exchange, owning what masking it needs, since a blocking thread can hold no borrow.
 struct MaskJob {
     masker: Masker,
-    outgoing: Outgoing,
+    outgoing: Arc<Outgoing>,
     status: StatusCode,
     /// `None` for a reply over `MAX_REPLY_BYTES`.
-    reply: Option<Reply>,
+    reply: Option<Arc<Reply>>,
     /// Where this reply's values that go out in a header are, so the mask knows them before saving.
     sources: Vec<Source>,
     /// Whether to look for values named like credentials.
@@ -845,9 +913,11 @@ struct MaskJob {
 /// A reply and its exchange as they may be kept.
 struct Masked {
     /// With the body replaced when `withheld`, so nothing later, a reference included, reaches the raw reply.
-    reply: Reply,
+    reply: Arc<Reply>,
     exchange: Exchange,
     withheld: bool,
+    /// Whether the reply had to be checked for secrets and the time ran out first.
+    unread: bool,
 }
 
 impl MaskJob {
@@ -879,7 +949,8 @@ impl MaskJob {
                 }
                 (reply, false)
             }
-            Err(why) => (withheld_reply(&why), true),
+            Err(why) if why == OUT_OF_TIME => return None,
+            Err(why) => (Arc::new(withheld_reply(&why)), true),
         };
         let exchange = masked_exchange(&masker, &read_as, &outgoing, status, &reply, until)?;
         Some((
@@ -888,6 +959,7 @@ impl MaskJob {
                 reply,
                 exchange,
                 withheld,
+                unread: false,
             },
         ))
     }
@@ -922,6 +994,20 @@ fn withheld_reply(why: &str) -> Reply {
         body: format!(
             "Withheld: {why} The request completed at the carrier, so do not repeat it. Its body and headers were not kept."
         ),
+    }
+}
+
+/// The exchange of a file that may keep no text. The request's own is left out too: masking it is what
+/// there was no time for.
+fn withheld_exchange(method: String, status: StatusCode, why: &str) -> Exchange {
+    Exchange {
+        method,
+        url: "(not kept: masking ran out of time)".into(),
+        request_headers: Vec::new(),
+        request_body: None,
+        status: status.as_u16(),
+        response_headers: Vec::new(),
+        response_body: withheld_reply(why).body,
     }
 }
 

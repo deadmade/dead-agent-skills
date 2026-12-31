@@ -494,6 +494,12 @@ impl Masker {
         });
     }
 
+    /// How many values it holds, which grows with every new one.
+    #[must_use]
+    pub fn value_count(&self) -> usize {
+        self.values.len()
+    }
+
     /// Whether `value` itself was added.
     #[must_use]
     pub fn holds(&self, value: &str) -> bool {
