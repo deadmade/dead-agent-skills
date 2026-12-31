@@ -821,6 +821,204 @@ async fn latin1_reply_is_decoded_by_its_charset() {
 }
 
 #[tokio::test]
+async fn padded_xml_token_in_an_address_gets_its_reply_checked() {
+    let rig = rig("padded-xml", TYPED_KEY, |s: &Seen| {
+        if s.path == "/login" {
+            ok("<r><authToken>\n  pad-tok-1\n</authToken></r>")
+        } else {
+            ok(r#"{"token":"next-tok-2"}"#)
+        }
+    });
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{{{{login.response.body.//authToken}}}}\n"
+    ));
+    let result = rig.run(&file, "use").await;
+    assert_eq!(
+        rig.carrier.paths(),
+        ["/login", "/use/%0A%20%20pad-tok-1%0A"]
+    );
+    for gone in ["next-tok-2", "pad-tok-1"] {
+        never(&result, gone);
+        absent_from_saved(&rig, gone);
+    }
+}
+
+const ACCENTED_KEY: common::Confirmed =
+    &[("localhost", &[("KEY", "café-key-1")]), ("127.0.0.1", &[])];
+
+/// `body` as UTF-8 bytes under a header that calls them Latin-1.
+fn misread(media: &str, body: &str) -> Vec<u8> {
+    let media = format!("{media}; charset=ISO-8859-1");
+    reply_bytes("200 OK", &[("Content-Type", &media)], body.as_bytes())
+}
+
+#[tokio::test]
+async fn secret_in_a_reply_with_the_wrong_charset_is_masked() {
+    let latin1 = b"echo caf\xE9-key-1";
+    let answers = [
+        ("utf8", misread("text/plain", "echo café-key-1")),
+        (
+            "latin1",
+            reply_bytes(
+                "200 OK",
+                &[("Content-Type", "text/plain; charset=utf-8")],
+                latin1,
+            ),
+        ),
+        (
+            "none",
+            [
+                b"HTTP/1.1 200 OK\r\nX-Echo: caf\xE9-key-1\r\nContent-Length: 15\r\nConnection: close\r\n\r\n",
+                latin1.as_slice(),
+            ]
+            .concat(),
+        ),
+    ];
+    for (tag, answer) in answers {
+        let rig = rig(&format!("wrong-charset-{tag}"), ACCENTED_KEY, move |_| {
+            answer.clone()
+        });
+        let file = rig.file(TYPED_LOGIN);
+        let result = rig.run(&file, "login").await;
+        says(&result, "echo ***");
+        never(&result, "-key-1");
+        absent_from_saved(&rig, "-key-1");
+    }
+}
+
+#[tokio::test]
+async fn misread_login_is_not_carried_to_another_host() {
+    let rig = rig("misread-foreign", ACCENTED_KEY, |_| {
+        misread("application/json", r#"{"echo":"café-key-1"}"#)
+    });
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{login.response.body.$.echo}}}}\n"
+    ));
+    let result = rig.run(&file, "steal").await;
+    says(&result, "`steal` (line 7) was not sent");
+    assert_eq!(rig.carrier.paths(), ["/login"]);
+}
+
+#[tokio::test]
+async fn misread_login_sent_on_to_the_same_host_is_masked() {
+    let get = "GET http://localhost:PORT/use/{{login.response.body.$.echo}}\n";
+    let post = "POST http://localhost:PORT/use\n\n{\"a\":\"{{login.response.body.$.echo}}\",\"token\":\"next-tok-3\"}\n";
+    for (tag, key, gone, request) in [
+        ("get", "café-key-1", "-key-1", get),
+        ("post", "café-key-1", "-key-1", post),
+        ("get-space", "clé-key-à", "-key-", get),
+        ("post-space", "clé-key-à", "-key-", post),
+    ] {
+        let rig = rig(
+            &format!("misread-same-{tag}"),
+            &[("localhost", &[("KEY", key)])],
+            move |s: &Seen| match (s.path.as_str(), s.method.as_str()) {
+                ("/login", _) => misread("application/json", &format!(r#"{{"echo":"{key}"}}"#)),
+                (path, "GET") => {
+                    ok(&format!(r#"{{"path":"{path}","token":"next-tok-3"}}"#)).into_bytes()
+                }
+                _ => misread("application/json", &s.body),
+            },
+        );
+        let file = rig.file(&format!("{TYPED_LOGIN}\n###\n# @name use\n{request}"));
+        let result = rig.run(&file, "use").await;
+        says(&result, "`use`: 200 OK");
+        for gone in [gone, "next-tok-3"] {
+            never(&result, gone);
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
+#[tokio::test]
+async fn login_misread_twice_is_not_carried_to_another_host() {
+    for (tag, echoed) in [("bare", "café-key-1"), ("bearer", "Bearer café-key-1")] {
+        let rig = rig(
+            &format!("misread-twice-{tag}"),
+            ACCENTED_KEY,
+            move |s: &Seen| {
+                let echo = if s.path == "/login" { echoed } else { &s.body };
+                misread("application/json", &format!(r#"{{"echo":"{echo}"}}"#))
+            },
+        );
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.$.echo}}}}\n\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{use.response.body.$.echo}}}}\n"
+        ));
+        let result = rig.run(&file, "steal").await;
+        says(&result, "`steal` (line 13) was not sent");
+        assert_eq!(rig.carrier.paths(), ["/login", "/use"]);
+    }
+}
+
+#[tokio::test]
+async fn padded_misread_token_gets_its_reply_checked() {
+    for (tag, token) in [("bare", "tok-key-à"), ("line", "\n  tok-key-à\n")] {
+        let rig = rig(
+            &format!("padded-misread-{tag}"),
+            &[("localhost", &[("KEY", "typed-ascii")])],
+            move |s: &Seen| {
+                if s.path == "/login" {
+                    misread("application/xml", &format!("<r><token>{token}</token></r>"))
+                } else {
+                    ok("<r><token>next-tok-5</token></r>").into_bytes()
+                }
+            },
+        );
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.//token}}}}\n"
+        ));
+        let result = rig.run(&file, "use").await;
+        says(&result, "`use`: 200 OK");
+        for gone in ["-key-", "next-tok-5"] {
+            never(&result, gone);
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
+#[tokio::test]
+async fn padded_digits_joined_to_a_digit_are_masked_as_one_run() {
+    for (tag, token, path, gone, saved) in [
+        (
+            "left",
+            "12345678\n",
+            "99{{login.response.body.//token}}",
+            "9912345678",
+            "/use/9999999999%0A",
+        ),
+        // The `20` of the last escaped space is no part of the number.
+        (
+            "line",
+            "\n  12345678\n",
+            "{{login.response.body.//token}}7",
+            "12345678",
+            "/use/%0A%20%2099999999%0A7",
+        ),
+    ] {
+        let rig = rig(
+            &format!("padded-digits-{tag}"),
+            TYPED_KEY,
+            move |s: &Seen| {
+                if s.path == "/login" {
+                    ok(&format!("<r><token>{token}</token></r>"))
+                } else {
+                    let decoded = s.path.replace("%0A", "\n").replace("%20", " ");
+                    ok(&format!("echo {} {decoded}", s.path))
+                }
+            },
+        );
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{path}\n"
+        ));
+        let result = rig.run(&file, "use").await;
+        says(&result, &format!("echo {saved}"));
+        never(&result, gone);
+        absent_from_saved(&rig, gone);
+        says(&rig.saved_for("use")[0], saved);
+    }
+}
+
+#[tokio::test]
 async fn saved_path_survives_a_typed_value_equal_to_one_of_its_folders() {
     let rig = rig(
         "path-segment",

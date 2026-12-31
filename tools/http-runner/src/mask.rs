@@ -2,6 +2,7 @@
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
+use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 use std::collections::{HashMap, HashSet};
 use std::fmt::Write as _;
 use std::ops::Range;
@@ -342,7 +343,7 @@ fn next_place(places: &[usize], from: usize) -> Option<usize> {
 
 /// Whether `s` ends in a percent escape or a JSON unicode escape, whose last digit belongs to
 /// the escape and so does not run into a number that follows it.
-fn ends_with_escape(s: &str) -> bool {
+pub(crate) fn ends_with_escape(s: &str) -> bool {
     let b = s.as_bytes();
     let escape = |lead: &[u8], hex: usize| {
         b.len() >= lead.len() + hex && {
@@ -419,7 +420,8 @@ impl Secret {
 /// The secrets to remove from text.
 #[derive(Clone, Default)]
 pub struct Masker {
-    secrets: Vec<Secret>,
+    /// By first character, so a place in the text costs only the secrets that can start there.
+    secrets: HashMap<char, Vec<Secret>>,
     /// The values in `secrets`, so a duplicate costs no walk over them.
     values: HashSet<String>,
 }
@@ -428,7 +430,7 @@ pub struct Masker {
 impl std::fmt::Debug for Masker {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Masker")
-            .field("secrets", &self.secrets.len())
+            .field("secrets", &self.values.len())
             .finish_non_exhaustive()
     }
 }
@@ -447,8 +449,9 @@ impl Masker {
             return;
         }
         let digits = value.chars().all(|c| c.is_ascii_digit());
-        self.secrets.push(Secret {
-            chars: value.chars().collect(),
+        let chars: Vec<char> = value.chars().collect();
+        self.secrets.entry(chars[0]).or_default().push(Secret {
+            chars,
             mask: if digits {
                 "9".repeat(value.len())
             } else {
@@ -469,6 +472,38 @@ impl Masker {
         self.add(user);
         self.add(password);
         self.add(&STANDARD.encode(format!("{user}:{password}")));
+    }
+
+    /// What each value becomes when it is sent as UTF-8 or Latin-1 and read as one of `read_as`,
+    /// where that differs from the value and is long enough to mask.
+    #[must_use]
+    pub fn misread_forms(&self, read_as: &[&'static Encoding]) -> Vec<String> {
+        let mut forms = Vec::new();
+        for value in self.values.iter().filter(|v| !v.is_ascii()) {
+            for sender in [UTF_8, WINDOWS_1252] {
+                let (bytes, _, unwritable) = sender.encode(value);
+                if unwritable {
+                    continue;
+                }
+                for reader in read_as {
+                    let form = reader.decode_without_bom_handling(&bytes).0;
+                    if form != value.as_str() && maskable(&form) {
+                        forms.push(form.into_owned());
+                    }
+                }
+            }
+        }
+        forms
+    }
+
+    /// A copy that also masks the `misread_forms`.
+    #[must_use]
+    pub fn with_misread(&self, read_as: &[&'static Encoding]) -> Self {
+        let mut masker = self.clone();
+        for form in self.misread_forms(read_as) {
+            masker.add(&form);
+        }
+        masker
     }
 
     /// `text` with every added value replaced; where two start at one place, the longer wins.
@@ -498,10 +533,10 @@ impl Masker {
             }
             steps = steps.wrapping_add(1);
             readings(text, i, &mut gaps.zeros, &mut first);
-            let longest = self
-                .secrets
+            let longest = first
                 .iter()
-                .filter(|s| first.iter().any(|(c, _)| *c == s.chars[0]))
+                .filter_map(|(c, _)| self.secrets.get(c))
+                .flatten()
                 .filter_map(|s| s.end_at(i, &first, &mut gaps).map(|end| (end, &s.mask)))
                 .max_by_key(|(end, _)| end.at);
             if let Some((end, mask)) = longest {
@@ -572,7 +607,7 @@ mod tests {
         m.add("abc");
         assert!(m.holds("abcd"));
         assert!(!m.holds("abc") && !m.holds("abcde"));
-        assert_eq!(m.secrets.len(), 1);
+        assert_eq!(m.values.len(), 1);
     }
 
     #[test]

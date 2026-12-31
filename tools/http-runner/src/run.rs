@@ -15,7 +15,7 @@ use tokio::task::spawn_blocking;
 
 use crate::extract::{credential_values, from_body, within_limits};
 use crate::login_page::{Ask, HostFields, Outcome, Pages};
-use crate::mask::{Masker, Place, escape, maskable};
+use crate::mask::{Masker, Place, ends_with_escape, escape, maskable};
 use crate::parse::{ParsedFile, Part, Request, Source, Text, parse};
 use crate::replies::{self, Exchange};
 use crate::store::Store;
@@ -104,6 +104,7 @@ async fn go(ctx: &Ctx, args: &RunArgs, masker: &mut Masker) -> Result<String, St
         typed,
         masked: masked_sources(&file),
         replies: HashMap::new(),
+        read_as: vec![UTF_8],
         ran: Vec::new(),
     };
     Ok(sending.send(&chain).await)
@@ -373,6 +374,8 @@ struct Sending<'a> {
     typed: Typed,
     masked: Vec<(String, Source)>,
     replies: HashMap<String, Reply>,
+    /// Every encoding a reply of this run was read in; headers are always read as UTF-8.
+    read_as: Vec<&'static Encoding>,
     ran: Vec<String>,
 }
 
@@ -403,6 +406,12 @@ impl Sending<'_> {
                 Ok(Ok(answer)) => answer,
             };
             let (status, reply) = answer;
+            if let Some(reply) = &reply {
+                let encoding = charset(&reply.headers);
+                if !self.read_as.contains(&encoding) {
+                    self.read_as.push(encoding);
+                }
+            }
             let Masked {
                 reply,
                 exchange,
@@ -439,7 +448,7 @@ impl Sending<'_> {
                 .replies
                 .get(from)
                 .and_then(|reply| read(reply, source).ok())
-                .is_some_and(|value| self.masker.holds(&value)),
+                .is_some_and(|value| held(self.masker, &value).is_some()),
             _ => false,
         })
     }
@@ -515,6 +524,7 @@ impl Sending<'_> {
                         .and_then(|reply| read(reply, source))
                         .map_err(|why| format!("cannot read from `{from}`: {why}"))?;
                     self.refuse_foreign(request, &value)?;
+                    self.add_misread(&request.origin.host, &value);
                     value
                 }
                 Part::Guid => new_guid()?,
@@ -523,13 +533,18 @@ impl Sending<'_> {
                     .to_string(),
                 Part::Timestamp => jiff::Timestamp::now().as_second().to_string(),
             };
-            let masked = match part {
-                Part::Secret(_) => true,
-                Part::Reply { .. } => self.masker.holds(&value),
-                _ => false,
+            let secret = match part {
+                Part::Secret(_) => Some(value.as_str()),
+                Part::Reply { .. } => held(self.masker, &value),
+                _ => None,
             };
-            if masked && maskable(&value) && value.bytes().all(|b| b.is_ascii_digit()) {
-                digit_values.push(out.len()..out.len() + value.len());
+            if let Some(secret) = secret
+                && maskable(secret)
+                && secret.bytes().all(|b| b.is_ascii_digit())
+                && let Some(at) = value.find(secret)
+            {
+                let start = out.len() + escape(&value[..at], place).len();
+                digit_values.push(start..start + secret.len());
             }
             out.push_str(&escape(&value, place));
         }
@@ -540,7 +555,29 @@ impl Sending<'_> {
         Ok(out)
     }
 
-    /// A reply must not carry what the user typed for another host to this one, in any spelling.
+    /// Makes every misread secret in `value`, which is about to be sent, a value of its own, so that
+    /// a second misreading of it is known too. A misread login stays a login of `host`.
+    fn add_misread(&mut self, host: &str, value: &str) {
+        if let Some(values) = self.typed.values.get_mut(host) {
+            let mut typed = Masker::new();
+            for value in values.iter() {
+                typed.add(value);
+            }
+            for form in typed.misread_forms(&self.read_as) {
+                if value.contains(&form) && !values.contains(&form) {
+                    values.push(form);
+                }
+            }
+        }
+        for form in self.masker.misread_forms(&self.read_as) {
+            if value.contains(&form) {
+                self.masker.add(&form);
+            }
+        }
+    }
+
+    /// A reply must not carry what the user typed for another host to this one, in any spelling or
+    /// read in the wrong character set.
     fn refuse_foreign(&self, request: &Request, value: &str) -> Result<(), String> {
         let others = self
             .typed
@@ -550,6 +587,7 @@ impl Sending<'_> {
         for typed in others.flat_map(|(_, values)| values) {
             let mut masker = Masker::new();
             masker.add(typed);
+            let masker = masker.with_misread(&self.read_as);
             if value.contains(typed.as_str()) || masker.apply(value) != value {
                 return Err(format!(
                     "a value from a reply holds what the user typed for another host, so `{}` must not carry it to {}",
@@ -614,6 +652,7 @@ impl Sending<'_> {
                 .map(|(_, source)| source.clone())
                 .collect(),
             scan: self.carries_masked(request),
+            read_as: self.read_as.clone(),
             until: self.started + self.ctx.deadline,
         };
         let remaining = self.ctx.deadline.saturating_sub(self.started.elapsed());
@@ -718,6 +757,7 @@ struct MaskJob {
     sources: Vec<Source>,
     /// Whether to look for values named like credentials.
     scan: bool,
+    read_as: Vec<&'static Encoding>,
     until: Instant,
 }
 
@@ -739,6 +779,7 @@ impl MaskJob {
             reply,
             sources,
             scan,
+            read_as,
             until,
         } = self;
         let outcome = match reply {
@@ -759,7 +800,7 @@ impl MaskJob {
             }
             Err(why) => (withheld_reply(&why), true),
         };
-        let exchange = masked_exchange(&masker, &outgoing, status, &reply, until)?;
+        let exchange = masked_exchange(&masker, &read_as, &outgoing, status, &reply, until)?;
         Some((
             masker,
             Masked {
@@ -803,14 +844,16 @@ fn withheld_reply(why: &str) -> Reply {
     }
 }
 
-/// `None` when `until` passes first.
+/// Hides what `masker` holds, also as misread in one of `read_as`. `None` when `until` passes first.
 fn masked_exchange(
     masker: &Masker,
+    read_as: &[&'static Encoding],
     out: &Outgoing,
     status: StatusCode,
     reply: &Reply,
     until: Instant,
 ) -> Option<Exchange> {
+    let masker = masker.with_misread(read_as);
     let mask = |text: &str| masker.apply_until(text, until);
     let pairs = |list: &[(String, String)]| -> Option<Vec<(String, String)>> {
         list.iter()
@@ -831,10 +874,9 @@ fn masked_exchange(
     })
 }
 
-/// Decodes as `reqwest`'s `Response::text` does: by the `Content-Type` charset, else UTF-8, a byte
-/// order mark deciding over both and left out of the text.
-fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
-    let charset = headers
+/// The encoding that the `Content-Type` names, else UTF-8.
+fn charset(headers: &[(String, String)]) -> &'static Encoding {
+    headers
         .iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
         .and_then(|(_, v)| {
@@ -844,17 +886,39 @@ fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
                     .eq_ignore_ascii_case("charset")
                     .then(|| value.trim().trim_matches('"'))
             })
-        });
-    let encoding = charset
+        })
         .and_then(|label| Encoding::for_label(label.as_bytes()))
-        .unwrap_or(UTF_8);
-    encoding.decode(bytes).0.into_owned()
+        .unwrap_or(UTF_8)
 }
 
-/// The maximal run of digits around `span`, which holds only digits.
+/// Decodes as `reqwest`'s `Response::text` does: by `charset`, a byte order mark deciding over it
+/// and left out of the text.
+fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
+    charset(headers).decode(bytes).0.into_owned()
+}
+
+/// `value` as `masker` holds it: whole, or without the spaces an XML reply may pad it with. The
+/// second cut leaves a no-break space, in which a misread `à` ends.
+fn held<'v>(masker: &Masker, value: &'v str) -> Option<&'v str> {
+    [
+        value,
+        value.trim_matches([' ', '\t', '\r', '\n']),
+        value.trim(),
+    ]
+    .into_iter()
+    .find(|v| masker.holds(v))
+}
+
+/// The maximal run of digits around `span`, which holds only digits. The digits of an escape right
+/// before it are no part of the run.
 fn digit_run(text: &str, span: Range<usize>) -> &str {
     let digit = |c: char| c.is_ascii_digit();
-    let start = text[..span.start].trim_end_matches(digit).len();
+    let before = &text[..span.start];
+    let start = if ends_with_escape(before) {
+        before.len()
+    } else {
+        before.trim_end_matches(digit).len()
+    };
     let end = text.len() - text[span.end..].trim_start_matches(digit).len();
     &text[start..end]
 }
