@@ -11,8 +11,8 @@ The `http-runner` binary ships with the plugin, which starts it directly. A plug
 
 ## Where typed values live
 
-The agent never sees a login. The server opens a page in your browser and you type each host's values there. They are
-saved unencrypted in `logins.json`, never in the project. The server creates the folder so that only your user can
+The agent never sees a login. The server opens a page in your browser and you type the values for each host and port
+there. They are saved unencrypted in `logins.json`, never in the project. The server creates the folder so that only your user can
 read it; a folder that already exists keeps its own permissions, so check any folder you pick yourself:
 
 - Linux: `$XDG_DATA_HOME/http-runner/`, or `~/.local/share/http-runner/` when that is not set.
@@ -30,40 +30,107 @@ proxy.
 
 ## Confirming and forgetting a host
 
-The server calls a host only after you have confirmed it on that page, and it asks once per host. A confirmed host and
-its values stay until you remove them: delete the host's entry from `logins.json`, and the next run that needs the host
-opens the page again.
+The server calls a host and port only after you have confirmed them on that page, and it asks once for each. It fills a
+value only into requests to the host and port you typed it for, and it refuses to send a reply value there that holds
+what you typed for another host or port.
+
+A confirmed host and port and their values stay until you remove them: delete the entry from `logins.json`, and the next
+run that needs it opens the page again. The entry's name is:
+
+- the host alone for https on port 443, such as `api.example.com`. A login saved by an older version, which did not
+  keep the port, counts for https on port 443; any other port asks you once more.
+- `host:port` for everything else, such as `api.example.com:8443`, or `localhost:80` for plain http without a port.
 
 ## Review `http-replies/` before committing it
 
 `run` saves every exchange in `http-replies/` beside the `.http` file, so that fixtures can be built from real replies.
-It masks every value you typed, in the plain, XML-escaped, JSON-escaped and percent-encoded spellings and as the Base64
-of a Basic header. It also masks a reply value that a request sends in a header or a SOAP header. In the reply to a
-request that carried a typed value or a masked reply value, it masks a value named like a credential: a JSON key, XML element or response header
-containing `token`, `session`, `jwt`, `secret`, `password` or `apikey`, the name `sid`, `Set-Cookie` and `Authorization`.
+It masks these secrets there and in its result:
 
-Masking does not catch:
+- Every value you typed for the hosts and ports the run calls, and the Base64 of a Basic header.
+- A reply value that a request of the file sends in a header or a SOAP header.
+- In the reply to a request that carried a typed value or a masked reply value, a value named like a credential: a JSON
+  key, XML element or response header containing `token`, `session`, `jwt`, `secret`, `password` or `apikey`, the name
+  `sid`, `Set-Cookie` and `Authorization`.
 
-- A credential under an unusual name, in an XML attribute or as an item of a list, until a request sends it in a header.
-- A credential in the reply to a request that carried neither a typed value nor a masked reply value, until a request
-  sends it in a header.
-- A reply value shorter than four characters.
-- A secret the carrier hashed, split or encoded in some other way.
-- A value saved for a host the run did not call.
-- A file saved by an earlier run, which a later run never rewrites.
-- Names, addresses and other personal data, which stay readable because fixtures need them.
+A secret is masked whether the reply writes its characters plain, XML-escaped, JSON-escaped, percent-encoded or mixed,
+also with XML comments or CDATA marks between them, and also when the reply mixes up UTF-8 and Latin-1.
 
 A real field with a credential-like name shows as `***` in the saved reply, or as nines when it holds only digits. A
 masked value is replaced everywhere in that run, not only in its own field: a `token_type` of `Bearer` also hides the
 word `Bearer` in every other place it appears.
 
-One reply can add at most 256 such values, 64 KiB in all, counting the values a file takes from it by reference. A reply
-over either limit is withheld, and so is a reply over 32 MiB once decompressed or one whose masking cannot finish before
-the call's deadline. The result and the saved file keep its status, say why and that the request completed at the
-carrier, hold none of its body or headers, and the chain stops there. A reply withheld for masking time also saves none
-of the request's text.
+### Secrets found late
 
-A reference selects a value and never computes one: an XPath function other than `local-name()` and `name()` in a
-predicate, a result that is not a node set, a parent element or the document root, and a JSONPath `?` filter are refused,
-because a changed copy of a value, or several values joined, gets past masking. A reference into XML nested deeper than
-256 levels is refused too.
+A run can learn a secret after it has saved a reply that holds it. It then writes the earlier files of the same run
+again with that secret masked. Until then the secret is on disk.
+
+Earlier files lose their content instead, and the files and the result say so, when:
+
+- No time is left to mask them again.
+- A later reply had to be checked for secrets and could not be checked in time. When that reply is always too slow to
+  check, this happens in every run.
+
+This also happens to the files of requests you must not repeat, such as one that creates an order. When a file cannot be
+written again, the result says that it may hold a secret.
+
+### Masking does not catch
+
+Values it does not look for:
+
+- A credential under an unusual name, in an XML attribute or as an item of a JSON list, unless a request of the file
+  sends it in a header or a SOAP header.
+- A credential in the reply to a request that carried neither a typed value nor a masked reply value, with the same
+  exception.
+- A credential in the body of a JSON reply nested deeper than 127 levels, which is not searched for names. What you
+  typed is still masked there.
+- A reply value shorter than four characters.
+- A login shorter than four characters. The page takes none, but you can write one into `logins.json` by hand. Garbled by
+  a wrong character set, it can also be sent to another host or port.
+- A value saved for a host or port the run did not call.
+- Names, addresses and other personal data, which stay readable because fixtures need them.
+
+Secrets written in another way:
+
+- A secret the carrier hashed, split over several fields, escaped twice or encoded in some other way, such as Base64 of a
+  token.
+- A number written in another way than the reply that brought it or this server writes it, such as `15000000000` for
+  `1.5e10`.
+- The other form this server gives a number, when the number or that form is under four characters: `1000000000.0` for
+  `1E9`, or `0.5` for `0.5000`.
+- The fixed part of a Basic password made of fixed text and a number from a reply. With `12` before the number
+  `12345.10`, a reply that writes `1212345.1` shows as `12***`.
+- Most of a secret that starts or ends with a character outside ASCII, such as `ß`, when a reply sends Latin-1 without
+  saying so and has another such character right beside it, such as `©` or a curly quote.
+- A secret that ends in a letter such as `à` and was garbled by a wrong character set, when the API cuts the no-break
+  space off its end before repeating it. It can also be sent to another host or port.
+
+Files it does not clean:
+
+- A file saved by an earlier run, which a later run never rewrites.
+- The earlier files of a run, when a later reply is withheld because it holds too many values, is nested too deeply or is
+  over 32 MiB: they are not searched for the tokens of that reply.
+
+## Limits
+
+A reply is withheld when:
+
+- It adds more than 256 values named like credentials or sent in a header to the mask, or more than 64 KiB of them.
+- It is over 32 MiB once decompressed.
+- Its masking cannot finish before the call's deadline.
+- It must be checked for credentials and nests XML tags deeper than 256 levels, also when it is not valid XML, such as
+  two documents in a row.
+
+The result and the saved file keep its status, say why and that the request completed at the carrier, hold none of its
+body or headers, and the chain stops there. A reply withheld for masking time also saves none of the request's text.
+
+A reference selects a value and never computes one, because a changed copy of a value, or several values joined, gets
+past masking. These are refused:
+
+- An XPath function other than `local-name()` and `name()` in a predicate, a result that is not a node set, a parent
+  element or the document root, and a JSONPath `?` filter.
+- An XPath of more than 1,000 characters or with more than 32 nested brackets.
+- A reference into XML nested deeper than 256 levels.
+- A reply value that turns a part of the address into `.` or `..`, because that calls another page.
+
+An XPath within these limits can still be slow, and no time limit stops it. On a 1.8 KB reply of 256 nested elements,
+three nested `//a[…]` can take about 10 seconds and four more than a minute, and the server can be blocked meanwhile.

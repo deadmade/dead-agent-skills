@@ -476,7 +476,7 @@ The local page the server opens by itself, where the user types a login. The age
 _Avoid_: setup page, form
 
 **Confirmed host**:
-A host name the user has approved on the login page; http-runner sends to no other.
+A host and port the user has approved on the login page; http-runner sends to no other.
 _Avoid_: allowed host, sandbox URL
 
 **Typed value**:
