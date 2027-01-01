@@ -184,7 +184,11 @@ proxy.
 - `fetch` may fetch localhost and private addresses, for sites under development, but refuses a public address that
   redirects onto a private one. `search` and its page fetches are public-only. Behind a proxy, the proxy resolves the
   names, so it decides what they reach.
-- `rows` reads a private address you ask for directly, but refuses a public address that lands on a private one.
+- `rows` reads a private address you ask for directly, but refuses a public address that lands on a private one. It
+  looks the asked address up before the page loads. A failed lookup means unknown: a public address that lands on an
+  unknown one is refused, and so is an unknown one that lands on a private one; an unknown one that lands on an unknown
+  one is read (behind a proxy a machine may resolve no name). A host that changes its address between the lookup and the
+  load still has a small window.
   `browser` can open private and LAN addresses. JavaScript on a page rendered by `fetch`'s browser fallback could reach
   the LAN. The fallback runs for direct `fetch` calls and, since ADR 0021, for at most two of a search's result pages
   that met a recognised bot check: a result whose DNS name switches to a home-network address between web-mcp's check

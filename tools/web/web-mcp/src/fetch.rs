@@ -769,16 +769,16 @@ async fn browser_page(
 
 /// Private by URL or by any resolved address; unresolvable counts as private.
 pub(crate) async fn private_landing(url: &Url) -> bool {
+    resolves_private(url).await.unwrap_or(true)
+}
+
+/// Private by URL or by any resolved address; `None` when the lookup failed.
+pub(crate) async fn resolves_private(url: &Url) -> Option<bool> {
     if is_private(url) {
-        return true;
+        return Some(true);
     }
-    let (Some(host), Some(port)) = (url.host_str(), url.port_or_known_default()) else {
-        return true;
-    };
-    match tokio::net::lookup_host((host.trim_matches(['[', ']']), port)).await {
-        Ok(addrs) => addrs.into_iter().any(|a| is_private_ip(a.ip())),
-        Err(_) => true,
-    }
+    let addrs = resolve(url).await?;
+    Some(addrs.into_iter().any(is_private_ip))
 }
 
 /// GET with the per-host limits, retrying a 429 or 503 once after its `Retry-After` (at most 10 s), and a 406

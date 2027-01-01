@@ -35,6 +35,11 @@ still readable. Known limits:
 - The 8 s are two waits of 4 s, so behind a check page that reloads, the real page has about 1.5 s to load, or it gets
   the note too.
 
+`rows` looks the asked address up before the page loads (`resolves_private` in `fetch.rs`) and the landed one after it.
+It refuses a public address that lands on a private or unresolvable one, and an unresolvable address that lands on a
+private one; every other pair is read. A failed lookup is unknown there and private in `fetch` and search (ADR 0029).
+A host that changes its address between the lookup and the load still has a small window.
+
 Claude Code overlaps several MCP calls from one message only when the tool has `read_only_hint`; a call without it runs
 alone and delays those after it (measured on 2.1.301). `browser` goes without on purpose, so calls that steer one tab
 stay in order. Adding the hint would reorder them.

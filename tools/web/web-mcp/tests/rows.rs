@@ -310,6 +310,41 @@ fn rows_reads_a_private_address_it_is_asked_for() {
 }
 
 #[test]
+fn rows_refuses_a_private_landing_of_a_name_it_cannot_look_up() {
+    let (mut mcp, _) = start(&[
+        ("lost.html", two_groups()),
+        ("lost.landed", "http://127.0.0.1/admin".into()),
+    ]);
+    let r = mcp.call("rows", json!({"url": "http://shop.invalid/lost"}));
+    assert!(is_error(&r), "{r}");
+    assert!(
+        text(&r).contains("redirected to a non-public address"),
+        "{r}"
+    );
+}
+
+#[test]
+fn rows_reads_a_page_whose_name_only_the_browser_can_look_up() {
+    let (mut mcp, _) = start(&[("ads.html", two_groups())]);
+    let r = mcp.call("rows", json!({"url": "http://shop.invalid/ads"}));
+    assert!(!is_error(&r), "{r}");
+}
+
+#[test]
+fn rows_refuses_a_landing_it_cannot_look_up() {
+    let (mut mcp, _) = start(&[
+        ("x.html", two_groups()),
+        ("x.landed", "http://shop.invalid/".into()),
+    ]);
+    let r = mcp.call("rows", json!({"url": url("x")}));
+    assert!(is_error(&r), "{r}");
+    assert!(
+        text(&r).contains("redirected to a non-public address"),
+        "{r}"
+    );
+}
+
+#[test]
 fn rows_failed_render_reports_the_browsers_error() {
     let (mut mcp, _) = start_with(
         &[],

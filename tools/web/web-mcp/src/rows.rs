@@ -10,7 +10,7 @@ use url::Url;
 
 use crate::Ctx;
 use crate::bot_check;
-use crate::fetch::private_landing;
+use crate::fetch::resolves_private;
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::papers::collapse;
 use crate::search::keep_page;
@@ -98,6 +98,8 @@ pub async fn run(
         js: &js,
         timeout: SETTLE_WAIT,
     };
+    // Looked up before the load, so that the page can't change the answer by loading first.
+    let asked = resolves_private(url).await;
     let read = {
         let _slot = ctx.limits.acquire_with(url, GAP).await;
         ctx.browser
@@ -112,8 +114,12 @@ pub async fn run(
     })?;
     let (html, landed) = (page.html, page.landed);
     let notes = if page.wait_held { "" } else { UNSETTLED };
-    // A requested private address is read, as `fetch` does; a public one must not land on one.
-    if !private_landing(url).await && private_landing(&landed).await {
+    // A requested private address is read, as `fetch` does; a public one must not land on one. A failed lookup is
+    // unknown (ADR 0029): only a landing that is clearly private is then refused.
+    if matches!(
+        (asked, resolves_private(&landed).await),
+        (Some(false), Some(true) | None) | (None, Some(true))
+    ) {
         return Err(format!(
             "{url} redirected to a non-public address; not read"
         ));
