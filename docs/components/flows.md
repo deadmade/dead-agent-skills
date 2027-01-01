@@ -245,6 +245,12 @@ and action names are the contract with SKILL.md, so change them together: a rena
 about. `agents/tidy.md` and `agents/tidy-docs.md` are hand-written, their `tools:` lines are the only thing keeping them
 read-only, and `scripts/tidy.test.mjs` holds those lines and checks SKILL.md handles every action. It has no phases table.
 
+Backups go to `.tidy-backups/` in the checkout, out of git through its own ignore file, not beside the memory folder:
+Claude Code refuses to write there when nobody is at the run
+([the solutions page](../solutions/claude-p-refuses-writes-under-claude-projects.md)). Only a billed run shows that an
+unattended run writes the backup. Of differing copies of a flow the one with the later last commit counts; after a
+rebase a worktree's last commit looks newer than its text, so the wrong copy can count as newest.
+
 ## /tutor
 
 `/tutor` (`skills/tutor/SKILL.md`) teaches without writing the learner's work. Like `/tidy` it names no step and has no
