@@ -260,6 +260,12 @@ phases. It reads mattpocock `teach`'s Philosophy by path. Its frontmatter's
 session. The `write-block` host token tells the session what a refused
 call means.
 
+One hint is the current rung and nothing beside it: a question or a link, never both in one reply. First comes a
+question, and the link alone in the next reply if the learner is still stuck. For a shared error a place in the learner's
+own code or message may stand with the question; a link may not. It searches before it opens any page, also one whose
+address it knows. The live test broke both rules in their earlier wording, and no billed session has shown yet that the
+reworded two hold.
+
 The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after `npm run build:harnesses`.
 It is billed (20 headless sessions, four turns each), needs a login and is run by hand.
 Rerun it after changing SKILL.md's rules or the write block. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real
