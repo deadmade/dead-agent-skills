@@ -24,12 +24,18 @@ What keeps a secret out of a reply and its file:
 
 - `mask.rs` reads the reply's own spelling character by character and compares it, instead of listing the spellings of a
   secret. It reads over comments, processing instructions and CDATA marks, and keeps the marks in pairs.
-- `Masker::misread_forms` gives what a secret becomes when UTF-8 and Latin-1 are mixed up: by the server, which may read
-  a request as windows-1252 or byte for character, or by this server, in the character sets the run has read replies
-  in. The same forms count when `run.rs` refuses to send a value typed for another host or port.
+- `Masker::misread_forms` gives what a secret becomes when UTF-8 and Latin-1 are mixed up: by the API, for two ways of
+  reading Latin-1 (windows-1252 as `encoding_rs` reads it, and byte for character), or by this server, in the character
+  sets the run has read replies in. It knows no other reading by the API, such as windows-1252 with its five unassigned
+  bytes replaced or dropped, or ISO-8859-15 when no reply was read in it. The same forms count when `run.rs` refuses to
+  send a value typed for another host or port.
 - When a run learns a secret, `remask_earlier` (`run.rs`) masks the files it saved before again from the raw replies,
   before the next request goes out. Without the time for that, or after a reply that had to be checked and wasn't in
   time, it empties them.
+
+Changing which form of a value the mask holds (trimmed, reserialized, misread): add the new form, don't replace the old
+one. Changing where a value is trimmed looks like a one-line fix and has made tokens readable that were hidden before,
+without a failing test. Compare the old and the new commit on random replies.
 
 `extract.rs` checks its limits before it parses, because the parsers are slow or run out of stack on deep input: an
 XPath has at most 1,000 characters and 32 nested brackets, XML at most 256 levels. `nesting` reads the depth with

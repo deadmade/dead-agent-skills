@@ -32,7 +32,8 @@ proxy.
 
 The server calls a host and port only after you have confirmed them on that page, and it asks once for each. It fills a
 value only into requests to the host and port you typed it for, and it refuses to send a reply value there that holds
-what you typed for another host or port.
+what you typed for another host or port. It recognises such a value in every form that masking does (see below); what
+masking misses can mostly be sent too.
 
 A confirmed host and port and their values stay until you remove them: delete the entry from `logins.json`, and the next
 run that needs it opens the page again. The entry's name is:
@@ -46,14 +47,16 @@ run that needs it opens the page again. The entry's name is:
 `run` saves every exchange in `http-replies/` beside the `.http` file, so that fixtures can be built from real replies.
 It masks these secrets there and in its result:
 
-- Every value you typed for the hosts and ports the run calls, and the Base64 of a Basic header.
+- Every value you typed for the hosts and ports the run calls, including any space around it, and the Base64 of a Basic
+  header.
 - A reply value that a request of the file sends in a header or a SOAP header.
 - In the reply to a request that carried a typed value or a masked reply value, a value named like a credential: a JSON
   key, XML element or response header containing `token`, `session`, `jwt`, `secret`, `password` or `apikey`, the name
   `sid`, `Set-Cookie` and `Authorization`.
 
 A secret is masked whether the reply writes its characters plain, XML-escaped, JSON-escaped, percent-encoded or mixed,
-also with XML comments or CDATA marks between them, and also when the server or its reply mixes up UTF-8 and Latin-1.
+also with XML comments or CDATA marks between them. It is also masked when the API or this server reads UTF-8 as
+Latin-1 or Latin-1 as UTF-8. Latin-1 here is windows-1252, as browsers read it, or, in the API only, plain ISO-8859-1.
 
 A real field with a credential-like name shows as `***` in the saved reply, or as nines when it holds only digits. A
 masked value is replaced everywhere in that run, not only in its own field: a `token_type` of `Bearer` also hides the
@@ -113,6 +116,21 @@ Secrets written in another way:
   or control character off its end before repeating it. A login like that can also be sent to another host or port.
 - A login that was mixed up twice before this server saw it: the API read it in a wrong character set and also names a
   wrong one for its reply. It can also be sent to another host or port.
+- A secret with a character outside ASCII that the API garbled in another way: often when it read it as windows-1250 or
+  windows-1251, for some letters (`ä`, `ü`) as ISO-8859-15, or when it replaced or left out single bytes. `Łódź` can
+  come back with a replacement character, a `?` or nothing in the middle of its `Ł`. A login like that can also be sent
+  to another host or port.
+- A login you typed with a space before or after it, when a reply repeats it without that space. It can also be sent to
+  another host or port.
+- A token with white space outside ASCII around it, such as a no-break space, in a reply that names a wrong character
+  set or sends Latin-1 without saying so, when a later reply repeats it without that.
+- A token that starts or ends with a character that does not show and is no white space, such as a zero-width space,
+  when a later reply repeats it without that character.
+- A token with a character outside ASCII from a reply that sends Latin-1 without saying so, or that names a wrong
+  character set other than Latin-1, when a later reply writes it correctly.
+- The rest of a secret whose first character is also the last one of a masked value right before it: `tok-abcX` and
+  `Xsecret123`, written `tok-abcXsecret123`, show as `***secret123`. A `+` counts as a space here, and a masked value
+  can end in one.
 
 Files it does not clean:
 
@@ -124,7 +142,9 @@ Files it does not clean:
 
 A reply is withheld when:
 
-- It adds more than 256 values named like credentials or sent in a header to the mask, or more than 64 KiB of them.
+- It adds more than 256 values named like credentials or sent in a header to the mask, or more than 64 KiB of them. A
+  token written with different white space around it counts once for each way; in XML, plain spaces, tabs and line
+  breaks don't count.
 - It is over 32 MiB once decompressed.
 - Its masking cannot finish before the call's deadline.
 - It must be checked for credentials and nests XML tags deeper than 256 levels. Some replies that are not valid XML are
@@ -141,8 +161,8 @@ past masking. These are refused:
 - An XPath of more than 1,000 characters or with more than 32 nested brackets.
 - A reference into XML nested deeper than 256 levels.
 - A reply value that turns a part of the address into `.` or `..`, because that calls another page.
-- A request with a reply value that could not be checked for a garbled login before the call's deadline. This can only
-  happen when the run knows a secret with a character outside ASCII.
+- A request with a reply value that could not be checked for a garbled login or token before the call's deadline. This
+  can only happen when the run knows a secret with a character outside ASCII.
 
 An XPath within these limits can still be slow, and no time limit stops it. On a 1.8 KB reply of 256 nested elements,
 three nested `//a[…]` can take about 10 seconds and four more than a minute, and the server can be blocked meanwhile.
