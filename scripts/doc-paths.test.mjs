@@ -25,49 +25,51 @@ function check(files, mayBeMissing = [], deleted = []) {
   }
 }
 
-const doc = (text, ...rest) => check({ 'docs/a.md': text }, ...rest);
-const unnamed = (path, at = 'docs/a.md:1') => `${at}: ${path} names no file`;
+const checkDoc = (text, ...rest) => check({ 'docs/a.md': text }, ...rest);
+const namesNoFile = (path, at = 'docs/a.md:1') => `${at}: ${path} names no file`;
 
 test('a full path that names nothing is reported', () => {
-  assert.deepEqual(doc(STALE), [unnamed('tools/gone.mjs', 'docs/a.md:2')]);
+  assert.deepEqual(checkDoc(STALE), [namesNoFile('tools/gone.mjs', 'docs/a.md:2')]);
 });
 
 test('the line is the same with CRLF', () => {
-  assert.deepEqual(doc(STALE.replace('\n', '\r\n')), [unnamed('tools/gone.mjs', 'docs/a.md:2')]);
+  assert.deepEqual(checkDoc(STALE.replace('\n', '\r\n')), [namesNoFile('tools/gone.mjs', 'docs/a.md:2')]);
 });
 
 test('a short path passes by its ending, and fails without one', () => {
-  assert.deepEqual(doc('`core/tools.ts` `crates/web-mcp/src/profile.rs`'), [unnamed('crates/web-mcp/src/profile.rs')]);
+  assert.deepEqual(checkDoc('`core/tools.ts` `crates/web-mcp/src/profile.rs`'), [
+    namesNoFile('crates/web-mcp/src/profile.rs'),
+  ]);
 });
 
 test("an ending counts only from a folder's start", () => {
-  assert.deepEqual(doc('`ore/tools.ts`'), [unnamed('ore/tools.ts')]);
+  assert.deepEqual(checkDoc('`ore/tools.ts`'), [namesNoFile('ore/tools.ts')]);
 });
 
 test('a folder of the repository passes, a missing one under a top folder fails', () => {
-  assert.deepEqual(doc('`tools/installer/` `tools/gone/`'), [unnamed('tools/gone/')]);
+  assert.deepEqual(checkDoc('`tools/installer/` `tools/gone/`'), [namesNoFile('tools/gone/')]);
 });
 
-test('under a top folder, a name without an ending counts only with / or as LICENSE', () => {
-  assert.deepEqual(doc('`docs/evaluate-review-module` `tools/gone` `tools/gone/LICENSE`'), [
-    unnamed('tools/gone/LICENSE'),
+test('under a top folder, a name without a file ending counts only with / or as LICENSE', () => {
+  assert.deepEqual(checkDoc('`docs/evaluate-review-module` `tools/gone` `tools/gone/LICENSE`'), [
+    namesNoFile('tools/gone/LICENSE'),
   ]);
 });
 
 test('a file deleted from disk is gone, and a deleted document is not read', () => {
-  assert.deepEqual(doc('`tools/old.mjs`', [], ['tools/old.mjs', 'docs/b.md']), [unnamed('tools/old.mjs')]);
+  assert.deepEqual(checkDoc('`tools/old.mjs`', [], ['tools/old.mjs', 'docs/b.md']), [namesNoFile('tools/old.mjs')]);
 });
 
 test('a line number, a range and ./ are left off', () => {
   const text =
     '`tools/installer/core/tools.ts:49` `core/tools.ts:4-9` `./core/tools.ts` `tools/gone.mjs:49` `./tools/gone.mjs`';
-  assert.deepEqual(doc(text), [unnamed('tools/gone.mjs'), unnamed('tools/gone.mjs')]);
+  assert.deepEqual(checkDoc(text), [namesNoFile('tools/gone.mjs'), namesNoFile('tools/gone.mjs')]);
 });
 
 test('what is no path is not read', () => {
   const text =
     '`docs/<slug>/a.md` `docs/*.md` `origin/main` `@types/node` `lib/` `.web/` `../x/a.ts` `node tools/gone.mjs` `gone.mjs`';
-  assert.deepEqual(doc(text), []);
+  assert.deepEqual(checkDoc(text), []);
 });
 
 test('only the documents are read', () => {
@@ -83,18 +85,21 @@ test('only the documents are read', () => {
 });
 
 test('READMEs and top documents are read', () => {
-  assert.deepEqual(check({ 'README.md': STALE, 'plugins/flows/README.md': STALE }), [
-    unnamed('tools/gone.mjs', 'README.md:2'),
-    unnamed('tools/gone.mjs', 'plugins/flows/README.md:2'),
+  assert.deepEqual(check({ 'README.md': STALE, 'plugins/flows/README.md': STALE, 'tools/x/README.md': STALE }), [
+    namesNoFile('tools/gone.mjs', 'README.md:2'),
+    namesNoFile('tools/gone.mjs', 'plugins/flows/README.md:2'),
+    namesNoFile('tools/gone.mjs', 'tools/x/README.md:2'),
   ]);
 });
 
-test('a path that may be missing passes', () => {
-  assert.deepEqual(doc('`lib/a.js`', ['lib/']), []);
+test('a path that may be missing passes, but only from its beginning', () => {
+  assert.deepEqual(checkDoc('`lib/a.js` `tools/lib/a.js`', ['lib/']), [namesNoFile('tools/lib/a.js')]);
 });
 
 test('an entry nobody needs is reported', () => {
-  assert.deepEqual(doc('', ['lib/']), ['scripts/doc-paths.mjs: no document needs lib/ in MAY_BE_MISSING: remove it']);
+  assert.deepEqual(checkDoc('', ['lib/']), [
+    'scripts/doc-paths.mjs: no document needs lib/ in MAY_BE_MISSING: remove it',
+  ]);
 });
 
 test('every path in the documents names a file', (t) => {
@@ -106,5 +111,6 @@ test('every path in the documents names a file', (t) => {
     t.skip('git lists no files here');
     return;
   }
-  assert.deepEqual(pathProblems(root, tracked), []);
+  const hint = 'the rule is in docs/components/ci.md; a new file counts after git add';
+  assert.deepEqual(pathProblems(root, tracked), [], hint);
 });

@@ -96,13 +96,15 @@ The repository checks (`check-repo.mjs`) cover the files of other plugins that a
 numbers, the Claude Code version and the paths in the documents are in the Node suite, so the weekly sync does not run
 them: a sync that removes a file a page names still opens its pull request, which is red until the page is corrected.
 
-`scripts/doc-paths.mjs` fails when a path in backticks names no file that git tracks and that is on disk, so
-`git add` a new file first. It reads `docs/` without the run folders and review reports, our READMEs and the
-documents at the top of the repository. A path ends like a file, or starts at a top folder and closes with `/` or is
-a `LICENSE`: write a folder with its closing `/`. A short path passes when a file's path ends with it. Links,
-patterns, placeholders, paths inside a command and branch names that don't end like a file are not read. Name a file
-that is gone by its name alone, without a folder. A file that a build makes or another program owns goes into
-`MAY_BE_MISSING`, and an entry no document needs fails too.
+`scripts/doc-paths.test.mjs` fails when a path in backticks names no file that git tracks and that is on disk, so
+`git add` a new file first. It reads `docs/` without the run folders and review reports, our READMEs and the documents
+at the top of the repository. A path ends like a file, or starts at a top folder and closes with `/` or is a `LICENSE`:
+write a folder with its closing `/`. A short path passes when a file's path ends with it. A line number or range after
+the path (`:4`, `:4-9`) is left off. Links, patterns, placeholders, paths inside a command, branch names that don't end
+like a file and paths followed by another line form (`:4:2`, `:4,9`, `#L4`) are not read. Name a file that is gone by
+its name alone, without a folder. A file that a build makes or another program owns goes into `MAY_BE_MISSING` in
+`scripts/doc-paths.mjs`, and an entry no document needs fails too. A repository, branch or API name that ends like a
+file is read too: write it without backticks or add it to that list.
 
 ## How a release is made
 

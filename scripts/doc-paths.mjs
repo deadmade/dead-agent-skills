@@ -7,7 +7,7 @@ import { vendoredPath } from './test.mjs';
 const DOCUMENTS = /^(?:docs\/(?!features\/|audits\/).+|[^/]+|(?:plugins|tools)\/(?!.*\/fixtures\/).*README)\.md$/;
 
 // A whole code span holding a path with a folder, with an optional `./` before it and line or range after it.
-const PATH = /(?<!`)`(?:\.\/)?([\w.@-]+(?:\/[\w.@-]+)+\/?|[\w.@-]+\/)(?::\d+(?:-\d+)?)?`(?!`)/g;
+const NAMED_PATH = /(?<!`)`(?:\.\/)?([\w.@-]+(?:\/[\w.@-]+)+\/?|[\w.@-]+\/)(?::\d+(?:-\d+)?)?`(?!`)/g;
 
 // Beginnings of paths that may name nothing here.
 const MAY_BE_MISSING = [
@@ -44,19 +44,19 @@ export function pathProblems(root, tracked, mayBeMissing = MAY_BE_MISSING) {
   for (const document of files.filter((path) => DOCUMENTS.test(path) && !vendored(path))) {
     const lines = readFileSync(join(root, document), 'utf8').split('\n');
     for (const [index, line] of lines.entries()) {
-      for (const [, path] of line.matchAll(PATH)) {
+      for (const [, path] of line.matchAll(NAMED_PATH)) {
         const parts = path.split('/');
         const counts =
           /\.[a-z]\w*$/i.test(path) || (topFolders.has(parts[0]) && (path.endsWith('/') || path.endsWith('/LICENSE')));
         if (!counts || parts.includes('..') || there.has(path.replace(/\/$/, ''))) continue;
-        const allowed = mayBeMissing.find((start) => path.startsWith(start));
-        if (allowed) needed.add(allowed);
+        const exception = mayBeMissing.find((entry) => path.startsWith(entry));
+        if (exception) needed.add(exception);
         else problems.push(`${document}:${index + 1}: ${path} names no file`);
       }
     }
   }
-  for (const start of mayBeMissing)
-    if (!needed.has(start))
-      problems.push(`scripts/doc-paths.mjs: no document needs ${start} in MAY_BE_MISSING: remove it`);
+  for (const entry of mayBeMissing)
+    if (!needed.has(entry))
+      problems.push(`scripts/doc-paths.mjs: no document needs ${entry} in MAY_BE_MISSING: remove it`);
   return problems;
 }
