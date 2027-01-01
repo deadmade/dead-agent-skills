@@ -60,9 +60,11 @@ package lists a file in that folder, add the same two outputs with only `-- ':(t
 - for a re-review, the id the last review saw and a new one;
 - for the final review, the first task's base and a new one.
 
-Tell the reviewer that the package is the whole change, and not to look at the two ids: they also hold what was uncommitted
-before the build. When git no longer has `<from>`, the final review takes the oldest id from
-**Tasks** or the ledger that it still has, if any; every other review is skipped. Either way, write under **Skipped** what no review read.
+Tell the reviewer that the package is the whole change, and not to look at the two ids: they also hold what was
+uncommitted before the build. Leave the ids and the `git diff` lines of its template out of the prompt. After a rebase
+or merge in between, tell the reviewer so and list the paths it brought (`git diff --name-only <from>~1 <to>~1`). When
+git no longer has `<from>`, the final review takes the oldest id from **Tasks** or the ledger that it still has, if any;
+every other review is skipped. Either way, write under **Skipped** what no review read.
 <!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Record BASE (`git rev-parse HEAD`) before dispatching" -->
 <!-- overrides superpowers/skills/subagent-driven-development/implementer-prompt.md: "Commit your work" -->
 <!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Hand the reviewer its diff as a file: run this skill's `bash scripts/review-package PLAN_FILE BASE HEAD` by its absolute path" -->
@@ -71,6 +73,9 @@ before the build. When git no longer has `<from>`, the final review takes the ol
 <!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute path" -->
 <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "MERGE_BASE = the commit the branch started from, e.g. `git merge-base main HEAD`" -->
 <!-- overrides superpowers/skills/executing-plans/SKILL.md: "MERGE_BASE = the commit the branch started from, e.g. `git merge-base main HEAD`" -->
+<!-- overrides superpowers/skills/subagent-driven-development/task-reviewer-prompt.md: "If the diff file is missing, fetch the diff yourself: `git diff --stat [BASE_SHA]..[HEAD_SHA]` and `git diff [BASE_SHA]..[HEAD_SHA]`." -->
+<!-- overrides superpowers/skills/subagent-driven-development/re-review-prompt.md: "If the diff file is missing, fetch the diff yourself: `git diff --stat [FIX_BASE_SHA]..[HEAD_SHA]` and `git diff [FIX_BASE_SHA]..[HEAD_SHA]`." -->
+<!-- overrides superpowers/skills/requesting-code-review/code-reviewer.md: "git diff --stat [BASE_SHA]..[HEAD_SHA] git diff [BASE_SHA]..[HEAD_SHA]" -->
 
 A BLOCKED task is split into smaller tasks only through a deviation: splitting it changes the plan.
 <!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "If the task is too large, break it into smaller pieces" -->
