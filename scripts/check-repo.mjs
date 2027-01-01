@@ -16,6 +16,7 @@ import {
   checkOverrides,
   checkPackPaths,
   checkShapes,
+  checkSkillPaths,
   checkUseNames,
   currentDeps,
   expectedDeps,
@@ -109,7 +110,13 @@ try {
 } catch (error) {
   problems.push(`flows compose: ${error.message}`);
 }
-problems.push(...checkUseNames('.', uses ?? {}), ...checkOverrides('.'), ...checkPackPaths('.'), ...checkShapes('.'));
+problems.push(
+  ...checkUseNames('.', uses ?? {}),
+  ...checkOverrides('.'),
+  ...checkPackPaths('.'),
+  ...checkSkillPaths('.'),
+  ...checkShapes('.'),
+);
 const regen = 'run node scripts/flows-uses.mjs';
 if (uses && JSON.stringify(currentDeps('.')) !== JSON.stringify(expectedDeps(uses, packs('.'))))
   problems.push(
@@ -132,7 +139,9 @@ try {
   problems.push(...contrastProblems(theme).map((p) => `tools/theme/theme.json: ${p}`));
   problems.push(...staleCopies('.', theme).map((p) => `${p}: stale theme copy: run node scripts/theme-copies.mjs`));
 } catch (error) {
-  problems.push(`tools/theme/theme.json: ${error.message}`);
+  // readTheme gives one line per mistake; a SyntaxError can quote several lines of the file.
+  const mistakes = error instanceof SyntaxError ? [error.message] : error.message.split('\n');
+  problems.push(...mistakes.map((m) => `tools/theme/theme.json: ${m}`));
 }
 
 // --- one version: package.json and its lock and each Rust crate. release-please raises them, but skips a file it can't

@@ -50,7 +50,7 @@ function fromDist(dist, asset) {
   return bytes;
 }
 
-async function downloaded(name, asset, download) {
+export async function downloaded(name, asset, download = fetchBytes) {
   let bytes;
   for (let tries = 1; ; tries++) {
     try {

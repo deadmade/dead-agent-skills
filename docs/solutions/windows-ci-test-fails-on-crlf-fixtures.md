@@ -11,4 +11,5 @@
   that feeds CRLF text to the product.
 - **Spot it next time:** reproduce on Linux by converting the fixtures (`sed -i 's/$/\r/' <fixtures>`) and running
   the test file. A test that reads a checked-in text file and then matches `\n`, or `$` in a multiline regex, needs
-  that normalisation. Fixtures listed with `eol=lf` in `.gitattributes` are safe.
+  that normalisation. Example files are listed with `eol=lf` in `.gitattributes`: every `fixtures` folder, so a new
+  one is covered, and the pages tests' `syntax.json`. `tools/ado-mcp/tests/fixtures/log.txt` keeps its CRLF.

@@ -28,6 +28,8 @@ export function readTheme(root) {
   const problems = [];
   const checkHex = (at, value) => HEX.test(value ?? '') || problems.push(`${at}: not a 6-digit hex colour`);
   for (const font of FONTS) if (typeof theme.fonts?.[font] !== 'string') problems.push(`fonts: missing ${font}`);
+  for (const font of Object.keys(theme.fonts ?? {}))
+    if (!FONTS.includes(font)) problems.push(`fonts: unknown font ${font}`);
   for (const mode of MODES) {
     const roles = theme[mode] ?? {};
     for (const role of ROLES)
@@ -36,6 +38,8 @@ export function readTheme(root) {
     for (const role of Object.keys(roles)) if (!ROLES.includes(role)) problems.push(`${mode}: unknown role ${role}`);
   }
   for (const name of BPMN_COLOURS) if (!theme.bpmnColours?.[name]) problems.push(`bpmnColours: missing ${name}`);
+  for (const name of Object.keys(theme.bpmnColours ?? {}))
+    if (!BPMN_COLOURS.includes(name)) problems.push(`bpmnColours: unknown colour ${name}`);
   for (const [name, colour] of Object.entries(theme.bpmnColours ?? {}))
     for (const part of ['fill', 'stroke']) checkHex(`bpmnColours.${name}.${part}`, colour?.[part]);
   if (problems.length) throw new Error(problems.join('\n'));
@@ -78,10 +82,10 @@ export function contrastProblems(theme) {
 }
 
 // A JS object literal, one property per line, as prettier (--single-quote) leaves it.
-const js = (value, indent = '') => {
+const objectLiteral = (value, indent = '') => {
   if (typeof value === 'string') return `'${value.replace(/[\\']/g, '\\$&')}'`;
   const inner = `${indent}  `;
-  const lines = Object.entries(value).map(([k, v]) => `${inner}${k}: ${js(v, inner)},`);
+  const lines = Object.entries(value).map(([k, v]) => `${inner}${k}: ${objectLiteral(v, inner)},`);
   return `{\n${lines.join('\n')}\n${indent}}`;
 };
 const kebab = (name) => name.replace(/[A-Z]/g, (c) => `-${c.toLowerCase()}`);
@@ -106,10 +110,10 @@ export function expectedCopies(theme) {
   const colours = Object.fromEntries(Object.entries(theme.bpmnColours).map(([name, c]) => [name, upper(c)]));
   return {
     [DIAGRAMS_COPY]: `// ${GENERATED}\n${[
-      `export const THEME = ${js(pageTheme)};`,
+      `export const THEME = ${objectLiteral(pageTheme)};`,
       `export const ROOT_CSS = \`${css}\`;`,
-      `export const COLOURS = ${js(colours)};`,
-      `export const LIGHT = ${js(upper(theme.light))};`,
+      `export const COLOURS = ${objectLiteral(colours)};`,
+      `export const LIGHT = ${objectLiteral(upper(theme.light))};`,
     ].join('\n\n')}\n`,
     [CSS_COPY]: `/* ${GENERATED} */\n${css}\n`,
   };

@@ -9,6 +9,7 @@ import {
   FLOWS,
   checkOverrides,
   checkPackPaths,
+  checkSkillPaths,
   checkUseNames,
   currentDeps,
   expectedDeps,
@@ -220,4 +221,20 @@ test('checkPackPaths: a missing path in a steps/*.toml fails', () => {
   assert.deepEqual(packPaths("text = '''\nRead `<packs>/p/gone.md`.\n'''\n", 'plugins/flows/steps/x.toml'), [
     'plugins/flows/steps/x.toml:2: <packs>/p/gone.md does not exist',
   ]);
+});
+
+test('checkSkillPaths: a named file of another skill must exist, also across a line break', () => {
+  const found = (text, files) => checkSkillPaths(repo(conductor('picks:how', text), files));
+  const file = { 'plugins/picks/skills/how/references/form.md': '' };
+  const problem = (line, plugin = 'picks') =>
+    `plugins/flows/skills/fix/SKILL.md:${line}: ${plugin}:how has no references/form.md`;
+  assert.deepEqual(found('Read `references/form.md` of `picks:how`.', file), []);
+  assert.deepEqual(found('Read `references/form.md` of `picks:how`.'), [problem(6)]);
+  assert.deepEqual(found('Read `references/form.md`\nof `picks:how`.'), [problem(6)]);
+  assert.deepEqual(found('Read `references/form.md` of `nope:how`.', file), [problem(6, 'nope')]);
+  // Names with a hyphen, as in the one mention the conductors have.
+  assert.deepEqual(
+    checkSkillPaths(repo(conductor('picks:how', 'Read `references/gate-page.md` of `my-picks:how-to`.'))),
+    ['plugins/flows/skills/fix/SKILL.md:6: my-picks:how-to has no references/gate-page.md'],
+  );
 });

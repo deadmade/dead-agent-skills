@@ -35,7 +35,8 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 - `tools/upstream-sync/`: copies vendored content from upstream → `packs.md`
 - `tools/theme/theme.json`: the **Theme** every page and picture uses; `node scripts/theme-copies.mjs` writes its copies
   (ADR 0024)
-- `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies, the check in the
+- `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies, the check
+  that the released servers start in Claude Code on Windows (`check-plugin-servers.mjs`), the check in the
   other harnesses (`check-harnesses.mjs`). `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
 - `stryker.config.mjs` and `.cargo/mutants.toml`: what mutation testing changes and leaves out → `mutation-testing.md`
 - `.github/workflows/`: checks, releases, the weekly sync and harness check. Some job names in them are required checks
@@ -91,8 +92,8 @@ Renovate and the weekly sync open pull requests for most things. Update these by
 - Mermaid 13 and tree-sitter-c-sharp 0.25, which need other code first (`diagrams.md`)
 - `plugins/shared/diagrams/licences.txt`, after every update of `mermaid`, `bpmn-js` or `bpmn-auto-layout`: no check
   says that it is stale
-- the `cisco-ai-skill-scanner` version in `package.json`, the Claude Code version in `test.yml` and the
-  `cargo-nextest` version in `crates.yml`
+- the `cisco-ai-skill-scanner` version in `package.json`, the Claude Code version in `test.yml` and
+  `sync.yml`, and the `cargo-nextest` version in `crates.yml`
 - the cookie extension in `tools/web/browser-core/src/profile.rs` (address and sha256)
 
 ## Versions and releases
@@ -142,7 +143,7 @@ Traps:
   `tools/theme/theme.json` and run `node scripts/theme-copies.mjs`.
 - Never edit the diagrams plugin's `scripts/glance.mjs`: change `plugins/flows/scripts/glance.mjs` and copy it over.
 - The commit hook sets `GIT_DIR` and `GIT_INDEX_FILE` for the tests. Code that runs git on a repository of its own must
-  drop every `GIT_*` variable, or it commits to this one.
+  drop every `GIT_*` variable, or it commits to this one. `GIT_CEILING_DIRECTORIES` may stay: it names no repository.
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
@@ -152,7 +153,7 @@ Traps:
 ## Docs
 
 - `docs/components/`: how one part works and what a change can break.
-- `docs/adr/`: decisions that are hard to undo or surprising. A new one takes the next free number; no check notices a
+- `docs/adr/`: decisions that are hard to undo or surprising. A new one takes the next free number; a check fails on a
   number used twice.
 - `docs/solutions/`: solved problems that can come back.
 - `docs/features/<slug>/`: a conductor run's working files. When the run is finished and nothing links to its folder,

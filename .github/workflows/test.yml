@@ -47,6 +47,7 @@ jobs:
         with:
           path: ${{ steps.npm-cache.outputs.path }}
           key: npm-${{ runner.os }}-${{ hashFiles('package-lock.json') }}
+          restore-keys: npm-${{ runner.os }}-
 
       - run: npm ci
 

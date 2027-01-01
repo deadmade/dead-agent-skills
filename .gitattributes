@@ -1,3 +1,7 @@
 plugins/catalog.json text eol=lf
 plugins/flows/plugin.json text eol=lf
 plugins/default/hooks/** text eol=lf
+**/fixtures/** text=auto eol=lf
+plugins/shared/diagrams/skills/pages/tests/syntax.json text eol=lf
+# A test needs its Windows line endings.
+tools/ado-mcp/tests/fixtures/log.txt -text

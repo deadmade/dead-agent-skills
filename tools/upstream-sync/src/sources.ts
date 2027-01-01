@@ -193,6 +193,13 @@ export function sources(ROOT: string): Source[] {
         include: (skill) => `add \`${skill}\` to \`SKILLS\``,
         after: 'If the guard reports Cursor-specific text, add a rule to `REWRITES` in the same script.',
         overlap: 'superpowers and mattpocock-picks',
+        agent: {
+          title: (name: string) => `New upstream agent in cursor/plugins pstack: ${name}`,
+          lead: (agent) => `pstack now has the agent \`${agent}\`, which is neither vendored nor skipped.`,
+          source: (agent) => `https://github.com/cursor/plugins/tree/main/pstack/agents/${agent}.md`,
+          decide:
+            '- **Skip:** add it to `SKIPPED_AGENTS`.\n- **Include:** the adapter first has to learn to copy agents.',
+        },
       },
     },
     RELEASE('ponytail'),

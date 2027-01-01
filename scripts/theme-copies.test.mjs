@@ -91,6 +91,8 @@ test('bad theme files are refused', () => {
   refused((t) => (t.light.bg = '#fff'), /light\.bg: not a 6-digit hex/);
   refused((t) => delete t.bpmnColours.red, /bpmnColours: missing red/);
   refused((t) => delete t.fonts.mono, /fonts: missing mono/);
+  refused((t) => (t.fonts.serif = 'x'), /fonts: unknown font serif/);
+  refused((t) => (t.bpmnColours.pink = { fill: '#ffffff', stroke: '#000000' }), /bpmnColours: unknown colour pink/);
 });
 
 test('every part gets its copy', () => {

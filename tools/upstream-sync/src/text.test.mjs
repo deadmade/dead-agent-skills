@@ -1,11 +1,11 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { pathToFileURL } from 'node:url';
-import { createContext } from './system/context.ts';
+import { createContext, execute } from './system/context.ts';
 const temporary = mkdtempSync(join(tmpdir(), 'sync-test-'));
 process.on('exit', () => rmSync(temporary, { recursive: true, force: true }));
 const { sparseClone } = createContext(process.cwd(), temporary);
@@ -69,9 +69,33 @@ test('stableTags is empty without a stable tag', () => {
   assert.deepEqual(stableTags(''), []);
 });
 
+test("git keeps the search limit and loses the caller's repository", () => {
+  const dir = realpathSync.native(mkdtempSync(join(tmpdir(), 'ceiling-test-')));
+  const saved = ['GIT_CEILING_DIRECTORIES', 'GIT_DIR', 'LC_ALL'].map((key) => [key, process.env[key]]);
+  try {
+    const outer = join(dir, 'outer');
+    const inner = join(outer, 'inner');
+    mkdirSync(inner, { recursive: true });
+    // Under the commit hook, GIT_DIR would point this init at the real repository.
+    const env = Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+    execFileSync('git', ['init', '--quiet', outer], { env });
+    Object.assign(process.env, { GIT_CEILING_DIRECTORIES: outer, GIT_DIR: join(outer, '.git'), LC_ALL: 'C' });
+    assert.throws(() => execute('git', ['rev-parse', '--git-dir'], inner), /not a git repository/);
+  } finally {
+    for (const [key, value] of saved) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('sparseClone checks out a commit', () => {
   // Pre-commit supplies Git variables for the real checkout; fixtures must own their index and hooks.
-  const gitEnv = Object.fromEntries(Object.entries(process.env).filter(([key]) => key.startsWith('GIT_')));
+  // The mutation run's search limit stays: it keeps a mutant's git inside the copy.
+  const gitEnv = Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => key.startsWith('GIT_') && key !== 'GIT_CEILING_DIRECTORIES'),
+  );
   for (const key of Object.keys(gitEnv)) delete process.env[key];
   const dir = mkdtempSync(join(tmpdir(), 'sparse-clone-test-'));
   try {

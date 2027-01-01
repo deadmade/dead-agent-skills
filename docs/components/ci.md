@@ -8,7 +8,9 @@ Which checks run is decided by path rules in the workflows, not by a script:
   installer package on Linux and Windows, and the skill scan. Its jobs are required, and a required check that a path
   rule skips stays pending and blocks the merge.
   npm's own cache (`npm config get cache`) is restored before `npm ci`; only main saves it, under
-  `npm-<os>-<hash of package-lock.json>`. `npm ci` brings about 520 MB, mostly the diagrams plugin's drawing libraries.
+  `npm-<os>-<hash of package-lock.json>`. When the lockfile changed, the newest older one is restored. That one grows
+  slowly, because npm never drops a package from it; a new key prefix empties it. `npm ci` brings about 520 MB, mostly
+  the diagrams plugin's drawing libraries.
   The Node suite runs `--test-concurrency=6`. The lock test holds its file with `pwsh` where
   it is on PATH, which cut that one test from about 10 s to 2 s. The tests that draw use the Chrome or Edge on the
   runner image and don't skip on CI.
@@ -23,9 +25,9 @@ Which checks run is decided by path rules in the workflows, not by a script:
 - Rust caches are saved from main only. `crates.yml` and `crates-build.yml` also run on main every Monday and Friday, so
   no cache goes 7 days unused and Friday's run catches a Thursday Rust release. `crates-build.yml` also runs on pushes
   to main under the same `paths:`. Pull requests restore main's caches and save none; a failed run on main saves too.
-  `crates-build.yml` saves only when it builds the checked-out commit (`inputs.ref` empty), so a release or a rebuilt
-  tag only restores. A release push runs `crates-build.yml` twice, by its push trigger and by `release.yml`'s call; only
-  the push run saves.
+  `crates-build.yml` uses the cache only when it builds the checked-out commit (`inputs.ref` empty): a release or a
+  rebuilt tag restores no Rust cache and builds from cold. A release push runs `crates-build.yml` twice, by its push
+  trigger and by `release.yml`'s call; only the push run uses the cache.
 - `crates.yml` installs a pinned `cargo-nextest` before the cache step. `scripts/test.mjs rust` runs the workspace
   tests with `cargo nextest run` and the doctests with `cargo test --doc`; without nextest the suite is NOT RUN, which
   fails under `--strict`. Nextest builds web-mcp's fake-agent-browser with the tests.
@@ -47,8 +49,30 @@ hand; no pull request runs it. It calls `npm run check:harnesses -- --strict` (`
 harness gets the packages in a throwaway home and runs one prompt against a fake model in the script, without an
 account. A change on their side shows as a failed run; how a real model follows a flow doesn't show. Locally the command
 skips a harness that isn't on PATH, and `node scripts/check-harnesses.mjs codex` tries one, once `target/debug/` and
-`.agents/` are built. When Antigravity no longer saves the page in the home folder, README.md, `web-mcp.md` and
+`.agents/` are built. It also compares the longest flow, whichever that is, with what reaches the model, and notes when
+it arrives cut. When Antigravity no longer saves the page in the home folder, README.md, `web-mcp.md` and
 `mcp-azure.md` are out of date.
+
+The page that the fake model fetches is written by a script, so only a browser can read it. `WEB_MCP_CHROME` names that
+browser: in the weekly run it is GitHub's Chrome, on a virtual screen. Without the variable the page is plain and the
+check says that it didn't try the browser, which fails under `--strict`. The same holds on a machine without a pinned
+agent-browser: pinned are Linux and Windows on x64. With a browser, a run needs GitHub: agent-browser once
+per pin (kept in `~/.cache/check-harnesses/`, its sha256 checked before each run) and web-mcp's cookie extension once
+per harness. So GitHub is open to everything the check starts, the harnesses too, and all other traffic ends at the fake
+model. That is done with proxy variables, which hold back only programs that get and honour them.
+
+A local run with `WEB_MCP_CHROME` leaves agent-browser's session files in `$XDG_RUNTIME_DIR/agent-browser`, a folder
+that live sessions share. Without `DISPLAY` agent-browser starts an `Xvfb` of its own: the check ends it on Linux, but
+its socket stays in `/tmp/.X11-unix`.
+
+The second job of `harnesses.yml`, `plugin-servers`, runs `scripts/check-plugin-servers.mjs` on Windows: it installs the
+plugins that carry a server of ours in the newest Claude Code, in an empty setup without an account, and fails when
+`claude mcp list` doesn't show each server as connected. It takes the plugins from the `release` branch, the only
+packages with binaries, so it checks the last release and not the branch it runs on. The exit code of `mcp list` says
+nothing: it is 0 also when a server failed, so the script reads the lines. The limit: the marketplace is added as a
+folder, so Claude Code starts the servers from that folder. An installed machine starts them from Claude Code's own
+copy, which this job doesn't try. Locally: `node scripts/check-plugin-servers.mjs <folder>`, where the folder is a
+checkout of `release`; rename the marketplace in it when your settings already name ours (see below).
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
@@ -64,7 +88,12 @@ the main ruleset's required checks.
 GitHub holds the checks of a pull request opened with the workflow's own token, which are the sync ones and the release
 one: click "Approve workflows to run" on it, again after each refresh. Each sync job also runs check-repo and, except
 for the agent-browser pin bump, the skill scan itself before it opens the PR, so a broken sync becomes a
-`Sync <name> failing` issue, not a PR.
+`Sync <name> failing` issue, not a PR. The scan also runs after failed checks, so one run shows both. It reads the
+packages the Sync step built; a build that fails there fails that step, and the scan stays skipped. `sync.yml` has no
+cache access and names a Claude Code version.
+
+The repository checks (`check-repo.mjs`) cover the files of other plugins that a flow names. The tests for decision
+numbers and the Claude Code version are in the Node suite, so the weekly sync does not run them.
 
 ## How a release is made
 

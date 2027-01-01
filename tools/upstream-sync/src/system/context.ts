@@ -1,12 +1,16 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { pinFrom } from '../text.ts';
 import type { SyncContext } from '../types.ts';
 
 export type ProcessRunner = (program: string, args: string[], cwd: string) => string;
 // Git variables (GIT_INDEX_FILE inside a commit hook, GIT_DIR, ...) point at the caller's repository, not at cwd.
-const cleanEnv = () => Object.fromEntries(Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_')));
+// GIT_CEILING_DIRECTORIES only limits the search for one: a mutation run sets it to keep git inside its copy.
+const cleanEnv = () =>
+  Object.fromEntries(
+    Object.entries(process.env).filter(([key]) => !key.startsWith('GIT_') || key === 'GIT_CEILING_DIRECTORIES'),
+  );
 // Upstream files are vendored byte for byte: a host's core.autocrlf (Git for Windows sets it) must not turn them into CRLF.
 const gitArgs = (program: string, args: string[]) =>
   program === 'git' ? ['-c', 'core.autocrlf=false', ...args] : args;
