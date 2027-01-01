@@ -493,9 +493,12 @@ test('a new pstack agent is reported, a known one is not', (t) => {
   const { dest, result } = syncPicks(t, {
     ...PSTACK,
     more: ['pstack/LICENSE'],
-    agents: ['poteto-agent', 'comment-sicko', 'new-agent'],
+    agents: ['poteto-agent', 'comment-sicko', 'new-agent', 'café-agent'],
   });
-  assert.deepEqual(result.newSkills, [{ name: 'agents/new-agent', description: 'd' }]);
+  assert.deepEqual(result.newSkills, [
+    { name: 'agents/café-agent', description: 'd' },
+    { name: 'agents/new-agent', description: 'd' },
+  ]);
   assert.deepEqual(
     vendored(dest).filter((f) => f.includes('agent')),
     [],
@@ -514,7 +517,9 @@ test('an issue about an agent says so', () => {
   assert.match(issue.body, /tree\/main\/pstack\/agents\/new-agent\.md/);
   assert.match(issue.body, /SKIPPED_AGENTS/);
   assert.doesNotMatch(issue.body, /skill count/);
-  assert.equal(newSkillIssue(policy, 'x', 'd').title, 'New upstream skill in cursor/plugins pstack: x');
+  const skillIssue = newSkillIssue(policy, 'x', 'd');
+  assert.equal(skillIssue.title, 'New upstream skill in cursor/plugins pstack: x');
+  assert.match(skillIssue.body, /to `SKIPPED`\./);
 });
 
 test('the native distribution rebuilds before validation and stays out of sync paths', (t) => {

@@ -211,10 +211,12 @@ const cache = join(homedir(), '.cache/check-harnesses');
 let home; // the throwaway home of the harness being tried
 let temp; // its TMPDIR, outside the home: Chromium's socket in it needs a path under 107 characters
 let stop = () => {}; // ends its running command
-// agent-browser and the browser run in process groups of their own.
-const endBrowser = () => {
+// Ends every process that belongs to the throwaway home, whether or not a browser was tried: agent-browser and the
+// browser run in process groups of their own, so stop() misses them.
+const endLeftovers = () => {
   spawnSync('pkill', ['-KILL', '-f', home]);
-  // The Xvfb that agent-browser starts without a screen has the home only in its environment. Linux only: no /proc, no pids.
+  // The Xvfb that agent-browser starts without a screen has the home only in its environment. Without /proc (not Linux)
+  // there is nothing to look through.
   for (const pid of globSync('[0-9]*', { cwd: '/proc' }))
     try {
       if (readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(`HOME=${home}`))
@@ -223,7 +225,7 @@ const endBrowser = () => {
 };
 const cleanUp = () => {
   stop();
-  if (home) endBrowser();
+  if (home) endLeftovers();
   for (const folder of [home, temp]) if (folder) rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
 };
 process.on('exit', cleanUp);
@@ -342,8 +344,12 @@ async function loadAgentBrowser() {
   const bytes = await downloaded('agent-browser', agentBrowser);
   // Another check may read or store it now: the rename shows it whole or not at all.
   const partial = join(cache, `.${name}-${process.pid}`);
-  write(partial, bytes);
-  renameSync(partial, file);
+  try {
+    write(partial, bytes);
+    renameSync(partial, file);
+  } finally {
+    rmSync(partial, { force: true }); // there only when one of the two failed
+  }
   for (const other of readdirSync(cache))
     if (other !== name && /^agent-browser-[0-9a-f]{8}$/.test(other)) rmSync(join(cache, other), { force: true });
   return bytes;
@@ -402,7 +408,7 @@ async function check(name) {
     WEB_TOOLS.filter((tool) => !offered.includes(harness.web + tool)).map((tool) => `${tool} is missing`),
   );
   const saves = harness.homeSaves ?? 'project/.web';
-  endBrowser(); // a folder it deletes meanwhile would stop the listing
+  endLeftovers(); // a folder that the browser deletes meanwhile would stop the listing
   const files = readdirSync(home, { recursive: true });
   const stray = files.filter((file) => basename(file) === '.web' && file !== saves);
   const page = files.find((file) => file.startsWith(`${saves}/`) && basename(file) === 'page.md');
@@ -418,7 +424,10 @@ async function check(name) {
     ]);
   } else {
     if (options.strict) failed = true;
-    console.log(`  ${options.strict ? 'FAIL' : 'note'}  the browser is not tried: set WEB_MCP_CHROME`);
+    const reason = process.env.WEB_MCP_CHROME
+      ? `no pinned agent-browser for ${process.platform}-${process.arch}`
+      : 'set WEB_MCP_CHROME';
+    console.log(`  ${options.strict ? 'FAIL' : 'note'}  the browser is not tried: ${reason}`);
   }
   if (harness.azure)
     report('the Azure tools are offered', [!offered.includes(`${harness.azure}wi_view`) && 'wi_view is missing']);

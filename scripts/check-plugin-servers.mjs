@@ -6,7 +6,7 @@ import { join, resolve } from 'node:path';
 import { errCode, startSync, which } from '../tools/installer/system/proc.ts';
 
 // What a plugin asks for when it is installed.
-const SETTINGS = { 'mcp-azure': ['--config', 'ado_org_url=https://localhost/x', '--config', 'ado_pat=x'] };
+const INSTALL_ARGS = { 'mcp-azure': ['--config', 'ado_org_url=https://localhost/x', '--config', 'ado_pat=x'] };
 
 const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
 
@@ -29,15 +29,15 @@ function problem(line) {
   return / - \S+ Connected$/.test(line) ? undefined : line;
 }
 
-function check(folder, home) {
+function check(folder, tempDir) {
   const marketplace = readJson(join(folder, '.claude-plugin/marketplace.json'));
   const servers = findServers(folder, marketplace);
   if (!servers.length) throw new Error(`no plugin in ${folder} starts a server`);
   const file = which('claude');
   if (!file) throw new Error('claude is not on PATH');
 
-  const config = join(home, 'config');
-  const project = join(home, 'project');
+  const config = join(tempDir, 'config');
+  const project = join(tempDir, 'project');
   mkdirSync(config);
   mkdirSync(project);
   const claude = (seconds, ...args) => {
@@ -57,23 +57,31 @@ function check(folder, home) {
 
   console.log(claude(60, '--version').trim());
   claude(60, 'plugin', 'marketplace', 'add', folder);
+  const notInstalled = new Set();
   for (const plugin of new Set(servers.map((s) => s.plugin)))
-    claude(60, 'plugin', 'install', `${plugin}@${marketplace.name}`, ...(SETTINGS[plugin] ?? []));
+    try {
+      claude(60, 'plugin', 'install', `${plugin}@${marketplace.name}`, ...(INSTALL_ARGS[plugin] ?? []));
+    } catch (error) {
+      console.error(error.message);
+      notInstalled.add(plugin); // the other plugins' servers are still tried
+    }
 
   // Claude Code starts no server in a folder that nobody trusted.
-  const state = join(config, '.claude.json');
-  const settings = readJson(state);
+  const stateFile = join(config, '.claude.json');
+  const state = existsSync(stateFile) ? readJson(stateFile) : {};
   for (const path of [project, project.replaceAll('\\', '/')])
-    settings.projects = { ...settings.projects, [path]: { hasTrustDialogAccepted: true } };
-  writeFileSync(state, JSON.stringify(settings));
+    state.projects = { ...state.projects, [path]: { hasTrustDialogAccepted: true } };
+  writeFileSync(stateFile, JSON.stringify(state));
 
   // Its exit code is 0 also when a server failed. Each server gets 30 s.
   const list = claude(120, 'mcp', 'list');
   console.log(list);
   const lines = list.split(/\r?\n/);
-  return servers.flatMap(({ server }) => {
+  return servers.flatMap(({ plugin, server }) => {
     const start = `${server}: `;
-    const reason = problem(lines.find((line) => line.startsWith(start))?.slice(start.length));
+    const reason = notInstalled.has(plugin)
+      ? `the plugin ${plugin} was not installed`
+      : problem(lines.find((line) => line.startsWith(start))?.slice(start.length));
     return reason ? [`${server} did not start: ${reason}`] : [];
   });
 }
@@ -86,9 +94,9 @@ if (!folder) {
 // proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers wait until the blocking calls end. They stay, unlike in
 // test.mjs, so that the `finally` runs after these two signals. After Ctrl-C it doesn't, and process.exit would skip it.
 // The real path: on Windows the temporary folder may have a short name, and Claude Code knows a folder by its long one.
-const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'check-plugin-servers-')));
+const tempDir = realpathSync.native(mkdtempSync(join(tmpdir(), 'check-plugin-servers-')));
 try {
-  const problems = check(resolve(folder), home);
+  const problems = check(resolve(folder), tempDir);
   for (const line of problems) console.error(line);
   if (problems.length) process.exitCode = 1;
 } catch (error) {
@@ -96,7 +104,7 @@ try {
   process.exitCode = 1;
 } finally {
   try {
-    rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+    rmSync(tempDir, { recursive: true, force: true, maxRetries: 10 });
   } catch (error) {
     console.log(`note: the temporary folder stays: ${error.message}`); // a killed claude may still hold it on Windows
   }

@@ -55,7 +55,8 @@ it arrives cut. When Antigravity no longer saves the page in the home folder, RE
 
 The page that the fake model fetches is written by a script, so only a browser can read it. `WEB_MCP_CHROME` names that
 browser: in the weekly run it is GitHub's Chrome, on a virtual screen. Without the variable the page is plain and the
-check says that it didn't try the browser, which fails under `--strict`. With it, a run needs GitHub: agent-browser once
+check says that it didn't try the browser, which fails under `--strict`. The same holds on a machine without a pinned
+agent-browser: pinned are Linux and Windows on x64. With a browser, a run needs GitHub: agent-browser once
 per pin (kept in `~/.cache/check-harnesses/`, its sha256 checked before each run) and web-mcp's cookie extension once
 per harness. So GitHub is open to everything the check starts, the harnesses too, and all other traffic ends at the fake
 model. That is done with proxy variables, which hold back only programs that get and honour them.

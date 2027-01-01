@@ -222,8 +222,9 @@ export function run(ctx: SyncContext): AdapterResult {
   }
 
   // New upstream agents: none is vendored, so every one that isn't skipped. A missing folder lists nothing.
-  const newAgents = git('-C', up, 'ls-tree', '--name-only', 'HEAD', 'pstack/agents/')
-    .split('\n')
+  // -z: without it, git prints a name with an umlaut in quotes.
+  const newAgents = git('-C', up, 'ls-tree', '-z', '--name-only', 'HEAD', 'pstack/agents/')
+    .split('\0')
     .filter((f) => f.endsWith('.md'))
     .map((f) => f.slice('pstack/agents/'.length, -'.md'.length))
     .filter((a) => !SKIPPED_AGENTS.includes(a));

@@ -232,4 +232,9 @@ test('checkSkillPaths: a named file of another skill must exist, also across a l
   assert.deepEqual(found('Read `references/form.md` of `picks:how`.'), [problem(6)]);
   assert.deepEqual(found('Read `references/form.md`\nof `picks:how`.'), [problem(6)]);
   assert.deepEqual(found('Read `references/form.md` of `nope:how`.', file), [problem(6, 'nope')]);
+  // Names with a hyphen, as in the one mention the conductors have.
+  assert.deepEqual(
+    checkSkillPaths(repo(conductor('picks:how', 'Read `references/gate-page.md` of `my-picks:how-to`.'))),
+    ['plugins/flows/skills/fix/SKILL.md:6: my-picks:how-to has no references/gate-page.md'],
+  );
 });
