@@ -38,8 +38,9 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   takes at most 5 s. When the page a session had opened is gone, because its tab was closed or the browser restarted,
   the next action runs in a new tab and its reply says so once; an `open` doesn't need to.
 - `rows { url, group?, item?, limit? }`: opens one page in a throwaway tab of web-mcp's browser window and returns its
-  repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut at about 200
-  characters, and its first link, made absolute. It finds sibling elements of one kind outside `nav`, `header` and
+  repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut in the
+  middle at about 200 characters, so a price at the end stays, and its first link, made absolute. `rows` ends a row with
+  " …" when it did not read the item to its end. It finds sibling elements of one kind outside `nav`, `header` and
   `footer`, scores each group by its count times its text volume (each item's text counted up to 400
   characters) times the square of the share of its items that hold a link, drops a group nested inside a better one,
   and returns the two largest (`group` 1 or 2 picks one).
