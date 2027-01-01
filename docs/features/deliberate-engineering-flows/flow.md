@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for feat/deliberate-engineering-flows.'
 ---
 
 # Deliberate engineering in the flows: flow
@@ -28,6 +28,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 - Gate 2, plan approved: 2027-01-01, execution: native
 - Gate 3, /review-code's findings: 2027-01-02, all 15 to fix
 - Gate 4, decisions approved: 2027-01-02
+- Gate 5, pull request approved: 2027-01-02
 
 ## Skipped
 
