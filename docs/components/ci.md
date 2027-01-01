@@ -65,14 +65,14 @@ that live sessions share, and Chromium's `org.chromium.*` folders in `/tmp`. Wit
 `Xvfb` of its own: the check ends it on Linux, but its `agent-browser-xauth-*` file and its
 socket in `.X11-unix` stay in `/tmp`.
 
-Its second job, `plugin-servers`, runs `scripts/check-plugin-servers.mjs` on Windows: it installs the plugins that carry
-a server of ours in the newest Claude Code, in an empty setup without an account, and fails when `claude mcp list` doesn't
-show each server as connected. It takes the plugins from the `release` branch, the only packages with binaries, so it
-checks the last release and not the branch it runs on. The exit code of `mcp list` says nothing: it is 0 also when a
-server failed, so the script reads the lines. The limit: the marketplace is added as a folder, so Claude Code starts the
-servers from that folder. An installed machine starts them from Claude Code's own copy, which this job doesn't try.
-Locally: `node scripts/check-plugin-servers.mjs <folder>`, where the folder is a checkout of `release`; rename the
-marketplace in it when your settings already name ours (see below).
+The second job of `harnesses.yml`, `plugin-servers`, runs `scripts/check-plugin-servers.mjs` on Windows: it installs the
+plugins that carry a server of ours in the newest Claude Code, in an empty setup without an account, and fails when
+`claude mcp list` doesn't show each server as connected. It takes the plugins from the `release` branch, the only
+packages with binaries, so it checks the last release and not the branch it runs on. The exit code of `mcp list` says
+nothing: it is 0 also when a server failed, so the script reads the lines. The limit: the marketplace is added as a
+folder, so Claude Code starts the servers from that folder. An installed machine starts them from Claude Code's own
+copy, which this job doesn't try. Locally: `node scripts/check-plugin-servers.mjs <folder>`, where the folder is a
+checkout of `release`; rename the marketplace in it when your settings already name ours (see below).
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests

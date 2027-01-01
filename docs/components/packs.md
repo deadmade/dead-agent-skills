@@ -10,14 +10,15 @@ or `skippedSkills` in `release.ts`), so a sync neither brings them back nor repo
 hooks of an upstream aren't vendored.
 
 `npm run sync -- apply pstack-picks --ref <hash>` syncs one pstack commit, given as a full 40-character hash, instead of
-upstream's default branch. It reports new upstream agents as well as new skills; `SKIPPED_AGENTS` in the adapter holds
-the known ones. The mattpocock, pstack and tob entries in `tools/upstream-sync/src/sources.ts` check the number of
-vendored skills (6, 12 and 4), so change that count whenever you change `SKILLS`. When upstream's text gets past the
-rewrites, the sync's `GUARD` fails its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack to get
-past it. Mentions of the skills in `SKIPPED` are rewritten as plain text saying they aren't vendored, and a second,
-wider check (`danglingNames`) fails the sync when a skipped name still appears in bold or backticks, as `/name`, as a
-hyphenated name, or as a principle's title; a bare one-word name in running text passes. If cursor/plugins PR 1335 (open
-on 2026-12-20) lands, pstack's principles move under `poteto-mode/references`, and the adapter must read both places.
+upstream's default branch. The pstack adapter reports new upstream agents as well as new skills; `SKIPPED_AGENTS` in the
+adapter holds the known ones. The mattpocock, pstack and tob entries in `tools/upstream-sync/src/sources.ts` check the
+number of vendored skills (6, 12 and 4), so change that count whenever you change `SKILLS`. When upstream's text gets
+past the rewrites, the sync's `GUARD` fails its weekly `sync.yml` job until a PR adapts them; don't hand-edit the pack
+to get past it. Mentions of the skills in `SKIPPED` are rewritten as plain text saying they aren't vendored, and a
+second, wider check (`danglingNames`) fails the sync when a skipped name still appears in bold or backticks, as `/name`,
+as a hyphenated name, or as a principle's title; a bare one-word name in running text passes. If cursor/plugins PR 1335
+(open on 2026-12-20) lands, pstack's principles move under `poteto-mode/references`, and the adapter must read both
+places.
 
 The `tob` adapter writes the spec checker to flows' own agents (`plugins/flows/agents/spec-compliance-checker.md`),
 where `/evaluate` and `/review-code` read it as text.

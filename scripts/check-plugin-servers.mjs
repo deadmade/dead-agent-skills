@@ -48,7 +48,8 @@ function check(folder, home) {
       killSignal: 'SIGKILL',
     });
     const command = `claude ${args.join(' ')}`;
-    if (errCode(r.error) === 'ETIMEDOUT') throw new Error(`${command}: no end after ${seconds} s`);
+    if (errCode(r.error) === 'ETIMEDOUT')
+      throw new Error(`${command}: no end after ${seconds} s\n${r.stdout}${r.stderr}`);
     if (r.error) throw r.error;
     if (r.status !== 0) throw new Error(`${command}: exit ${r.status ?? r.signal}\n${r.stdout}${r.stderr}`);
     return r.stdout;
@@ -83,7 +84,7 @@ if (!folder) {
   process.exit(2);
 }
 // proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers wait until the blocking calls end. They stay, unlike in
-// test.mjs, so that the `finally` always runs; process.exit would skip it, too.
+// test.mjs, so that the `finally` runs after these two signals. After Ctrl-C it doesn't, and process.exit would skip it.
 // The real path: on Windows the temporary folder may have a short name, and Claude Code knows a folder by its long one.
 const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'check-plugin-servers-')));
 try {
