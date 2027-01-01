@@ -58,8 +58,9 @@ A worker sees nothing of this conversation. Its first message holds, in this ord
    pushes and never opens a pull request: it hands both over.
 3. **The setup part**, before anything else it does: `git fetch origin`, then
    `git switch --no-track -c <slug> origin/<default branch>`. What the task needs and that branch lacks (a run folder, a
-   ticket, a report), it copies from the absolute path you give. Then it runs the project's own setup, so that its
-   commit hook works.
+   ticket, a report), it copies from the absolute path you give. The files on a run folder's `ADRs:` and `Glossary:`
+   lines stay there: /implement moves them from that path. Then it runs the project's own setup, so that its commit hook
+   works.
 
 Every later message that starts a command or restarts the worker repeats the standing part and leaves out the setup: the
 branch exists, and the copy would overwrite newer files. A restart sends `<command> <slug>` once the run has a flow.md;

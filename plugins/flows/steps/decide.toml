@@ -13,13 +13,13 @@ text = '''
 
 The verdict, one row each, with the evidence:
 
-| Part            | State                                                                                 |
-| --------------- | ------------------------------------------------------------------------------------- |
-| Checks          | green: the commands of the last run, its commit, and that the tree since is unchanged |
-| Review          | the review's Verdict line; findings fixed, findings the user left, and why            |
-| Decisions       | every item below, confirmed or reopened by the user                                   |
-| Skipped: <what> | one row per skipped check or step: why, and whether the user accepted it              |
-| Not checked     | the footer line every report ends with                                                |
+| Part            | State                                                                                                  |
+| --------------- | ------------------------------------------------------------------------------------------------------ |
+| Checks          | green: the last run under **Findings**: its commands, its commit, and that the tree since is unchanged |
+| Review          | the review's Verdict line; findings fixed, findings the user left, and why                             |
+| Decisions       | every item below, confirmed or reopened by the user                                                    |
+| Skipped: <what> | one row per skipped check or step: why, and whether the user accepted it                               |
+| Not checked     | the footer line every report ends with                                                                 |
 
 The Skipped rows are the lines under **Skipped** in flow.md; first write any skip of this run that is missing there (no
 subagents, a phase the user skipped).

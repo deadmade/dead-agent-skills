@@ -83,6 +83,16 @@ fixed; otherwise offer to set `phase: done` with a note.
 
 <!-- runs: this session (a ticket), superpowers `subagent-driven-development` or `executing-plans` (a plan) · output: code, tests -->
 
+When the run folder comes from another checkout, now or in the setup of a run /factory started, each uncommitted file on
+flow.md's `ADRs:` and `Glossary:` lines there moves with it, before **Newer code** and before that folder's original goes, and no other. Copy it,
+compare the two with `cmp`, then run `git restore --staged --worktree -- <file>` in that checkout, or delete a file git
+doesn't know there. Ask first in two cases:
+
+- It holds edits this run didn't write (the Glossary line names its terms): a yes moves them too; on a no, add only what
+  this run wrote to the file here, and the original stays.
+- The file here isn't the one that checkout's `HEAD` has: don't copy it. Add what this run wrote to the file here in any
+  case. A yes also removes the original once everything in it is here; on a no it stays.
+
 [step: worktree]
 
 Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has
