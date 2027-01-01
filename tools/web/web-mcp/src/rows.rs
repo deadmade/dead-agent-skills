@@ -68,8 +68,8 @@ pub struct Group {
     pub rows: Vec<Row>,
 }
 
-/// A group of like siblings before it is chosen: its parent, its items with their text and whether that is unread
-/// past some point (see `text_of`), and its score.
+/// A group of like siblings before it is chosen: its parent, its items with their text and whether that stopped
+/// early (see `text_of`), and its score.
 struct Candidate<'a> {
     kind: String,
     parent: NodeRef<'a>,
@@ -211,7 +211,12 @@ fn no_groups(html: &str) -> (String, usize) {
 pub fn find_groups(html: &str, base: &Url, item: Option<&str>) -> Result<Vec<Group>, String> {
     let item = item.map(matcher).transpose()?;
     let doc = Document::from(html);
-    doc.select(NOT_SHOWN).remove();
+    let hidden = doc.select(NOT_SHOWN);
+    for node in hidden.nodes() {
+        // an empty text in its place keeps the texts around it apart (see `same_word`)
+        node.insert_before(&doc.tree.new_text(""));
+    }
+    hidden.remove();
     let link =
         Matcher::new("a[href]:not([href=\"\"]):not([href^=\"#\"])").expect("static selector");
     let mut budget = VISITS;
@@ -221,8 +226,8 @@ pub fn find_groups(html: &str, base: &Url, item: Option<&str>) -> Result<Vec<Gro
         let items: Vec<_> = nodes
             .iter()
             .map(|n| {
-                let (text, unread) = text_of(n, &mut budget);
-                (*n, text, unread)
+                let (text, stopped_early) = text_of(n, &mut budget);
+                (*n, text, stopped_early)
             })
             .collect();
         return Ok(nodes
@@ -287,8 +292,8 @@ fn group<'a>(
     budget: &mut usize,
 ) -> Group {
     let rows = items
-        .map(|(n, text, unread)| Row {
-            text: shorten(&text, unread),
+        .map(|(n, text, stopped_early)| Row {
+            text: shorten(&text, stopped_early),
             link: std::iter::once(n)
                 .chain(n.descendants_it())
                 .take_while(|_| spend(budget))
@@ -300,40 +305,44 @@ fn group<'a>(
     Group { kind, rows }
 }
 
-/// `text` (words with one space between them) in at most `ROW_CHARS` characters: a longer one loses whole words in its
-/// middle, as an item's price often comes last. An `unread` one was not read to its end and gets a mark there.
-fn shorten(text: &str, unread: bool) -> String {
+/// `text` (words with one space between them) in at most `ROW_CHARS` characters: a longer one loses its middle, as an
+/// item's price often comes last. One that `stopped_early` was not read to its item's end and gets a mark there.
+fn shorten(text: &str, stopped_early: bool) -> String {
     const START: usize = 130;
     const CUT_MARK: &str = " … ";
     const END_MARK: &str = " …";
-    let (text, room) = if unread {
-        // the last word may be half a price
-        let whole = text.rsplit_once(' ').map_or(text, |(whole, _)| whole);
-        (whole, ROW_CHARS - END_MARK.chars().count())
+    /// A cut gives up at most this many characters to fall between two words.
+    const NEAR: usize = 40;
+    let (text, room, whole) = if stopped_early {
+        let room = ROW_CHARS - END_MARK.chars().count();
+        match text.rsplit_once(' ') {
+            // the last word may be half a price
+            Some((words, last)) if last.chars().count() <= NEAR => (words, room, true),
+            _ => (text, room, false),
+        }
     } else {
-        (text, ROW_CHARS)
+        (text, ROW_CHARS, true)
     };
-    let len = text.chars().count();
-    let mut row: String = if len <= room {
+    let chars: Vec<char> = text.chars().collect();
+    let len = chars.len();
+    // the text up to a cut at `at`, or at the last space shortly before it
+    let start = |at: usize| -> String {
+        let space = (at - NEAR..=at).rev().find(|&i| chars[i] == ' ');
+        chars[..space.unwrap_or(at)].iter().collect()
+    };
+    let mut row = if len <= room {
         text.to_owned()
-    } else if unread && !text.contains(' ') {
-        text.chars().take(room).collect()
+    } else if whole {
+        let from = len - (room - START - CUT_MARK.chars().count());
+        // a space right before `from` means that the cut already falls between two words
+        let space = (from - 1..from + NEAR).find(|&i| chars[i] == ' ');
+        let end: String = chars[space.map_or(from, |i| i + 1)..].iter().collect();
+        format!("{}{CUT_MARK}{end}", start(START))
     } else {
-        let end = room - START - CUT_MARK.chars().count();
-        // one character more on each side: a space there means that the cut falls between two words
-        let before: String = text.chars().take(START + 1).collect();
-        let after: String = text.chars().skip(len - end - 1).collect();
-        let before = match before.rsplit_once(' ') {
-            Some((words, _)) => words.to_owned(),
-            None => before.chars().take(START).collect(),
-        };
-        let after = match after.split_once(' ') {
-            Some((_, words)) => words.to_owned(),
-            None => after.chars().skip(1).collect(),
-        };
-        format!("{before}{CUT_MARK}{after}")
+        start(room)
     };
-    if unread {
+    // the page's own "…" at the end already says it
+    if stopped_early && !row.ends_with('…') {
         row.push_str(END_MARK);
     }
     row
@@ -399,8 +408,7 @@ fn same_word(before: &NodeRef, after: &NodeRef, budget: &mut usize) -> bool {
         let mut node = *from;
         while spend(budget) {
             if let Some(next) = sibling(&node) {
-                // two plain texts side by side had a hidden element between them
-                return node.id != from.id && next == to.id;
+                return next == to.id;
             }
             match node.parent() {
                 Some(p) if p.node_name().is_some_and(|n| IN_WORD.contains(&&*n)) => node = p,
@@ -468,13 +476,13 @@ fn candidates<'a>(doc: &'a Document, link: &Matcher, budget: &mut usize) -> Vec<
         let mut names: Vec<(String, BTreeSet<String>)> = Vec::new();
         let mut children = Vec::new();
         for child in parent.element_children() {
-            let (text, unread) = text_of(&child, budget);
+            let (text, stopped_early) = text_of(&child, budget);
             if text.chars().count() >= MIN_TEXT {
                 let tag = child.node_name().unwrap_or_default().to_uppercase();
                 let class = child.class().unwrap_or_default();
                 let classes = class.split_whitespace().map(str::to_owned).collect();
                 names.push((tag, classes));
-                children.push((child, text, unread));
+                children.push((child, text, stopped_early));
             }
         }
         let mut counts: HashMap<(&str, &str), usize> = HashMap::new();
@@ -816,6 +824,40 @@ mod tests {
     }
 
     #[test]
+    fn a_long_row_is_cut_between_words() {
+        let text = row_text(&format!("{}price", "abcdefg ".repeat(40)));
+        assert!(text.contains(" … "), "{text}");
+        assert!(
+            text.split(' ')
+                .all(|word| ["abcdefg", "…", "price"].contains(&word)),
+            "{text}"
+        );
+    }
+
+    #[test]
+    fn a_long_word_at_the_first_cut_is_cut_inside() {
+        let text = row_text(&format!("Monitor {} ab € 479,00", "w".repeat(200)));
+        let start = format!("Monitor {} … w", "w".repeat(122));
+        assert!(text.starts_with(&start), "{text}");
+        assert!(text.ends_with("w ab € 479,00"), "{text}");
+        assert!(text.chars().count() <= 200, "{text}");
+    }
+
+    #[test]
+    fn a_long_word_at_the_second_cut_is_cut_inside() {
+        let text = row_text(&format!("{}{} 479", "spec ".repeat(40), "w".repeat(100)));
+        let end = format!("spec … {} 479", "w".repeat(63));
+        assert!(text.ends_with(&end), "{text}");
+        assert!(text.chars().count() <= 200, "{text}");
+    }
+
+    #[test]
+    fn a_text_without_spaces_that_was_not_read_to_its_end_keeps_its_start() {
+        let text = row_text(&format!("新品 {}", "字".repeat(500)));
+        assert_eq!(text, format!("新品 {} …", "字".repeat(195)));
+    }
+
+    #[test]
     fn an_item_of_400_characters_was_read_to_its_end() {
         let text = row_text(&format!("xx{}end", "word ".repeat(79)));
         assert!(text.ends_with("end"), "{text}");
@@ -876,6 +918,18 @@ mod tests {
     }
 
     #[test]
+    fn a_hidden_element_before_a_bold_price_keeps_a_space() {
+        let html = "Title of it 4,5<span aria-hidden=\"true\">★</span><b>479 €</b>";
+        assert_eq!(row_text(html), "Title of it 4,5 479 €");
+    }
+
+    #[test]
+    fn a_word_with_a_hidden_element_inside_is_split() {
+        let html = "Mon<i hidden>x</i><b>itor</b> with a stand";
+        assert_eq!(row_text(html), "Mon itor with a stand");
+    }
+
+    #[test]
     fn text_says_when_the_budget_ended_it() {
         let doc = Document::from("<p>one <i>two</i> <i>three</i></p>");
         assert!(text_of(&doc.select("p").nodes()[0], &mut 3).1);
@@ -885,10 +939,11 @@ mod tests {
     #[test]
     fn a_short_text_that_was_not_read_to_its_end_says_so() {
         assert_eq!(shorten("one two", true), "one …");
+        assert_eq!(shorten("one … two", true), "one …");
     }
 
     #[test]
-    fn one_unread_word_gets_one_mark() {
+    fn one_word_that_stopped_early_gets_one_mark() {
         let text = row_text(&"w".repeat(500));
         assert_eq!(text.matches('…').count(), 1, "{text}");
         assert!(text.ends_with('…') && text.chars().count() <= 200, "{text}");
