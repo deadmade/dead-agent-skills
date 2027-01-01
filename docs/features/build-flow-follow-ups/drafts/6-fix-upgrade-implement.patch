@@ -1,0 +1,85 @@
+diff --git a/plugins/flows/README.md b/plugins/flows/README.md
+index 501a955e..fb824bb9 100644
+--- a/plugins/flows/README.md
++++ b/plugins/flows/README.md
+@@ -10,10 +10,10 @@ Claude proposes and recommends; you decide.
+ | ------------------------------------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+ | `/explain <topic>`                               | read an explanation of a topic                                  | sources first (the repo through pstack `how` and `why`, anything else through web-mcp), then pstack `teach`'s explaining rules; lists what it read                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | ask more, or `/tutor`                                                                      |
+ | `/tutor [topic]`                                 | learn by doing, never handed the code                           | sources first (web-mcp), mattpocock `teach`'s Philosophy, a hint ladder; a write block on Claude Code that ends with the session (run `/tutor` again after a restart or resume) and needs `node` on PATH                                                                                                                                                                                                                                                                                                                                                                                                                        | `TUTOR.md`                                                                                 |
+-| `/design-feature <what>`                         | design a new feature up to an approved plan                     | prior art, the wiring map first, `brainstorming`, write-spec, `grilling` + `domain-modeling`, `writing-plans`, plan review (naming included); each gate a read-only gate page; builds nothing                                                                                                                                                                                                                                                                                                                                                                                                                                   | an approved plan, then `/implement <slug>`                                                 |
++| `/design-feature <what>`                         | design a new feature up to an approved plan                     | prior art, the wiring map first, `brainstorming`, write-spec, `grilling` + `domain-modeling`, a fresh reviewer compares the design with the code, `writing-plans`, plan review (naming included); each gate a read-only gate page; builds nothing                                                                                                                                                                                                                                                                                                                                                                               | an approved plan, then `/implement <slug>`                                                 |
+ | `/research-feature <question>`                   | research a design question before building                      | frame, papers and engineering sources (web-mcp, paper-lookup), source check, a claim vote on what the options rest on, `grilling` on the options; no build, no benchmark                                                                                                                                                                                                                                                                                                                                                                                                                                                        | a decision report, then `/design-feature`                                                  |
+ | `/evaluate <question, claim, tool or idea>`      | is this true, does this tool fit here, is this idea good?       | sorts the question; a claim is checked in the code or against sources by the session itself, a tool gets the project, prior art and a source check, an idea the same plus how it went for others; one challenger for an idea or a close tool; never installs or runs a tool                                                                                                                                                                                                                                                                                                                                                     | yes, no, yes-if or can't tell, with proof; a page for a tool or an idea about this project |
+-| `/implement <ticket or plan>`                    | build a ticket, a given plan or a /design-feature run           | reads and checks the input, one gate to confirm it; a ticket in this session, a plan through superpowers execution; never plans, never changes a plan                                                                                                                                                                                                                                                                                                                                                                                                                                                                           | `/review-code`, `/learn`                                                                   |
++| `/implement <ticket or plan>`                    | build a ticket, a given plan or a /design-feature run           | reads and checks the input, one gate to confirm it; a ticket in this session, a plan through superpowers execution; never plans, and a plan changes only by your decision                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `/review-code`, `/learn`                                                                   |
+ | `/fix <symptom>`                                 | fix a bug                                                       | reproduce, `how` + `blast-radius`, upstream search, `systematic-debugging`, failing test first                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  | `/review-code`, `/learn`                                                                   |
+ | `/upgrade <pkg>[@v] …`                           | bump one dependency, a list, or all outdated                    | changelogs and docs via web-mcp, `blast-radius`; patch and minor bumps as one task, majors through a plan; bump, fix test-first in batches                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      | `/review-code`, `/learn`                                                                   |
+ | `/refactor <what>`                               | restructure code without changing behaviour                     | `how` and the suite, shape and size the target, a plan, characterization tests where coverage is thin, the moves on a branch                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    | `/review-code`, `/learn`                                                                   |
+diff --git a/plugins/flows/skills/fix/SKILL.md b/plugins/flows/skills/fix/SKILL.md
+index 9083dc12..689ac01d 100644
+--- a/plugins/flows/skills/fix/SKILL.md
++++ b/plugins/flows/skills/fix/SKILL.md
+@@ -34,8 +34,8 @@ hands over the symptom and the label of its task. In a review that label is `Fix
+ and it replaces `Task 1` in the task line below and in the Rulings and the files check of `building.md`:
+ `<label>: base <id>` is written once, here, and its **Files** list is the one this run's gate picks. Phase 4 works in
+ the caller's tree and on its branch, never in a worktree of its own. An audit file has no **Options** or **Grounding**:
+-the grounding, the options and the `Picked:` line go under **Findings** with the reproduction. The run stops after
+-Phase 5.
++the grounding, the options and the `Picked:` line go under **Findings** with the reproduction. In a flow.md the options
++and that line go under `### <label>`, never `### Fix`. The run stops after Phase 5.
+ 
+ [step: state]
+ 
+@@ -108,18 +108,21 @@ In this order, by superpowers `test-driven-development`:
+ <!-- runs: one fresh agent, in a scratch worktree · output: the test before and after the fix, with output -->
+ 
+ The regression test fails on the code before the fix and passes with it. One fresh agent that saw none of the fixing
+-reruns both and reports each command and its output. It never touches the user's tree:
++reruns both and reports each command and its output. It never touches the user's tree. Its prompt holds the fix's
++hunks as a diff when step 3 reverts only those:
+ 
+ 1. A scratch `git worktree` of a snapshot taken now (`node "<flow-root>/scripts/snapshot.mjs"` prints its id). It holds
+-   the new files too, so nothing is copied in by hand. Nothing there is committed.
++   the new files too, so nothing is copied in by hand. Nothing there is committed. Install the dependencies the
++   repository's own way; a failed install is no result: report it.
+ 2. With the fix: the test, or the agreed check.
+ 3. Before the fix: every file on the **Files** list but the test goes back to the task's base, the id on its line under
+    **Tasks**. Delete the files the fix added first, then `git checkout <base> -- <the other files>`: with an added file
+    in its list, it restores nothing. That snapshot keeps any earlier uncommitted work, files git didn't know then
+-   included. In two kinds of file, revert only the fix's hunks instead: one that also holds the test (a Rust
+-   `#[cfg(test)]` module), and one that an older run's line lists as untracked at start, which its base lacks. When git
+-   no longer has the base, do so in every file. Then the same run. The failure has to be the bug. A compile error counts
+-   only when it is the reported bug. A crash on the way doesn't count.
++   included. In two kinds of file, revert only the fix's hunks instead: one that also holds the
++   test (a Rust `#[cfg(test)]` module), and one that an older run's line lists as untracked at start, which its base
++   lacks. When git no longer has the base, do so in every file. Install again when a manifest or lockfile went back.
++   Then the same run. The failure has to be the bug. A compile error counts only when it is the reported bug. A crash on
++   the way doesn't count.
+ 4. `git worktree remove --force <scratch>`.
+ 
+ A bug that shows only sometimes is proven by 20 runs each way: before the fix it fails at least once, with the fix
+diff --git a/plugins/flows/skills/upgrade/SKILL.md b/plugins/flows/skills/upgrade/SKILL.md
+index 26116472..883e1997 100644
+--- a/plugins/flows/skills/upgrade/SKILL.md
++++ b/plugins/flows/skills/upgrade/SKILL.md
+@@ -122,7 +123,7 @@ Only it has how the picked execution skill is run, where it stops and what a BLO
+ <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
+ 
+ /review-code's intent also gets the confirmed bump list under **Request** and the break map under **Findings**. The
+-Walkthrough's goals are the breaking changes that hit, one row each.
++Walkthrough's goals are the breaking changes that hit, one row each; when none does, the bump list is its one row.
+ 
+ Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
+ what the review agent gets and returns, who fixes its findings and what is recorded of it.
+diff --git a/plugins/flows/skills/implement/SKILL.md b/plugins/flows/skills/implement/SKILL.md
+index 698384e1..6d0ef104 100644
+--- a/plugins/flows/skills/implement/SKILL.md
++++ b/plugins/flows/skills/implement/SKILL.md
+@@ -1,6 +1,6 @@
+ ---
+ name: implement
+-description: "Implement a ticket or an approved plan as given; it never plans and never changes a plan. Read and check the input, confirm it at one gate, build it test-first (a ticket in this session, a plan through superpowers), then /review-code and /learn. A ticket that leaves a design decision open goes to /design-feature. Use for /implement [ticket, plan, or a /design-feature run's slug past Gate 2]; no argument resumes."
++description: "Implement a ticket or an approved plan as given; it never plans, and a plan changes only by your decision. Read and check the input, confirm it at one gate, build it test-first (a ticket in this session, a plan through superpowers), then /review-code and /learn. A ticket that leaves a design decision open goes to /design-feature. Use for /implement [ticket, plan, or a /design-feature run's slug past Gate 2]; no argument resumes."
+ disable-model-invocation: true
+ argument-hint: "Path to a ticket or an approved plan, or a /design-feature run's slug"
+ template: references/build-template.md, references/flow-template.md

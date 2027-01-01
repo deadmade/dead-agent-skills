@@ -1,0 +1,52 @@
+diff --git a/plugins/flows/skills/upgrade/SKILL.md b/plugins/flows/skills/upgrade/SKILL.md
+index 26116472..883e1997 100644
+--- a/plugins/flows/skills/upgrade/SKILL.md
++++ b/plugins/flows/skills/upgrade/SKILL.md
+@@ -84,8 +84,9 @@ Only it has the four lines every task gets, the **Test seams** list and how glan
+ 
+ On both paths, deprecated calls are replaced only where the plan or the gate's one task says so.
+ 
+-**Gate 1:** the break map, the one task or the plan (glance's block, its **Test seams**, each task's **Files** list),
+-the new requirements, and your recommendation: the targets as listed, or stop a package at an earlier version.
++**Gate 1:** the break map, the one task or the plan (its page by `diagrams:pages`, glance's block, its **Test seams**,
++each task's **Files** list), the new requirements, and your recommendation: the targets as listed, or stop a package at
++an earlier version.
+ 
+ [step: gate]
+ 
+diff --git a/plugins/flows/skills/implement/SKILL.md b/plugins/flows/skills/implement/SKILL.md
+index 698384e1..6d0ef104 100644
+--- a/plugins/flows/skills/implement/SKILL.md
++++ b/plugins/flows/skills/implement/SKILL.md
+@@ -73,9 +73,9 @@ fixed; otherwise offer to set `phase: done` with a note.
+ 
+ - **A ticket** becomes one task: the gate shows the ticket, its **Files** list and its acceptance criteria, as
+   `- Gate 1, ticket approved: <date>`.
+-- **A plan:** the gate shows glance's block, the plan's **Global Constraints** and **Test seams** (or that it has
+-  none), and each task's **Files** list. A change the user asks for stops the run: name it; the user edits the plan and
+-  runs /implement again, or goes to `/design-feature` to reopen the design.
++- **A plan:** the gate shows the plan's page (`diagrams:pages`), glance's block, the plan's **Global Constraints** and
++  **Test seams** (or that it has none), and each task's **Files** list. A change the user asks for stops the run: name
++  it; the user edits the plan and runs /implement again, or goes to `/design-feature` to reopen the design.
+ 
+ [step: gate]
+ 
+diff --git a/plugins/flows/skills/refactor/SKILL.md b/plugins/flows/skills/refactor/SKILL.md
+index e339e5cc..44092591 100644
+--- a/plugins/flows/skills/refactor/SKILL.md
++++ b/plugins/flows/skills/refactor/SKILL.md
+@@ -78,10 +78,10 @@ the four lines every task gets, the **Test seams** list and how glance checks th
+ 
+ <!-- runs: the gate · output: the size, the plan and the execution method, approved -->
+ 
+-**Gate 1** is a plan gate: the target shape, the size you recommend and why, the plan (glance's block, its **Test
+-seams**, each task's **Files** list) and, for a restructuring, the picked option and the plan review's findings.
+-Record the size the user approves as `Picked:` under `### Size`. A different size goes back to Phase 2, for that size's
+-path.
++**Gate 1** is a plan gate: the target shape, the size you recommend and why, the plan (its page by `diagrams:pages`,
++glance's block, its **Test seams**, each task's **Files** list) and, for a restructuring, the picked option and the plan
++review's findings. Record the size the user approves as `Picked:` under `### Size`. A different size goes back to Phase
++2, for that size's path.
+ 
+ [step: gate]
+ 
