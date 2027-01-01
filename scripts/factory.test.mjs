@@ -35,6 +35,9 @@ test("supervised.md holds the rules for a supervisor's answers", () => {
     "never as the user's yes",
     'A gate the supervisor passed gets `, by the supervisor (<stop>, …)`',
     'that line says `fixed` or `check`',
+    'as soon as flow.md exists',
+    'once for each such answer',
+    'a yes marked `Supervisor` does not count',
   ])
     assert.ok(text.includes(rule), rule);
 });
@@ -87,6 +90,22 @@ test('the starting stop table leaves these stops to the user', () => {
     assert.equal(answers[stop], 'user', stop);
 });
 
+test('the starting stop table holds the approved rules', () => {
+  const rules = Object.fromEntries(rows().map(([stop, , rule]) => [stop, rule]));
+  assert.equal(
+    rules['implement/gate-1'],
+    "the ticket or plan is the one the user named, unchanged or changed only as the user's own answers say, and its files fit it; a plan's method is subagent-driven",
+  );
+  assert.equal(
+    rules['design-feature/findings'],
+    'the finding corrects a fact about the code, or the worker wants to leave it out and its reason holds in the code; either way what users get stays the same',
+  );
+  assert.equal(
+    rules['review-code/findings'],
+    "fix each finding you can confirm in the code, except one marked `Older than the change:`; the rest go into the pull request; a finding whose fix changes a text the user approved is the user's",
+  );
+});
+
 test('/factory is started by the user and names what its workers rely on', () => {
   const source = read(SKILL);
   assert.match(source, /^disable-model-invocation: true$/m);
@@ -119,6 +138,13 @@ test('/factory is started by the user and names what its workers rely on', () =>
     'Asked as:',
     '`now:` is `Waiting for you: /implement <slug>`',
     'delegate_task',
+    'ended <date>: <how>',
+    'pull request open',
+    "the report's absolute path, its branch and its commit",
+    "or that it isn't committed",
+    'ask the user once whether it ended',
+    'not ended, asked <date>',
+    'each with its own mark',
   ])
     assert.ok(text.includes(part), part);
 });

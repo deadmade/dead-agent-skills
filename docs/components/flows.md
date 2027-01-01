@@ -339,11 +339,15 @@ as the user's is ADR 0025 (`docs/adr/0025-a-supervisor-answers-in-its-own-name.m
 
 - **Who may answer a stop:** the project's `docs/stop-table.md` in the supervisor's checkout. The plugin ships only the
   starting copy, `skills/factory/references/stop-table.md`. /factory applies the table, and the worker checks it again
-  (**Whose answer** in `references/supervised.md`) before it goes on.
+  (**Whose answer** in `references/supervised.md`) before it goes on. A question about findings may be split: /factory
+  answers those its rule covers and asks the user about the others, each answer with its own mark.
 - **Whose answer it was:** `references/supervised.md`, its **Whose answer** and its rule for a gate's line. run-rules'
   **Only the user approves** sends a run there when /factory started it or its flow.md has a `Supervised:` line; any
   other run never opens it. The `Supervised:` line names only the batch record, because flow.md gets committed; the
-  batch record holds the table's path.
+  batch record holds the table's path. An unmarked yes can confirm an unmarked answer, because a worker can't see who
+  typed it.
+- **That a task has ended:** the batch record's ended line, written by /factory's **Finish**. Everything else about a
+  run's state is in its flow.md.
 - **How the user is asked:** /factory's **The list**. It rewrites a worker's question in plain words and keeps the
   question line for the batch record.
 - **How T3 Code starts a worker, passes its questions on and opens the pull request:**
