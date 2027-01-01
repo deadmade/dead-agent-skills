@@ -6,7 +6,7 @@ When a round of the plan review starts, write `Plan checked at <git rev-parse HE
 place of an older one: the build compares its code with that commit. Otherwise, as on a resume, the line stays as it is.
 
 Follow [plan-review.md](../../../references/plan-review.md): four reviewer subagents with different angles, then
-you synthesize and screen. Fit uses pstack `blast-radius`, and the Simpler angle is ponytail `ponytail-review`.
+you synthesize and screen. Fit uses pstack `blast-radius`, and the Right size angle is ponytail `ponytail-review`.
 When the user's decision on a finding changes the spec or the Design section, edit that too, not only the plan, and say
 so: that edit reopens Gate 1 for that item as Phase 4 says, with `phase: evaluate` kept. Write each finding into the
 Design section's **Decisions** as `- **D<n>** <question>` while it is open and add `→ <answer>` once decided. A new
