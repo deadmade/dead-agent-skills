@@ -522,14 +522,40 @@ fn candidates<'a>(doc: &'a Document, link: &Matcher, budget: &mut usize) -> Vec<
     found
 }
 
-/// Drops each group that sits inside the items of a group with an equal or higher score.
+/// Drops each group that sits inside the items of a group with an equal or higher score. Without links both score 0,
+/// and the outer group goes instead when more than half its items each hold a longer group. Cells don't count as such
+/// a group, and table rows never go this way: a row's cells are its fields.
 fn drop_wrapped(found: &mut Vec<Candidate>) {
+    let is = |c: &Candidate, tags: &[&str]| tags.iter().any(|tag| c.items[0].0.has_name(tag));
+    // the size of the group that each item without links is in; an item is in one group only
+    let mut sizes: HashMap<NodeId, usize> = HashMap::new();
+    for c in found.iter().filter(|c| c.score == 0 && !is(c, &["tr"])) {
+        sizes.extend(c.items.iter().map(|(item, ..)| (item.id, c.items.len())));
+    }
+    let mut holds_longer: HashSet<NodeId> = HashSet::new();
+    for c in found
+        .iter()
+        .filter(|c| c.score == 0 && !is(c, &["td", "th"]))
+    {
+        holds_longer.extend(
+            std::iter::once(c.parent)
+                .chain(c.parent.ancestors_it(None))
+                .map(|n| n.id)
+                .filter(|id| sizes.get(id).is_some_and(|&size| c.items.len() > size)),
+        );
+    }
+    let goes = |c: &Candidate| {
+        let holding = c
+            .items
+            .iter()
+            .filter(|(item, ..)| holds_longer.contains(&item.id))
+            .count();
+        holding * 2 > c.items.len()
+    };
+    found.retain(|c| !goes(c));
     let mut best: HashMap<NodeId, usize> = HashMap::new();
     for c in found.iter() {
-        for (item, ..) in &c.items {
-            let score = best.entry(item.id).or_default();
-            *score = (*score).max(c.score);
-        }
+        best.extend(c.items.iter().map(|(item, ..)| (item.id, c.score)));
     }
     found.retain(|c| {
         !std::iter::once(c.parent)
@@ -1053,5 +1079,109 @@ mod tests {
         let started = std::time::Instant::now();
         groups(&format!("<div>{cards}</div>"));
         assert!(started.elapsed() < std::time::Duration::from_secs(5));
+    }
+
+    #[test]
+    fn without_links_the_items_win_over_their_sections() {
+        let html = many(6, |_| {
+            format!("<section>{}</section>", items("div", "card", 50))
+        });
+        let sizes: Vec<usize> = groups(&format!("<main>{html}</main>"))
+            .iter()
+            .map(|g| g.rows.len())
+            .collect();
+        assert_eq!(sizes, [50, 50]);
+    }
+
+    #[test]
+    fn without_links_cards_win_over_the_lines_inside_them() {
+        let html = many(30, |_| {
+            format!("<div class=\"card\"><ul>{}</ul></div>", items("li", "", 6))
+        });
+        assert_eq!(groups(&format!("<main>{html}</main>"))[0].rows.len(), 30);
+    }
+
+    #[test]
+    fn without_links_one_long_list_in_a_card_does_not_replace_the_cards() {
+        let html = many(30, |i| {
+            let lines = if i == 3 {
+                items("li", "", 31)
+            } else {
+                String::new()
+            };
+            format!("<div class=\"card\">card number {i} with enough text<ul>{lines}</ul></div>")
+        });
+        assert_eq!(groups(&format!("<main>{html}</main>"))[0].rows.len(), 30);
+    }
+
+    #[test]
+    fn without_links_table_rows_win_over_their_cells() {
+        let html = many(8, |_| format!("<tr>{}</tr>", items("td", "", 10)));
+        let found = groups(&format!("<table>{html}</table>"));
+        assert_eq!((found[0].rows.len(), found[0].kind.as_str()), (8, "TR"));
+    }
+
+    #[test]
+    fn without_links_table_rows_stay_when_their_cells_hold_longer_lists() {
+        let list = format!("<td><ul>{}</ul></td>", items("li", "", 9));
+        let html = many(8, |_| format!("<tr>{}{list}</tr>", items("td", "", 9)));
+        let found = groups(&format!("<table>{html}</table>"));
+        assert_eq!((found[0].rows.len(), found[0].kind.as_str()), (8, "TR"));
+    }
+
+    /// The sizes of the groups on a page that holds `inside`.
+    fn sizes(inside: &str) -> Vec<usize> {
+        groups(&format!("<main>{inside}</main>"))
+            .iter()
+            .map(|g| g.rows.len())
+            .collect()
+    }
+
+    #[test]
+    fn without_links_half_the_sections_are_not_most() {
+        let html = many(6, |i| {
+            format!(
+                "<section>{}</section>",
+                items("div", "card", if i < 3 { 50 } else { 5 })
+            )
+        });
+        assert_eq!(sizes(&html), [6]);
+    }
+
+    #[test]
+    fn without_links_a_list_as_long_as_the_sections_is_not_longer() {
+        let html = many(6, |_| {
+            format!("<section>{}</section>", items("div", "card", 6))
+        });
+        assert_eq!(sizes(&html), [6]);
+    }
+
+    #[test]
+    fn without_links_cells_do_not_replace_the_sections_around_their_table() {
+        let html = many(6, |_| {
+            format!(
+                "<section><table><tr>{}</tr></table></section>",
+                items("td", "", 10)
+            )
+        });
+        assert_eq!(sizes(&html), [6]);
+    }
+
+    #[test]
+    fn without_links_sections_go_for_lists_that_are_dropped_themselves() {
+        let html = many(8, |_| {
+            let cards = many(7, |i| {
+                let lines = if i < 3 {
+                    items("li", "", 10)
+                } else {
+                    String::new()
+                };
+                format!(
+                    "<div class=\"card\">card number {i} with enough text<ul>{lines}</ul></div>"
+                )
+            });
+            format!("<section>{cards}</section>")
+        });
+        assert_eq!(sizes(&html), [7, 7]);
     }
 }

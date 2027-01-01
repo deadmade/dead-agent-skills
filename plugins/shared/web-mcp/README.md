@@ -48,6 +48,11 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   `item` it does not match the items without a class. `rows` scores each group by its count times its text
   volume (each item's text counted up to 400 characters) times the square of the share of its items that hold a link,
   drops a group nested inside a better one, and returns the two largest (`group` 1 or 2 picks one).
+  On a page without links it returns the cards and not the sections around them: an outer group goes when more than half
+  of its items each hold a longer list, so the two largest lists come back, and `item` gets the items of all sections.
+  A table's rows never go for what their cells hold. Without links, 6 cards that each hold 8 lines still come back as
+  lines, 8 rows made of `div`s with 9 cells each as cells, and a table that only lays out card lists as its rows; `item`
+  helps there too.
   `item`, a CSS selector, overrides the guess: on a Geizhals result page the guide text is group 2, so the filters are
   read with `item`. `limit` is 1 to 200 (default 30); the reply is capped at about 12,000 characters, never cuts a row
   in half, and ends each group with `Showing <k> of <total>.`. It waits until the page has
