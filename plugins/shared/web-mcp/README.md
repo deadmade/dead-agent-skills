@@ -40,7 +40,7 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
 - `rows { url, group?, item?, limit? }`: opens one page in a throwaway tab of web-mcp's browser window and returns its
   repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut in the
   middle at about 200 characters, so a price at the end stays, and its first link, made absolute. `rows` ends a row with
-  " …" when it did not read the item to its end. It groups sibling elements outside `nav`, `header` and `footer`: each
+  "…" when it did not read the item to its end. It groups sibling elements outside `nav`, `header` and `footer`: each
   goes with its most common class among its siblings of the same element (of equally common ones the alphabetically
   first), so a promoted ad with an extra class stays in the list, and one without a class joins the largest list. Items
   whose only class is rare stay apart from that list, and a page that gives unrelated neighbours the same class can get

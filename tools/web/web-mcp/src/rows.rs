@@ -1197,7 +1197,7 @@ mod tests {
 
     #[test]
     fn linked_cards_stay_when_each_holds_more_plain_lines() {
-        // D9's numbers (6 cards of 8 lines), which without links give the lines; a link per card gives the cards
+        // without links, 6 cards of 8 lines give the lines; a link per card gives the cards
         let lines = format!("<ul>{}</ul>", items("li", "", 8));
         assert_eq!(sizes(&format!("<ul>{}</ul>", linked(6, 20, &lines))), [6]);
     }

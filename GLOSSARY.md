@@ -454,7 +454,7 @@ _Avoid_: list, block, section
 
 **Row**:
 One line `rows` returns for one item of a Group: the item's text collapsed to one line (cut in the middle at about
-200 characters, so a price at the end stays) and its first link. `rows` ends it with " …" when it did not read the item
+200 characters, so a price at the end stays) and its first link. `rows` ends it with "…" when it did not read the item
 to its end. It holds no parsed fields; the agent reads prices and specs from the text.
 _Avoid_: listing, record, result, ad (an ad is what a Row may describe)
 
