@@ -117,7 +117,8 @@ repeats one is parked with a ruling (`steps/execute.toml`).
 ## /fix
 
 The proof runs in a scratch worktree, which has no installed packages. It installs them first, and again once an old
-manifest or lockfile is back. An inline `/fix` keeps its cause under its own label, so two in one run don't mix.
+manifest or lockfile is back. An inline `/fix` keeps its options and the approved choice under its own label, so two in
+one run don't mix.
 
 `/fix` stops on the second failed proof and goes to the user with both attempts (`skills/fix/SKILL.md`). pstack's
 `principle-attack-the-premise` (after repeated failed fixes, suspect the assumption they share) is not used there and
