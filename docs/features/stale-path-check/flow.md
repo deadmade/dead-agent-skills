@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for stale-path-check.'
 ---
 
 # Stale path check: flow
@@ -34,6 +34,7 @@ the item needs, because two open branches change them. No cargo build; one build
 - Gate 2, plan approved: 2027-01-01, execution: subagent-driven. The plan by the user, the method and ten small corrections to the steps by the supervisor (design-feature/gate-2)
 - Gate 3, /review-code's findings: 2027-01-01, by the supervisor (review-code/findings, review-code/extra-passes): 1 to 9, 11 and 12; 10 left
 - Gate 4, decisions approved: 2027-01-01, by the supervisor (decide/decisions, decide/parking-lot); the skipped checks by the user
+- Gate 5, pull request approved: 2027-01-01, by the supervisor (close/menu, close/pr-text, close/closing-commit)
 
 ## Skipped
 
@@ -90,6 +91,12 @@ Checks after the review's fixes, 2027-01-01, by the main session, on a4516893 pl
 `scripts/doc-paths.mjs` and `scripts/doc-paths.test.mjs`: `node scripts/test.mjs --strict repo node` exit 0 (repo passed;
 Node tests 807, 804 pass, 0 fail, the same 3 skipped); `npm run typecheck` exit 0; `treefmt` 0 files changed. These three
 files are unchanged since.
+
+Rebased onto 63b6e168 (#318), 2027-01-01, by the supervisor (start/base-moved). One conflict, in `docs/history.md`: the
+four rows main deleted and the one this branch deletes all stay deleted, by the user (close/conflict). The commits
+a4516893, 8d27d725 and fb871856 became 0fee8be8, 1ec73bab and c9c03427. Checks again at c9c03427, by the main session:
+`node scripts/test.mjs --strict repo node` exit 0 (repo passed; Node tests 807, 804 pass, 0 fail, the same 3 skipped);
+`npm run typecheck` exit 0; `treefmt` on the 12 files: 0 changed.
 
 ## Options
 
