@@ -52,7 +52,6 @@ export const TOKENS: HostTokens = {
   'ask-user': { text: 'the AskUserQuestion tool', uses: { 'claude-code': ['AskUserQuestion'] } },
   // /factory's workers run on T3 Code, which is no build target: only its wording ships.
   'run-workers': { text: template('./t3-code.md') },
-  explore: { text: 'read-only Explore agents', uses: { 'claude-code': ['Explore'] } },
   'web-search': {
     text: '`web-mcp:search`, else WebSearch',
     uses: { 'web-mcp': ['search'], 'claude-code': ['WebSearch'] },
