@@ -47,7 +47,13 @@ const CHECKS = 'plugins/flows/skills/tidy/references/checks.md';
 
 test("backups go into the project, out of git's sight", () => {
   const command = flat(SKILL);
-  const parts = ['.tidy-backups/<time>/memory/', '.tidy-backups/<time>/files/', '.tidy-backups/.gitignore'];
+  const parts = [
+    '.tidy-backups/<time>/memory/',
+    '.tidy-backups/<time>/files/',
+    '.tidy-backups/.gitignore',
+    'test -L .tidy-backups',
+    'git check-ignore',
+  ];
   for (const part of [...parts, 'private notes', 'git clean -dx']) assert.ok(command.includes(part), part);
   assert.doesNotMatch(command, /memory-backup-|files-backup-/);
   for (const file of [CHECKS, ...AGENTS]) assert.ok(flat(file).includes('.tidy-backups'), file);
