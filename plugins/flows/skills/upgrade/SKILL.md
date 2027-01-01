@@ -122,7 +122,7 @@ Only it has how the picked execution skill is run, where it stops and what a BLO
 <!-- runs: `/review-code`, `/learn` · output: walkthrough, review, lessons, branch handled -->
 
 /review-code's intent also gets the confirmed bump list under **Request** and the break map under **Findings**. The
-Walkthrough's goals are the breaking changes that hit, one row each.
+Walkthrough's goals are the breaking changes that hit, one row each; when none does, the bump list is its one row.
 
 Read `<flow-root>/references/finishing.md` now, also if you read it earlier in this run. Only it has
 what the review agent gets and returns, who fixes its findings and what is recorded of it.
