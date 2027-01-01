@@ -345,6 +345,21 @@ fn rows_refuses_a_landing_it_cannot_look_up() {
 }
 
 #[test]
+fn rows_refuses_a_landing_without_a_known_port() {
+    // digits, so that no lookup happens
+    let (mut mcp, _) = start(&[
+        ("x.html", two_groups()),
+        ("x.landed", "chrome-error://203.0.113.7/".into()),
+    ]);
+    let r = mcp.call("rows", json!({"url": url("x")}));
+    assert!(is_error(&r), "{r}");
+    assert!(
+        text(&r).contains("redirected to a non-public address"),
+        "{r}"
+    );
+}
+
+#[test]
 fn rows_failed_render_reports_the_browsers_error() {
     let (mut mcp, _) = start_with(
         &[],

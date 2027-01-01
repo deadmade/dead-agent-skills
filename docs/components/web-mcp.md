@@ -40,11 +40,11 @@ cells never count as the longer group. The walk up the ancestors isn't charged t
 helps: 6 cards that each hold 8 lines come back as lines, 8 rows made of `div`s with 9 cells each as cells, and a table
 that only lays out card lists as its rows.
 
-`rows` reads a page once it has settled (`SETTLED` in `rows.rs`, handed to `rendered_page` as its `Wait`): neither its
-number of elements nor the length of its text has changed for 1.5 s, at least 2.5 s have passed since its load event, it
-shows at least 200 characters, and its title is none of the four check titles (`bot_check::CLEARED`). It waits at most
-8 s (`SETTLE_WAIT`), then reads the page anyway and adds the note `UNSETTLED`, because a page with a ticking clock is
-still readable. Known limits:
+`rows` reads a page once it has settled (`bot_check::CLEARED` and `SETTLED` in `rows.rs` together are the `Wait` it
+hands to `rendered_page`): neither its number of elements nor the length of its text has changed for 1.5 s, at least
+2.5 s have passed since its load event, it shows at least 200 characters, and its title is none of the four check titles
+(the part from `CLEARED`). It waits at most 8 s (`SETTLE_WAIT`), then reads the page anyway and adds the note
+`UNSETTLED`, because a page with a ticking clock is still readable. Known limits:
 
 - A list that comes later than about 2.5 s after the load, on a page that is otherwise still, is missed without a note.
 - A finished page with under 200 characters, or a real page with exactly a check title (`rows` has no limit on the
@@ -137,11 +137,11 @@ again.
 
 ### Bot checks
 
-`bot_check.rs` recognises a bot check, for `fetch.rs` (the `fetch` tool and a search's page fetches; the engines
-have their own markers). `rows` uses only its `CLEARED`, to wait while a page has a check title, and none of the other
-signs. They are: a 403 or 503 with `cf-mitigated: challenge` (any case; read before the 429/503 retry, so a
-challenge's `Retry-After` is not slept), a script that runs (no `type`, a JavaScript one or `module`) and assigns
-`_cf_chl_opt` outside a string literal (Cloudflare's page, whatever its length), or a short page (under
+`bot_check.rs` recognises a bot check, for `fetch.rs` (the `fetch` tool and a search's page fetches; the engines have
+their own markers). `rows` uses only its `CLEARED`, to wait while a page has a check title, and none of the other signs.
+The signs `fetch.rs` looks for are: a 403 or 503 with `cf-mitigated: challenge` (any case; read before the 429/503
+retry, so a challenge's `Retry-After` is not slept), a script that runs (no `type`, a JavaScript one or `module`) and
+assigns `_cf_chl_opt` outside a string literal (Cloudflare's page, whatever its length), or a short page (under
 `SHORT_PAGE_CHARS`, 2,000 characters of whitespace-collapsed body text, scripts and styles left out) whose `<title>` is
 one of `TITLES` ("Just a moment...", "Making sure you're not a bot!", "Checking your browser", "Verifying your browser")
 or whose text says "Verify you are human". A long page with a check title, or one whose text quotes

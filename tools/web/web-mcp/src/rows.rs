@@ -43,9 +43,10 @@ const GAP: Duration = Duration::from_secs(1);
 const MAX_HTML: usize = 4 * 1024 * 1024;
 const NOT_SHOWN: &str = "script, style, template, noscript, [hidden], [aria-hidden=\"true\"]";
 
-/// True once the page has settled: neither its number of elements nor the length of its text has changed for 1.5 s, its
-/// load event is at least 2.5 s ago, and it shows at least 200 characters. It keeps what it saw last on `window`, so a
-/// reload starts it afresh. It must not end in `;` (see `Wait::js`).
+/// True once the page has settled, but for the rule on check titles, which `run` adds from `bot_check::CLEARED`:
+/// neither its number of elements nor the length of its text has changed for 1.5 s, its load event is at least 2.5 s
+/// ago, and it shows at least 200 characters. It keeps what it saw last on `window`, so a reload starts it afresh. It
+/// must not end in `;` (see `Wait::js`).
 const SETTLED: &str = r"(() => {
   const w = window, t = performance.now(), b = document.body;
   const load = performance.getEntriesByType('navigation')[0]?.loadEventEnd;
@@ -104,7 +105,7 @@ pub async fn run(
         timeout: SETTLE_WAIT,
     };
     // Looked up before the load, so that the page can't change the answer by loading first.
-    let asked = resolves_private(url).await;
+    let asked_private = resolves_private(url).await;
     let read = {
         let _slot = ctx.limits.acquire_with(url, GAP).await;
         ctx.browser
@@ -122,7 +123,7 @@ pub async fn run(
     // A requested private address is read, as `fetch` does; a public one must not land on one. A failed lookup is
     // unknown (ADR 0029): only a landing that is clearly private is then refused.
     if matches!(
-        (asked, resolves_private(&landed).await),
+        (asked_private, resolves_private(&landed).await),
         (Some(false), Some(true) | None) | (None, Some(true))
     ) {
         return Err(format!(
@@ -1192,6 +1193,13 @@ mod tests {
             .iter()
             .map(|g| g.rows.len())
             .collect()
+    }
+
+    #[test]
+    fn linked_cards_stay_when_each_holds_more_plain_lines() {
+        // D9's numbers (6 cards of 8 lines), which without links give the lines; a link per card gives the cards
+        let lines = format!("<ul>{}</ul>", items("li", "", 8));
+        assert_eq!(sizes(&format!("<ul>{}</ul>", linked(6, 20, &lines))), [6]);
     }
 
     #[test]
