@@ -1,6 +1,7 @@
 //! Finds a rendered page's repeating sibling groups and prints them as numbered rows.
 
-use std::collections::{BTreeMap, HashMap, HashSet};
+use std::cmp::Reverse;
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::time::Duration;
 
@@ -232,7 +233,7 @@ pub fn find_groups(html: &str, base: &Url, item: Option<&str>) -> Result<Vec<Gro
     }
     let mut found = candidates(&doc, &link, &mut budget);
     drop_wrapped(&mut found);
-    found.sort_by_key(|c| std::cmp::Reverse((c.score, c.volume)));
+    found.sort_by_key(|c| Reverse((c.score, c.volume)));
     Ok(found
         .into_iter()
         .take(GROUPS_RETURNED)
@@ -450,7 +451,9 @@ fn text_of(node: &NodeRef, budget: &mut usize) -> (String, bool) {
     (out, false)
 }
 
-/// Every set of at least `MIN_ITEMS` like children of one parent outside `nav`, `header` and `footer`.
+/// Every set of at least `MIN_ITEMS` like children of one parent outside `nav`, `header` and `footer`: each child goes
+/// with its most common class among its siblings of the same element, of equally common ones the alphabetically first.
+/// A child without a class goes with the most common class of them all.
 fn candidates<'a>(doc: &'a Document, link: &Matcher, budget: &mut usize) -> Vec<Candidate<'a>> {
     let skipped = Matcher::new("nav, header, footer").expect("static selector");
     // the nodes in or under a skipped one; the walk is in document order, so a parent is known before its children
@@ -461,17 +464,40 @@ fn candidates<'a>(doc: &'a Document, link: &Matcher, budget: &mut usize) -> Vec<
             inside.insert(parent.id);
             continue;
         }
-        let mut by_kind: BTreeMap<String, Vec<(NodeRef, String, bool)>> = BTreeMap::new();
+        let mut names: Vec<(String, BTreeSet<String>)> = Vec::new();
+        let mut children = Vec::new();
         for child in parent.element_children() {
             let (text, unread) = text_of(&child, budget);
             if text.chars().count() >= MIN_TEXT {
-                by_kind
-                    .entry(kind_of(&child))
-                    .or_default()
-                    .push((child, text, unread));
+                let tag = child.node_name().unwrap_or_default().to_uppercase();
+                let class = child.class().unwrap_or_default();
+                let classes = class.split_whitespace().map(str::to_owned).collect();
+                names.push((tag, classes));
+                children.push((child, text, unread));
             }
         }
-        for (kind, items) in by_kind
+        let mut counts: HashMap<(&str, &str), usize> = HashMap::new();
+        for (tag, classes) in &names {
+            for class in classes {
+                *counts.entry((tag, class)).or_default() += 1;
+            }
+        }
+        // each element's most common class
+        let mut top: HashMap<&str, (usize, Reverse<&str>)> = HashMap::new();
+        for (&(tag, class), &count) in &counts {
+            let best = top.entry(tag).or_insert((count, Reverse(class)));
+            *best = (*best).max((count, Reverse(class)));
+        }
+        let mut by_kind: BTreeMap<(&str, Option<&str>), Vec<_>> = BTreeMap::new();
+        for ((tag, classes), child) in names.iter().zip(children) {
+            let class = classes
+                .iter()
+                .map(String::as_str)
+                .max_by_key(|&class| (counts[&(tag.as_str(), class)], Reverse(class)))
+                .or_else(|| top.get(tag.as_str()).map(|(_, class)| class.0));
+            by_kind.entry((tag, class)).or_default().push(child);
+        }
+        for ((tag, class), items) in by_kind
             .into_iter()
             .filter(|(_, items)| items.len() >= MIN_ITEMS)
         {
@@ -484,7 +510,8 @@ fn candidates<'a>(doc: &'a Document, link: &Matcher, budget: &mut usize) -> Vec<
             // times the square of the share of items with a link
             let score = volume * linked * linked / (items.len() * items.len());
             found.push(Candidate {
-                kind,
+                // the shared class, not the first item's: an agent copies it into `item`
+                kind: class.map_or_else(|| tag.to_owned(), |class| format!("{tag}.{class}")),
                 parent: *parent,
                 items,
                 score,
@@ -949,5 +976,82 @@ mod tests {
         let first = rows(2, 150);
         let out = render(&[first, rows(2, 150)], None, 5, 400);
         assert!(!out.contains("Group 2"));
+    }
+
+    #[test]
+    fn items_with_an_extra_class_stay_in_the_list() {
+        let html = format!(
+            "<ul>{}{}{}</ul>",
+            items("li", "ad", 5),
+            items("li", "a-top ad z", 4),
+            items("li", "ad", 5)
+        );
+        let found = groups(&html);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].rows.len(), 14);
+        assert!(found[0].rows[4].text.contains("number 4"));
+        assert!(found[0].rows[5].text.contains("number 0"));
+        assert!(found[0].rows[9].text.contains("number 0"));
+        assert_eq!(found[0].kind, "LI.ad");
+    }
+
+    #[test]
+    fn the_label_names_the_class_the_items_share() {
+        let html = format!(
+            "<ul>{}{}</ul>",
+            items("li", "ad top", 4),
+            items("li", "ad", 10)
+        );
+        let found = groups(&html);
+        assert_eq!((found[0].rows.len(), found[0].kind.as_str()), (14, "LI.ad"));
+    }
+
+    #[test]
+    fn items_without_a_class_belong_to_their_neighbours() {
+        let html = format!("<ul>{}{}</ul>", items("li", "", 8), items("li", "top", 3));
+        assert_eq!(groups(&html)[0].rows.len(), 11);
+    }
+
+    #[test]
+    fn an_id_like_class_per_item_does_not_split_the_list() {
+        let cards = many(8, |i| {
+            format!("<div class=\"a{i} card\">card number {i} with text</div>")
+        });
+        let found = groups(&format!("<section>{cards}</section>"));
+        assert_eq!(
+            (found[0].rows.len(), found[0].kind.as_str()),
+            (8, "DIV.card")
+        );
+    }
+
+    #[test]
+    fn neighbours_without_a_common_class_stay_apart() {
+        let html = format!(
+            "<div>{}{}</div>",
+            items("p", "one", 7),
+            items("p", "two", 6)
+        );
+        let sizes: Vec<usize> = groups(&html).iter().map(|g| g.rows.len()).collect();
+        assert_eq!(sizes, [7, 6]);
+    }
+
+    #[test]
+    fn a_tie_of_classes_does_not_depend_on_their_order() {
+        let list = |a: &str, b: &str, c: &str| {
+            let html = [a, b, c].map(|class| items("li", class, 4)).concat();
+            groups(&format!("<ul>{html}</ul>"))[0].rows.len()
+        };
+        assert_eq!(list("a b", "b c", "c a"), 8);
+        assert_eq!(list("b a", "c b", "a c"), 8);
+    }
+
+    #[test]
+    fn ten_thousand_classes_take_no_time() {
+        let cards = many(10_000, |i| {
+            format!("<p class=\"c{i}\">text number {i} that counts</p>")
+        });
+        let started = std::time::Instant::now();
+        groups(&format!("<div>{cards}</div>"));
+        assert!(started.elapsed() < std::time::Duration::from_secs(5));
     }
 }

@@ -23,6 +23,15 @@ captured pages in `tests/fixtures/rows/` (`docs/adr/0013-rows-tool-and-shop-skil
 visit budget that charges text by bytes, because a hostile page can hide a huge text node under thousands of nested
 parents (`docs/solutions/rows-walk-budget-counts-bytes-not-nodes.md`).
 
+A group is the children of one parent that share an element and a class (`candidates` in `rows.rs`): each child goes
+with its most common class among those siblings, of equally common ones the alphabetically first, never the first in the
+page. A child without a class goes with the most common class of its element, or with the others when none has a class.
+The group's label is that pair, not its first item's classes, because an agent copies it into `item`. Known limits:
+
+- Items whose only class is rare stay apart from a majority that shares another class; `item` helps.
+- Unrelated neighbours that the page gives the same class can end up in one group; `item` helps.
+- The label does not match the group's items that have no class.
+
 `rows` reads a page once it has settled (`SETTLED` in `rows.rs`, handed to `rendered_page` as its `Wait`): neither its
 number of elements nor the length of its text has changed for 1.5 s, at least 2.5 s have passed since its load event, it
 shows at least 200 characters, and its title is none of the four check titles (`bot_check::CLEARED`). It waits at most

@@ -40,10 +40,14 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
 - `rows { url, group?, item?, limit? }`: opens one page in a throwaway tab of web-mcp's browser window and returns its
   repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut in the
   middle at about 200 characters, so a price at the end stays, and its first link, made absolute. `rows` ends a row with
-  " …" when it did not read the item to its end. It finds sibling elements of one kind outside `nav`, `header` and
-  `footer`, scores each group by its count times its text volume (each item's text counted up to 400
-  characters) times the square of the share of its items that hold a link, drops a group nested inside a better one,
-  and returns the two largest (`group` 1 or 2 picks one).
+  " …" when it did not read the item to its end. It groups sibling elements outside `nav`, `header` and `footer`: each
+  goes with its most common class among its siblings of the same element (of equally common ones the alphabetically
+  first), so a promoted ad with an extra class stays in the list, and one without a class joins the largest list. Items
+  whose only class is rare stay apart from that list, and a page that gives unrelated neighbours the same class can get
+  them mixed; then `item` helps. A group's label names the element and the class its items share (`LI.ad`), so as an
+  `item` it does not match the items without a class. `rows` scores each group by its count times its text
+  volume (each item's text counted up to 400 characters) times the square of the share of its items that hold a link,
+  drops a group nested inside a better one, and returns the two largest (`group` 1 or 2 picks one).
   `item`, a CSS selector, overrides the guess: on a Geizhals result page the guide text is group 2, so the filters are
   read with `item`. `limit` is 1 to 200 (default 30); the reply is capped at about 12,000 characters, never cuts a row
   in half, and ends each group with `Showing <k> of <total>.`. It waits until the page has

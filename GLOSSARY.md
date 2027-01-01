@@ -448,8 +448,8 @@ _Avoid_: action, mutation
 ## rows and shop
 
 **Group**:
-A set of sibling elements of one kind that web-mcp's `rows` tool finds on a page, such as the ads in a search result or
-the filters in a sidebar. `rows` returns the largest two, numbered.
+A set of sibling elements that share a class, or have none, which web-mcp's `rows` tool finds on a page, such as the ads
+in a search result or the filters in a sidebar. `rows` returns the largest two, numbered.
 _Avoid_: list, block, section
 
 **Row**:
