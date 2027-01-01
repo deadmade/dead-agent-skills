@@ -367,3 +367,6 @@ the model asks as plain text, so what follows the ask (a gate's line) stays pend
 Every gate that shows a spec or a plan loads the `pages` skill of the diagrams plugin (`steps/gate.toml`); without that
 plugin a flow names it and shows the document as text (`steps/missing-piece.toml`). How the pages are made is in
 [diagrams.md](diagrams.md).
+
+An earlier trial had Sonnet leave the page out at a small plan's gate. On 2027-01-01 `claude-sonnet-5-6` showed it in three of
+three `/implement` runs on a one-task plan, so the flows' own gate lists still don't name the page.
