@@ -223,6 +223,10 @@ before brainstorming asks anything, and the seam lines and decision list, which 
 approves it with the spec; tasks come after.
 _Avoid_: design doc, architecture section
 
+**Design check**:
+One fresh reviewer's comparison of a /design-feature run's spec and **Design section** with the code, before Gate 1.
+_Avoid_: plan review (that one reads the tasks, after Gate 1), fit check
+
 **Wiring map**:
 The Design section's table of entry points, call sites, modules touched and behaviour that must not change, each with
 `file:line`, drawn by agents from the code.

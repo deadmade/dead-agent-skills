@@ -2,6 +2,9 @@
 
 Read this when plan.md has its tasks and glance accepts it, before the plan review starts.
 
+When a round of the plan review starts, write `Plan checked at <git rev-parse HEAD>` under **Grounding** in flow.md, in
+place of an older one: the build compares its code with that commit. Otherwise, as on a resume, the line stays as it is.
+
 Follow [plan-review.md](../../../references/plan-review.md): four reviewer subagents with different angles, then
 you synthesize and screen. Fit uses pstack `blast-radius`, and the Simpler angle is ponytail `ponytail-review`.
 When the user's decision on a finding changes the spec or the Design section, edit that too, not only the plan, and say

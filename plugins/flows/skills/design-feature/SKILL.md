@@ -46,7 +46,7 @@ argument, skip it like a `done` one.
 
 A run resumed after `ground` whose plan.md is missing or has no `## Design` section writes that section (Phase 1's form)
 from its **Grounding** before its next gate; past Gate 1, it also records `Reopened <date>: Design section added` on that
-gate's line. Without `## Requirements` in its spec.md, its gates show the document page.
+gate's line and follows [references/gate-1.md](references/gate-1.md). Without `## Requirements` in its spec.md, its gates show the document page.
 
 ## Phase 1: Ground
 
@@ -136,7 +136,7 @@ change it:
 
 ## Phase 3: Grill
 
-<!-- runs: mattpocock `grilling` + `domain-modeling` · output: sharper spec and Design section, glossary, ADRs -->
+<!-- runs: mattpocock `grilling` + `domain-modeling`, a design check · output: sharper spec and Design section, glossary, ADRs -->
 
 Follow `grilling` and `domain-modeling` (both mattpocock-picks) on the spec.
 
@@ -147,9 +147,8 @@ Follow `grilling` and `domain-modeling` (both mattpocock-picks) on the spec.
   it changes for users into the spec. The spec holds no seam lines, decisions or file paths.
 - Bring the whole Design section to the grill's answers before Gate 1.
 
-**Gate 1, spec and Design section approved:** when the frontier is empty, ask each open decision or question, with its
-options, and write the answers into **Decisions**. Then build the gate page (gate 1), show it beside a five-line summary
-of what changed, and ask the user to approve spec.md and plan.md's Design section in one answer.
+Read [references/gate-1.md](references/gate-1.md) now, also if you read it earlier in this run. Only it has
+how a fresh reviewer compares the design with the code, what its findings become, and how Gate 1 is asked.
 
 [step: gate]
 
@@ -169,8 +168,8 @@ pure-prep task leaves it out and says why in **Does:**.
 
 When a task shows the Design section is wrong (the code doesn't fit its wiring map, Flow or Files), stop, edit it and
 say so. **That or any edit that changes what the spec or the Design section decides reopens Gate 1 for that item:** put
-`Reopened <date>: <why>` on its Gate line, and have the gate page (gate 1) built and approved before going on. `phase:`
-stays, unlike the gate step's reset.
+`Reopened <date>: <why>` on its Gate line, and do what [references/gate-1.md](references/gate-1.md) says for
+a reopened gate. `phase:` stays, unlike the gate step's reset.
 
 ## Phase 5: Evaluate
 
