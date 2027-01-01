@@ -14,7 +14,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createServer } from 'node:http';
-import { homedir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { parseArgs } from 'node:util';
 import { isConductor } from '../tools/harness-compiler/src/flows/compose.ts';
@@ -209,6 +209,7 @@ usage: node scripts/check-harnesses.mjs [codex|opencode|antigravity ...] [--web-
 
 const cache = join(homedir(), '.cache/check-harnesses');
 let home; // the throwaway home of the harness being tried
+let temp; // its TMPDIR, outside the home: Chromium's socket in it needs a path under 107 characters
 let stop = () => {}; // ends its running command
 // agent-browser and the browser run in process groups of their own.
 const endBrowser = () => {
@@ -222,9 +223,8 @@ const endBrowser = () => {
 };
 const cleanUp = () => {
   stop();
-  if (!home) return;
-  endBrowser();
-  rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+  if (home) endBrowser();
+  for (const folder of [home, temp]) if (folder) rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
 };
 process.on('exit', cleanUp);
 for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => process.exit(1));
@@ -270,6 +270,7 @@ const browserEnv = Object.fromEntries(
 function runIn(project, args) {
   const env = {
     HOME: home,
+    TMPDIR: temp,
     PATH: process.env.PATH,
     // Any other address ends at the fake model, for programs that get these variables and honour them. With a browser,
     // GitHub is open to all of them: web-mcp downloads its cookie extension there on first use.
@@ -353,6 +354,7 @@ async function check(name) {
   harness = HARNESSES[name];
   mkdirSync(cache, { recursive: true });
   home = mkdtempSync(join(cache, `${name}-`));
+  temp = mkdtempSync(join(tmpdir(), 'ch-'));
   const project = join(home, 'project');
   mkdirSync(project);
   const run = (...args) => runIn(project, args);
