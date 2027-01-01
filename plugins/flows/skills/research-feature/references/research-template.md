@@ -46,12 +46,13 @@ reopening is appended as `Reopened <date>: <why>`. -->
 
 ## Evidence
 
-<!-- The evidence table (E1, E2, …), with its `checked` column, from papers and engineering sources, agreements, conflicts, gaps; then the **Didn't survive** list. -->
+<!-- The evidence list (E1, E2, …), each entry with its `checked` field, from papers and engineering sources,
+agreements, conflicts, gaps; then the **Didn't survive** list. -->
 
 ## Options
 
 <!-- One `### <decision>` heading per decision, then `Picked: <the choice in plain words>`; below it, the options
-offered, the evidence rows and the recommendation. -->
+offered, the evidence entries and the recommendation. -->
 
 ## Parking lot
 

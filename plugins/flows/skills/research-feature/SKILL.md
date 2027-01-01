@@ -19,7 +19,7 @@ template: skills/research-feature/references/research-template.md
 
 This flow adds:
 
-- Every claim about what works cites a row of the evidence table, and every row cites a source fetched in this
+- Every claim about what works cites an entry of the evidence list, and every entry cites a source fetched in this
   session (a paper by DOI or arXiv id, or a page). Never cite from memory.
 - No plan, benchmark, prototype or measurement. When only a measurement in this repo could settle the question, say
   so as an open question in the report.
@@ -54,7 +54,7 @@ user's yes.
 
 ## Phase 2: Search
 
-<!-- runs: a literature agent and a prior-art agent, then one source check · output: evidence table, approaches -->
+<!-- runs: a literature agent and a prior-art agent, then one source check · output: evidence list, approaches -->
 
 In one message, start both: the literature agent, one fresh agent in the background with the prompt in
 [references/literature.md](references/literature.md) and `docs/features/<slug>/literature.md` as its `<report path>`
@@ -62,33 +62,34 @@ In one message, start both: the literature agent, one fresh agent in the backgro
 prior-art agent, whose prompt takes the question in place of the feature:
 [step: prior-art]
 
-Without subagents, run the literature prompt yourself too, and every evidence row's `checked` column reads
+Without subagents, run the literature prompt yourself too, and every evidence entry's `checked` field reads
 `not checked`.
 
 Link both reports under **Artifacts**. Here one source check covers both: when both have landed, give the source
 check in prior-art.md both files and say which is which: `prior-art.md` is the report its prompt names, and
-`literature.md` is an evidence table, checked the same way row by row. Its codebase facts are those of both prompts.
+`literature.md` is an evidence list, checked the same way entry by entry. Its codebase facts are those of both prompts.
 Then correct both.
 
-Write the evidence table under **Evidence**, rows from both reports, each with its strength on literature.md's scale
-(High / Med / Low), its `[source]` or `[inferred]` mark and a `checked` column. The column holds `source check: <verdict>`,
-or `source check: corrected` for a row the check made you rewrite. Write the approaches under **Prior art**. Thin or
-conflicting evidence is a finding, not a reason to pad.
+Write the evidence list under **Evidence**, entries from both reports, each in the form of literature.md's entry plus a
+last line `checked: <verdict>`, with its strength on literature.md's scale (High / Med / Low) and its `[source]` or
+`[inferred]` mark. The `checked` field holds `source check: <verdict>`, or `source check: corrected` for an entry the
+check made you rewrite. A run that already has an evidence table goes on with it, a row for an entry and a column for a
+field. Write the approaches under **Prior art**. Thin or conflicting evidence is a finding, not a reason to pad.
 
 ## Phase 3: Weigh
 
-<!-- runs: a claim vote on the rows the options name, then mattpocock `grilling` on the options against the evidence · output: 2–4 options, a recommendation -->
+<!-- runs: a claim vote on the entries the options name, then mattpocock `grilling` on the options against the evidence · output: 2–4 options, a recommendation -->
 
 Unless **Options** already holds them, draft 2–4 candidate options first and write them there, as the options offered
-under a `### <decision>` heading, each naming the evidence rows for and against it. `Picked:` stays empty until the grilling settles it.
+under a `### <decision>` heading, each naming the evidence entries for and against it. `Picked:` stays empty until the grilling settles it.
 
 [step: smallest-option]
 
-Then run the vote in [references/claim-vote.md](references/claim-vote.md) on the rows they name, before any grilling.
+Then run the vote in [references/claim-vote.md](references/claim-vote.md) on the entries they name, before any grilling.
 The user can skip either round of the vote by saying so; record that under **Skipped**. A round that doesn't run, also
-for lack of subagents, leaves every row's `checked` column as it is.
+for lack of subagents, leaves every entry's `checked` field as it is.
 
-Follow mattpocock `grilling` on the candidate options, with the evidence as the facts: per option, the rows for and
+Follow mattpocock `grilling` on the candidate options, with the evidence as the facts: per option, the entries for and
 against it, whether their setting (data size, workload, team) transfers to this codebase, its cost here, and what
 would make it a bad fit. Record each settled choice under **Options**.
 
@@ -102,10 +103,10 @@ Write `docs/features/<slug>/research.md` and link it under **Artifacts** as the 
 
 1. **Question** and constraints, one paragraph.
 2. **Answer** in two or three sentences: the recommendation and the main reason.
-3. **Evidence**: the table (E1, E2, …: claim, source, type, setting, result, transfers here?, strength, checked), with
+3. **Evidence**: the list (E1, E2, …: claim, source, type, setting, result, transfers here?, strength, checked), with
    links to both search reports. Then the vote's quotes and the **Didn't survive** list, with one line saying so when
    the vote was skipped or the host gave every verifier the same model.
-4. **Options**: 2–4, each with its shape in two lines, the rows for and against it, its trade-offs for this
+4. **Options**: 2–4, each with its shape in two lines, the entries for and against it, its trade-offs for this
    codebase and a rough effort.
 5. **Recommendation** and what would change it.
 6. **Open questions**, including any a measurement here would settle.
