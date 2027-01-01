@@ -103,9 +103,10 @@ Write `docs/features/<slug>/research.md` and link it under **Artifacts** as the 
 
 1. **Question** and constraints, one paragraph.
 2. **Answer** in two or three sentences: the recommendation and the main reason.
-3. **Evidence**: the list (E1, E2, …: claim, source, type, setting, result, transfers here?, strength, checked), with
-   links to both search reports. Then the vote's quotes and the **Didn't survive** list, with one line saying so when
-   the vote was skipped or the host gave every verifier the same model.
+3. **Evidence**: the list in Phase 2's form, never a table (E1, E2, …: claim, source, type, setting, result,
+   transfers here?, strength, checked), with links to both search reports. Then the vote's quotes and the
+   **Didn't survive** list, with one line saying so when the vote was skipped or the host gave every verifier the same
+   model.
 4. **Options**: 2–4, each with its shape in two lines, the entries for and against it, its trade-offs for this
    codebase and a rough effort.
 5. **Recommendation** and what would change it.

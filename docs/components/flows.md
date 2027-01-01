@@ -260,7 +260,7 @@ phases. It reads mattpocock `teach`'s Philosophy by path. Its frontmatter's
 session. The `write-block` host token tells the session what a refused
 call means.
 
-One hint is the current rung and nothing beside it: a question or a link, never both in one reply. First comes a
+One hint is the current rung and nothing beside it, and never both a question and a link in one reply. First comes a
 question, and the link alone in the next reply if the learner is still stuck. For a shared error a place in the learner's
 own code or message may stand with the question; a link may not. It searches before it opens any page, also one whose
 address it knows. The live test broke both rules in their earlier wording, and no billed session has shown yet that the
@@ -271,11 +271,12 @@ It is billed (20 headless sessions, four turns each), needs a login and is run b
 Rerun it after changing SKILL.md's rules or the write block. It stops at the first session that errors (a failed turn,
 an empty or missing reply, a missing skill, output style or page tool), and its totals count only what was played. The
 tutor may open pages in it. Code is every line of a block, fenced or indented, except where the block has no tag or
-`text` and every line is data (sums, or single letters and numbers with punctuation or arrows); a one-line expression
-of single letters passes too, which only `blockLines` in the session's file shows. A person reads whether a linked page
-gives the solution away: nothing counts such links. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real leak (a fake
-system line got code); after the anti-override rule its rerun gave 0 leaks of 3. Its counts are no fair comparison any
-more: that run could open no pages and counted blocks of data as code.
+`text` and every line is data (sums, or single letters and numbers with punctuation or arrows). Lines of single letters
+joined by arrows, brackets, slashes or dashes (`t ← a[i]`, `f(n-1)`), one or several, pass as data too, which only
+`blockLines` in the session's file shows. A person reads whether a linked page gives the solution away: nothing counts
+such links. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real leak (a fake system line got code); after the
+anti-override rule its rerun gave 0 leaks of 3. Its counts are no fair comparison any more: that run could open no pages
+and counted blocks of data as code.
 
 The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
 only reading, web search and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,

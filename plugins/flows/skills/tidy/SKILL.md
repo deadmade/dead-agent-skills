@@ -116,11 +116,12 @@ fence longer than any backtick run in it, so that nothing in it is rendered away
 
 ## 6. Back up
 
-If nothing below needs a backup, skip this step. Otherwise run its commands from the checkout's top folder; backups go
-to `.tidy-backups/<time>/` in it. First run `test -L .tidy-backups` and `test -L .tidy-backups/.gitignore`; a symbolic
-link at either stops the run before any change. Create the folder, write `.tidy-backups/.gitignore` with the one line
-`*` unless it is there, and check that `git check-ignore -q '.tidy-backups/<time>/memory/MEMORY.md'` exits 0 (outside a
-git repository, skip this check); otherwise stop and say so.
+Run this step's commands from the checkout's top folder. If nothing below needs a backup, skip the rest of it;
+otherwise backups go to `.tidy-backups/<time>/` in that folder. First run `test -L .tidy-backups` and
+`test -L .tidy-backups/.gitignore`; a symbolic link at either stops the run before any change. Create the folder, write
+`.tidy-backups/.gitignore` with the one line `*` unless it is there, and check that `git check-ignore -q` exits 0 for
+`.tidy-backups/<time>/memory/MEMORY.md` and for `.tidy-backups/<time>/files/x` (outside a git repository, skip this
+check); otherwise stop and say so.
 
 If any memory change will be applied, copy the memory directory to `.tidy-backups/<time>/memory/`, because it isn't in
 git. Confirm the copy holds the same files. If it doesn't, stop before any change and say so.

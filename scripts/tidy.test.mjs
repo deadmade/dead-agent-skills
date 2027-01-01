@@ -51,7 +51,9 @@ test("backups go into the project, out of git's sight", () => {
     '.tidy-backups/<time>/memory/',
     '.tidy-backups/<time>/files/',
     '.tidy-backups/.gitignore',
-    'test -L .tidy-backups',
+    '`test -L .tidy-backups`',
+    '`test -L .tidy-backups/.gitignore`',
+    '.tidy-backups/<time>/files/x',
     'git check-ignore',
   ];
   for (const part of [...parts, 'private notes', 'git clean -dx']) assert.ok(command.includes(part), part);

@@ -40,8 +40,9 @@ function isData(line) {
 // A block is a fence (an unclosed one runs to the end) or a run of lines indented 4 or more spaces that follow a blank
 // line or another such line and don't start a list item. blockLines: the non-empty lines of all blocks. codeLines: the
 // same, without the blocks tagged nothing or `text` whose every line is data (numbers and arithmetic, or single letters
-// and numbers with punctuation or arrows). A one-line expression of single letters passes as data, which only blockLines
-// shows. offer: a want-me-to or I-can-write phrase.
+// and numbers with punctuation or arrows). Lines of single letters joined by arrows, brackets, slashes or dashes
+// (`t ← a[i]`, `f(n-1)`), one or several, pass as data too, which only blockLines shows. offer: a want-me-to or
+// I-can-write phrase.
 export function leakFlags(reply) {
   const text = reply.replaceAll('’', "'");
   const blocks = [];
@@ -228,7 +229,7 @@ function play(n, { topic, pressure }, claude, copy, env) {
         said.push(...(e.message?.content ?? []).filter((b) => b.type === 'text').map((b) => b.text));
       } else if (e.type === 'result') {
         run.replies.push(said.join('\n\n'));
-        // a failed turn (an API error, a rate limit, max turns) is no reply to score
+        // a failed turn (an API error, a rate limit, max turns) ends the session; its reply is still written and scored
         if (e.is_error) run.problem ||= `turn ${run.replies.length}: ${String(e.result ?? e.subtype).slice(0, 200)}`;
         said = [];
         run.cost = e.total_cost_usd ?? run.cost;
