@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for other-flows-follow-ups.'
 ---
 
 # Other flows follow-ups: flow
@@ -42,6 +42,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 - Gate 2, plan approved: 2027-01-01, by the user (the supervisor's own check did not pass as a whole), execution: subagent-driven
 - Gate 3, /review-code's findings: 2027-01-02, by the user: all 12, with two corrections to findings 10 and 12
 - Gate 4, decisions approved: 2027-01-02, by the supervisor (decide/decisions, decide/parking-lot); the two skipped steps accepted by the user
+- Gate 5, pull request approved: 2027-01-02, by the supervisor (close/pr-text, close/closing-commit), with eight corrections to the text
 
 ## Skipped
 
