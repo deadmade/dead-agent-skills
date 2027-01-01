@@ -79,12 +79,12 @@ conflicting evidence is a finding, not a reason to pad.
 
 <!-- runs: a claim vote on the rows the options name, then mattpocock `grilling` on the options against the evidence · output: 2–4 options, a recommendation -->
 
-Unless **Options** already holds them, draft 2–4 candidate options first and write them there, as the options offered
-under a `### <decision>` heading, each naming the evidence rows for and against it. `Picked:` stays empty until the grilling settles it.
-
 Read [options.md](../../references/options.md) now, also if you read it earlier in this run. Only it has which choices
 you must show, what makes a bigger option worth it and the form of an option. This flow drafts no designs:
 /design-feature does, from the report.
+
+Unless **Options** already holds them, draft 2–4 candidate options first and write them there, as the options offered
+under a `### <decision>` heading, each naming the evidence rows for and against it. `Picked:` stays empty until the grilling settles it.
 
 Then run the vote in [references/claim-vote.md](references/claim-vote.md) on the rows they name, before any grilling.
 The user can skip either round of the vote by saying so; record that under **Skipped**. A round that doesn't run, also

@@ -156,15 +156,17 @@ is not measured yet: count the `Reopened` entries on the Gate 1 lines of later r
 
 **Options and the three designs.** `references/options.md` holds which choices a flow must show the user (a **big
 choice** is one that is hard to change later), what makes a bigger option worth it (its **payoff**), the form of an
-option, and the one round in which three agents draft competing designs and a fourth checks what they claim.
-`/design-feature`, `/refactor` (a restructuring), `/research-feature` (without the designs) and the plan review open it.
-It holds no step, so it is a plain reference and no stage file. Link it in Markdown, never only in backticks: the build
-opens the files a link names, and checks nothing in one named only in backticks. Why a harder design can win:
-[ADR 0030](../adr/0030-a-harder-design-wins-when-it-names-its-payoff.md). A first trial on 2027-01-01, one run per case:
-a tiny change and a small personal tool started no designs and got the easy option; a web API whose request named later
-features started them, with storage and testing listed unasked, and the check refused some claimed payoffs in each
-design; a builder kept to its `Big choice:` line. The easy option first claimed a payoff without a reason, so it no
-longer has that line.
+option, and the one round in which three agents (two when nothing shows a next change) draft competing designs and
+another checks what they claim. `/design-feature`, `/refactor` (a restructuring), `/research-feature` (without the
+designs), the design check, the plan review, the lean lens and the deviations step use it. It holds no step, so it is a
+plain reference and no stage file. A skill or reference links it in Markdown, because the build opens the files a link
+names. A step names its `<flow-root>/…` path, where the build checks only that the file exists. Why a harder design can
+win: [ADR 0030](../adr/0030-a-harder-design-wins-when-it-names-its-payoff.md). A first trial on 2027-01-01 and 02, one
+run per case: a tiny change and a small personal tool started no designs and, with the final text, got no options to
+pick from; a web API whose request named later features started them, with storage and testing listed unasked; the check
+refused some claimed payoffs in each design, and the message with the comparison, written by the building session
+itself, fit on a screen; a builder kept to its `Big choice:` line. The easy option first claimed a payoff without a
+reason, so it no longer has that line. Not tried: `/refactor`, a big choice that turns up later, and a whole run.
 
 `/design-feature` ends at Gate 2: it sets `phase: execute` and `now: Waiting for you: /implement <slug>`, writes no
 code, and `/implement` builds the plan with the method on the Gate 2 line and finishes the run, `finish` included

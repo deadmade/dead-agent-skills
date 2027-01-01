@@ -25,9 +25,10 @@ This flow adds:
 - **Under `pr`:** Read [references/pr.md](references/pr.md) now, also if you read it earlier in this run. Only it has
   the diff command, the untrusted-data line for every agent's prompt and what a pull request changes in each phase.
 - **Lenses are independent.** A lens gets only the diff command, the file list, the intent, the repo's standards and
-  its brief (the security lens also the tree's path and the threat model), never another lens's findings, except inside
-  a `combined` agent ([references/lenses.md](references/lenses.md)). A built-in review that the host's review wording
-  in lenses.md says "runs forked" counts as fresh.
+  its brief (the security lens also the tree's path and the threat model; the lean lens also flow.md's path, when there
+  is a run, for the `Big choice:` lines under **Deviations**), never another lens's findings, except inside a `combined`
+  agent ([references/lenses.md](references/lenses.md)). A built-in review that the host's review wording in lenses.md
+  says "runs forked" counts as fresh.
 
 **Without subagents,** in a review the user started: the lenses, the verifier and the fix check are skipped, the repo's
 own checks (Phase 2) still run, and the verdict is `blocked: the review was not done (no subagents)`. An agent a flow
@@ -122,11 +123,12 @@ Deviations and Parking lot, and every other note in that run's folder that recor
 notes). Per candidate it reads the lines and marks it **confirmed** (it read the line, and the failure follows for the
 stated case) or **plausible** (likely, not shown). A candidate without a concrete case is dropped and counted. The case
 is the input or situation that leads to the wrong result; for an architecture finding, the change that gets harder and
-the files it touches; for a claim no test checks, the change to the code that no test would notice; for an `undecidable`
-claim, the two ways to read it; for behaviour no doc names, what its user can't find out; for a property candidate, the
-kind of input no test tries; for code to delete, what works the same without it. A candidate a recorded decision settles
-(the code does what the decision chose) is dropped, citing the decision's `file:line`, and listed by report.md so the
-user can reopen the decision.
+the files it touches; for code against a `Big choice:` line, that line and the code; for a claim no test checks, the
+change to the code that no test would notice; for an `undecidable` claim, the two ways to read it; for behaviour no doc
+names, what its user can't find out; for a property candidate, the kind of input no test tries; for code to delete, what
+works the same without it. A candidate a recorded decision settles (the code does what the decision chose; of several on
+one choice, only the newest counts) is dropped, citing the decision's `file:line`, and listed by report.md so the user
+can reopen the decision.
 
 For a security candidate it reads every step from the input to the damage, and runs nothing to prove it: `confirmed`
 when it read them all, `plausible` when one can't be read, and the finding names that step.

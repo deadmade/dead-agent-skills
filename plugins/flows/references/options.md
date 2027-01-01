@@ -35,8 +35,8 @@ doesn't count. Research can show that an option delivers its payoff, not that th
 
 **Too easy** is a design, a plan or code that works, but makes a next change harder that the request, the spec, the plan
 or the code and its history show. A finding names that change, the files it would touch and why it gets harder. Without
-such a change it is no finding, and the smallest fix for a bug is none. What to do about it is the simplest that fits,
-not the smallest.
+such a change it is no finding, and the smallest fix for a bug is never too easy. Fix a finding in the simplest way that
+fits, not the smallest.
 
 ## Options format
 
@@ -86,8 +86,8 @@ resumed run finds it, the round has started: do only what it lacks.
    Design this: <the request and the user's answers so far, in their words>.
    You are one of several designers with different goals. Yours: <goal>.
    Read: <the grounding's files, the prior-art report>.
-   Settled, don't change: <the settled big choices, the seams the project already has; in a restructuring also: what the
-   code does stays the same>.
+   Settled, don't change: <the big choices that are settled or have one sensible way, the seams the project already has;
+   in a restructuring also: what the code does stays the same>.
    Open: <the open big choices>. Place these concerns yourself: <the cross-cutting concerns without a seam>.
    Write one design for all of it that settles every open choice by your goal. Hold to your goal where you would
    otherwise compromise: the other designers cover the rest. Add no feature nobody asked for.
@@ -110,7 +110,8 @@ resumed run finds it, the round has started: do only what it lacks.
 
 3. **Show.** One message that fits on a screen or so, in the **Options format**: two drafts that came out alike are one
    option, and what all agree on is one line. The recommendation may combine designs, but rests only on confirmed
-   payoffs. Say which claims weren't confirmed, and link designs.md. Then the user picks.
+   payoffs. Say which claims weren't confirmed. Put each later cost the check found under its option's
+   `Costs later`, and each choice it found on the list of big choices. Link designs.md. Then the user picks.
 
 An agent that ends without a result is started once more. With two drafts, go on and say which goal is missing. With
 fewer, compare the options yourself and write that under **Skipped**. Without the check no payoff is confirmed: the

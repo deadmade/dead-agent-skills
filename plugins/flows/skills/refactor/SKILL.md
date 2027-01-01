@@ -63,7 +63,8 @@ The seam lines go under `### Shape`, which stands in for a spec.
 
 Read [options.md](../../references/options.md) now, also if you read it earlier in this run. Only it has which choices
 you must show, what makes a bigger option worth it and when three agents draft designs. Each option also names its seams
-and the files it changes. The user picks one, recorded as `Picked:` under `### Shape`.
+and the files it changes. The user picks one, recorded as `Picked:` under `### Shape`; when options.md has you offer
+none, write `Picked: <the way> (my call, no other offered)`.
 
 **Both sizes** get a plan: a local one short (often one task), a restructuring one a task per seam or module. Its
 **Global Constraints** add: "Behaviour doesn't change: tests that passed before still pass." Its **Test seams** list

@@ -53,11 +53,12 @@ that a `shortcut:` comment naming its limit is a decision, not a finding (Decide
 
 - when a plan exists, each task's `**Adds:**` against the diff: new files, types, exported functions, flags, config
   keys or dependencies no `Adds:` names;
-- the spec, when there is one: requirements missing or wrong, and code that neither the spec nor a `Big choice:`
-  line of the plan asks for; what such a line needs to work counts as asked for;
-- code that is too easy, as **Payoff** in [options.md](../../../references/options.md) defines it, or that doesn't follow
-  a `Big choice:` line of the plan, reported as an architecture finding: the change that gets harder and the files it
-  touches.
+- the spec, when there is one: requirements missing or wrong, and code it doesn't ask for;
+- `Big choice:` lines stand in the plan or under **Deviations** in flow.md, and only the newest line on a choice counts.
+  With or without a spec, what such a line names, and what it needs to work, counts as asked for, also against the
+  **Lean** item and the `Adds:` bullet above. Code that goes against one is a finding: its case is that line and the code;
+- code that is too easy, as **Payoff** in [options.md](../../../references/options.md) defines it, reported as an
+  architecture finding: the change that gets harder and the files it touches.
 
 **tests.** Agent `flows:pr-test-analyzer` on the diff and its tests, plus the tests rule (one test per behaviour,
 through the plan's **Test seams**): missing tests for risky new logic, and excessive ones (tests of private helpers, of
@@ -118,10 +119,10 @@ is skipped, and recorded, when the head couldn't be fetched.
 
 ```
 Review only from your lens. Each finding: file:line, what breaks and when (the input or situation that leads to the
-wrong result; for an architecture finding, the change that gets harder), the fix (for a bug the smallest that removes
-the cause, otherwise the simplest that fits; prefer deleting code), and how sure you are. No case, no finding. A problem
-the change left as it was: report it only when you met it on the way, and say that it is older than the change. No style
-taste, no praise, no summary. "No findings" is a valid answer.
+wrong result; for an architecture finding, the change that gets harder; for code against a `Big choice:` line, that
+line), the fix (for a bug the smallest that removes the cause, otherwise the simplest that fits; prefer deleting code),
+and how sure you are. No case, no finding. A problem the change left as it was: report it only when you met it on the
+way, and say that it is older than the change. No style taste, no praise, no summary. "No findings" is a valid answer.
 ```
 
 ## `all`

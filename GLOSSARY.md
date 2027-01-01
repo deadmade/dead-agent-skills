@@ -241,9 +241,14 @@ _Avoid_: key decision, architecture decision (an ADR records one)
 The later change or harm that a bigger option's extra effort saves the user from, with a reason that can be pointed to.
 _Avoid_: benefit (the `+` line of a finding's option), value
 
+**Too easy**:
+A design, a plan or code that works but makes a next change harder, one that can be pointed to. Defined in
+`plugins/flows/references/options.md`.
+_Avoid_: quick fix, shortcut (a marked limit in the code), underengineered
+
 **Three designs**:
-The one round in which three agents with different goals each draft a design for the open **Big choices**, and a fourth
-checks the payoffs and later costs they claim.
+The one round in which three agents with different goals (two when nothing shows a next change) each draft a design for
+the open **Big choices**, and another checks the payoffs and later costs they claim.
 _Avoid_: design contest, arena (a pstack skill), panel, design check (the one before Gate 1)
 
 **Flow graph**:
