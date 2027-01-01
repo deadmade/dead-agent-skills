@@ -45,8 +45,8 @@ export const CLAUDE_ONLY: RegExp[] = [
 export const SHORT_NAMES: string[] = ['how', 'why', 'fetch', 'teach'];
 
 const STEP = /^\[step: ([^\]]+)\]$/;
-// `[step:x]`, `[Step: x]`, `[step: x] ` (trailing space): meant as a step line, read as prose.
-const NEAR_STEP = /^\s*\[\s*steps?\s*:/i;
+// `[step:x]`, `[Step: x]`, `[step: x] ` (trailing space), `- [step: x]`: meant as a step line, read as prose.
+const NEAR_STEP = /^\s*(?:(?:[-*+]|\d+\.)\s+)?\[\s*steps?\s*:/i;
 export const OVERRIDE = /^\s*<!--\s*overrides\s.*-->\s*$/;
 const PHASE = /^## Phase (\d+): (.+)$/;
 const ROW = /^<!--\s*runs:\s*(.*?)\s*·\s*output:\s*(.*?)\s*-->$/;
@@ -209,6 +209,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
       ),
     );
     const usesPhases = lines.slice(end).includes('[step: phases]');
+    const checksStepLines = rel.startsWith('references/') || lines.slice(end).some((line) => STEP.test(line));
     const phases: { n: string; name: string; runs: string; output: string; gate: boolean; at: number }[] = [];
     let current: (typeof phases)[number] | undefined;
     for (let i = end; i < lines.length; i++) {
@@ -254,7 +255,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
     lines.forEach((line, i) => {
       if (dropped.has(i) || OVERRIDE.test(line)) return;
       const name = i >= end ? STEP.exec(line)?.[1] : undefined;
-      if (!name && usesPhases && i >= end && NEAR_STEP.test(line))
+      if (!name && checksStepLines && i >= end && NEAR_STEP.test(line))
         throw new ComposeError(rel, i + 1, `"${line}" looks like a step line; write it alone as [step: <name>]`);
       if (!name) return out.push(resolve(line, rel, i + 1));
       const builtIn = name === 'phases' || name === 'host';
@@ -303,11 +304,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
     // The Set grows while it is walked, so a stage file opened by a stage file is reached too.
     const reached = new Set(ownFiles);
     for (const rel of reached)
-      for (const file of parts.get(rel)!.opens)
-        if (parts.get(file)?.used.size) {
-          reached.add(file);
-          opened.add(file);
-        }
+      for (const file of parts.get(rel)!.opens) if (parts.get(file)?.used.size) reached.add(file);
 
     const skill = join(pluginDir, 'skills', flow, 'SKILL.md');
     const source = existsSync(skill) ? read(skill) : '';
@@ -342,6 +339,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
 
     if (!isConductor(source)) continue;
     opens[flow] = [...reached].filter((rel) => !ownFiles.includes(rel)).sort();
+    for (const file of opens[flow]) opened.add(file);
     const merged: Record<string, Set<string>> = (found[flow] = {});
     for (const entry of [...reached].flatMap((rel) => parts.get(rel)!.uses))
       for (const [owner, names] of Object.entries(entry)) for (const n of names) (merged[owner] ??= new Set()).add(n);
@@ -387,6 +385,7 @@ const PACK = /(?:<packs>|<flow-root>\/packs)\/([^\s/`'"()[\]]+)\/skills\/([^\s/`
 // Checks 5 to 8 and the length limit on the composed files as built; every finding is a problem.
 export function checkBuilt(dest: string, target: TargetId, composed: Composed): Checked {
   const checked: Checked = { problems: [], lengths: {} };
+  const stageFiles = new Set(Object.values(composed.opens).flat());
   for (const rel of composed.files.keys()) {
     const text = read(join(dest, rel));
     const lines = text.split('\n');
@@ -398,6 +397,10 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
         : path.startsWith('<skill-dir>/') && flow
           ? join(dest, 'skills', flow, path.slice('<skill-dir>/'.length))
           : undefined;
+    const builtPath = (path: string) =>
+      relative(dest, placed(path) ?? join(dest, rel, '..', path))
+        .split(sep)
+        .join('/');
     lines.forEach((line, i) => {
       const problem = (what: string) => checked.problems.push(`[${target}] ${rel}:${i + 1}: ${what}`);
       if (/\bflow-rules\b/.test(line)) problem('names flow-rules, which no longer exists');
@@ -420,6 +423,15 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
           if (/[<>…*]/.test(path.slice('<flow-root>/'.length)) || scripts.has(path)) continue;
           if (!existsSync(placed(path) ?? '')) problem(`${path} does not resolve in the built tree`);
         }
+      // A stage file named any other way than OPENS reads is one no flow counts as opened.
+      const rest = line.replace(OPENS, '');
+      const named = [
+        ...[...rest.matchAll(FLOW_ROOT_PATH)].map(([raw]) => raw.replace(/[.,;:]+$/, '')),
+        ...[...rest.matchAll(LINK)].map(([, link]) => link),
+      ];
+      for (const file of new Set(named.map(builtPath)))
+        if (stageFiles.has(file))
+          problem(`names the stage file ${file} in a form that doesn't open it; write \`<flow-root>/${file}\``);
     });
     const limit = LIMITS[rel] ?? LIMIT;
     if (text.length > limit)
@@ -431,11 +443,7 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
     const uses = composed.uses[flow!];
     const linked = [...text.matchAll(LINK)]
       .filter(([, link]) => !/^\w+:/.test(link))
-      .map(([, link]) =>
-        relative(dest, placed(link) ?? join(dest, rel, '..', link))
-          .split(sep)
-          .join('/'),
-      );
+      .map(([, link]) => builtPath(link));
     const texts = [rel, ...new Set([...linked, ...composed.opens[flow!]])]
       .filter((file) => existsSync(join(dest, file)))
       .map((file) => ({ file, lines: read(join(dest, file)).split('\n') }));

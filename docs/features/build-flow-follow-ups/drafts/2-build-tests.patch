@@ -1,0 +1,80 @@
+diff --git a/tools/harness-compiler/test/compose.test.ts b/tools/harness-compiler/test/compose.test.ts
+index cdc244dd..7edc4f3d 100644
+--- a/tools/harness-compiler/test/compose.test.ts
++++ b/tools/harness-compiler/test/compose.test.ts
+@@ -285,10 +285,17 @@ test('refuses a converted conductor missing a step that says in = "every-conduct
+   assert.doesNotThrow(() => compose({ ...steps, 'skills/g/SKILL.md': '[step: a]\n' }));
+ });
+ 
+-test('refuses a near-miss step line in a file with [step: phases], and leaves it alone elsewhere', () => {
+-  for (const line of ['[step:a]', '[Step: a]', '[step: a] ']) {
++test('refuses a near-miss step line in a reference file and beside a valid one, and leaves it alone elsewhere', () => {
++  for (const line of ['[step:a]', '[Step: a]', '[step: a] ', '- [step: a]', '1. [step: a]']) {
+     const files = { 'steps/a.toml': step('A.\n') };
+     refuses({ ...files, 'skills/f/SKILL.md': `[step: phases]\n\n${line}\n` }, 'skills/f/SKILL.md', 3, /step line/);
++    refuses({ ...files, 'skills/f/SKILL.md': `[step: a]\n\n${line}\n` }, 'skills/f/SKILL.md', 3, /step line/);
++    refuses(
++      { ...files, 'skills/f/SKILL.md': conductor(OPENS_S), 'references/s.md': `S.\n${line}\n` },
++      'references/s.md',
++      2,
++      /step line/,
++    );
+     const unconverted = { ...files, 'skills/g/SKILL.md': `${line}\n` };
+     assert.equal(compose(unconverted).files.get('skills/g/SKILL.md'), `${line}\n`);
+   }
+@@ -484,6 +491,8 @@ test('a stage file no flow opens is refused', () => {
+     1,
+     /no flow opens it/,
+   );
++  // A skill that is no conductor doesn't count.
++  refuses({ ...files, 'skills/w/SKILL.md': `${OPENS_S}\n` }, 'references/s.md', 3, /no flow opens it/);
+ });
+ 
+ test('reads CRLF as LF', () => {
+@@ -502,7 +511,7 @@ const CONDUCTOR = '---\nname: c\ndisable-model-invocation: true\n---\n';
+ 
+ test('checkBuilt: a composed file over 19,000 characters is a problem', () => {
+   const big = (n: number) => 'x'.repeat(n - 1) + '\n';
+-  for (const file of ['skills/c/SKILL.md', 'skills/w/SKILL.md', 'references/r.md']) {
++  for (const file of ['skills/c/SKILL.md', 'skills/w/SKILL.md', 'skills/c/references/r.md', 'references/r.md']) {
+     const text = file === 'skills/c/SKILL.md' ? CONDUCTOR + big(19001 - CONDUCTOR.length) : big(19001);
+     const { problems } = checked({ [file]: text });
+     assert.equal(problems.length, 1, file);
+@@ -524,9 +533,8 @@ test("checkBuilt: design-feature's SKILL.md has its own ceiling of 19,545 charac
+   assert.equal(checked({ 'skills/other/SKILL.md': skill(19546) }).problems.length, 1);
+ });
+ 
+-test('checkBuilt: an 18,000-byte non-conductor skill with no ## Phase heading is clean', () => {
+-  const big = checked({ 'skills/w/SKILL.md': `---\nname: w\n---\n${'x'.repeat(18000)}\n` });
+-  assert.deepEqual(big, { problems: [], lengths: {} });
++test("checkBuilt: a skill that is no conductor isn't in the lengths", () => {
++  assert.deepEqual(checked({ 'skills/w/SKILL.md': '---\nname: w\n---\nW.\n' }), { problems: [], lengths: {} });
+ });
+ 
+ test("checkBuilt: a node command or references link that doesn't resolve is a problem", () => {
+@@ -559,6 +567,25 @@ test("checkBuilt: a backticked <flow-root> path that doesn't resolve is a proble
+   assert.equal(script.problems.length, 1, 'a node command is reported once, by the node check');
+ });
+ 
++test("checkBuilt: a stage file named in a form that doesn't open it is a problem", () => {
++  const files = { 'references/s.md': '[step: a]\n', 'references/plain.md': 'P.\n', 'steps/a.toml': step('A.\n') };
++  const problemsWith = (line: string) =>
++    checked({ ...files, 'skills/c/SKILL.md': `${CONDUCTOR}${OPENS_S}\n${line}\n` }).problems;
++  for (const line of [
++    'See <flow-root>/references/s.md.',
++    'Run `cat "<flow-root>/references/s.md"`.',
++    'See [s](../../references/s.md).',
++  ]) {
++    const problems = problemsWith(line);
++    assert.equal(problems.length, 1, line);
++    assert.match(problems[0], /skills\/c\/SKILL\.md:6: names the stage file references\/s\.md in a form/, line);
++  }
++  assert.deepEqual(
++    problemsWith('`s.md` holds it; see <flow-root>/references/plain.md and [p](../../references/plain.md).'),
++    [],
++  );
++});
++
+ test('checkBuilt: built text naming flow-rules is a problem', () => {
+   for (const file of ['skills/c/SKILL.md', 'references/r.md']) {
+     const { problems } = checked({ [file]: 'A\nAs the flow-rules say.\n' });

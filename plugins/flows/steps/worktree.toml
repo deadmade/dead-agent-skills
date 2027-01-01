@@ -1,14 +1,15 @@
 #:schema ./step.schema.json
 uses = ["superpowers:using-git-worktrees"]
-writes = ["Findings"]
+writes = ["Grounding", "Findings", "Skipped", "Deviations"]
 
 text = '''
 ### Worktree
 
 Before any code is written, the run gets a branch of its own:
 
-- Already in this run's worktree (the one holding its flow.md), or on its branch: stay there. A resumed run whose
-  branch was made in place, found on another branch: switch to its branch first (`git switch <slug>`).
+- Already in a linked worktree made for this run, or on its branch: stay there. The main checkout on the default branch
+  never counts. A resumed run whose branch was made in place, found on another branch: switch to its branch first
+  (`git switch <slug>`).
 - Otherwise follow superpowers `using-git-worktrees`. When the user declines a worktree, create the branch in place
   with `git switch -c <slug>`. Never build on the default branch.
   <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "If the user declines consent, work in place and skip to Step 2." -->
@@ -19,6 +20,18 @@ A new worktree lacks the run folder, since the spec, plan and flow.md aren't com
 checkout's copy.
 <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "A native tool may start the new worktree from the remote default branch instead of `<START_HEAD>`" -->
 <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "stop and ask your human partner which commit to build on before resetting anything." -->
+
+**Newer code.** Before the first task and after each rebase or merge, compare commits:
+
+- `<new>`: `git merge-base HEAD <branch> origin/<branch>` for the branch this one was cut from (leave out a name git
+  doesn't know, never use a local one that is behind). After a rebase or merge, the commit moved onto or merged in.
+- `<old>`: the one in `Plan checked at <commit>` under **Grounding**; else, or when git lacks it,
+  `git rev-list -1 --first-parent --before="<date> 00:00" <new>` for the day the plan or **Files** list was first
+  approved.
+
+Read the diff of each path in `git diff --no-renames --name-only <old> <new>` that the plan or list names or that holds
+a name it uses. What no longer fits is a deviation: ask first. Once each stands under **Deviations**, write
+`Plan checked at <new>` in its place. Without `<old>`, write `newer code: not checked` under **Skipped**.
 
 When the skill's baseline is red, also write the command and the failing tests under **Findings** in flow.md before you
 ask whether to go on or investigate first.

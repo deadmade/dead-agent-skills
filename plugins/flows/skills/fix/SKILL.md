@@ -34,8 +34,8 @@ hands over the symptom and the label of its task. In a review that label is `Fix
 and it replaces `Task 1` in the task line below and in the Rulings and the files check of `building.md`:
 `<label>: base <id>` is written once, here, and its **Files** list is the one this run's gate picks. Phase 4 works in
 the caller's tree and on its branch, never in a worktree of its own. An audit file has no **Options** or **Grounding**:
-the grounding, the options and the `Picked:` line go under **Findings** with the reproduction. The run stops after
-Phase 5.
+the grounding, the options and the `Picked:` line go under **Findings** with the reproduction. In a flow.md the options
+and that line go under `### <label>`, never `### Fix`. The run stops after Phase 5.
 
 [step: state]
 
@@ -108,18 +108,21 @@ In this order, by superpowers `test-driven-development`:
 <!-- runs: one fresh agent, in a scratch worktree · output: the test before and after the fix, with output -->
 
 The regression test fails on the code before the fix and passes with it. One fresh agent that saw none of the fixing
-reruns both and reports each command and its output. It never touches the user's tree:
+reruns both and reports each command and its output. It never touches the user's tree. Its prompt holds the fix's
+hunks as a diff when step 3 reverts only those:
 
 1. A scratch `git worktree` of a snapshot taken now (`node "<flow-root>/scripts/snapshot.mjs"` prints its id). It holds
-   the new files too, so nothing is copied in by hand. Nothing there is committed.
+   the new files too, so nothing is copied in by hand. Nothing there is committed. Install the dependencies the
+   repository's own way; a failed install is no result: report it.
 2. With the fix: the test, or the agreed check.
-3. Before the fix: every file on the **Files** list but the test goes back to the task's base, the id on its line under
-   **Tasks**. Delete the files the fix added first, then `git checkout <base> -- <the other files>`: with an added file
-   in its list, it restores nothing. That snapshot keeps any earlier uncommitted work, files git didn't know then
-   included. In two kinds of file, revert only the fix's hunks instead: one that also holds the test (a Rust
-   `#[cfg(test)]` module), and one that an older run's line lists as untracked at start, which its base lacks. When git
-   no longer has the base, do so in every file. Then the same run. The failure has to be the bug. A compile error counts
-   only when it is the reported bug. A crash on the way doesn't count.
+3. Before the fix: every file on the **Files** list and a listed manifest's lockfile, but not the test, goes back to the
+   task's base, the id on its line under **Tasks**. Delete the files the fix added first, then
+   `git checkout <base> -- <the other files>`: with an added file in its list, it restores nothing. That snapshot keeps
+   any earlier uncommitted work, files git didn't know then included. In two kinds of file, revert only the fix's hunks
+   instead: one that also holds the test (a Rust `#[cfg(test)]` module), and one that an older run's line lists as
+   untracked at start, which its base lacks. When git no longer has the base, do so in every file. Install again when a
+   manifest or lockfile went back. Then the same run. Judge the failure by step 1 of Phase 4; put that rule in the
+   prompt.
 4. `git worktree remove --force <scratch>`.
 
 A bug that shows only sometimes is proven by 20 runs each way: before the fix it fails at least once, with the fix

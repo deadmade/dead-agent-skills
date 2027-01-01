@@ -42,6 +42,41 @@ session doesn't supply the missing decision itself.
 <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Adjudicate any residual findings as in the fix loop's breaker (references/fix-loop.md): park with rulings, or rule on the load-bearing ones and ledger what you decided. Only the four things that stop a running plan (top of SKILL.md) stop you here." -->
 <!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "NEEDS_CONTEXT: The implementer needs information that wasn't provided. Provide the missing context and re-dispatch." -->
 
+**What reviewers get.** Every task-review and re-review prompt also holds, as part of what was requested, each change the
+user accepted under **Deviations** that touches the task; the final review's holds all of them. Never tell a reviewer to
+ignore a finding or not to report one. In the fix loop, a finding that says nothing beyond such a change is parked at once, as
+`Task <N>: parked — <finding> — Ruling: <why the code stands, with the deviation's heading>`; every other finding goes on.
+A ruling on a final review's finding is `Final: Ruling: <finding> — <why the code stands> — <cost if wrong>`.
+<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Everything else enters the loop." -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Adjudicate only at the cap." -->
+
+**A plan that forbids commits.** Snapshots (`node "<flow-root>/scripts/snapshot.mjs"`) stand in for commits, in the
+ledger too, and the implementer commits nothing. `review-package` refuses them, so write each package yourself, to a new
+file in the executor's workspace, never elsewhere in the tree: the output of `git diff --stat <from> <to>`, then of
+`git diff -U10 <from> <to>`, each followed by `-- ':(top)' ':(top,exclude)docs/features/<slug>'`. When a task in the
+package lists a file in that folder, add the same two outputs with only `-- ':(top)<file>'`. `<from>` and `<to>` are:
+
+- for a task's review, its base and its second id from the files check;
+- for a re-review, the id the last review saw and a new one;
+- for the final review, the first task's base and a new one.
+
+Tell the reviewer that the package is the whole change, and not to look at the two ids: they also hold what was
+uncommitted before the build. Leave the ids and the `git diff` lines of its template out of the prompt. After a rebase
+or merge in between, tell the reviewer so and list the paths it brought (`git diff --name-only <from>~1 <to>~1`). When
+git no longer has `<from>`, the final review takes the oldest id from **Tasks** or the ledger that it still has, if any;
+every other review is skipped. Either way, write under **Skipped** what no review read.
+<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Record BASE (`git rev-parse HEAD`) before dispatching" -->
+<!-- overrides superpowers/skills/subagent-driven-development/implementer-prompt.md: "Commit your work" -->
+<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Hand the reviewer its diff as a file: run this skill's `bash scripts/review-package PLAN_FILE BASE HEAD` by its absolute path" -->
+<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "**DONE:** Generate the review package" -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Then run exactly one scoped re-review of the fix wave" -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute path" -->
+<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "MERGE_BASE = the commit the branch started from, e.g. `git merge-base main HEAD`" -->
+<!-- overrides superpowers/skills/executing-plans/SKILL.md: "MERGE_BASE = the commit the branch started from, e.g. `git merge-base main HEAD`" -->
+<!-- overrides superpowers/skills/subagent-driven-development/task-reviewer-prompt.md: "If the diff file is missing, fetch the diff yourself: `git diff --stat [BASE_SHA]..[HEAD_SHA]` and `git diff [BASE_SHA]..[HEAD_SHA]`." -->
+<!-- overrides superpowers/skills/subagent-driven-development/re-review-prompt.md: "If the diff file is missing, fetch the diff yourself: `git diff --stat [FIX_BASE_SHA]..[HEAD_SHA]` and `git diff [FIX_BASE_SHA]..[HEAD_SHA]`." -->
+<!-- overrides superpowers/skills/requesting-code-review/code-reviewer.md: "git diff --stat [BASE_SHA]..[HEAD_SHA] git diff [BASE_SHA]..[HEAD_SHA]" -->
+
 A BLOCKED task is split into smaller tasks only through a deviation: splitting it changes the plan.
 <!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "If the task is too large, break it into smaller pieces" -->
 

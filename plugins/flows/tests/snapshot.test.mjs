@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { devNull, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as wait } from 'node:timers/promises';
@@ -142,6 +142,21 @@ test('covers the whole repository from a subfolder', (t) => {
   const id = snapshot(join(dir, 'sub'));
   assert.deepEqual(names(dir, id), ['a.txt', 'new.txt', 'sub/inner.txt']);
   assert.equal(git(dir, 'show', `${id}:a.txt`), 'changed\n');
+});
+
+test('leaves out a file that vanishes while it runs', { skip: process.platform === 'win32' }, (t) => {
+  const dir = repository(t, { 'a.txt': 'a\n' });
+  writeFileSync(join(dir, 'kept.txt'), 'kept\n');
+  writeFileSync(join(dir, 'gone.txt'), 'gone\n');
+  // A git of our own, first on PATH: it deletes the file right after the script listed it.
+  const bin = scratch(t);
+  const real = execFileSync('sh', ['-c', 'command -v git'], { env: ENV, encoding: 'utf8' }).trim();
+  const script = `#!/bin/sh\n"${real}" "$@"\ncode=$?\ncase " $* " in *" ls-files "*) rm "${dir}/gone.txt" || exit 99 ;; esac\nexit $code\n`;
+  writeFileSync(join(bin, 'git'), script);
+  chmodSync(join(bin, 'git'), 0o755);
+
+  const id = snapshot(dir, { PATH: `${bin}:${ENV.PATH}` });
+  assert.deepEqual(names(dir, id), ['a.txt', 'kept.txt']);
 });
 
 test('works without a git identity', (t) => {

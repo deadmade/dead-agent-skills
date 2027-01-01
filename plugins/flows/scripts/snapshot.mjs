@@ -1,7 +1,5 @@
 #!/usr/bin/env node
-// Saves the working tree as it is, new files included, as a commit that no branch points to, and prints its id.
-// Two of them compare with `git diff`. Ignored files and repositories inside this one are left out; the index, the
-// branch and the files stay as they are.
+// Saves the working tree as a commit no branch points to and prints its id: The files check, docs/components/flows.md.
 import { execFileSync } from 'node:child_process';
 import { copyFileSync, mkdtempSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -27,8 +25,7 @@ function snapshot() {
     const index = resolve(cwd, line(['rev-parse', '--git-path', 'index'], { cwd }));
     const copy = join(temp, 'index');
     copyFileSync(index, copy);
-    // Git checks the content of files as new as the index. A later file time hides a change made in the same second,
-    // so the copy gets the original's, rounded down.
+    // Git rereads files as new as the index: the copy gets its time, rounded down, or a same-second change is missed.
     const time = Math.floor(statSync(index).mtimeMs / 1000);
     utimesSync(copy, time, time);
 
@@ -45,7 +42,13 @@ function snapshot() {
     const names = git(['ls-files', '-o', '--exclude-standard', '-z'], { cwd, env, encoding: 'latin1' })
       .split('\0')
       .filter((name) => name && !name.endsWith('/'));
-    git(['update-index', '--add', '-z', '--stdin'], { cwd, env, encoding: 'latin1', input: names.join('\0') });
+    // --remove leaves out a file deleted since the listing.
+    git(['update-index', '--add', '--remove', '-z', '--stdin'], {
+      cwd,
+      env,
+      encoding: 'latin1',
+      input: names.join('\0'),
+    });
     const tree = line(['write-tree'], { cwd, env });
     return line(['commit-tree', '-p', 'HEAD', '-m', 'snapshot', tree], { cwd, env });
   } finally {

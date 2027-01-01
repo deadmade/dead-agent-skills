@@ -1,0 +1,180 @@
+diff --git a/plugins/flows/references/build-template.md b/plugins/flows/references/build-template.md
+index 00b6e839..18847bb7 100644
+--- a/plugins/flows/references/build-template.md
++++ b/plugins/flows/references/build-template.md
+@@ -38,7 +38,8 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
+ 
+ ## Findings
+ 
+-<!-- /fix's reproduction and its output, and /upgrade's breaking changes, each with its source. -->
++<!-- /fix's reproduction and its output, /upgrade's breaking changes, each with its source, and the
++results of the last checks. -->
+ 
+ ## Options
+ 
+diff --git a/plugins/flows/references/flow-template.md b/plugins/flows/references/flow-template.md
+index 1a55ce70..caea04e3 100644
+--- a/plugins/flows/references/flow-template.md
++++ b/plugins/flows/references/flow-template.md
+@@ -29,7 +29,7 @@ now: <one plain sentence: where the run stands and what comes next>
+ - Spec:
+ - Plan:
+ - ADRs:
+-- Glossary:
++- Glossary: <!-- the file, and the terms this run wrote -->
+ 
+ ## Gates
+ 
+@@ -53,7 +53,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
+ 
+ ## Findings
+ 
+-<!-- /fix's reproduction and its output, when /review-code runs /fix inline. -->
++<!-- The results of the last checks, and /fix's reproduction and its output, when /review-code runs /fix inline. -->
+ 
+ ## Options
+ 
+@@ -62,7 +62,8 @@ offered and the recommendation. -->
+ 
+ ## Plan review
+ 
+-<!-- Round N: findings, the user's decision on each, what changed, fix checks, fresh-eyes rounds. -->
++<!-- The design check before Gate 1, then round N: findings, the user's decision on each, what changed, fix checks,
++fresh-eyes rounds. -->
+ 
+ ## Tasks
+ 
+diff --git a/plugins/flows/skills/factory/SKILL.md b/plugins/flows/skills/factory/SKILL.md
+index 28da62c8..8b03a036 100644
+--- a/plugins/flows/skills/factory/SKILL.md
++++ b/plugins/flows/skills/factory/SKILL.md
+@@ -58,8 +58,9 @@ A worker sees nothing of this conversation. Its first message holds, in this ord
+    pushes and never opens a pull request: it hands both over.
+ 3. **The setup part**, before anything else it does: `git fetch origin`, then
+    `git switch --no-track -c <slug> origin/<default branch>`. What the task needs and that branch lacks (a run folder, a
+-   ticket, a report), it copies from the absolute path you give. Then it runs the project's own setup, so that its
+-   commit hook works.
++   ticket, a report), it copies from the absolute path you give. The files on a run folder's `ADRs:` and `Glossary:`
++   lines stay there: /implement moves them from that path. Then it runs the project's own setup, so that its commit hook
++   works.
+ 
+ Every later message that starts a command or restarts the worker repeats the standing part and leaves out the setup: the
+ branch exists, and the copy would overwrite newer files. A restart sends `<command> <slug>` once the run has a flow.md;
+diff --git a/plugins/flows/skills/factory/references/stop-table.md b/plugins/flows/skills/factory/references/stop-table.md
+index 9529ef07..97a3c868 100644
+--- a/plugins/flows/skills/factory/references/stop-table.md
++++ b/plugins/flows/skills/factory/references/stop-table.md
+@@ -12,6 +12,8 @@ user changes a line.
+ | start/base-moved                 | fixed  | rebase while the branch was never pushed, merge once it was                                                                                   |
+ | worktree/consent                 | fixed  | yes                                                                                                                                           |
+ | worktree/diverged                | user   |                                                                                                                                               |
++| worktree/file-move               | user   |                                                                                                                                               |
++| worktree/newer-code              | user   |                                                                                                                                               |
+ | worktree/red-baseline            | user   |                                                                                                                                               |
+ | deviations/interface             | user   |                                                                                                                                               |
+ | deviations/library               | user   |                                                                                                                                               |
+diff --git a/plugins/flows/steps/decide.toml b/plugins/flows/steps/decide.toml
+index 139e1969..11840d8a 100644
+--- a/plugins/flows/steps/decide.toml
++++ b/plugins/flows/steps/decide.toml
+@@ -13,13 +13,13 @@ text = '''
+ 
+ The verdict, one row each, with the evidence:
+ 
+-| Part            | State                                                                                 |
+-| --------------- | ------------------------------------------------------------------------------------- |
+-| Checks          | green: the commands of the last run, its commit, and that the tree since is unchanged |
+-| Review          | the review's Verdict line; findings fixed, findings the user left, and why            |
+-| Decisions       | every item below, confirmed or reopened by the user                                   |
+-| Skipped: <what> | one row per skipped check or step: why, and whether the user accepted it              |
+-| Not checked     | the footer line every report ends with                                                |
++| Part            | State                                                                                                  |
++| --------------- | ------------------------------------------------------------------------------------------------------ |
++| Checks          | green: the last run under **Findings**: its commands, its commit, and that the tree since is unchanged |
++| Review          | the review's Verdict line; findings fixed, findings the user left, and why                             |
++| Decisions       | every item below, confirmed or reopened by the user                                                    |
++| Skipped: <what> | one row per skipped check or step: why, and whether the user accepted it                               |
++| Not checked     | the footer line every report ends with                                                                 |
+ 
+ The Skipped rows are the lines under **Skipped** in flow.md; first write any skip of this run that is missing there (no
+ subagents, a phase the user skipped).
+diff --git a/plugins/flows/steps/start.toml b/plugins/flows/steps/start.toml
+index d0226ebb..431fd3d3 100644
+--- a/plugins/flows/steps/start.toml
++++ b/plugins/flows/steps/start.toml
+@@ -1,9 +1,9 @@
+ #:schema ./step.schema.json
+ text = '''
+ A run's folder is `docs/features/<slug>/` in any worktree `git worktree list` names; outside a repository, in the
+-current folder. Of copies that differ, the run's is the one worked on last: by the file's time when git shows it as
+-changed or untracked, or can't look there, else by its last commit. Still several: ask which. Of copies with the same
+-flow.md text: this worktree's, else ask which. Never create a flow.md over an existing one.
++current folder. Copies with the same flow.md text count as one, as new as the newest of them. The run's is the one worked
++on last: by the file's time when git shows it as changed or untracked, else by its last commit. Still several, or one of
++several git can't look into: ask which. Of the same text: this worktree's, else the newest. Never create a flow.md over an existing one.
+ 
+ - **With an argument, an existing run's slug:** read the run's copy.
+   - A `flow:` other than this conductor's → say which conductor it belongs to and stop.
+diff --git a/plugins/flows/steps/worktree.toml b/plugins/flows/steps/worktree.toml
+index 4c2d377c..034589e7 100644
+--- a/plugins/flows/steps/worktree.toml
++++ b/plugins/flows/steps/worktree.toml
+@@ -1,14 +1,15 @@
+ #:schema ./step.schema.json
+ uses = ["superpowers:using-git-worktrees"]
+-writes = ["Findings"]
++writes = ["Grounding", "Findings", "Skipped", "Deviations"]
+ 
+ text = '''
+ ### Worktree
+ 
+ Before any code is written, the run gets a branch of its own:
+ 
+-- Already in this run's worktree (the one holding its flow.md), or on its branch: stay there. A resumed run whose
+-  branch was made in place, found on another branch: switch to its branch first (`git switch <slug>`).
++- Already in a linked worktree made for this run, or on its branch: stay there. The main checkout on the default branch
++  never counts. A resumed run whose branch was made in place, found on another branch: switch to its branch first
++  (`git switch <slug>`).
+ - Otherwise follow superpowers `using-git-worktrees`. When the user declines a worktree, create the branch in place
+   with `git switch -c <slug>`. Never build on the default branch.
+   <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "If the user declines consent, work in place and skip to Step 2." -->
+@@ -20,6 +21,18 @@ checkout's copy.
+ <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "A native tool may start the new worktree from the remote default branch instead of `<START_HEAD>`" -->
+ <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "stop and ask your human partner which commit to build on before resetting anything." -->
+ 
++**Newer code.** Before the first task and after each rebase or merge, compare two commits:
++
++- `<new>`: `git merge-base HEAD <branch> origin/<branch>` for the branch this one was cut from (leave out a name git
++  doesn't know, never use a local one that is behind). After a rebase or merge, the commit moved onto or merged in.
++- `<old>`: the one in `Plan checked at <commit>` under **Grounding**; else, or when git lacks it,
++  `git rev-list -1 --first-parent --before="<date> 00:00" <new>` for the day the plan or **Files** list was first
++  approved.
++
++Read the diff of each path in `git diff --name-only <old> <new>` that they name or that holds a name they use. What no
++longer fits is a deviation: ask first. Once each stands under **Deviations**, write `Plan checked at <new>` in its
++place. Without an `<old>`, write `newer code: not checked` under **Skipped**.
++
+ When the skill's baseline is red, also write the command and the failing tests under **Findings** in flow.md before you
+ ask whether to go on or investigate first.
+ '''
+diff --git a/plugins/flows/skills/implement/SKILL.md b/plugins/flows/skills/implement/SKILL.md
+index 698384e1..6d0ef104 100644
+--- a/plugins/flows/skills/implement/SKILL.md
++++ b/plugins/flows/skills/implement/SKILL.md
+@@ -83,6 +83,16 @@ fixed; otherwise offer to set `phase: done` with a note.
+ 
+ <!-- runs: this session (a ticket), superpowers `subagent-driven-development` or `executing-plans` (a plan) · output: code, tests -->
+ 
++When the run folder comes from another checkout, now or in the setup of a run /factory started, each uncommitted file on
++flow.md's `ADRs:` and `Glossary:` lines there moves with it, before **Newer code** and before that folder's original goes, and no other. Copy it,
++compare the two with `cmp`, then run `git restore --staged --worktree -- <file>` in that checkout, or delete a file git
++doesn't know there. Ask first in two cases:
++
++- It holds edits this run didn't write (the Glossary line names its terms): a yes moves them too; on a no, add only what
++  this run wrote to the file here, and the original stays.
++- The file here isn't the one that checkout's `HEAD` has: don't copy it. Add what this run wrote to the file here in any
++  case. A yes also removes the original once everything in it is here; on a no it stays.
++
+ [step: worktree]
+ 
+ Read `<flow-root>/references/building.md` now, also if you read it earlier in this run. Only it has

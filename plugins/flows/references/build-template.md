@@ -38,7 +38,8 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 
 ## Findings
 
-<!-- /fix's reproduction and its output, and /upgrade's breaking changes, each with its source. -->
+<!-- /fix's reproduction and its output, /upgrade's breaking changes, each with its source, and the
+results of the last checks. -->
 
 ## Options
 

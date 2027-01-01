@@ -1,6 +1,6 @@
 ---
 name: implement
-description: "Implement a ticket or an approved plan as given; it never plans and never changes a plan. Read and check the input, confirm it at one gate, build it test-first (a ticket in this session, a plan through superpowers), then /review-code and /learn. A ticket that leaves a design decision open goes to /design-feature. Use for /implement [ticket, plan, or a /design-feature run's slug past Gate 2]; no argument resumes."
+description: "Implement a ticket or an approved plan as given; it never plans, and a plan changes only by your decision. Read and check the input, confirm it at one gate, build it test-first (a ticket in this session, a plan through superpowers), then /review-code and /learn. A ticket that leaves a design decision open goes to /design-feature. Use for /implement [ticket, plan, or a /design-feature run's slug past Gate 2]; no argument resumes."
 disable-model-invocation: true
 argument-hint: "Path to a ticket or an approved plan, or a /design-feature run's slug"
 template: references/build-template.md, references/flow-template.md
@@ -82,6 +82,18 @@ fixed; otherwise offer to set `phase: done` with a note.
 ## Phase 3: Execute
 
 <!-- runs: this session (a ticket), superpowers `subagent-driven-development` or `executing-plans` (a plan) · output: code, tests -->
+
+When the run folder comes from another checkout, now or in the setup of a run /factory started, each uncommitted file on
+flow.md's `ADRs:` and `Glossary:` lines there moves with it, before **Newer code** and before that folder's original
+goes, and no other. Copy it, and once `cmp` finds no difference, run `git restore --staged --worktree -- <file>` in that
+checkout, or delete a file git doesn't know there. When `git diff --cached -- <file>` and `git diff -- <file>` there
+both print something, staged text can be missing from the file: then the original always stays, and you tell the user.
+Ask first in two cases:
+
+- It holds edits this run didn't write (the Glossary line names its terms; when it names none, ask too): a yes moves
+  them too; on a no, add only what this run wrote to the file here, and the original stays.
+- The file here isn't the one that checkout's `HEAD` has: don't copy it. Add what this run wrote to the file here in any
+  case. A yes also removes the original, in the same way, once everything in it is here; on a no it stays.
 
 [step: worktree]
 

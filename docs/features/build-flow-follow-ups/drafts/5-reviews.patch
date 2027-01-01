@@ -1,0 +1,91 @@
+diff --git a/plugins/flows/steps/builder-brief.toml b/plugins/flows/steps/builder-brief.toml
+index 1f3d9dcb..7ec93598 100644
+--- a/plugins/flows/steps/builder-brief.toml
++++ b/plugins/flows/steps/builder-brief.toml
+@@ -15,12 +15,12 @@ native execution). When the main session writes the code itself, it follows the
+ <!-- overrides superpowers/skills/executing-plans/SKILL.md: "fix any failure like a failing step before building the package." -->
+ 
+ - **The brief clause**, verbatim: the deviation classes (the numbered list that opens **Deviations**), that a deviation
+-  is reported as `NEEDS_CONTEXT` and not decided, the task's **Files** list, and the plan's **Global Constraints** (the
+-  seam lines included) unless the brief hands over a task-brief file that holds the plan's `## Global Constraints`
+-  heading: check the file, since task-brief can stop before it. Then these lines: "Private names aren't deviations.
+-  Report a cleanup or idea outside the task as one line and don't do it. If a task asks you to pass a new signal through
+-  types, schemas, pipelines, or similar layers, stop and look for a more direct path." A task that seems to need one
+-  value threaded through many modules is a deviation.
++  is reported as `NEEDS_CONTEXT` and not decided, the task's **Files** list with the files an accepted deviation of this task added,
++  and the plan's **Global Constraints** (the seam lines included) unless the brief hands over a task-brief file that
++  holds the plan's `## Global Constraints` heading: check the file, since task-brief can stop before it. Then these
++  lines: "Private names aren't deviations. Report a cleanup or idea outside the task as one line and don't do it. If a
++  task asks you to pass a new signal through types, schemas, pipelines, or similar layers, stop and look for a more
++  direct path." A task that seems to need one value threaded through many modules is a deviation.
+   The coordinating session writes a reported cleanup or idea under **Parking lot**. The task reviewer reports a
+   deviation it finds as one, not as a quality note.
+   <!-- overrides superpowers/skills/subagent-driven-development/scripts/task-brief: "Its Global Constraints bind this task." -->
+diff --git a/plugins/flows/steps/deviations.toml b/plugins/flows/steps/deviations.toml
+index 080fc97f..358f85d0 100644
+--- a/plugins/flows/steps/deviations.toml
++++ b/plugins/flows/steps/deviations.toml
+@@ -41,7 +41,8 @@ task reviewer runs. It compares two snapshots of the tree, so what was there bef
+   run's line lists as untracked at start. When git no longer has the base (its clean-up may delete a snapshot after two
+   weeks), use the last commit from before the task instead, and say so. Check the rest:
+   1. Files: each path it prints is on the task's **Files** list.
+-  2. Size, for a task with a `**Size:** ~N` line: the lines added plus removed in the listed paths.
++  2. Size, for a task with a `**Size:** ~N` line: the lines added plus removed in the listed paths, a package
++     manager's lockfile left out.
+   3. Adds, for a task with an `**Adds:**` line: the new types, exported functions, flags, config keys and dependencies
+      in `git diff <base> <second id>`, compared with that line.
+ - Add the result to the task's line: `files clean`, or `deviation` (`deviation (adds: <name>)` for Adds) with the
+diff --git a/plugins/flows/steps/execute.toml b/plugins/flows/steps/execute.toml
+index d7e04ca4..4b129f7a 100644
+--- a/plugins/flows/steps/execute.toml
++++ b/plugins/flows/steps/execute.toml
+@@ -42,6 +42,36 @@ session doesn't supply the missing decision itself.
+ <!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Adjudicate any residual findings as in the fix loop's breaker (references/fix-loop.md): park with rulings, or rule on the load-bearing ones and ledger what you decided. Only the four things that stop a running plan (top of SKILL.md) stop you here." -->
+ <!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "NEEDS_CONTEXT: The implementer needs information that wasn't provided. Provide the missing context and re-dispatch." -->
+ 
++**What reviewers get.** Every task-review and re-review prompt also holds, as part of what was requested, each change the
++user accepted under **Deviations** that touches the task; the final review's holds all of them. Never tell a reviewer to
++ignore a finding or not to report one. In the fix loop, a finding that says nothing beyond such a change is parked at once, as
++`Task <N>: parked — <finding> — Ruling: <why the code stands, with the deviation's heading>`; every other finding goes on.
++A ruling on a final review's finding is `Final: Ruling: <finding> — <why the code stands> — <cost if wrong>`.
++<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Everything else enters the loop." -->
++<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Adjudicate only at the cap." -->
++
++**A plan that forbids commits.** Snapshots (`node "<flow-root>/scripts/snapshot.mjs"`) stand in for commits, in the ledger
++too, and the implementer commits nothing. `review-package` refuses them, so write each package yourself, to a new file in
++the executor's workspace, never elsewhere in the tree: the output of `git diff --stat <from> <to>`, then of
++`git diff -U10 <from> <to>`, each followed by `-- ':(top)' ':(top,exclude)docs/features/<slug>'`. Add the same diff of a
++file in that folder when a task in the package lists it. `<from>` and `<to>` are:
++
++- for a task's review, its base and its second id from the files check;
++- for a re-review, the id the last review saw and a new one;
++- for the final review, the first task's base and a new one.
++
++Tell the reviewer that the package is the whole change, and not to look at the two ids: they also hold what was uncommitted
++before the build. When git no longer has `<from>`, the final review takes the oldest id from
++**Tasks** or the ledger that it still has, if any; every other review is skipped. Either way, write under **Skipped** what no review read.
++<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Record BASE (`git rev-parse HEAD`) before dispatching" -->
++<!-- overrides superpowers/skills/subagent-driven-development/implementer-prompt.md: "Commit your work" -->
++<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "Hand the reviewer its diff as a file: run this skill's `bash scripts/review-package PLAN_FILE BASE HEAD` by its absolute path" -->
++<!-- overrides superpowers/skills/subagent-driven-development/SKILL.md: "**DONE:** Generate the review package" -->
++<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "Then run exactly one scoped re-review of the fix wave" -->
++<!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Run `bash scripts/review-package PLAN_FILE FIX_BASE HEAD` by its absolute path" -->
++<!-- overrides superpowers/skills/subagent-driven-development/references/final-review.md: "MERGE_BASE = the commit the branch started from, e.g. `git merge-base main HEAD`" -->
++<!-- overrides superpowers/skills/executing-plans/SKILL.md: "MERGE_BASE = the commit the branch started from, e.g. `git merge-base main HEAD`" -->
++
+ A BLOCKED task is split into smaller tasks only through a deviation: splitting it changes the plan.
+ <!-- overrides superpowers/skills/subagent-driven-development/references/handling-reports.md: "If the task is too large, break it into smaller pieces" -->
+ 
+diff --git a/plugins/flows/steps/plan-shape.toml b/plugins/flows/steps/plan-shape.toml
+index adcdc5cd..4abf0153 100644
+--- a/plugins/flows/steps/plan-shape.toml
++++ b/plugins/flows/steps/plan-shape.toml
+@@ -14,7 +14,7 @@ tests, the plan's test steps included, go only through these. Every task gets, r
+ - `**Depends on:** Task <n>, … | none`
+ - `**Adds:** <new files, types or classes, exported functions, config keys or flags, dependencies> | nothing new`:
+   every new piece of surface.
+-- `**Size:** ~<N>`: the lines the task adds plus removes in its own files, one number.
++- `**Size:** ~<N>`: the lines the task adds plus removes in its own files, its tests included, one number.
+ 
+ A task's **Files** entries are plain paths (`` - Modify: `src/x.ts` ``), never `path:123-145`: the files check compares
+ them with the paths `git diff --numstat` prints, and a line range matches nothing. Name the lines in the task's steps

@@ -41,7 +41,8 @@ task reviewer runs. It compares two snapshots of the tree, so what was there bef
   run's line lists as untracked at start. When git no longer has the base (its clean-up may delete a snapshot after two
   weeks), use the last commit from before the task instead, and say so. Check the rest:
   1. Files: each path it prints is on the task's **Files** list.
-  2. Size, for a task with a `**Size:** ~N` line: the lines added plus removed in the listed paths.
+  2. Size, for a task with a `**Size:** ~N` line: the lines added plus removed in the listed paths, a package
+     manager's lockfile left out.
   3. Adds, for a task with an `**Adds:**` line: the new types, exported functions, flags, config keys and dependencies
      in `git diff <base> <second id>`, compared with that line.
 - Add the result to the task's line: `files clean`, or `deviation` (`deviation (adds: <name>)` for Adds) with the

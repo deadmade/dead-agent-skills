@@ -12,6 +12,8 @@ user changes a line.
 | start/base-moved                 | fixed  | rebase while the branch was never pushed, merge once it was                                                                                   |
 | worktree/consent                 | fixed  | yes                                                                                                                                           |
 | worktree/diverged                | user   |                                                                                                                                               |
+| worktree/file-move               | user   |                                                                                                                                               |
+| worktree/newer-code              | user   |                                                                                                                                               |
 | worktree/red-baseline            | user   |                                                                                                                                               |
 | deviations/interface             | user   |                                                                                                                                               |
 | deviations/library               | user   |                                                                                                                                               |

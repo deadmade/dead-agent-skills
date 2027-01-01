@@ -1,0 +1,110 @@
+diff --git a/GLOSSARY.md b/GLOSSARY.md
+index 6b395126..fe231fc5 100644
+--- a/GLOSSARY.md
++++ b/GLOSSARY.md
+@@ -223,6 +223,10 @@ before brainstorming asks anything, and the seam lines and decision list, which
+ approves it with the spec; tasks come after.
+ _Avoid_: design doc, architecture section
+ 
++**Design check**:
++One fresh reviewer's comparison of a /design-feature run's spec and **Design section** with the code, before Gate 1.
++_Avoid_: plan review (that one reads the tasks, after Gate 1), fit check
++
+ **Wiring map**:
+ The Design section's table of entry points, call sites, modules touched and behaviour that must not change, each with
+ `file:line`, drawn by agents from the code.
+diff --git a/plugins/flows/skills/design-feature/SKILL.md b/plugins/flows/skills/design-feature/SKILL.md
+index fb0f3c76..6cf81a2b 100644
+--- a/plugins/flows/skills/design-feature/SKILL.md
++++ b/plugins/flows/skills/design-feature/SKILL.md
+@@ -46,7 +46,7 @@ argument, skip it like a `done` one.
+ 
+ A run resumed after `ground` whose plan.md is missing or has no `## Design` section writes that section (Phase 1's form)
+ from its **Grounding** before its next gate; past Gate 1, it also records `Reopened <date>: Design section added` on that
+-gate's line. Without `## Requirements` in its spec.md, its gates show the document page.
++gate's line and follows [references/gate-1.md](references/gate-1.md). Without `## Requirements` in its spec.md, its gates show the document page.
+ 
+ ## Phase 1: Ground
+ 
+@@ -136,7 +136,7 @@ change it:
+ 
+ ## Phase 3: Grill
+ 
+-<!-- runs: mattpocock `grilling` + `domain-modeling` · output: sharper spec and Design section, glossary, ADRs -->
++<!-- runs: mattpocock `grilling` + `domain-modeling`, a design check · output: sharper spec and Design section, glossary, ADRs -->
+ 
+ Follow `grilling` and `domain-modeling` (both mattpocock-picks) on the spec.
+ 
+@@ -147,9 +147,8 @@ Follow `grilling` and `domain-modeling` (both mattpocock-picks) on the spec.
+   it changes for users into the spec. The spec holds no seam lines, decisions or file paths.
+ - Bring the whole Design section to the grill's answers before Gate 1.
+ 
+-**Gate 1, spec and Design section approved:** when the frontier is empty, ask each open decision or question, with its
+-options, and write the answers into **Decisions**. Then build the gate page (gate 1), show it beside a five-line summary
+-of what changed, and ask the user to approve spec.md and plan.md's Design section in one answer.
++Read [references/gate-1.md](references/gate-1.md) now, also if you read it earlier in this run. Only it has
++how a fresh reviewer compares the design with the code, what its findings become, and how Gate 1 is asked.
+ 
+ [step: gate]
+ 
+@@ -169,8 +168,8 @@ pure-prep task leaves it out and says why in **Does:**.
+ 
+ When a task shows the Design section is wrong (the code doesn't fit its wiring map, Flow or Files), stop, edit it and
+ say so. **That or any edit that changes what the spec or the Design section decides reopens Gate 1 for that item:** put
+-`Reopened <date>: <why>` on its Gate line, and have the gate page (gate 1) built and approved before going on. `phase:`
+-stays, unlike the gate step's reset.
++`Reopened <date>: <why>` on its Gate line, and do what [references/gate-1.md](references/gate-1.md) says for
++a reopened gate. `phase:` stays, unlike the gate step's reset.
+ 
+ ## Phase 5: Evaluate
+ 
+diff --git a/plugins/flows/skills/design-feature/references/evaluate.md b/plugins/flows/skills/design-feature/references/evaluate.md
+index 386fe033..6e221d3e 100644
+--- a/plugins/flows/skills/design-feature/references/evaluate.md
++++ b/plugins/flows/skills/design-feature/references/evaluate.md
+@@ -2,6 +2,9 @@
+ 
+ Read this when plan.md has its tasks and glance accepts it, before the plan review starts.
+ 
++When a round of the plan review starts, write `Plan checked at <git rev-parse HEAD>` under **Grounding** in flow.md, in
++place of an older one: the build compares its code with that commit. Otherwise, as on a resume, the line stays as it is.
++
+ Follow [plan-review.md](../../../references/plan-review.md): four reviewer subagents with different angles, then
+ you synthesize and screen. Fit uses pstack `blast-radius`, and the Simpler angle is ponytail `ponytail-review`.
+ When the user's decision on a finding changes the spec or the Design section, edit that too, not only the plan, and say
+diff --git a/plugins/flows/skills/design-feature/references/gate-1.md b/plugins/flows/skills/design-feature/references/gate-1.md
+new file mode 100644
+index 00000000..7a780003
+--- /dev/null
++++ b/plugins/flows/skills/design-feature/references/gate-1.md
+@@ -0,0 +1,30 @@
++# Gate 1
++
++Read this when the grill's questions are settled, before Gate 1, and each time Gate 1 is reopened.
++
++**The check.** One fresh agent on {{model:strongest}} compares the design with the code. It gets spec.md, plan.md's Design
++section, the request, the **Grounding** and **Prior art** sections of flow.md, the ADRs, this angle, and the reviewer
++prompt tail of [plan-review.md](../../../references/plan-review.md), with "design" in place of "plan":
++
++```
++Compare this design with the code it changes; there are no tasks yet. Look for: a contradiction with existing code
++(file:line); a wrong path, line, caller, name or fact; a file the design has to change and doesn't list (a test that
++pins a text or a behaviour, a doc that becomes untrue, another caller of a changed interface); a responsibility in the
++wrong module; a change in behaviour the design doesn't name (callers, data, formats, configs); a part of the request
++that neither document covers; a decision that can't work as described. Try what you can in a scratch copy, and change
++nothing in the repository.
++```
++
++**Its findings.** Check each one against its source yourself; drop one you can't trace and say so. Correct a wrong fact in
++both documents at once and list it beside the gate page. What needs a choice becomes an open line under **Decisions**,
++asked below. Log both under **Plan review** in flow.md as `### Design check, <date>`.
++
++**Without subagents** the check is skipped: write `design check: not checked (no subagents)` under **Skipped**.
++
++**Gate 1, spec and Design section approved:** when the frontier is empty and the findings are worked in, ask each open
++decision or question, with its options, and write the answers into **Decisions**. Then build the gate page (gate 1), show
++it beside a five-line summary of what changed, and ask the user to approve spec.md and plan.md's Design section in one
++answer.
++
++**A reopened Gate 1** goes through that gate again, for the changed items. The check runs again only when a decision
++changed the design's shape (a new module, a new library or another approach), or when it never ran on this Design section.

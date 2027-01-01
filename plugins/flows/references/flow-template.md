@@ -29,7 +29,7 @@ now: <one plain sentence: where the run stands and what comes next>
 - Spec:
 - Plan:
 - ADRs:
-- Glossary:
+- Glossary: <!-- the file, and the terms this run wrote -->
 
 ## Gates
 
@@ -53,7 +53,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 
 ## Findings
 
-<!-- /fix's reproduction and its output, when /review-code runs /fix inline. -->
+<!-- The results of the last checks, and /fix's reproduction and its output, when /review-code runs /fix inline. -->
 
 ## Options
 
@@ -62,7 +62,8 @@ offered and the recommendation. -->
 
 ## Plan review
 
-<!-- Round N: findings, the user's decision on each, what changed, fix checks, fresh-eyes rounds. -->
+<!-- The design check before Gate 1, then round N: findings, the user's decision on each, what changed, fix checks,
+fresh-eyes rounds. -->
 
 ## Tasks
 
