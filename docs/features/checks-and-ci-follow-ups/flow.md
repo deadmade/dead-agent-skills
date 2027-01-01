@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for checks-and-ci-follow-ups.'
 ---
 
 # Checks and CI follow-ups: flow
@@ -33,6 +33,7 @@ review's base is `git merge-base origin/main HEAD`.
 - Gate 2, plan approved: 2026-12-31, by the supervisor (design-feature/gate-2), execution: subagent-driven
 - Gate 3, /review-code's findings: 2027-01-01, by the supervisor (review-code/findings, review-code/extra-passes): 1 to 5, 7 to 10 and 12; 6 by the user
 - Gate 4, decisions approved: 2027-01-01, by the supervisor (decide/decisions, decide/parking-lot): all confirmed, every parked line a follow-up
+- Gate 5, pull request approved: 2027-01-01, by the supervisor (close/menu, close/pr-text, close/closing-commit)
 
 ## Skipped
 
@@ -198,11 +199,27 @@ changed at 02:21, `ci.md` and the new test's one setting at 02:28.
 - green, after the last change of every file: `node scripts/test.mjs --strict repo`; `… node` (791 tests: 788 passed, 3
   skipped); `npm run typecheck`
 - green at 02:24, after the last change of both scripts: `node scripts/check-harnesses.mjs --strict` with a browser for
-  Codex, opencode 2.3.0 and Antigravity (ten lines ok each), and for Codex without one (the note, no failure);
+  Codex, opencode 2.3.0 and Antigravity (ten lines ok each), and without `--strict` for Codex without one (the note, no
+  failure; under `--strict` that case fails);
   `node scripts/check-plugin-servers.mjs` with release 0.7.0 (three servers connected)
 - run again at 02:23 and 02:25, green: `node scripts/test.mjs rust` (882 passed), `npm run scan-skills`
 - not run again: clippy, `cargo fmt` and `actionlint`; nothing they read changed since ed4e8c90
 - `treefmt` ran on the files of both commits right before them
+
+### After the rebase before the hand-over
+
+Main had moved to 2e0e5e4e (pull request 313). The rebase onto it: `by the supervisor (start/base-moved)`. One conflict, in
+`docs/history.md`, settled by the user ("Apply your recommended options"): main's table without the four finished rows. The
+other commits are unchanged.
+
+Checks on the rebased branch, 2027-01-01, Linux, tree clean; only this file changed since:
+
+- green: `node scripts/test.mjs --strict repo`; `… node` (791 tests: 788 passed, 3 skipped); `… rust` (937 passed, and the
+  doctests); `npm run typecheck`; `cargo clippy …`; `cargo fmt --all -- --check`; `npm run scan-skills`
+- green: `node scripts/check-harnesses.mjs --strict` with a browser for Codex 0.180.0, opencode 2.3.0 and Antigravity 1.5.13
+  (ten lines ok each); `node scripts/check-plugin-servers.mjs` with release 0.7.0 and Claude Code 2.1.358 (three servers
+  connected)
+- `actionlint`: only the unknown key `cache-mode`, in `harnesses.yml` as on main and in `sync.yml`, where this branch adds it
 
 ## Rulings
 
@@ -228,7 +245,7 @@ changed at 02:21, `ci.md` and the new test's one setting at 02:28.
 - AGENTS.md: the trap on single tests that need a build does not name `tools/upstream-sync/src/application.test.mjs`. Older than the branch · follow-up
 - `scripts/check-plugin-servers.test.mjs`: it does not notice the trust step left out, a failed `marketplace add` that no longer stops the check, a `break` after the first failed install, or `CLAUDE_CONFIG_DIR` no longer set (measured in the supervisor's check) · follow-up
 - `scripts/check-plugin-servers.mjs`: when `claude mcp list` itself fails, the run ends with that one message and names no server · follow-up
-- `tools/upstream-sync/src/release.ts`: its two listings split `ls-tree --name-only` on line breaks, like the skills listing in `pstack.ts`. Older than the branch · follow-up
+- `tools/upstream-sync/src/adapters/release.ts`: its two listings split `ls-tree --name-only` on line breaks, like the skills listing in `pstack.ts`. Older than the branch · follow-up
 - `scripts/check-harnesses.mjs`: when deleting the partial agent-browser file fails too, that error replaces the one that explains the failure · follow-up
 
 ## Deviations
