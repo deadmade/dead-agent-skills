@@ -160,7 +160,11 @@ option, and the one round in which three agents draft competing designs and a fo
 `/design-feature`, `/refactor` (a restructuring), `/research-feature` (without the designs) and the plan review open it.
 It holds no step, so it is a plain reference and no stage file. Link it in Markdown, never only in backticks: the build
 opens the files a link names, and checks nothing in one named only in backticks. Why a harder design can win:
-[ADR 0030](../adr/0030-a-harder-design-wins-when-it-names-its-payoff.md).
+[ADR 0030](../adr/0030-a-harder-design-wins-when-it-names-its-payoff.md). A first trial on 2027-01-01, one run per case:
+a tiny change and a small personal tool started no designs and got the easy option; a web API whose request named later
+features started them, with storage and testing listed unasked, and the check refused some claimed payoffs in each
+design; a builder kept to its `Big choice:` line. The easy option first claimed a payoff without a reason, so it no
+longer has that line.
 
 `/design-feature` ends at Gate 2: it sets `phase: execute` and `now: Waiting for you: /implement <slug>`, writes no
 code, and `/implement` builds the plan with the method on the Gate 2 line and finishes the run, `finish` included

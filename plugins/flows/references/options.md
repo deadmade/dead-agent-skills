@@ -53,9 +53,10 @@ Effort: S | M | L
 → Recommendation: B, because <one sentence on its payoff, or on why the easy way is enough here>.
 ```
 
-One option is always the simplest that fully works, even when it isn't your pick. Leave out `used by` when no project
-was found. Options for a single finding need less: `+ <what it's good at here>` and `− <what it costs here>`, each with
-its `verified` or `inferred` mark, in place of the three lines from `Payoff` to `Costs later`.
+One option is always the simplest that fully works, even when it isn't your pick. The simplest option leaves out the
+`Payoff` line: it says what it costs later instead. Leave out `used by` when no project was found. Options for a
+single finding need less: `+ <what it's good at here>` and `− <what it costs here>`, each with its `verified` or
+`inferred` mark, in place of the three lines from `Payoff` to `Costs later`.
 <!-- overrides ponytail/skills/ponytail/SKILL.md: "| lite | Build what was asked. Name the smaller option in one line and let the user pick. |" -->
 
 ## Three designs
