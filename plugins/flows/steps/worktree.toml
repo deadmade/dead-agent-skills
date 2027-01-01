@@ -21,7 +21,7 @@ checkout's copy.
 <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "A native tool may start the new worktree from the remote default branch instead of `<START_HEAD>`" -->
 <!-- overrides superpowers/skills/using-git-worktrees/SKILL.md: "stop and ask your human partner which commit to build on before resetting anything." -->
 
-**Newer code.** Before the first task and after each rebase or merge, compare two commits:
+**Newer code.** Before the first task and after each rebase or merge, compare commits:
 
 - `<new>`: `git merge-base HEAD <branch> origin/<branch>` for the branch this one was cut from (leave out a name git
   doesn't know, never use a local one that is behind). After a rebase or merge, the commit moved onto or merged in.
@@ -29,9 +29,9 @@ checkout's copy.
   `git rev-list -1 --first-parent --before="<date> 00:00" <new>` for the day the plan or **Files** list was first
   approved.
 
-Read the diff of each path in `git diff --name-only <old> <new>` that they name or that holds a name they use. What no
-longer fits is a deviation: ask first. Once each stands under **Deviations**, write `Plan checked at <new>` in its
-place. Without an `<old>`, write `newer code: not checked` under **Skipped**.
+Read the diff of each path in `git diff --name-only <old> <new>` that the plan or list names or that holds a name it
+uses. What no longer fits is a deviation: ask first. Once each stands under **Deviations**, write `Plan checked at
+<new>` in its place. Without `<old>`, write `newer code: not checked` under **Skipped**.
 
 When the skill's baseline is red, also write the command and the failing tests under **Findings** in flow.md before you
 ask whether to go on or investigate first.
