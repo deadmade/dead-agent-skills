@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for http-runner-follow-ups.'
 ---
 
 # http-runner follow-ups: flow
@@ -22,7 +22,7 @@ Supervised: batch record factory/2026-12-24-audit-prompts-follow-ups.md in the g
 - Spec: [spec.md](spec.md)
 - Plan: [plan.md](plan.md)
 - ADRs: none; no decision here is hard to undo
-- Glossary: `Confirmed host` and `Typed value` in GLOSSARY.md change with the code (plan.md, Files)
+- Glossary: `Confirmed host` in GLOSSARY.md changed with the code; `Typed value` stayed true
 
 ## Gates
 
@@ -30,6 +30,7 @@ Supervised: batch record factory/2026-12-24-audit-prompts-follow-ups.md in the g
 - Gate 2, plan approved: 2026-12-31, execution: subagent-driven (`Supervisor (design-feature/gate-2): Yes, with subagents`, after its second check, Round 3 below). First asked 2026-12-26, not passed: two blocking gaps, Round 2
 - Gate 3, /review-code's findings: 2026-12-31, by the supervisor (review-code/findings) for 2 to 18; finding 1 and the two leaks 19 and 20 by the user (`User: pls apply your recomendations!`). Every-claim pass: none (`Supervisor (review-code/extra-passes)`)
 - Gate 4, decisions approved: 2027-01-01, by the supervisor (decide/decisions, decide/parking-lot). The two skipped checks and the README-only limits by the user (`User: pls apply your recomendations!`); the two commits by the supervisor (decide/commits) and the user; the rebase onto main by the user
+- Gate 5, pull request approved: 2027-01-01, by the supervisor (close/menu, close/pr-text, close/closing-commit)
 
 ## Skipped
 
@@ -74,11 +75,11 @@ Nobody found rewrites what was already saved.
 
 ## Findings
 
-Checks on 2027-01-01 at d8803bf3 (`git status --short`: only this run's folder), all green: `npm run typecheck`; `npm test`
-(repository checks with a build; Node 769 passed, 3 skipped; Rust 914 passed, 1 skipped); `cargo fmt --all -- --check`;
-`cargo clippy --workspace --all-targets --locked -- -D warnings`; `cargo deny check`; `npm run check:harnesses` (codex,
-antigravity and opencode, all ok; opencode through `nix shell nixpkgs#opencode`); `npm run scan-skills` (nothing high or
-critical).
+Checks on 2027-01-01 at 110658a7, after the rebase onto main e51b0378 (`git status --short`: empty), all green:
+`npm run typecheck`; `npm test` (repository checks with a build; Node 777 passed, 3 skipped; Rust 937 passed);
+`cargo fmt --all -- --check`; `cargo clippy --workspace --all-targets --locked -- -D warnings`; `cargo deny check`;
+`npm run check:harnesses` (codex, opencode and antigravity, all ok; opencode through Nix); `npm run scan-skills` (nothing
+high or critical). Commit ids elsewhere in this file are those from before that rebase; c5271d21 is now cae015ac, c79bf746 is 820b248e and d8803bf3 is 6c5aad18.
 
 ## Options
 
@@ -207,6 +208,7 @@ Left open, because only a line of the spec or the Design section settles them; t
 ## Tasks
 
 Base commit 1bb5d91a: rebased from 79cf1918 on 2026-12-31 before the build, by the supervisor (start/base-moved).
+Rebased again on 2027-01-01, after the build, onto main e51b0378 (the user's yes; start/base-moved).
 Baseline: 181 of 181 http-runner tests pass.
 
 Task 1: base 10d4f4477e3ea2dd49bb7addbfc443b6cc696bdd, files clean, size 521 of ~250
@@ -315,7 +317,7 @@ Fixed: 1 to 9, 11 to 16, 19 and 20 (commits 80540873 to d8803bf3), each checked 
 first check and passed the second. Left: 10 and 17 (older than this change) and 18 (that the name misleads was not
 confirmed); they go into the pull request.
 
-Claims left unchecked by the docs lens, both about time: README:134-135 (three nested `//a[…]` about 10 seconds, four more
+Claims left unchecked by the docs lens, both about time, with the line numbers of the review's day: README:134-135 (three nested `//a[…]` about 10 seconds, four more
 than a minute) and SKILL.md:20 (such a path can block the server for minutes).
 
 ## Learned
