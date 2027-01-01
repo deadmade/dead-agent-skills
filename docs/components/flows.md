@@ -69,14 +69,16 @@ ignore it.
 **The length limit.** The build fails when a composed file, any `.md` under `skills/` or `references/`, is longer than
 19,000 characters, and names the file and its length. Every build prints the length of each conductor. The limit is
 `LIMIT` in `compose.ts`. `LIMITS` holds the one exception: /design-feature's SKILL.md may have 19,545 and is almost
-there, so text added to a step it uses has to come out elsewhere.
+there, so text added to a step it uses has to come out elsewhere. /fix's SKILL.md is almost at its limit of 19,000 too,
+so the same holds for the steps it uses.
 
 **What the build notices.** It fails on:
 
 - a stage file that no conductor opens;
 - a step that `requires` another one which neither the conductor nor its stage files have;
-- a stage file named with its path in another form: a path without backticks or inside a longer code span, or a link. A
-  bare `building.md` in a sentence is fine;
+- a stage file named with its path in another form: a `<flow-root>/…` path without backticks or inside a longer code
+  span, or a link with `references/` in its path. A bare `building.md` in a sentence is fine. Other forms pass
+  unnoticed, such as a link to a file in the same folder or a path without `<flow-root>`;
 - a mistyped step line (`[step:execute]`, a trailing space, one in a bullet) in any file under the plugin's own `references/` and in any
   other file that holds a valid step line.
 
@@ -104,9 +106,10 @@ and would hand over the run's notes. The snapshots themselves hold everything th
 at one with `git show` sees more than the change.
 
 The script leaves the index, the branch and the files as they are. Ignored files, repositories inside the checkout and a
-file that vanishes while it runs aren't in the snapshot. In a repository without a commit it fails with git's message.
-Because no branch points to the commit, git's own clean-up may delete it once it is older than two weeks (git's
-default).
+new file that vanishes before the script adds it aren't in the snapshot. A tracked file that vanishes while the script
+runs can still stop it with git's `unable to stat`; a second run works. In a repository without a commit it fails with
+git's message. Because no branch points to the commit, git's own clean-up may delete it once it is older than two weeks
+(git's default).
 
 A deviation, such as a file that isn't on the list, stops the build until the user has decided. A task more than twice
 its planned size (tests included, lockfiles not) is no deviation: it is noted under **Rulings**, and the build goes on.
@@ -130,24 +133,26 @@ when real `/fix` runs reach that stop (0 of 11 recorded ones did).
 
 ## Newer code
 
-A build often starts on newer code than its plan was checked against, or is rebased onto it midway. /design-feature writes
-`Plan checked at <commit>` into flow.md when its plan review starts (`skills/design-feature/references/evaluate.md`). The
-worktree step compares the plan's paths and names with what changed since on the branch the build was cut from, never with
-the build's own commits, and then moves that line on. A run without the line is compared with the last commit on the main
-line before the day its gate was approved. That can miss older commits that arrived by a fast-forward, and a repository whose
-commits are all from that day can't be compared. Then, and when git lost every snapshot a review would start from, the
-run gets a line under **Skipped**, which the user accepts at Decide.
+A build often starts on newer code than its plan was checked against, or is rebased onto it midway. /design-feature
+writes `Plan checked at <commit>` into flow.md when its plan review starts
+(`skills/design-feature/references/evaluate.md`). The worktree step compares the plan's paths and names with what
+changed since on the branch the build was cut from, never with the build's own commits, and then moves that line on. A
+run without the line is compared with the last commit on the main line before the day its gate was approved. That can
+miss older commits that arrived by a fast-forward, without a note. A repository whose commits are all from that day or
+later can't be compared: that gets a line under **Skipped**, and so does a review whose starting snapshot git no longer
+has. The user accepts such lines at Decide.
 
-What a design wrote outside its run folder, the glossary entries and decision records, moves with that folder
-(`skills/implement/SKILL.md`), because only /design-feature's notes name them. Two stops belong to this part, both the
-user's in /factory's stop table: `worktree/newer-code` and `worktree/file-move`.
+What a design wrote outside its run folder, the glossary entries and decision records, moves with that folder, since it
+usually isn't committed either. /implement does it (`skills/implement/SKILL.md`), because only /design-feature's notes
+name these files. Two stops belong to this part, both the user's in /factory's stop table: `worktree/newer-code` and
+`worktree/file-move`.
 
 ## /design-feature
 
 **The design check.** One fresh reviewer compares the spec and the Design section with the code before Gate 1
-(`skills/design-feature/references/gate-1.md`). All 19 finished designs before it had
-Gate 1 reopened, about 30 times together, most often for the file list or the wiring map. Whether the check lowers that is not measured yet: count the `Reopened` entries
-on the Gate 1 lines of later runs.
+(`skills/design-feature/references/gate-1.md`). All 19 finished designs before it that are still in `docs/features/` had
+Gate 1 reopened, about 30 times together, most often for the file list or the wiring map. Whether the check lowers that
+is not measured yet: count the `Reopened` entries on the Gate 1 lines of later runs.
 
 `/design-feature` ends at Gate 2: it sets `phase: execute` and `now: Waiting for you: /implement <slug>`, writes no
 code, and `/implement` builds the plan with the method on the Gate 2 line and finishes the run, `finish` included
