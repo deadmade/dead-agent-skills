@@ -209,7 +209,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
       ),
     );
     const usesPhases = lines.slice(end).includes('[step: phases]');
-    const holdsSteps = rel.startsWith('references/') || lines.slice(end).some((line) => STEP.test(line));
+    const checksStepLines = rel.startsWith('references/') || lines.slice(end).some((line) => STEP.test(line));
     const phases: { n: string; name: string; runs: string; output: string; gate: boolean; at: number }[] = [];
     let current: (typeof phases)[number] | undefined;
     for (let i = end; i < lines.length; i++) {
@@ -255,7 +255,7 @@ export function composeFlows(pluginDir: string, tokens: HostTokens): Composed {
     lines.forEach((line, i) => {
       if (dropped.has(i) || OVERRIDE.test(line)) return;
       const name = i >= end ? STEP.exec(line)?.[1] : undefined;
-      if (!name && holdsSteps && i >= end && NEAR_STEP.test(line))
+      if (!name && checksStepLines && i >= end && NEAR_STEP.test(line))
         throw new ComposeError(rel, i + 1, `"${line}" looks like a step line; write it alone as [step: <name>]`);
       if (!name) return out.push(resolve(line, rel, i + 1));
       const builtIn = name === 'phases' || name === 'host';
@@ -397,8 +397,8 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
         : path.startsWith('<skill-dir>/') && flow
           ? join(dest, 'skills', flow, path.slice('<skill-dir>/'.length))
           : undefined;
-    const linkTarget = (link: string) =>
-      relative(dest, placed(link) ?? join(dest, rel, '..', link))
+    const builtPath = (path: string) =>
+      relative(dest, placed(path) ?? join(dest, rel, '..', path))
         .split(sep)
         .join('/');
     lines.forEach((line, i) => {
@@ -429,7 +429,7 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
         ...[...rest.matchAll(FLOW_ROOT_PATH)].map(([raw]) => raw.replace(/[.,;:]+$/, '')),
         ...[...rest.matchAll(LINK)].map(([, link]) => link),
       ];
-      for (const file of new Set(named.map(linkTarget)))
+      for (const file of new Set(named.map(builtPath)))
         if (stageFiles.has(file))
           problem(`names the stage file ${file} in a form that doesn't open it; write \`<flow-root>/${file}\``);
     });
@@ -443,7 +443,7 @@ export function checkBuilt(dest: string, target: TargetId, composed: Composed): 
     const uses = composed.uses[flow!];
     const linked = [...text.matchAll(LINK)]
       .filter(([, link]) => !/^\w+:/.test(link))
-      .map(([, link]) => linkTarget(link));
+      .map(([, link]) => builtPath(link));
     const texts = [rel, ...new Set([...linked, ...composed.opens[flow!]])]
       .filter((file) => existsSync(join(dest, file)))
       .map((file) => ({ file, lines: read(join(dest, file)).split('\n') }));

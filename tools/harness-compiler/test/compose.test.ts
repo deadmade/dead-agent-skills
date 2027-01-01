@@ -580,6 +580,14 @@ test("checkBuilt: a stage file named in a form that doesn't open it is a problem
     assert.equal(problems.length, 1, line);
     assert.match(problems[0], /skills\/c\/SKILL\.md:6: names the stage file references\/s\.md in a form/, line);
   }
+  const wrong = 'See <flow-root>/references/s.md.\n';
+  for (const file of ['references/r.md', 'skills/d/SKILL.md']) {
+    const text = file === 'skills/d/SKILL.md' ? `${CONDUCTOR}${wrong}` : wrong;
+    const { problems } = checked({ ...files, 'skills/c/SKILL.md': `${CONDUCTOR}${OPENS_S}\n`, [file]: text });
+    assert.equal(problems.length, 1, file);
+    assert.ok(problems[0].startsWith(`[claude-code] ${file}:`), problems[0]);
+    assert.match(problems[0], /names the stage file references\/s\.md in a form/, file);
+  }
   assert.deepEqual(
     problemsWith('`s.md` holds it; see <flow-root>/references/plain.md and [p](../../references/plain.md).'),
     [],
