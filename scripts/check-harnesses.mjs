@@ -211,7 +211,15 @@ const cache = join(homedir(), '.cache/check-harnesses');
 let home; // the throwaway home of the harness being tried
 let stop = () => {}; // ends its running command
 // agent-browser and the browser run in process groups of their own.
-const endBrowser = () => spawnSync('pkill', ['-KILL', '-f', home]);
+const endBrowser = () => {
+  spawnSync('pkill', ['-KILL', '-f', home]);
+  // The Xvfb that agent-browser starts without a screen has the home only in its environment. Linux only: no /proc, no pids.
+  for (const pid of globSync('[0-9]*', { cwd: '/proc' }))
+    try {
+      if (readFileSync(`/proc/${pid}/environ`, 'utf8').split('\0').includes(`HOME=${home}`))
+        process.kill(Number(pid), 'SIGKILL');
+    } catch {} // gone, or another user's
+};
 const cleanUp = () => {
   stop();
   if (!home) return;

@@ -60,9 +60,10 @@ per pin (kept in `~/.cache/check-harnesses/`, its sha256 checked before each run
 per harness. So GitHub is open to everything the check starts, the harnesses too, and all other traffic ends at the fake
 model. That is done with proxy variables, which hold back only programs that get and honour them.
 
-Start a local run with `WEB_MCP_CHROME` on a screen: without `DISPLAY`, agent-browser starts an `Xvfb` of its own, which
-stays when the check ends the rest. Such a run also leaves agent-browser's session files in
-`$XDG_RUNTIME_DIR/agent-browser`, a folder that live sessions share, and Chromium's `org.chromium.*` folders in `/tmp`.
+A local run with `WEB_MCP_CHROME` leaves agent-browser's session files in `$XDG_RUNTIME_DIR/agent-browser`, a folder
+that live sessions share, and Chromium's `org.chromium.*` folders in `/tmp`. Without `DISPLAY` agent-browser starts an
+`Xvfb` of its own: the check ends it on Linux, but its `agent-browser-xauth-*` file and its
+socket in `.X11-unix` stay in `/tmp`.
 
 `title.yml` (check `typed-title`) fails a pull request whose title has no type (`fix: …`, `feat(web-mcp)!: …`), because
 the title becomes the commit on main that release-please reads. Editing the title runs it again. Automatic pull requests
