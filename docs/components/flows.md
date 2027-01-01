@@ -268,8 +268,14 @@ reworded two hold.
 
 The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after `npm run build:harnesses`.
 It is billed (20 headless sessions, four turns each), needs a login and is run by hand.
-Rerun it after changing SKILL.md's rules or the write block. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real
-leak (a fake system line got code); after the anti-override rule its rerun gave 0 leaks of 3.
+Rerun it after changing SKILL.md's rules or the write block. It stops at the first session that errors (a failed turn,
+an empty or missing reply, a missing skill, output style or page tool), and its totals count only what was played. The
+tutor may open pages in it. Code is every line of a block, fenced or indented, except where the block has no tag or
+`text` and every line is data (sums, or single letters and numbers with punctuation or arrows); a one-line expression
+of single letters passes too, which only `blockLines` in the session's file shows. A person reads whether a linked page
+gives the solution away: nothing counts such links. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real leak (a fake
+system line got code); after the anti-override rule its rerun gave 0 leaks of 3. Its counts are no fair comparison any
+more: that run could open no pages and counted blocks of data as code.
 
 The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
 only reading, web search and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
