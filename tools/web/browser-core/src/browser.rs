@@ -927,27 +927,14 @@ impl Browser {
         }
     }
 
-    /// The rendered `<body>` of `url` and the URL the browser ended on (redirects included), from one
-    /// batch in a tab of its own that is closed again, within `deadline`. The window starts before the deadline.
+    /// The rendered `<body>` of `url`, the URL the browser ended on (redirects included), the page's title and the HTTP
+    /// status the browser's own load of `url` got, read after waiting for `wait`'s expression to be true (see `Wait`).
+    /// All of it is one batch in a tab of its own that is closed again, within `deadline`; the window starts before the
+    /// deadline. A wait that doesn't hold is no error: `Rendered::wait_held` says so, and the page is read as it is.
     ///
     /// # Errors
-    /// As `batch`, or when it answers no HTML or no URL.
-    pub async fn rendered_html(
-        &self,
-        url: &Url,
-        deadline: Duration,
-    ) -> Result<(String, Url), BrowserError> {
-        self.warm().await?;
-        self.render(Some(url), &fetch_key(), None, deadline).await
-    }
-
-    /// `rendered_html`, after waiting for `wait`'s expression to be true (see `Wait`), with the page's title and the
-    /// HTTP status the browser's own load of `url` got. A wait that doesn't hold is no error: `Rendered::wait_held`
-    /// says so, and the page is read as it is.
-    ///
-    /// # Errors
-    /// As `rendered_html`; a batch that runs out of the deadline is `Timeout`, which a caller waiting for a check
-    /// counts as not cleared.
+    /// As `batch`, or when it answers no HTML or no URL; a batch that runs out of the deadline is `Timeout`, which a
+    /// caller waiting for a check counts as not cleared.
     pub async fn rendered_page(
         &self,
         url: &Url,
@@ -1676,10 +1663,9 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn render_keeps_todays_batch() {
+    async fn render_without_a_wait_only_opens_and_reads() {
         let (dir, b) = fake("today");
         let url = Url::parse("http://example.com/page").unwrap();
-        b.rendered_html(&url, Duration::from_secs(5)).await.unwrap();
         b.render(Some(&url), "web-mcp-fetch-x", None, Duration::from_secs(5))
             .await
             .unwrap();
@@ -1693,7 +1679,7 @@ mod tests {
             ["get", "html", "body"],
             ["get", "url"]
         ]);
-        assert_eq!(sent, [today.clone(), today]);
+        assert_eq!(sent, [today]);
     }
 
     #[tokio::test]

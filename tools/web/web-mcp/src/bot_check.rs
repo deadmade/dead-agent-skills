@@ -1,4 +1,4 @@
-//! What a bot check looks like to `fetch`.
+//! What a bot check looks like to `fetch`. `rows` uses `CLEARED` alone, to wait while a page has a check title.
 
 use reqwest::header::HeaderMap;
 

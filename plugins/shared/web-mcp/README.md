@@ -45,10 +45,14 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   and returns the two largest (`group` 1 or 2 picks one).
   `item`, a CSS selector, overrides the guess: on a Geizhals result page the guide text is group 2, so the filters are
   read with `item`. `limit` is 1 to 200 (default 30); the reply is capped at about 12,000 characters, never cuts a row
-  in half, and ends each group with `Showing <k> of <total>.`. It reads what has loaded, with no scrolling and no
-  pagination, and keeps a 1 s gap between its pages to one host (a `fetch` to that host right after it waits for the
-  rest). The page is archived under `.web/`. With no group found it gives the first heading, the text length and two
-  hints: try `item`, or the page may still be loading. It does not detect bot walls. Detection is tested on captured pages
+  in half, and ends each group with `Showing <k> of <total>.`. It waits until the page has
+  settled: its number of elements and the length of its text have not changed for 1.5 s, its load is at least 2.5 s ago
+  and it shows at least 200 characters. After 8 s it reads the page anyway and adds a note that the page had not settled,
+  so the list may be incomplete. It neither scrolls nor turns pages, and it misses a list that comes later than about
+  2.5 s after the load on a page that is otherwise still. It keeps a 1 s gap between its pages to one host (a `fetch` to
+  that host right after it waits for the rest). The page is archived under `.web/`. With no group found it gives the first heading, the text length and two
+  hints: try `item`, or the page may still be loading. It does not detect bot walls, but it waits while a page has one of
+  four known check titles ("Just a moment..." is one). Detection is tested on captured pages
   in `tools/web/web-mcp/tests/fixtures/rows/`.
 
 ## How search reads engines

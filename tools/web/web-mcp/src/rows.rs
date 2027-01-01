@@ -4,11 +4,12 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::fmt::Write as _;
 use std::time::Duration;
 
-use browser_core::browser::BrowserError;
+use browser_core::browser::{BrowserError, Wait};
 use dom_query::{Document, Matcher, NodeData, NodeId, NodeRef};
 use url::Url;
 
 use crate::Ctx;
+use crate::bot_check;
 use crate::fetch::private_landing;
 use crate::guard::{self, Scan, UNTRUSTED};
 use crate::papers::collapse;
@@ -38,6 +39,21 @@ const GAP: Duration = Duration::from_secs(1);
 const MAX_HTML: usize = 4 * 1024 * 1024;
 const NOT_SHOWN: &str = "script, style, template, noscript, [hidden], [aria-hidden=\"true\"]";
 
+/// True once the page has settled: neither its number of elements nor the length of its text has changed for 1.5 s, its
+/// load event is at least 2.5 s ago, and it shows at least 200 characters. It keeps what it saw last on `window`, so a
+/// reload starts it afresh. It must not end in `;` (see `Wait::js`).
+const SETTLED: &str = r"(() => {
+  const w = window, t = performance.now(), b = document.body;
+  const load = performance.getEntriesByType('navigation')[0]?.loadEventEnd;
+  const seen = b ? b.getElementsByTagName('*').length + ':' + b.textContent.length : '';
+  if (w.__rowsSeen !== seen) { w.__rowsSeen = seen; w.__rowsSince = t; return false; }
+  return load > 0 && t - load >= 2500 && t - w.__rowsSince >= 1500 && b.innerText.trim().length >= 200;
+})()";
+/// How long a page may take to settle, as two waits of half each (see `Wait::timeout`).
+const SETTLE_WAIT: Duration = Duration::from_secs(8);
+const UNSETTLED: &str =
+    "(The page had not settled when it was read, so this list may be incomplete.)";
+
 pub struct Row {
     pub text: String,
     pub link: Option<Url>,
@@ -58,7 +74,8 @@ struct Candidate<'a> {
     volume: usize,
 }
 
-/// The `rows` tool: opens `url` in a throwaway tab, archives the page and prints its repeating groups.
+/// The `rows` tool: opens `url` in a throwaway tab, waits until it has settled, archives the page and prints its
+/// repeating groups.
 ///
 /// # Errors
 /// For arguments out of range, an invalid `item` selector, or a page that did not render.
@@ -76,18 +93,25 @@ pub async fn run(
         return Err(format!("`limit` must be 1 to {MAX_LIMIT}"));
     }
     item.map(matcher).transpose()?; // a typo costs no page load
+    let js = format!("{} && {SETTLED}", bot_check::CLEARED);
+    let wait = Wait {
+        js: &js,
+        timeout: SETTLE_WAIT,
+    };
     let read = {
         let _slot = ctx.limits.acquire_with(url, GAP).await;
         ctx.browser
-            .rendered_html(url, ctx.browser.fallback_deadline)
+            .rendered_page(url, ctx.browser.fallback_deadline, wait)
             .await
     };
-    let (html, landed) = read.map_err(|e| match e {
+    let page = read.map_err(|e| match e {
         BrowserError::Timeout(_) => {
             format!("{url} did not render: {e}. The page is probably still loading.")
         }
         e => format!("{url} did not render: {e}"),
     })?;
+    let (html, landed) = (page.html, page.landed);
+    let notes = if page.wait_held { "" } else { UNSETTLED };
     // A requested private address is read, as `fetch` does; a public one must not land on one.
     if !private_landing(url).await && private_landing(&landed).await {
         return Err(format!(
@@ -124,7 +148,7 @@ pub async fn run(
         // It quotes the page's heading, so it is guarded like the rows.
         let found =
             format!("No repeating group found. {heading}. Page text: {chars} characters. {hint}");
-        return Ok(guard::reply(&source, &found, "", Scan::Remove));
+        return Ok(guard::reply(&source, &found, notes, Scan::Remove));
     }
     if let Some(g) = group.filter(|g| *g > groups.len()) {
         let only = if item.is_some() {
@@ -138,7 +162,7 @@ pub async fn run(
     Ok(guard::reply(
         &source,
         &render(&groups, group, limit, budget),
-        "",
+        notes,
         Scan::Remove,
     ))
 }

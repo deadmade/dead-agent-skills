@@ -23,6 +23,18 @@ captured pages in `tests/fixtures/rows/` (`docs/adr/0013-rows-tool-and-shop-skil
 visit budget that charges text by bytes, because a hostile page can hide a huge text node under thousands of nested
 parents (`docs/solutions/rows-walk-budget-counts-bytes-not-nodes.md`).
 
+`rows` reads a page once it has settled (`SETTLED` in `rows.rs`, handed to `rendered_page` as its `Wait`): neither its
+number of elements nor the length of its text has changed for 1.5 s, at least 2.5 s have passed since its load event, it
+shows at least 200 characters, and its title is none of the four check titles (`bot_check::CLEARED`). It waits at most
+8 s (`SETTLE_WAIT`), then reads the page anyway and adds the note `UNSETTLED`, because a page with a ticking clock is
+still readable. Known limits:
+
+- A list that comes later than about 2.5 s after the load, on a page that is otherwise still, is missed without a note.
+- A finished page with under 200 characters, or a real page with exactly a check title (`rows` has no limit on the
+  page's length here, unlike `fetch`), takes the 8 s and gets the note.
+- The 8 s are two waits of 4 s, so behind a check page that reloads, the real page has about 1.5 s to load, or it gets
+  the note too.
+
 Claude Code overlaps several MCP calls from one message only when the tool has `read_only_hint`; a call without it runs
 alone and delays those after it (measured on 2.1.301). `browser` goes without on purpose, so calls that steer one tab
 stay in order. Adding the hint would reorder them.
@@ -103,8 +115,9 @@ again.
 
 ### Bot checks
 
-`bot_check.rs` recognises a bot check, for `fetch.rs` only (the `fetch` tool and a search's page fetches; the engines
-have their own markers): a 403 or 503 with `cf-mitigated: challenge` (any case; read before the 429/503 retry, so a
+`bot_check.rs` recognises a bot check, for `fetch.rs` (the `fetch` tool and a search's page fetches; the engines
+have their own markers). `rows` uses only its `CLEARED`, to wait while a page has a check title, and none of the other
+signs. They are: a 403 or 503 with `cf-mitigated: challenge` (any case; read before the 429/503 retry, so a
 challenge's `Retry-After` is not slept), a script that runs (no `type`, a JavaScript one or `module`) and assigns
 `_cf_chl_opt` outside a string literal (Cloudflare's page, whatever its length), or a short page (under
 `SHORT_PAGE_CHARS`, 2,000 characters of whitespace-collapsed body text, scripts and styles left out) whose `<title>` is

@@ -437,7 +437,7 @@ impl Server {
     }
 
     #[tool(
-        description = "Open one http(s) page in web-mcp's browser and return its two largest groups of repeating items (ads, products, search hits) as numbered rows: text plus link. The page is archived under .web/. If the guessed group is wrong, pass `item`, a CSS selector.",
+        description = "Open one http(s) page in web-mcp's browser and return its two largest groups of repeating items (ads, products, search hits) as numbered rows: text plus link. It waits until the page stops changing, at most 8 s. The page is archived under .web/. If the guessed group is wrong, pass `item`, a CSS selector.",
         annotations(read_only_hint = true)
     )]
     async fn rows(&self, Parameters(args): Parameters<RowsArgs>) -> CallToolResult {
