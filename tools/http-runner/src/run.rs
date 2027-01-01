@@ -9,13 +9,13 @@ use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use encoding_rs::{Encoding, UTF_8};
+use encoding_rs::{Encoding, UTF_8, WINDOWS_1252};
 use reqwest::{Client, Method, StatusCode};
 use tokio::task::spawn_blocking;
 
-use crate::extract::{credential_values, from_body, within_limits};
+use crate::extract::{PADDING, credential_values, from_body, within_limits};
 use crate::login_page::{Ask, HostFields, Outcome, Pages};
-use crate::mask::{Masker, Place, escape, maskable};
+use crate::mask::{Masker, Place, ends_with_escape, escape, maskable};
 use crate::parse::{ParsedFile, Part, Request, Source, Text, parse};
 use crate::replies::{self, Exchange};
 use crate::store::Store;
@@ -26,6 +26,7 @@ const MAX_RESULT: usize = 40_000;
 /// Compression makes a large reply cheap to send, and everything after reading it grows with its size.
 const MAX_REPLY_BYTES: usize = 32 * 1024 * 1024;
 const OUT_OF_TIME: &str = "masking this reply did not finish before the call's deadline.";
+const FOUND_LATE: &str = "a later step of this run may have named a secret in this one, and there was no time left to hide it.";
 const CALL_AGAIN: &str = "call `run` again";
 
 /// What every run shares.
@@ -95,7 +96,18 @@ async fn go(ctx: &Ctx, args: &RunArgs, masker: &mut Masker) -> Result<String, St
     let hosts = hosts(&chain);
     add_typed(ctx, &hosts, masker)?;
     login(ctx, &hosts, args.retype_login, started).await?;
-    let typed = add_typed(ctx, &hosts, masker)?;
+    let mut typed = add_typed(ctx, &hosts, masker)?;
+    // Noted before anything is sent: a reply to an earlier request may already carry a later login.
+    for request in &chain {
+        if let Some(basic) = &request.basic {
+            let key = request.origin.login_key();
+            if let Some(user) = typed.known(&key, &basic.user)
+                && let Some(password) = typed.known(&key, &basic.password)
+            {
+                add_basic_login(masker, &mut typed, key, &user, &password);
+            }
+        }
+    }
     let sending = Sending {
         ctx,
         file: &args.file,
@@ -104,6 +116,7 @@ async fn go(ctx: &Ctx, args: &RunArgs, masker: &mut Masker) -> Result<String, St
         typed,
         masked: masked_sources(&file),
         replies: HashMap::new(),
+        read_as: vec![UTF_8, WINDOWS_1252],
         ran: Vec::new(),
     };
     Ok(sending.send(&chain).await)
@@ -184,20 +197,18 @@ fn visit<'a>(
     Ok(())
 }
 
-/// Each host of the chain, once, with every secret name its requests use.
+/// Each host and port of the chain, once, with every secret name its requests use.
 fn hosts(chain: &[&Request]) -> Vec<HostFields> {
     let mut hosts: Vec<HostFields> = Vec::new();
     for request in chain {
-        let index = hosts
-            .iter()
-            .position(|h| h.host == request.origin.host)
-            .unwrap_or_else(|| {
-                hosts.push(HostFields {
-                    host: request.origin.host.clone(),
-                    names: Vec::new(),
-                });
-                hosts.len() - 1
+        let key = request.origin.login_key();
+        let index = hosts.iter().position(|h| h.host == key).unwrap_or_else(|| {
+            hosts.push(HostFields {
+                host: key,
+                names: Vec::new(),
             });
+            hosts.len() - 1
+        });
         for part in parts(request) {
             if let Part::Secret(secret) = part
                 && !hosts[index].names.contains(secret)
@@ -212,10 +223,43 @@ fn hosts(chain: &[&Request]) -> Vec<HostFields> {
 /// The store as sending began: requests fill from this alone, so what is sent is what is masked.
 #[derive(Default)]
 struct Typed {
-    /// Every value of each host, for the check on reply values.
+    /// Every value of each `Origin::login_key`, for the check on reply values.
     values: HashMap<String, Vec<String>>,
-    /// The value for each `(host, name)` the chain uses.
+    /// The value for each `(login key, name)` the chain uses.
     secrets: HashMap<(String, String), String>,
+}
+
+impl Typed {
+    /// `text` as a request to `key` sends it, or `None` when it needs more than literals and typed
+    /// values.
+    fn known(&self, key: &str, text: &Text) -> Option<String> {
+        text.0
+            .iter()
+            .map(|part| match part {
+                Part::Lit(lit) => Some(lit.as_str()),
+                Part::Secret(secret) => self
+                    .secrets
+                    .get(&(key.to_string(), secret.clone()))
+                    .map(String::as_str),
+                _ => None,
+            })
+            .collect()
+    }
+}
+
+/// Adds a Basic login of `key` to the mask, and its Base64, which it returns, to what a reply must
+/// not carry elsewhere.
+fn add_basic_login(
+    masker: &mut Masker,
+    typed: &mut Typed,
+    key: String,
+    user: &str,
+    password: &str,
+) -> String {
+    masker.add_basic(user, password);
+    let token = STANDARD.encode(format!("{user}:{password}"));
+    typed.values.entry(key).or_default().push(token.clone());
+    token
 }
 
 /// Adds every saved value of `hosts` to `masker` and returns them.
@@ -372,8 +416,24 @@ struct Sending<'a> {
     masker: &'a mut Masker,
     typed: Typed,
     masked: Vec<(String, Source)>,
-    replies: HashMap<String, Reply>,
-    ran: Vec<String>,
+    replies: HashMap<String, Arc<Reply>>,
+    /// Every encoding a reply of this run was read in, and the two in which a server may read a request
+    /// before it repeats it; headers are always read as UTF-8.
+    read_as: Vec<&'static Encoding>,
+    ran: Vec<Ran>,
+}
+
+/// A request of this run that got its reply, with what masking its file again needs.
+struct Ran {
+    name: String,
+    /// Its line in the result.
+    summary: String,
+    /// `None` when there is no file, or none with content that could hold a secret.
+    saved_to: Option<PathBuf>,
+    outgoing: Arc<Outgoing>,
+    status: StatusCode,
+    /// The mask's `value_count` when the file was written.
+    masked_with: usize,
 }
 
 impl Sending<'_> {
@@ -381,14 +441,17 @@ impl Sending<'_> {
     async fn send(mut self, chain: &[&Request]) -> String {
         let mut result = String::new();
         for (i, request) in chain.iter().enumerate() {
+            let outgoing = self.outgoing(request);
+            // Also when filling failed: it may have found a secret before that.
+            self.remask_earlier(false).await;
+            let outgoing = match outgoing {
+                Ok(outgoing) => Arc::new(outgoing),
+                Err(why) => return self.stopped(request, &format!("was not sent: {why}")),
+            };
             let remaining = self.ctx.deadline.saturating_sub(self.started.elapsed());
             if remaining.is_zero() {
                 return self.out_of_time(None, &chain[i..]);
             }
-            let outgoing = match self.outgoing(request) {
-                Ok(outgoing) => outgoing,
-                Err(why) => return self.stopped(request, &format!("was not sent: {why}")),
-            };
             let answer = match tokio::time::timeout(remaining, self.fetch(&outgoing)).await {
                 Err(_) => return self.out_of_time(Some(name(request)), &chain[i + 1..]),
                 Ok(Err(e)) => {
@@ -403,13 +466,23 @@ impl Sending<'_> {
                 Ok(Ok(answer)) => answer,
             };
             let (status, reply) = answer;
+            if let Some(reply) = &reply {
+                let encoding = charset(&reply.headers);
+                if !self.read_as.contains(&encoding) {
+                    self.read_as.push(encoding);
+                }
+            }
             let Masked {
                 reply,
                 exchange,
                 withheld,
-            } = self.mask(request, outgoing, status, reply).await;
-            let saved = replies::save(self.file, name(request), &exchange);
-            let saved = match &saved {
+                unread,
+            } = self
+                .mask(request, outgoing.clone(), status, reply.map(Arc::new))
+                .await;
+            let saved_to = replies::save(self.file, name(request), &exchange);
+            self.remask_earlier(unread).await;
+            let saved = match &saved_to {
                 Ok(path) => path.display().to_string(),
                 Err(why) => format!("not saved: {}", self.masker.apply(why)),
             };
@@ -418,14 +491,69 @@ impl Sending<'_> {
                 return with_unsent(result, &chain[i + 1..]);
             }
             if i + 1 < chain.len() {
-                self.ran.push(format!(
-                    "{}: received, {status}, saved to {saved}",
-                    name(request)
-                ));
+                self.ran.push(Ran {
+                    name: name(request).to_string(),
+                    summary: format!("{}: received, {status}, saved to {saved}", name(request)),
+                    saved_to: saved_to.ok(),
+                    outgoing,
+                    status,
+                    masked_with: self.masker.value_count(),
+                });
             }
             self.replies.insert(name(request).to_string(), reply);
         }
         result
+    }
+
+    /// Hides what the mask has learned since in the files this run saved earlier. They lose their
+    /// content when the time is up, or when `unread`: a reply may have named a secret nobody read.
+    async fn remask_earlier(&mut self, unread: bool) {
+        let count = self.masker.value_count();
+        let until = self.started + self.ctx.deadline;
+        for ran in &mut self.ran {
+            let Some(path) = &ran.saved_to else {
+                continue;
+            };
+            if !unread && ran.masked_with == count {
+                continue;
+            }
+            let masked = match self.replies.get(&ran.name) {
+                Some(reply) if !unread => {
+                    let (masker, read_as) = (self.masker.clone(), self.read_as.clone());
+                    let (outgoing, status, reply) =
+                        (ran.outgoing.clone(), ran.status, reply.clone());
+                    // From the raw reply: a value masked before could hide the start of a longer one.
+                    let job = spawn_blocking(move || {
+                        masked_exchange(&masker, &read_as, &outgoing, status, &reply, until)
+                    });
+                    let done = tokio::time::timeout_at(until.into(), job).await;
+                    done.ok().and_then(Result::ok).flatten()
+                }
+                _ => None,
+            };
+            let removed = masked.is_none();
+            let exchange = masked.unwrap_or_else(|| {
+                withheld_exchange(ran.outgoing.method.to_string(), ran.status, FOUND_LATE)
+            });
+            match replies::rewrite(path, &exchange) {
+                Ok(()) if removed => {
+                    ran.summary.push_str("; its content was removed, because a later step of this run may have named a secret in it and there was no time left to hide it");
+                    ran.saved_to = None;
+                }
+                Ok(()) => {}
+                Err(why) => {
+                    let note = format!(
+                        "; it may hold a secret found later, because it cannot be written again: {}",
+                        self.masker.apply(&why)
+                    );
+                    // A second secret can fail on the same file.
+                    if !ran.summary.ends_with(&note) {
+                        ran.summary.push_str(&note);
+                    }
+                }
+            }
+            ran.masked_with = count;
+        }
     }
 
     /// Whether `request` carries a typed value, or a reply value that is in the mask.
@@ -439,7 +567,7 @@ impl Sending<'_> {
                 .replies
                 .get(from)
                 .and_then(|reply| read(reply, source).ok())
-                .is_some_and(|value| self.masker.holds(&value)),
+                .is_some_and(|value| held(self.masker, &value)),
             _ => false,
         })
     }
@@ -465,15 +593,8 @@ impl Sending<'_> {
         if let Some(basic) = &request.basic {
             let user = self.fill(request, &basic.user, Place::Other)?;
             let password = self.fill(request, &basic.password, Place::Other)?;
-            self.masker.add_basic(&user, &password);
-            let token = STANDARD.encode(format!("{user}:{password}"));
-            // shortcut: noted when sent, so it misses a Basic header later in the chain; note them all before sending if a carrier ever replays stored credentials.
-            let host = request.origin.host.clone();
-            self.typed
-                .values
-                .entry(host)
-                .or_default()
-                .push(token.clone());
+            let key = request.origin.login_key();
+            let token = add_basic_login(self.masker, &mut self.typed, key, &user, &password);
             headers.push(("Authorization".into(), format!("Basic {token}")));
         }
         let place = body_place(&headers);
@@ -490,8 +611,10 @@ impl Sending<'_> {
     }
 
     fn fill(&mut self, request: &Request, text: &Text, place: Place) -> Result<String, String> {
+        let key = request.origin.login_key();
         let mut out = String::new();
         let mut digit_values = Vec::new();
+        let mut reply_spans = Vec::new();
         for part in &text.0 {
             let value = match part {
                 Part::Lit(lit) => {
@@ -501,7 +624,7 @@ impl Sending<'_> {
                 Part::Secret(secret) => self
                     .typed
                     .secrets
-                    .get(&(request.origin.host.clone(), secret.clone()))
+                    .get(&(key.clone(), secret.clone()))
                     .cloned()
                     .ok_or_else(|| format!("no value is saved for `{secret}`"))?,
                 Part::Reply {
@@ -515,6 +638,7 @@ impl Sending<'_> {
                         .and_then(|reply| read(reply, source))
                         .map_err(|why| format!("cannot read from `{from}`: {why}"))?;
                     self.refuse_foreign(request, &value)?;
+                    self.add_misread(&key, from, &value)?;
                     value
                 }
                 Part::Guid => new_guid()?,
@@ -523,38 +647,110 @@ impl Sending<'_> {
                     .to_string(),
                 Part::Timestamp => jiff::Timestamp::now().as_second().to_string(),
             };
-            let masked = match part {
-                Part::Secret(_) => true,
-                Part::Reply { .. } => self.masker.holds(&value),
-                _ => false,
+            let secret = match part {
+                Part::Secret(_) => Some(value.as_str()),
+                // The server may trim the padding, so the digits count also when the mask holds it.
+                Part::Reply { .. } if held(self.masker, &value) => Some(value.trim()),
+                _ => None,
             };
-            if masked && maskable(&value) && value.bytes().all(|b| b.is_ascii_digit()) {
-                digit_values.push(out.len()..out.len() + value.len());
+            if let Some(secret) = secret
+                && maskable(secret)
+                && secret.bytes().all(|b| b.is_ascii_digit())
+                && let Some(at) = value.find(secret)
+            {
+                let start = out.len() + escape(&value[..at], place).len();
+                digit_values.push(start..start + secret.len());
             }
+            let start = out.len();
             out.push_str(&escape(&value, place));
+            if place == Place::Url
+                && let Part::Reply { request: from, .. } = part
+            {
+                reply_spans.push((start..out.len(), from));
+            }
         }
         // A digit-only value matches only where no digit adjoins it, so one joined to digits needs its whole run masked.
         for span in digit_values {
-            self.masker.add(digit_run(&out, span));
+            for run in digit_runs(&out, span) {
+                self.masker.add(run);
+            }
+        }
+        // Reads each segment as the URL parser will, which resolves `.` and `..` before sending.
+        let path_end = out.find(['?', '#']).unwrap_or(out.len());
+        let mut start = 0;
+        for segment in out[..path_end].split(['/', '\\']) {
+            let end = start + segment.len();
+            let from = reply_spans
+                .iter()
+                .find(|(span, _)| start <= span.start && span.end <= end);
+            start = end + 1;
+            let Some((_, from)) = from else {
+                continue;
+            };
+            let mut segment = segment.replace(['\t', '\n', '\r'], "");
+            if end == out.len() {
+                segment.truncate(segment.trim_end_matches(|c| c <= ' ').len());
+            }
+            let segment = segment.to_ascii_lowercase().replace("%2e", ".");
+            if segment == "." || segment == ".." {
+                return Err(format!(
+                    "a value from `{from}` would make a part of the address `.` or `..`, which calls another page"
+                ));
+            }
         }
         Ok(out)
     }
 
-    /// A reply must not carry what the user typed for another host to this one, in any spelling.
+    /// Makes every misread secret in `value`, which is about to be sent, a value of its own, so that
+    /// a second misreading of it is known too. A misread login stays a login of `key`. An error
+    /// when the deadline passes first: `value`, read from the reply of `from`, must not go unchecked.
+    fn add_misread(&mut self, key: &str, from: &str, value: &str) -> Result<(), String> {
+        let mut typed_mask = Masker::new();
+        for value in self.typed.values.get(key).into_iter().flatten() {
+            typed_mask.add(value);
+        }
+        let mut typed_forms = typed_mask.misread_forms(&self.read_as);
+        typed_forms.retain(|form| !typed_mask.holds(form));
+        let mut new = Masker::new();
+        for form in &typed_forms {
+            new.add(form);
+        }
+        for form in self.masker.misread_forms(&self.read_as) {
+            if !self.masker.holds(&form) {
+                new.add(&form);
+            }
+        }
+        let found = new
+            .into_found(value, self.started + self.ctx.deadline)
+            .ok_or_else(|| {
+                format!(
+                    "checking the value from `{from}` did not finish before the call's deadline"
+                )
+            })?;
+        for form in found {
+            self.masker.add(&form);
+            if typed_forms.contains(&form)
+                && let Some(values) = self.typed.values.get_mut(key)
+            {
+                values.push(form);
+            }
+        }
+        Ok(())
+    }
+
+    /// A reply must not carry what the user typed for another host or port to this one, in any
+    /// spelling or read in the wrong character set.
     fn refuse_foreign(&self, request: &Request, value: &str) -> Result<(), String> {
-        let others = self
-            .typed
-            .values
-            .iter()
-            .filter(|(host, _)| **host != request.origin.host);
+        let key = request.origin.login_key();
+        let others = self.typed.values.iter().filter(|(other, _)| **other != key);
         for typed in others.flat_map(|(_, values)| values) {
             let mut masker = Masker::new();
             masker.add(typed);
+            let masker = masker.with_misread(&self.read_as);
             if value.contains(typed.as_str()) || masker.apply(value) != value {
                 return Err(format!(
-                    "a value from a reply holds what the user typed for another host, so `{}` must not carry it to {}",
-                    name(request),
-                    request.origin.host
+                    "a value from a reply holds what the user typed for another host or port, so `{}` must not carry it to {key}",
+                    name(request)
                 ));
             }
         }
@@ -597,9 +793,9 @@ impl Sending<'_> {
     async fn mask(
         &mut self,
         request: &Request,
-        outgoing: Outgoing,
+        outgoing: Arc<Outgoing>,
         status: StatusCode,
-        reply: Option<Reply>,
+        reply: Option<Arc<Reply>>,
     ) -> Masked {
         let method = outgoing.method.to_string();
         let job = MaskJob {
@@ -614,29 +810,21 @@ impl Sending<'_> {
                 .map(|(_, source)| source.clone())
                 .collect(),
             scan: self.carries_masked(request),
+            read_as: self.read_as.clone(),
             until: self.started + self.ctx.deadline,
         };
+        let must_check = job.reply.is_some() && (job.scan || !job.sources.is_empty());
         let remaining = self.ctx.deadline.saturating_sub(self.started.elapsed());
         let done = tokio::time::timeout(remaining, spawn_blocking(move || job.run())).await;
         if let Ok(Ok(Some((masker, masked)))) = done {
             *self.masker = masker;
             return masked;
         }
-        let reply = withheld_reply(OUT_OF_TIME);
-        // The request's own text is left out too: masking it is what ran out of time.
-        let exchange = Exchange {
-            method,
-            url: "(not kept: masking ran out of time)".into(),
-            request_headers: Vec::new(),
-            request_body: None,
-            status: status.as_u16(),
-            response_headers: Vec::new(),
-            response_body: reply.body.clone(),
-        };
         Masked {
-            reply,
-            exchange,
+            reply: Arc::new(withheld_reply(OUT_OF_TIME)),
+            exchange: withheld_exchange(method, status, OUT_OF_TIME),
             withheld: true,
+            unread: must_check,
         }
     }
 
@@ -644,7 +832,8 @@ impl Sending<'_> {
         if self.ran.is_empty() {
             return String::new();
         }
-        format!("\nRan first:\n  {}\n", self.ran.join("\n  "))
+        let lines: Vec<&str> = self.ran.iter().map(|ran| ran.summary.as_str()).collect();
+        format!("\nRan first:\n  {}\n", lines.join("\n  "))
     }
 
     fn report(
@@ -691,8 +880,8 @@ impl Sending<'_> {
             return format!("The call ran out of time before anything was sent; {CALL_AGAIN}.");
         }
         let mut text = String::from("The call ran out of time.\n");
-        for line in &self.ran {
-            let _ = writeln!(text, "{line}");
+        for ran in &self.ran {
+            let _ = writeln!(text, "{}", ran.summary);
         }
         if let Some(name) = in_flight {
             let _ = writeln!(
@@ -710,23 +899,26 @@ impl Sending<'_> {
 /// A finished exchange, owning what masking it needs, since a blocking thread can hold no borrow.
 struct MaskJob {
     masker: Masker,
-    outgoing: Outgoing,
+    outgoing: Arc<Outgoing>,
     status: StatusCode,
     /// `None` for a reply over `MAX_REPLY_BYTES`.
-    reply: Option<Reply>,
+    reply: Option<Arc<Reply>>,
     /// Where this reply's values that go out in a header are, so the mask knows them before saving.
     sources: Vec<Source>,
     /// Whether to look for values named like credentials.
     scan: bool,
+    read_as: Vec<&'static Encoding>,
     until: Instant,
 }
 
 /// A reply and its exchange as they may be kept.
 struct Masked {
     /// With the body replaced when `withheld`, so nothing later, a reference included, reaches the raw reply.
-    reply: Reply,
+    reply: Arc<Reply>,
     exchange: Exchange,
     withheld: bool,
+    /// Whether the reply had to be checked for secrets and the time ran out first.
+    unread: bool,
 }
 
 impl MaskJob {
@@ -739,6 +931,7 @@ impl MaskJob {
             reply,
             sources,
             scan,
+            read_as,
             until,
         } = self;
         let outcome = match reply {
@@ -757,15 +950,17 @@ impl MaskJob {
                 }
                 (reply, false)
             }
-            Err(why) => (withheld_reply(&why), true),
+            Err(why) if why == OUT_OF_TIME => return None,
+            Err(why) => (Arc::new(withheld_reply(&why)), true),
         };
-        let exchange = masked_exchange(&masker, &outgoing, status, &reply, until)?;
+        let exchange = masked_exchange(&masker, &read_as, &outgoing, status, &reply, until)?;
         Some((
             masker,
             Masked {
                 reply,
                 exchange,
                 withheld,
+                unread: false,
             },
         ))
     }
@@ -788,7 +983,13 @@ fn reply_values(
             return Err(OUT_OF_TIME.to_string());
         }
         if let Ok(value) = read(reply, source) {
-            values.push(value);
+            // Whole only when it is known like that, so that it counts once, or too short without its padding.
+            let cut = value.trim_matches(PADDING);
+            if maskable(cut) && !values.contains(&value) {
+                values.push(cut.to_owned());
+            } else {
+                values.push(value);
+            }
         }
     }
     within_limits(values)
@@ -803,14 +1004,30 @@ fn withheld_reply(why: &str) -> Reply {
     }
 }
 
-/// `None` when `until` passes first.
+/// The exchange of a file that may keep no text. The request's own is left out too: masking it is what
+/// there was no time for.
+fn withheld_exchange(method: String, status: StatusCode, why: &str) -> Exchange {
+    Exchange {
+        method,
+        url: "(not kept: masking ran out of time)".into(),
+        request_headers: Vec::new(),
+        request_body: None,
+        status: status.as_u16(),
+        response_headers: Vec::new(),
+        response_body: withheld_reply(why).body,
+    }
+}
+
+/// Hides what `masker` holds, also in its `misread_forms`. `None` when `until` passes first.
 fn masked_exchange(
     masker: &Masker,
+    read_as: &[&'static Encoding],
     out: &Outgoing,
     status: StatusCode,
     reply: &Reply,
     until: Instant,
 ) -> Option<Exchange> {
+    let masker = masker.with_misread(read_as);
     let mask = |text: &str| masker.apply_until(text, until);
     let pairs = |list: &[(String, String)]| -> Option<Vec<(String, String)>> {
         list.iter()
@@ -831,10 +1048,9 @@ fn masked_exchange(
     })
 }
 
-/// Decodes as `reqwest`'s `Response::text` does: by the `Content-Type` charset, else UTF-8, a byte
-/// order mark deciding over both and left out of the text.
-fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
-    let charset = headers
+/// The encoding that the `Content-Type` names, else UTF-8.
+fn charset(headers: &[(String, String)]) -> &'static Encoding {
+    headers
         .iter()
         .find(|(k, _)| k.eq_ignore_ascii_case("content-type"))
         .and_then(|(_, v)| {
@@ -844,19 +1060,36 @@ fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
                     .eq_ignore_ascii_case("charset")
                     .then(|| value.trim().trim_matches('"'))
             })
-        });
-    let encoding = charset
+        })
         .and_then(|label| Encoding::for_label(label.as_bytes()))
-        .unwrap_or(UTF_8);
-    encoding.decode(bytes).0.into_owned()
+        .unwrap_or(UTF_8)
 }
 
-/// The maximal run of digits around `span`, which holds only digits.
-fn digit_run(text: &str, span: Range<usize>) -> &str {
+/// Decodes as `reqwest`'s `Response::text` does: by `charset`, a byte order mark deciding over it
+/// and left out of the text.
+fn decode(headers: &[(String, String)], bytes: &[u8]) -> String {
+    charset(headers).decode(bytes).0.into_owned()
+}
+
+/// Whether `masker` holds `value`, whole or without the spaces an XML reply may pad it with.
+fn held(masker: &Masker, value: &str) -> bool {
+    [value, value.trim_matches(PADDING), value.trim()]
+        .into_iter()
+        .any(|v| masker.holds(v))
+}
+
+/// The runs of digits around `span`, which holds only digits: from the last escape on, whose digits
+/// a server decodes, and the maximal one, for a server that drops the escape's `%`.
+fn digit_runs(text: &str, span: Range<usize>) -> [&str; 2] {
     let digit = |c: char| c.is_ascii_digit();
-    let start = text[..span.start].trim_end_matches(digit).len();
+    let before = &text[..span.start];
+    let whole = before.trim_end_matches(digit).len();
+    let decoded = (whole..=before.len())
+        .rev()
+        .find(|at| ends_with_escape(&before[..*at]))
+        .unwrap_or(whole);
     let end = text.len() - text[span.end..].trim_start_matches(digit).len();
-    &text[start..end]
+    [&text[decoded..end], &text[whole..end]]
 }
 
 /// `result` of a withheld reply, with the requests the chain will not send after it.

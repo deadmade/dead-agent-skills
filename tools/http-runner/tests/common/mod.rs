@@ -149,7 +149,7 @@ fn read(stream: &mut TcpStream) -> Option<Seen> {
     })
 }
 
-/// Hosts the store already knows, each with its typed values.
+/// Hosts the store already knows, each with its typed values. `Rig` saves each for the carrier's port.
 pub type Confirmed<'a> = &'a [(&'a str, &'a [(&'a str, &'a str)])];
 
 /// A folder of this process's own for one test, emptied first.
@@ -214,7 +214,13 @@ pub fn rig_with<R: Into<Vec<u8>>>(
 ) -> Rig {
     let _ = rustls::crypto::aws_lc_rs::default_provider().install_default();
     let dir = tempdir(&format!("run-{tag}"));
-    let store = seeded_store(&dir, confirmed);
+    let carrier = Carrier::start(handler);
+    let keyed: Vec<_> = confirmed
+        .iter()
+        .map(|(host, values)| (format!("{host}:{}", carrier.port), *values))
+        .collect();
+    let keyed: Vec<_> = keyed.iter().map(|(key, v)| (key.as_str(), *v)).collect();
+    let store = seeded_store(&dir, &keyed);
     let out = dir.join("browser.txt");
     let mut program: Vec<OsString> = vec![
         env!("CARGO_BIN_EXE_fake-browser").into(),
@@ -229,7 +235,7 @@ pub fn rig_with<R: Into<Vec<u8>>>(
     );
     Rig {
         ctx: Arc::new(Ctx::new(store.clone(), pages).unwrap()),
-        carrier: Carrier::start(handler),
+        carrier,
         store,
         dir,
         out,
@@ -240,6 +246,11 @@ impl Rig {
     pub fn deadline(mut self, deadline: Duration) -> Self {
         Arc::get_mut(&mut self.ctx).unwrap().deadline = deadline;
         self
+    }
+
+    /// The name the store and the login page use for `host` on the carrier's port.
+    pub fn login_key(&self, host: &str) -> String {
+        format!("{host}:{}", self.carrier.port)
     }
 
     /// Writes `t.http`, with `PORT` standing for the carrier's port.
@@ -443,12 +454,15 @@ impl Mcp {
     }
 
     /// Types `pairs` on the first login page from another thread, since `call` blocks this one.
-    pub fn type_login(
-        &self,
-        pairs: &'static [(&'static str, &'static str)],
-    ) -> thread::JoinHandle<()> {
+    pub fn type_login(&self, pairs: Vec<(String, String)>) -> thread::JoinHandle<()> {
         let out = self.out.clone();
-        thread::spawn(move || submit(&wait_address(&out, 1), pairs))
+        thread::spawn(move || {
+            let pairs: Vec<_> = pairs
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect();
+            submit(&wait_address(&out, 1), &pairs);
+        })
     }
 
     /// Closes the server's stdin as a client does on exit, waits for it and returns what it wrote to stderr.

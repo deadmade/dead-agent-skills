@@ -5,11 +5,13 @@ mod common;
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Barrier, OnceLock};
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD;
-use common::{Seen, closed_port, ok, reply, reply_bytes, rig, rig_with, submit};
+use common::{Carrier, Seen, closed_port, ok, reply, reply_bytes, rig, rig_with, submit};
+use encoding_rs::WINDOWS_1252;
+use encoding_rs::mem::decode_latin1;
 use http_runner::mask::{Place, escape};
 use http_runner::store::Store;
 
@@ -168,7 +170,7 @@ async fn host_without_secrets_needs_confirming() {
     assert_eq!(rig.carrier.connections(), 0);
     submit(&page, &[]);
     says(&running.await.unwrap(), "answer");
-    assert!(rig.store.is_confirmed("localhost").unwrap());
+    assert!(rig.store.is_confirmed(&rig.login_key("localhost")).unwrap());
 }
 
 #[tokio::test]
@@ -196,7 +198,8 @@ async fn retype_login_reopens_before_sending() {
     let running = rig.start(&file, "a", true);
     let page = rig.address(1).await;
     assert_eq!(rig.carrier.connections(), 0);
-    submit(&page, &[("localhost/KEY", "new-key-value")]);
+    let field = format!("{}/KEY", rig.login_key("localhost"));
+    submit(&page, &[(&field, "new-key-value")]);
     says(&running.await.unwrap(), "answer");
     assert_eq!(rig.carrier.seen()[0].header("x-key"), Some("new-key-value"));
 }
@@ -218,7 +221,8 @@ async fn retype_retried_while_the_page_is_open_sends_nothing() {
     says(&second, "Keep `retype_login` on");
     assert_eq!(rig.carrier.connections(), 0);
     // A retry that had replaced the page would leave this address answering 404.
-    submit(&page, &[("localhost/KEY", "new-key-value")]);
+    let field = format!("{}/KEY", rig.login_key("localhost"));
+    submit(&page, &[(&field, "new-key-value")]);
 }
 
 #[tokio::test]
@@ -231,7 +235,8 @@ async fn replaced_page_sends_nothing() {
     rig.address(1).await;
     let second = rig.start(&file, "b", false);
     let page = rig.address(2).await;
-    submit(&page, &[("127.0.0.1/KEY", "second-value")]);
+    let field = format!("{}/KEY", rig.login_key("127.0.0.1"));
+    submit(&page, &[(&field, "second-value")]);
     let replaced = first.await.unwrap();
     says(&replaced, "replaced");
     says(&replaced, CALL_AGAIN);
@@ -508,6 +513,66 @@ async fn named_token_is_sent_real_and_masked_from_its_reply_onward() {
 }
 
 #[tokio::test]
+async fn long_number_token_is_hidden_and_sent_as_written() {
+    let rig = rig("long-number", LOCAL, |s: &Seen| {
+        if s.path == "/login" {
+            ok(r#"{"token":18446744073709551616}"#)
+        } else {
+            ok(&format!("echo {}", s.header("x-t").unwrap_or_default()))
+        }
+    });
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT/use\nX-T: {{login.response.body.$.token}}\n",
+    );
+    let result = rig.run(&file, "use").await;
+    assert_eq!(
+        rig.carrier.seen()[1].header("x-t"),
+        Some("18446744073709551616")
+    );
+    // The second is part of both the rounded digits and `1.8446744073709552e+19`.
+    for gone in ["18446744073709551616", "8446744073709552"] {
+        never(&result, gone);
+        absent_from_saved(&rig, gone);
+    }
+}
+
+#[tokio::test]
+async fn number_token_in_an_object_passed_on_is_hidden() {
+    let rig = rig("number-object", TYPED_KEY, |s: &Seen| {
+        if s.path == "/login" {
+            ok(r#"{"session":{"token":12345.10}}"#)
+        } else {
+            ok(&format!("echo {}", s.body))
+        }
+    });
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.$.session}}}}\n"
+    ));
+    let result = rig.run(&file, "use").await;
+    says(&rig.carrier.seen()[1].body, "12345.1");
+    never(&result, "12345.1");
+    absent_from_saved(&rig, "12345.1");
+}
+
+#[tokio::test]
+async fn exponent_token_is_hidden_when_a_later_reply_writes_it_out() {
+    let rig = rig("exponent", LOCAL, |s: &Seen| {
+        if s.path == "/login" {
+            ok(r#"{"token":1.5e10}"#)
+        } else {
+            ok(r#"{"seen":15000000000.0}"#)
+        }
+    });
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT/use\nX-T: {{login.response.body.$.token}}\n",
+    );
+    let result = rig.run(&file, "use").await;
+    assert_eq!(rig.carrier.seen()[1].header("x-t"), Some("1.5e10"));
+    never(&result, "15000000000");
+    absent_from_saved(&rig, "15000000000");
+}
+
+#[tokio::test]
 async fn chained_refresh_token_is_masked() {
     let rig = rig("refresh", TYPED_KEY, |s: &Seen| {
         if s.path == "/login" {
@@ -605,6 +670,27 @@ async fn reply_at_the_value_limit_is_masked_normally() {
 }
 
 #[tokio::test]
+async fn other_forms_of_a_value_do_not_count_towards_the_value_limit() {
+    for (tag, before, after) in [("number", "", ".10"), ("padded", "\" tok-", " \"")] {
+        let items: Vec<_> = (10_000..10_256)
+            .map(|n| format!(r#"{{"token":{before}{n}{after}}}"#))
+            .collect();
+        let body = format!(
+            r#"{{"items":[{}],"marker":"body-marker"}}"#,
+            items.join(",")
+        );
+        let rig = rig(&format!("at-count-{tag}"), TYPED_KEY, move |_| ok(&body));
+        let file = rig.file(TYPED_LOGIN);
+        let result = rig.run(&file, "login").await;
+        says(&result, "body-marker");
+        for gone in ["10000", "10255"] {
+            never(&result, gone);
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
+#[tokio::test]
 async fn chain_stops_at_a_withheld_reply() {
     let answer = tokens_reply(&numbered_tokens(257));
     let rig = rig("withheld-chain", TYPED_KEY, move |_| answer.clone());
@@ -620,6 +706,22 @@ async fn chain_stops_at_a_withheld_reply() {
 
 const COMPLETED: &str = "completed at the carrier";
 const LOGIN_ONLY: &str = "# @name login\nGET http://localhost:PORT/login\n";
+
+#[tokio::test]
+async fn deep_xml_reply_is_withheld_only_when_it_must_be_checked() {
+    let answer = |_: &Seen| {
+        let body = format!("{}body-marker{}", "<a>".repeat(300), "</a>".repeat(300));
+        reply("201 Created", &[("X-Marker", "head-marker")], &body)
+    };
+    let checked = rig("deep-checked", TYPED_KEY, answer);
+    let file = checked.file(TYPED_LOGIN);
+    let result = checked.run(&file, "login").await;
+    assert_withheld(&checked, &result, "body-marker");
+
+    let unchecked = rig("deep-unchecked", LOCAL, answer);
+    let file = unchecked.file(LOGIN_ONLY);
+    says(&unchecked.run(&file, "login").await, "body-marker");
+}
 
 #[tokio::test]
 async fn reply_over_the_size_cap_is_withheld() {
@@ -661,6 +763,311 @@ async fn reply_whose_masking_cannot_finish_in_the_deadline_is_withheld() {
     says(&rig.saved_for("login")[0], COMPLETED);
     never(&result, "typed-key-value");
     absent_from_saved(&rig, "typed-key-value");
+}
+
+/// `a`, which sends no secret, and `b`, which needs a harmless value of `a` and carries the typed key.
+const EARLIER: &str = "\
+# @name a
+GET http://localhost:PORT/a
+
+###
+# @name b
+GET http://localhost:PORT/b/{{a.response.body.$.id}}
+X-Key: {{$dotenv KEY}}
+";
+const REMOVED: &str = "its content was removed";
+
+/// An answer to `a` that holds a number only a later request makes a secret, also in a `.b64` file.
+fn joined_digits_reply() -> String {
+    let long = "QUJD".repeat(2000);
+    ok(&format!(
+        r#"{{"id":"seen","echo":"33333333330101","long":"{long}33333333330101"}}"#
+    ))
+}
+
+fn assert_joined_digits_gone(rig: &common::Rig) {
+    absent_from_saved(rig, "33333333330101");
+    says(&rig.saved_for("a")[0], "seen");
+    assert_eq!(side_file_count(rig), 1);
+}
+
+fn side_file_count(rig: &common::Rig) -> usize {
+    let saved = rig.saved();
+    let side = saved
+        .iter()
+        .filter(|(p, _)| p.extension().is_some_and(|e| e == "b64"));
+    side.count()
+}
+
+/// A body that names `late-tok-1` and takes longer to mask than a test's deadline.
+fn slow_late_token_body() -> String {
+    let mut items: Vec<_> = (0..255)
+        .map(|n| serde_json::json!({ "token": format!("{}{n:04}", "a".repeat(252)) }))
+        .collect();
+    items.push(serde_json::json!({ "token": "late-tok-1" }));
+    serde_json::json!({ "items": items, "padding": "a".repeat(256 * 1024) }).to_string()
+}
+
+#[tokio::test]
+async fn secret_learned_while_filling_is_removed_from_an_earlier_file() {
+    let rig = rig(
+        "late-fill",
+        &[("localhost", &[("ACCT", "3333333333")])],
+        |s: &Seen| {
+            if s.path == "/a" {
+                joined_digits_reply()
+            } else {
+                ok("done")
+            }
+        },
+    );
+    let file = rig.file(&EARLIER.replace("{{$dotenv KEY}}", "{{$dotenv ACCT}}0101"));
+    let result = rig.run(&file, "b").await;
+    says(&result, "done");
+    assert_eq!(
+        rig.carrier.seen()[1].header("x-key"),
+        Some("33333333330101")
+    );
+    assert_joined_digits_gone(&rig);
+}
+
+#[tokio::test]
+async fn secret_learned_from_a_later_reply_is_removed_from_an_earlier_file() {
+    let rig = rig("late-reply", TYPED_KEY, |s: &Seen| {
+        if s.path == "/a" {
+            ok(r#"{"id":"seen","note":"late-tok-1"}"#)
+        } else {
+            ok(r#"{"token":"late-tok-1"}"#)
+        }
+    });
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "`b`: 200 OK");
+    never(&result, "late-tok-1");
+    never(&result, REMOVED);
+    absent_from_saved(&rig, "late-tok-1");
+    says(&rig.saved_for("a")[0], "seen");
+}
+
+#[tokio::test]
+async fn earlier_file_loses_its_content_when_there_is_no_time() {
+    let rig = rig("late-no-time", TYPED_KEY, |s: &Seen| {
+        let body = if s.path == "/a" {
+            serde_json::json!({
+                "id": "seen",
+                "marker": "body-marker",
+                "padding": "a".repeat(256 * 1024),
+            })
+        } else {
+            let tokens: Vec<_> = (0..4)
+                .map(|n| serde_json::json!({ "token": format!("{}{n}", "a".repeat(1_900)) }))
+                .collect();
+            serde_json::json!(tokens)
+        };
+        ok(&body.to_string())
+    })
+    .deadline(Duration::from_secs(3));
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "`b`: 200 OK");
+    never(&result, "Withheld");
+    says(&result, REMOVED);
+    says(&rig.saved_for("a")[0], "Withheld");
+    absent_from_saved(&rig, "body-marker");
+    absent_from_saved(&rig, "aaaa");
+    assert_eq!(side_file_count(&rig), 0);
+}
+
+#[tokio::test]
+async fn earlier_files_lose_their_content_when_the_later_reply_is_too_slow() {
+    let slow = slow_late_token_body();
+    let rig = rig("late-too-slow", TYPED_KEY, move |s: &Seen| {
+        match s.path.as_str() {
+            "/z" => ok(r#"{"id":"other"}"#),
+            "/a/other" => ok(r#"{"id":"seen","note":"late-tok-1"}"#),
+            _ => ok(&slow),
+        }
+    })
+    .deadline(Duration::from_secs(2));
+    let file = rig.file(&format!(
+        "# @name z\nGET http://localhost:PORT/z\n\n###\n{}",
+        EARLIER.replace("PORT/a\n", "PORT/a/{{z.response.body.$.id}}\n")
+    ));
+    let result = rig.run(&file, "b").await;
+    says(&result, "Withheld");
+    never(&result, "late-tok-1");
+    absent_from_saved(&rig, "late-tok-1");
+    for earlier in ["z", "a"] {
+        says(
+            &rig.saved_for(earlier)[0],
+            "Withheld: a later step of this run",
+        );
+    }
+    assert_eq!(result.matches(REMOVED).count(), 2, "{result}");
+}
+
+#[tokio::test]
+async fn earlier_file_loses_its_content_when_a_reply_checked_only_for_a_header_is_too_slow() {
+    let tokens: Vec<_> = (0..4)
+        .map(|n| format!("{}{n}", "a".repeat(1_900)))
+        .collect();
+    let slow = serde_json::json!({ "items": tokens, "padding": "a".repeat(256 * 1024) });
+    let rig = rig("late-header-only", LOCAL, move |s: &Seen| {
+        if s.path == "/z" {
+            ok(r#"{"id":"other","note":"body-marker"}"#)
+        } else {
+            ok(&slow.to_string())
+        }
+    })
+    .deadline(Duration::from_secs(2));
+    let headers: Vec<_> = (0..4)
+        .map(|n| format!("X-{n}: {{{{a.response.body.$.items[{n}]}}}}\n"))
+        .collect();
+    let file = rig.file(&format!(
+        "# @name z\nGET http://localhost:PORT/z\n\n###\n# @name a\nGET http://localhost:PORT/a/{{{{z.response.body.$.id}}}}\n\n###\n# @name b\nGET http://localhost:PORT/b\n{}",
+        headers.concat()
+    ));
+    let result = rig.run(&file, "b").await;
+    assert_eq!(rig.carrier.paths(), ["/z", "/a/other"]);
+    says(&result, "Withheld");
+    says(&result, REMOVED);
+    says(&rig.saved_for("z")[0], "Withheld: a later step of this run");
+    absent_from_saved(&rig, "body-marker");
+}
+
+#[tokio::test]
+async fn earlier_file_that_cannot_be_rewritten_is_named() {
+    let quick = r#"{"token":"late-tok-1"}"#.to_string();
+    for (tag, extension, answer) in [
+        ("json", "json", quick.clone()),
+        ("slow", "json", slow_late_token_body()),
+        ("side", "b64", quick),
+    ] {
+        let folder: Arc<OnceLock<PathBuf>> = Arc::default();
+        let of_a = folder.clone();
+        let rig = rig(
+            &format!("late-blocked-{tag}"),
+            TYPED_KEY,
+            move |s: &Seen| {
+                if s.path == "/a" {
+                    let long = "QUJD".repeat(2000);
+                    return ok(&format!(
+                        r#"{{"id":"seen","note":"late-tok-1","long":"{long}"}}"#
+                    ));
+                }
+                // A folder in the place of a file can be neither deleted as one nor written over.
+                let blocked = std::fs::read_dir(of_a.get().unwrap())
+                    .unwrap()
+                    .map(|entry| entry.unwrap().path())
+                    .find(|p| p.extension().is_some_and(|e| e == extension))
+                    .unwrap();
+                std::fs::remove_file(&blocked).unwrap();
+                std::fs::create_dir(&blocked).unwrap();
+                ok(&answer)
+            },
+        )
+        .deadline(Duration::from_secs(if tag == "slow" { 2 } else { 55 }));
+        let saved = rig.dir.join("http-replies").join("t").join("a");
+        folder.set(saved.clone()).unwrap();
+        let file = rig.file(EARLIER);
+        let result = rig.run(&file, "b").await;
+        says(&result, "may hold a secret");
+        never(&result, REMOVED);
+        never(&result, "late-tok-1");
+        let json = std::fs::read_dir(&saved)
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|p| p.extension().is_some_and(|e| e == "json"))
+            .unwrap();
+        says(&result, &json.display().to_string());
+        absent_from_saved(&rig, "late-tok-1");
+        if tag == "side" {
+            says(&rig.saved_for("a")[0], "seen");
+        }
+    }
+}
+
+#[tokio::test]
+async fn side_file_that_cannot_be_deleted_is_named_when_its_reply_no_longer_needs_one() {
+    // Masking splits the run into two short ones, so only deleting the old side file can fail.
+    let half = "QUJD".repeat(750);
+    let folder: Arc<OnceLock<PathBuf>> = Arc::default();
+    let of_a = folder.clone();
+    let rig = rig("late-undeleted", TYPED_KEY, move |s: &Seen| {
+        if s.path == "/a" {
+            return ok(&format!(
+                r#"{{"id":"seen","long":"{half}latetok1x{half}"}}"#
+            ));
+        }
+        let side = std::fs::read_dir(of_a.get().unwrap())
+            .unwrap()
+            .map(|entry| entry.unwrap().path())
+            .find(|p| p.extension().is_some_and(|e| e == "b64"))
+            .unwrap();
+        std::fs::remove_file(&side).unwrap();
+        std::fs::create_dir(&side).unwrap();
+        ok(r#"{"token":"latetok1x"}"#)
+    });
+    folder
+        .set(rig.dir.join("http-replies").join("t").join("a"))
+        .unwrap();
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "may hold a secret");
+    never(&result, REMOVED);
+    never(&result, "latetok1x");
+    absent_from_saved(&rig, "latetok1x");
+    says(&rig.saved_for("a")[0], "seen");
+}
+
+#[tokio::test]
+async fn earlier_file_is_cleaned_before_the_next_request_goes_out() {
+    let rig = rig("late-closed", LOCAL, |_| joined_digits_reply());
+    let closed = closed_port();
+    let typed = BTreeMap::from([("ACCT".to_string(), "3333333333".to_string())]);
+    rig.store
+        .save(&format!("localhost:{closed}"), &typed)
+        .unwrap();
+    let file = rig.file(
+        &EARLIER
+            .replace("PORT/b", &format!("{closed}/b"))
+            .replace("{{$dotenv KEY}}", "{{$dotenv ACCT}}0101"),
+    );
+    let result = rig.run(&file, "b").await;
+    says(&result, "It did not reach the carrier");
+    assert_joined_digits_gone(&rig);
+}
+
+#[tokio::test]
+async fn earlier_file_is_cleaned_when_filling_the_next_request_fails() {
+    let rig = rig(
+        "late-unfilled",
+        &[("localhost", &[("ACCT", "3333333333")])],
+        |_| joined_digits_reply(),
+    );
+    let filled = EARLIER.replace("{{$dotenv KEY}}", "{{$dotenv ACCT}}0101");
+    let file = rig.file(&format!("{filled}X-Gone: {{{{a.response.body.$.nope}}}}\n"));
+    let result = rig.run(&file, "b").await;
+    says(&result, "was not sent: cannot read from `a`");
+    assert_eq!(rig.carrier.paths(), ["/a"]);
+    assert_joined_digits_gone(&rig);
+}
+
+#[tokio::test]
+async fn earlier_file_stays_when_a_later_reply_is_withheld_for_its_size() {
+    let answer = tokens_reply(&numbered_tokens(257));
+    let rig = rig("late-over-count", TYPED_KEY, move |s: &Seen| {
+        if s.path == "/a" {
+            ok(r#"{"id":"seen"}"#)
+        } else {
+            answer.clone()
+        }
+    });
+    let file = rig.file(EARLIER);
+    let result = rig.run(&file, "b").await;
+    says(&result, "Withheld");
+    never(&result, REMOVED);
+    says(&rig.saved_for("a")[0], "seen");
 }
 
 /// A file whose `use` request sends `$.<path>` of the login reply in a header, once per path.
@@ -745,15 +1152,501 @@ async fn latin1_reply_is_decoded_by_its_charset() {
 }
 
 #[tokio::test]
+async fn padded_xml_token_in_an_address_gets_its_reply_checked() {
+    let rig = rig("padded-xml", TYPED_KEY, |s: &Seen| {
+        if s.path == "/login" {
+            ok("<r><authToken>\n  pad-tok-1\n</authToken></r>")
+        } else {
+            ok(r#"{"token":"next-tok-2"}"#)
+        }
+    });
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{{{{login.response.body.//authToken}}}}\n"
+    ));
+    let result = rig.run(&file, "use").await;
+    assert_eq!(
+        rig.carrier.paths(),
+        ["/login", "/use/%0A%20%20pad-tok-1%0A"]
+    );
+    for gone in ["next-tok-2", "pad-tok-1"] {
+        never(&result, gone);
+        absent_from_saved(&rig, gone);
+    }
+}
+
+#[tokio::test]
+async fn padded_reply_value_sent_in_a_soap_header_is_masked_without_its_padding() {
+    let rig = rig("padded-soap", LOCAL, |s: &Seen| {
+        if s.path == "/login" {
+            ok("<r><ticket>\n   abcd-ticket-9876\n  </ticket></r>")
+        } else {
+            ok("<r><echo>abcd-ticket-9876</echo></r>")
+        }
+    });
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nPOST http://localhost:PORT/use\nContent-Type: text/xml\n\n<Envelope><Header><t>{{login.response.body.//ticket}}</t></Header></Envelope>\n",
+    );
+    let result = rig.run(&file, "use").await;
+    says(&rig.carrier.seen()[1].body, "\n   abcd-ticket-9876\n  </t>");
+    says(&result, "<echo>***</echo>");
+    never(&result, "abcd-ticket-9876");
+    absent_from_saved(&rig, "abcd-ticket-9876");
+}
+
+#[tokio::test]
+async fn padded_token_that_is_also_sent_in_a_header_counts_once() {
+    let tokens: Vec<_> = numbered_tokens(256)
+        .iter()
+        .map(|t| format!(" {t} "))
+        .collect();
+    let xml: Vec<_> = tokens
+        .iter()
+        .map(|t| format!("<token>{t}</token>"))
+        .collect();
+    let json: Vec<_> = tokens
+        .iter()
+        .map(|t| serde_json::json!({ "token": t }))
+        .collect();
+    let json = serde_json::json!({ "items": json, "marker": "body-marker" });
+    for (tag, body, path) in [
+        (
+            "xml",
+            format!("<r>{}<marker>body-marker</marker></r>", xml.concat()),
+            "//token",
+        ),
+        ("json", json.to_string(), "$.items[0].token"),
+    ] {
+        let rig = rig(&format!("once-{tag}"), TYPED_KEY, move |_| ok(&body));
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\nContent-Type: text/xml\n\n<Header>{{{{login.response.body.{path}}}}}</Header>\n"
+        ));
+        let result = rig.run(&file, "login").await;
+        says(&result, "body-marker");
+        never(&result, "many-tok-");
+        absent_from_saved(&rig, "many-tok-");
+    }
+}
+
+#[tokio::test]
+async fn padded_token_is_masked_also_without_its_padding() {
+    let json = |token: &str| {
+        let body = serde_json::json!({ "id": "seen", "token": token });
+        ok(&body.to_string()).into_bytes()
+    };
+    let xml = |token: &str| {
+        let body = format!("<r><id>seen</id><token>{token}</token></r>");
+        misread("application/xml", &body)
+    };
+    // The last byte of `à`, `Š` and `†` reads as a no-break space.
+    for (tag, answer, path, bare) in [
+        ("spaces", json(" abcdef12 "), "$.id", "abcdef12"),
+        ("lines", json("\r\n\tabcdef12\n"), "$.id", "abcdef12"),
+        ("a-grave", xml("tok-9f-à"), "//id", "tok-9f-à"),
+        ("s-caron", xml("\n  tok-9f-MILOŠ\n"), "//id", "tok-9f-MILOŠ"),
+        ("dagger", xml("tok-9f-end†"), "//id", "tok-9f-end†"),
+        ("nbsp", xml("&#xA0;abcdef12&#xA0;"), "//id", "abcdef12"),
+        ("em-space", xml("abcdef12&#x2003;"), "//id", "abcdef12"),
+        ("wide-space", xml("&#x3000;abcdef12"), "//id", "abcdef12"),
+        // The other form of a number, which an object passed on whole holds.
+        ("number", xml("&#xA0;12345.10"), "//id", "12345.1"),
+    ] {
+        let rig = rig(&format!("padded-{tag}"), TYPED_KEY, move |s: &Seen| {
+            if s.path == "/login" {
+                answer.clone()
+            } else {
+                ok(&format!(r#"{{"echo":"{bare}"}}"#)).into_bytes()
+            }
+        });
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{{{{login.response.body.{path}}}}}\n"
+        ));
+        let result = rig.run(&file, "use").await;
+        says(&result, r#"{"echo":"***"}"#);
+        absent_from_saved(&rig, bare);
+    }
+}
+
+#[tokio::test]
+async fn short_token_is_masked_with_its_padding_and_gets_its_reply_checked() {
+    let body = "POST http://localhost:PORT/use\n\n{{login.response.body.$.token}}\n";
+    let header = "POST http://localhost:PORT/use\nContent-Type: text/xml\n\n<Header>{{login.response.body.$.ticket}}</Header>\n";
+    for (tag, login, field, request) in [
+        ("named", TYPED_LOGIN, "token", body),
+        ("sent", LOGIN_ONLY, "ticket", header),
+    ] {
+        let rig = rig(&format!("short-{tag}"), TYPED_KEY, move |s: &Seen| {
+            if s.path == "/login" {
+                ok(&format!(r#"{{"{field}":" ab1 "}}"#))
+            } else {
+                ok(r#"{"token":"fresh-tok-777"}"#)
+            }
+        });
+        let file = rig.file(&format!("{login}\n###\n# @name use\n{request}"));
+        let result = rig.run(&file, "login").await;
+        says(&result, &format!(r#"{{"{field}":"***"}}"#));
+        let result = rig.run(&file, "use").await;
+        says(&result, r#"{"token":"***"}"#);
+        for gone in ["ab1", "fresh-tok-777"] {
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
+const ACCENTED_KEY: common::Confirmed =
+    &[("localhost", &[("KEY", "café-key-1")]), ("127.0.0.1", &[])];
+
+/// `body` as UTF-8 bytes under a header that calls them Latin-1.
+fn misread(media: &str, body: &str) -> Vec<u8> {
+    let media = format!("{media}; charset=ISO-8859-1");
+    reply_bytes("200 OK", &[("Content-Type", &media)], body.as_bytes())
+}
+
+#[tokio::test]
+async fn secret_in_a_reply_with_the_wrong_charset_is_masked() {
+    let latin1 = b"echo caf\xE9-key-1";
+    let answers = [
+        ("utf8", misread("text/plain", "echo café-key-1")),
+        (
+            "latin1",
+            reply_bytes(
+                "200 OK",
+                &[("Content-Type", "text/plain; charset=utf-8")],
+                latin1,
+            ),
+        ),
+        (
+            "none",
+            [
+                b"HTTP/1.1 200 OK\r\nX-Echo: caf\xE9-key-1\r\nContent-Length: 15\r\nConnection: close\r\n\r\n",
+                latin1.as_slice(),
+            ]
+            .concat(),
+        ),
+    ];
+    for (tag, answer) in answers {
+        let rig = rig(&format!("wrong-charset-{tag}"), ACCENTED_KEY, move |_| {
+            answer.clone()
+        });
+        let file = rig.file(TYPED_LOGIN);
+        let result = rig.run(&file, "login").await;
+        says(&result, "echo ***");
+        never(&result, "-key-1");
+        absent_from_saved(&rig, "-key-1");
+    }
+}
+
+#[tokio::test]
+async fn misread_login_is_not_carried_to_another_host() {
+    let rig = rig("misread-foreign", ACCENTED_KEY, |_| {
+        misread("application/json", r#"{"echo":"café-key-1"}"#)
+    });
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{login.response.body.$.echo}}}}\n"
+    ));
+    let result = rig.run(&file, "steal").await;
+    says(&result, "`steal` (line 7) was not sent");
+    assert_eq!(rig.carrier.paths(), ["/login"]);
+}
+
+#[tokio::test]
+async fn login_the_server_misread_is_masked_and_not_carried_to_another_host() {
+    type Read = fn(&[u8]) -> String;
+
+    let windows_1252 = |sent: &[u8]| WINDOWS_1252.decode(sent).0.into_owned();
+    let byte_for_character = |sent: &[u8]| decode_latin1(sent).into_owned();
+    let keys: [(&str, Read); 4] = [
+        ("passé1x", windows_1252),
+        ("preis€geheim", windows_1252),
+        ("Schlüssel-Öl7", byte_for_character),
+        ("preis€geheim", byte_for_character),
+    ];
+    let requests = [
+        "GET http://localhost:PORT/login\nX-Key: {{$dotenv KEY}}\n",
+        "GET http://localhost:PORT/login\nAuthorization: Basic svc-user {{$dotenv KEY}}\n",
+        "GET http://localhost:PORT/login?k={{$dotenv KEY}}\n",
+        "POST http://localhost:PORT/login\n\n{{$dotenv KEY}}\n",
+    ];
+    for (key, read) in keys {
+        for request in requests {
+            let rig = rig(
+                "server-misread",
+                &[("localhost", &[("KEY", key)]), ("127.0.0.1", &[])],
+                move |s: &Seen| {
+                    let sent = if let Some(basic) = s.header("authorization") {
+                        let login = STANDARD.decode(&basic["Basic ".len()..]).unwrap();
+                        login["svc-user:".len()..].to_vec()
+                    } else if let Some((_, query)) = s.path.split_once('?') {
+                        let (_, sent) = url::form_urlencoded::parse(query.as_bytes())
+                            .next()
+                            .unwrap();
+                        sent.as_bytes().to_vec()
+                    } else {
+                        s.header("x-key").unwrap_or(&s.body).trim().into()
+                    };
+                    let body = serde_json::json!({ "echo": read(&sent) }).to_string();
+                    let media = "application/json; charset=utf-8";
+                    reply("200 OK", &[("Content-Type", media)], &body)
+                },
+            );
+            let file = rig.file(&format!(
+                "# @name login\n{request}\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{login.response.body.$.echo}}}}\n"
+            ));
+            let result = rig.run(&file, "login").await;
+            says(&result, r#"{"echo":"***"}"#);
+            let refused = rig.run(&file, "steal").await;
+            says(&refused, "for another host or port");
+            assert_eq!(rig.carrier.seen().len(), 2, "{key} in {request}");
+            let garbled = read(key.as_bytes());
+            never(&result, &garbled);
+            absent_from_saved(&rig, &garbled);
+        }
+    }
+}
+
+#[tokio::test]
+async fn misread_login_sent_on_to_the_same_host_is_masked() {
+    let get = "GET http://localhost:PORT/use/{{login.response.body.$.echo}}\n";
+    let post = "POST http://localhost:PORT/use\n\n{\"a\":\"{{login.response.body.$.echo}}\",\"token\":\"next-tok-3\"}\n";
+    for (tag, key, gone, request) in [
+        ("get", "café-key-1", "-key-1", get),
+        ("post", "café-key-1", "-key-1", post),
+        ("get-space", "clé-key-à", "-key-", get),
+        ("post-space", "clé-key-à", "-key-", post),
+    ] {
+        let rig = rig(
+            &format!("misread-same-{tag}"),
+            &[("localhost", &[("KEY", key)])],
+            move |s: &Seen| match (s.path.as_str(), s.method.as_str()) {
+                ("/login", _) => misread("application/json", &format!(r#"{{"echo":"{key}"}}"#)),
+                (path, "GET") => {
+                    ok(&format!(r#"{{"path":"{path}","token":"next-tok-3"}}"#)).into_bytes()
+                }
+                _ => misread("application/json", &s.body),
+            },
+        );
+        let file = rig.file(&format!("{TYPED_LOGIN}\n###\n# @name use\n{request}"));
+        let result = rig.run(&file, "use").await;
+        says(&result, "`use`: 200 OK");
+        for gone in [gone, "next-tok-3"] {
+            never(&result, gone);
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
+#[tokio::test]
+async fn login_misread_twice_is_not_carried_to_another_host() {
+    for (tag, echoed) in [("bare", "café-key-1"), ("bearer", "Bearer café-key-1")] {
+        let rig = rig(
+            &format!("misread-twice-{tag}"),
+            ACCENTED_KEY,
+            move |s: &Seen| {
+                let echo = if s.path == "/login" { echoed } else { &s.body };
+                misread("application/json", &format!(r#"{{"echo":"{echo}"}}"#))
+            },
+        );
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.$.echo}}}}\n\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{use.response.body.$.echo}}}}\n"
+        ));
+        let result = rig.run(&file, "steal").await;
+        says(&result, "`steal` (line 13) was not sent");
+        assert_eq!(rig.carrier.paths(), ["/login", "/use"]);
+    }
+}
+
+#[tokio::test]
+async fn login_misread_twice_inside_an_object_is_not_carried_to_another_host() {
+    // Inside the object the quote is written `\"`, so the garbled key never stands there literally.
+    let rig = rig(
+        "misread-twice-object",
+        &[
+            ("localhost", &[("KEY", "caf\"é-key-1")]),
+            ("127.0.0.1", &[]),
+        ],
+        |s: &Seen| {
+            let echo = if s.path == "/login" {
+                r#"{"k":"caf\"é-key-1"}"#
+            } else {
+                &s.body
+            };
+            misread("application/json", &format!(r#"{{"echo":{echo}}}"#))
+        },
+    );
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.$.echo}}}}\n\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{{{use.response.body.$.echo.k}}}}\n"
+    ));
+    let result = rig.run(&file, "steal").await;
+    says(&result, "`steal` (line 13) was not sent");
+    assert_eq!(rig.carrier.paths(), ["/login", "/use"]);
+    absent_from_saved(&rig, "-key-1");
+}
+
+#[tokio::test]
+async fn broken_text_is_not_taken_for_a_login_of_accents_only() {
+    let rig = rig(
+        "broken-text",
+        &[("localhost", &[("KEY", "ÄÖÜß")]), ("127.0.0.1", &[])],
+        |_| {
+            let body = b"{\"note\":\"\xE4\xE4\xE4\xE4\"}";
+            reply_bytes("200 OK", &[("Content-Type", "application/json")], body)
+        },
+    );
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name other\nPOST http://127.0.0.1:PORT/other\n\n{{{{login.response.body.$.note}}}}\n"
+    ));
+    let result = rig.run(&file, "other").await;
+    says(&result, "`other`: 200 OK");
+    assert_eq!(rig.carrier.paths(), ["/login", "/other"]);
+}
+
+#[tokio::test]
+async fn value_whose_check_cannot_finish_in_the_deadline_is_not_sent() {
+    // Every `\` in the row reads as itself or as the start of `\\`, which makes ruling out the token
+    // slow on any machine. `big` runs before the token is known, and the login's reply spells each one
+    // as `\u005c`, which reads one way only, so masking the two replies is quick.
+    let rig = rig("misread-deadline", TYPED_KEY, |s: &Seen| {
+        if s.path == "/big" {
+            ok(&format!(r#"{{"row":"{}"}}"#, r"\\".repeat(12_000)))
+        } else {
+            ok(&format!(r#"{{"token":"{}é"}}"#, r"\u005c".repeat(4_000)))
+        }
+    })
+    .deadline(Duration::from_secs(2));
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name big\nGET http://localhost:PORT/big\n\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{big.response.body.$.row}}}} {{{{login.response.body.$.token}}}}\n"
+    ));
+    let started = Instant::now();
+    let result = rig.run(&file, "use").await;
+    let took = started.elapsed();
+    says(&result, "was not sent");
+    says(
+        &result,
+        "checking the value from `big` did not finish before the call's deadline",
+    );
+    never(&result, r"\\\\");
+    assert!(!rig.carrier.paths().contains(&"/use".to_string()));
+    assert!(took < Duration::from_secs(5), "took {took:?}");
+}
+
+#[tokio::test]
+async fn padded_misread_token_gets_its_reply_checked() {
+    for (tag, token) in [("bare", "tok-key-à"), ("line", "\n  tok-key-à\n")] {
+        let rig = rig(
+            &format!("padded-misread-{tag}"),
+            &[("localhost", &[("KEY", "typed-ascii")])],
+            move |s: &Seen| {
+                if s.path == "/login" {
+                    misread("application/xml", &format!("<r><token>{token}</token></r>"))
+                } else {
+                    ok("<r><token>next-tok-5</token></r>").into_bytes()
+                }
+            },
+        );
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nPOST http://localhost:PORT/use\n\n{{{{login.response.body.//token}}}}\n"
+        ));
+        let result = rig.run(&file, "use").await;
+        says(&result, "`use`: 200 OK");
+        for gone in ["-key-", "next-tok-5"] {
+            never(&result, gone);
+            absent_from_saved(&rig, gone);
+        }
+    }
+}
+
+#[tokio::test]
+async fn padded_digits_joined_to_a_digit_are_masked_as_one_run() {
+    let header = "\n###\n# @name other\nGET http://localhost:PORT/other\nX-T: {{login.response.body.//token}}\n";
+    for (tag, token, path, other, gone, saved) in [
+        (
+            "left",
+            "12345678\n",
+            "99{{login.response.body.//token}}",
+            "",
+            "9912345678",
+            "/use/9999999999%0A",
+        ),
+        // The same token, now also one that a request sends in a header.
+        (
+            "header",
+            "12345678\n",
+            "99{{login.response.body.//token}}",
+            header,
+            "9912345678",
+            "/use/9999999999%0A",
+        ),
+        // The `20` of the last escaped space is hidden too, for a server that drops the `%`.
+        (
+            "line",
+            "\n  12345678\n",
+            "{{login.response.body.//token}}7",
+            "",
+            "12345678",
+            "/use/%0A%20%9999999999%0A7",
+        ),
+    ] {
+        let rig = rig(
+            &format!("padded-digits-{tag}"),
+            TYPED_KEY,
+            move |s: &Seen| {
+                if s.path == "/login" {
+                    ok(&format!("<r><token>{token}</token></r>"))
+                } else {
+                    let decoded = s.path.replace("%0A", "\n").replace("%20", " ");
+                    ok(&format!("echo {} {}", s.path, decoded.trim()))
+                }
+            },
+        );
+        let file = rig.file(&format!(
+            "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{path}\n{other}"
+        ));
+        let result = rig.run(&file, "use").await;
+        says(&result, &format!("echo {saved}"));
+        never(&result, gone);
+        absent_from_saved(&rig, gone);
+        says(&rig.saved_for("use")[0], saved);
+    }
+}
+
+#[tokio::test]
+async fn digits_after_an_escape_are_masked_decoded_and_without_its_percent_sign() {
+    for (tag, before) in [("bare", "%20"), ("digits", "%2099")] {
+        for (server, percent) in [("decodes", "%20"), ("drops", "%")] {
+            let rig = rig(
+                &format!("escape-{tag}-{server}"),
+                TYPED_KEY,
+                move |s: &Seen| {
+                    if s.path == "/login" {
+                        ok("<r><token>12345678</token></r>")
+                    } else {
+                        ok(&format!("echo {}", s.path.replace(percent, "")))
+                    }
+                },
+            );
+            let file = rig.file(&format!(
+                "{TYPED_LOGIN}\n###\n# @name use\nGET http://localhost:PORT/use/{before}{{{{login.response.body.//token}}}}\n"
+            ));
+            let result = rig.run(&file, "use").await;
+            says(&result, "echo /use/99999999");
+            never(&result, "12345678");
+            absent_from_saved(&rig, "12345678");
+        }
+    }
+}
+
+#[tokio::test]
 async fn saved_path_survives_a_typed_value_equal_to_one_of_its_folders() {
     let rig = rig(
         "path-segment",
         &[("localhost", &[("KEY", "http-replies")])],
         |_| ok(r#"{"v":"seen"}"#),
     );
+    let closed = closed_port();
+    rig.store
+        .save(&format!("localhost:{closed}"), &BTreeMap::new())
+        .unwrap();
     let text = format!(
-        "# @name a\nGET http://localhost:PORT/a\nX-Key: {{{{$dotenv KEY}}}}\n\n###\n# @name b\nGET http://localhost:{}/b/{{{{a.response.body.$.v}}}}\n",
-        closed_port()
+        "# @name a\nGET http://localhost:PORT/a\nX-Key: {{{{$dotenv KEY}}}}\n\n###\n# @name b\nGET http://localhost:{closed}/b/{{{{a.response.body.$.v}}}}\n"
     );
     let file = rig.file(&text);
     let result = rig.run(&file, "b").await;
@@ -765,15 +1658,14 @@ async fn saved_path_survives_a_typed_value_equal_to_one_of_its_folders() {
 
 #[tokio::test]
 async fn transport_error_holds_no_secret() {
-    let rig = rig(
-        "transport",
-        &[("localhost", &[("KEY", "query-secret-1")])],
-        |_| ok(""),
-    );
-    let text = format!(
-        "# @name a\nGET http://localhost:{}/x?k={{{{$dotenv KEY}}}}&visible=1\n",
-        closed_port()
-    );
+    let rig = rig("transport", &[], |_| ok(""));
+    let closed = closed_port();
+    let typed = BTreeMap::from([("KEY".to_string(), "query-secret-1".to_string())]);
+    rig.store
+        .save(&format!("localhost:{closed}"), &typed)
+        .unwrap();
+    let text =
+        format!("# @name a\nGET http://localhost:{closed}/x?k={{{{$dotenv KEY}}}}&visible=1\n");
     let file = rig.file(&text);
     let result = rig.run(&file, "a").await;
     says(&result, "line 2");
@@ -835,7 +1727,7 @@ async fn value_saved_mid_run_is_not_sent() {
         move |s: &Seen| {
             if s.path == "/login" {
                 let retyped = BTreeMap::from([("KEY".to_string(), "second-typed-key".to_string())]);
-                store.get().unwrap().save("localhost", &retyped).unwrap();
+                store.get().unwrap().save(s.host(), &retyped).unwrap();
             }
             let echo = s.header("x-key").unwrap_or_default();
             ok(&serde_json::json!({"id": "seen", "echo": echo}).to_string())
@@ -884,6 +1776,105 @@ async fn reply_echoing_another_hosts_basic_is_refused() {
             .iter()
             .all(|s| s.host().starts_with("localhost"))
     );
+}
+
+#[tokio::test]
+async fn another_port_of_a_confirmed_host_asks_first() {
+    let rig = rig("other-port", TYPED_KEY, |_| ok("")).deadline(Duration::from_millis(400));
+    let second = Carrier::start(|_| ok(""));
+    let file = rig.file(&TYPED_LOGIN.replace("PORT", &second.port.to_string()));
+    let result = rig.run(&file, "login").await;
+    says(&result, CALL_AGAIN);
+    says(&result, &format!("localhost:{}", second.port));
+    assert_eq!(second.connections(), 0);
+}
+
+#[tokio::test]
+async fn a_login_saved_by_host_name_is_not_used_for_another_port() {
+    let rig = rig("saved-by-host", &[], |_| ok("")).deadline(Duration::from_millis(400));
+    let typed = BTreeMap::from([("KEY".to_string(), "typed-key-value".to_string())]);
+    rig.store.save("localhost", &typed).unwrap();
+    let file = rig.file(TYPED_LOGIN);
+    let result = rig.run(&file, "login").await;
+    says(&result, CALL_AGAIN);
+    says(&result, &rig.login_key("localhost"));
+    assert_eq!(rig.carrier.connections(), 0);
+}
+
+#[tokio::test]
+async fn reply_value_typed_for_another_port_is_not_sent() {
+    let rig = rig("foreign-port", TYPED_KEY, |s: &Seen| {
+        ok(&serde_json::json!({"echo": s.header("x-key")}).to_string())
+    });
+    let second = Carrier::start(|_| ok(""));
+    let key = format!("localhost:{}", second.port);
+    rig.store.save(&key, &BTreeMap::new()).unwrap();
+    let file = rig.file(&format!(
+        "{TYPED_LOGIN}\n###\n# @name use\nPOST http://{key}/use\n\n{{{{login.response.body.$.echo}}}}\n"
+    ));
+    let result = rig.run(&file, "use").await;
+    says(&result, "was not sent");
+    says(&result, "for another host or port");
+    says(&result, &key);
+    assert_eq!(rig.carrier.paths(), ["/login"]);
+    assert_eq!(second.connections(), 0);
+}
+
+#[tokio::test]
+async fn basic_login_is_known_before_it_is_sent() {
+    let token = STANDARD.encode("basic-user-1:basic-pass-1");
+    let answer = serde_json::json!({ "v": token }).to_string();
+    let rig = rig(
+        "basic-early",
+        &[
+            (
+                "localhost",
+                &[("USER", "basic-user-1"), ("PASS", "basic-pass-1")],
+            ),
+            ("127.0.0.1", &[]),
+        ],
+        move |_| ok(&answer),
+    );
+    let file = rig.file(
+        "# @name first\nGET http://127.0.0.1:PORT/first\n\n###\n# @name leak\nPOST http://127.0.0.1:PORT/leak\n\n{{first.response.body.$.v}}\n\n###\n# @name last\nPOST http://localhost:PORT/last\nAuthorization: Basic {{$dotenv USER}} {{$dotenv PASS}}\n\n{{leak.response.body.$.v}}\n",
+    );
+    let result = rig.run(&file, "last").await;
+    says(&result, "`leak` (line 6) was not sent");
+    assert_eq!(rig.carrier.paths(), ["/first"]);
+    never(&result, &token);
+    absent_from_saved(&rig, &token);
+}
+
+#[tokio::test]
+async fn basic_login_with_a_reply_value_is_hidden_and_kept_to_its_host() {
+    let token = STANDARD.encode("basic-user-2:typed-key-value");
+    let rig = rig(
+        "basic-reply",
+        &[
+            ("localhost", &[("KEY", "typed-key-value")]),
+            ("127.0.0.1", &[]),
+        ],
+        |s: &Seen| match s.header("authorization") {
+            Some(sent) => {
+                let echo = sent.trim_start_matches("Basic ");
+                ok(&serde_json::json!({ "echo": echo }).to_string())
+            }
+            None => ok(r#"{"user":"basic-user-2"}"#),
+        },
+    );
+    let file = rig.file(
+        "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT/use\nAuthorization: Basic {{login.response.body.$.user}} {{$dotenv KEY}}\n\n###\n# @name steal\nPOST http://127.0.0.1:PORT/steal\n\n{{use.response.body.$.echo}}\n",
+    );
+    let result = rig.run(&file, "steal").await;
+    says(&result, "`steal` (line 11) was not sent");
+    let seen = rig.carrier.seen();
+    assert_eq!(rig.carrier.paths(), ["/login", "/use"]);
+    assert_eq!(
+        seen[1].header("authorization"),
+        Some(format!("Basic {token}").as_str())
+    );
+    never(&result, &token);
+    absent_from_saved(&rig, &token);
 }
 
 fn echo(s: &Seen) -> String {
@@ -949,6 +1940,55 @@ async fn reference_to_a_parent_element_is_not_sent() {
     assert_eq!(rig.carrier.paths(), ["/login"]);
     never(&result, "1234567800012345");
     absent_from_saved(&rig, "1234567800012345");
+}
+
+#[tokio::test]
+async fn dot_segment_made_by_a_reply_value_is_not_sent() {
+    let rig = rig("dot-segment", LOCAL, |_| {
+        ok(r#"{"one":".","two":"..","none":"","v":"v1.2"}"#)
+    });
+    let file = |path: &str| {
+        let path = path
+            .replace("V(", "{{login.response.body.$.")
+            .replace(')', "}}");
+        rig.file(&format!(
+            "# @name login\nGET http://localhost:PORT/login\n\n###\n# @name use\nGET http://localhost:PORT{path}\n"
+        ))
+    };
+    for path in [
+        "/a/V(two)/b",
+        "/a/V(one)",
+        "/a/.V(one)/b",
+        "/a/V(one)%2E/b",
+        "/a/V(one)V(one)?x=1",
+        r"/a\V(two)\b",
+        "/a/x/.V(none)",
+        "/a/x/V(none)../b",
+        "/a/.\tV(one)/b",
+        "/a/V(one)%2\tE/b",
+        "/a/x/V(two)\u{1f}",
+    ] {
+        let before = rig.carrier.paths().len();
+        let result = rig.run(&file(path), "use").await;
+        assert_eq!(rig.carrier.paths()[before..], ["/login"], "{path:?}");
+        for want in ["was not sent", "`login`", "another page"] {
+            says(&result, want);
+        }
+    }
+    for (path, sent) in [
+        ("/a/V(v)/b", "/a/v1.2/b"),
+        ("/a/x?up=V(two)", "/a/x?up=.."),
+        ("/a/../b/V(v)", "/b/v1.2"),
+        ("/a/x.V(one)", "/a/x.."),
+        ("/a/xV(none)/b", "/a/x/b"),
+        ("/a/. V(one)/b", "/a/.%20./b"),
+        ("/a\nX-V: V(two)", "/a"),
+        ("/a\n\nV(two)", "/a"),
+    ] {
+        let before = rig.carrier.paths().len();
+        says(&rig.run(&file(path), "use").await, "200 OK");
+        assert_eq!(rig.carrier.paths()[before..], ["/login", sent], "{path:?}");
+    }
 }
 
 #[tokio::test]

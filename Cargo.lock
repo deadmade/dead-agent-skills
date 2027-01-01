@@ -1220,6 +1220,7 @@ dependencies = [
  "getrandom 0.4.4",
  "jiff",
  "jsonpath-rust",
+ "quick-xml 0.43.0",
  "reqwest",
  "rmcp",
  "rustls",

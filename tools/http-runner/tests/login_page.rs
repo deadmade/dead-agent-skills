@@ -120,6 +120,20 @@ const A_VALUES: [(&str, &str); 2] = [
 ];
 
 #[tokio::test]
+async fn page_says_a_value_is_kept_for_its_host_and_port() {
+    let rig = rig("says", LONG, &[]);
+    let _asking = rig.start(&[("a.example:8443", &["KEY"]), ("b.example", &[])], TEN);
+    let (status, page) = get(&rig.address(1).await);
+    assert_eq!(status, 200);
+    for want in [
+        "kept for its host and port only",
+        "requests to this host and port",
+    ] {
+        assert!(page.contains(want), "no `{want}` in: {page}");
+    }
+}
+
+#[tokio::test]
 async fn saves_typed_values_for_the_host() {
     let rig = rig("saves", LONG, &[]);
     let asking = rig.start(&[("a.example", &["USER", "PASS"]), ("b.example", &[])], TEN);

@@ -48,6 +48,20 @@ pub struct Origin {
     pub port: Option<u16>,
 }
 
+impl Origin {
+    /// The name a login is kept under: `host:port`, or the host alone for https on port 443, because
+    /// a login saved before ports counted is one for port 443.
+    #[must_use]
+    pub fn login_key(&self) -> String {
+        let port = self.port.unwrap_or(if self.https { 443 } else { 80 });
+        if self.https && port == 443 {
+            self.host.clone()
+        } else {
+            format!("{}:{port}", self.host)
+        }
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct BasicAuth {
     pub user: Text,
@@ -747,6 +761,23 @@ mod tests {
             }
         );
         assert_eq!(req.path, lit("/?q=1"));
+    }
+
+    #[test]
+    fn login_key_names_the_port_unless_it_is_443() {
+        for (url, key) in [
+            ("https://h/", "h"),
+            ("https://h:443/", "h"),
+            ("https://h:8443/", "h:8443"),
+            ("http://localhost/", "localhost:80"),
+            ("http://localhost:443/", "localhost:443"),
+        ] {
+            assert_eq!(
+                one(&format!("GET {url}\n")).origin.login_key(),
+                key,
+                "{url}"
+            );
+        }
     }
 
     #[test]
