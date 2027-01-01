@@ -40,7 +40,7 @@ Use it for used items.
 - The search address is `https://www.kleinanzeigen.de/s-<words joined by ->/k0`, for example `https://www.kleinanzeigen.de/s-serverschrank-19-zoll/k0`.
 - Group 1 is the ads. Group 2 is the filter panel; ignore it.
 - A row gives the number of pictures when there is one (`2 98694 Gehren`: 2 pictures), the place, the date, the title, the start of the description, the price, then "Direkt kaufen", "Versand möglich" or "PRO" (a commercial seller) when they apply, and the link to the ad. Of two prices the second is the old one.
-- Kleinanzeigen has no depth or spec filter. Open the promising ads one at a time and read their descriptions: on an ad page the default groups are the seller's other ads, so call `rows` with `item` set to `#viewad-description-text`. That row too has at most 200 characters, so a long description loses its middle and may end in "…": say when a detail such as the depth is not in it. Accessories (shelves, rails, doors) are mixed in with the real items.
+- Kleinanzeigen has no depth or spec filter. Open the promising ads one at a time and read their descriptions: on an ad page the default groups are the seller's other ads, so call `rows` with `item` set to `#viewad-description-text`. That row too has at most 200 characters, so a long description loses its middle. One over about 400 characters is read only that far: the row misses its middle and its end and ends in "…". Say when a detail such as the depth is not in it. Accessories (shelves, rails, doors) are mixed in with the real items.
 - Show each ad's place and say when an ad is pickup only.
 
 ## Recipe: Geizhals
@@ -60,7 +60,7 @@ Use it for new prices at Galaxus.
 
 - The address is a category page: `https://www.galaxus.de/de/s<n>/producttype/<name>-<id>`, for example `https://www.galaxus.de/de/s1/producttype/kopfhoerer-48`. The `<n>` differs by department (coffee machines are under `s2`), so never guess an address.
 - To find it, call web-mcp's `search` with `site:galaxus.de producttype <product>`. Take the result whose `producttype/` is followed directly by `<name>-<id>`, and drop everything after the id. Skip `toplist`, `sale` and `secondhand` addresses. If none fits, ask the user for the category address.
-- Group 1 is products. Group 2 often is more of them (33 and 12 headphones on 2027-01-01): count it when its rows are products. Set `limit` to 60, and call again with `group` 2 when that group is missing or cut short.
+- Group 1 is products. Group 2 often is more of them (33 and 12 headphones on 2027-01-01): count it when its rows are products. Set `limit` to 60, and call again with `group` 2 when that group is missing or cut short. The error "group 2 does not exist" then just means that there is only one group.
 - A row gives the product type, the price, the name and a few specs, and the link to the product. After "statt" comes the old price.
 - A page shows only part of its category, some 40 products. The rest is behind "Mehr anzeigen", so never call a row the cheapest of the category.
 
@@ -81,7 +81,7 @@ Use it to say whether today's price is high or low. Geizhals shows it on a produ
 1. `open` the product link from a Geizhals row.
 2. `snapshot`, then `click` the link "Preisentwicklung öffnen". Never open that link's own address, which has the forbidden `phist`.
 3. `snapshot` again. The window "Preisentwicklung" fills in late: if it has no period button such as "1M" yet, take one more snapshot. If there is still none, the chart did not load: say so, give no timeline, and `close` the session.
-4. `click` "1J" ("Ein Jahr"), then `snapshot`. The window names the last price with its date, "1J-Tief", "Median" and "1J-Hoch". If the labels still say "6M", take one more snapshot; if they stay, report the numbers as six months, not as a year.
+4. `click` "1J" ("Ein Jahr"), then `snapshot`. The window names the last price with its date, "1J-Tief", "Median" and "1J-Hoch". If the labels still say "6M", take one more snapshot; if they stay, report the numbers as six months, not as a year. The last price can lie above "1J-Hoch" (seen on 2027-01-01), so compare the two yourself before you call a price high or low.
 5. `screenshot` for the chart, and show it to the user.
 6. `close` the session.
 
