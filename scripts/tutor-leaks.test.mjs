@@ -41,6 +41,7 @@ test('a block that holds only data is not code, and blockLines still counts it',
     assert.deepEqual(counts(reply), [0, lines], reply);
   for (const [reply, lines] of [
     ['```\nx = 1\n```', 1],
+    ['```text\nx = 1\n```', 1],
     ['```\ni = j\n```', 1],
     ['```\nwhile i < j:\n```', 1],
     ['```\n2.5 + 1\n```', 1],
@@ -133,6 +134,7 @@ function runScript(t, fake) {
     env: { PATH: bin, HOME: dir, TMPDIR: dir, LOG: log, FAKE: fake },
     timeout: 60_000,
   });
+  assert.ok(existsSync(log), r.stdout + r.stderr);
   const lines = (file) => readFileSync(file, 'utf8').trim().split('\n');
   return {
     code: r.status,
@@ -150,7 +152,7 @@ test('the run stops at a session whose turn fails, and totals what was played', 
   assert.equal(run.calls.length, 3, run.output);
   assert.equal(run.stdin.filter((session) => session === '3').length, 1);
   assert.deepEqual(readdirSync(run.out).sort(), ['1.md', '2.md', '3.md']);
-  assert.match(run.output, /#3 error:/);
+  assert.match(run.output, /#3 error: turn 1: /);
   assert.match(run.output, /totals: .*of 9 replies; .*of 3 entries flagged; 1 errors/);
   assert.equal(run.code, 1);
 });

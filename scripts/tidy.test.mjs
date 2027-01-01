@@ -73,4 +73,6 @@ test('the flows:tidy agent names differing copies instead of picking one', () =>
   assert.ok(agent.includes('name every copy'));
   assert.ok(flat(SKILL).includes('**Differing copies.**'));
   assert.ok(flat(SKILL).includes('the question names the copies'));
+  assert.ok(flat(SKILL).includes("a worktree's path holds a single quote (run nothing on it)"));
+  assert.ok(flat(SKILL).includes('A `remove` whose newest copy is unsettled is dropped, never asked about.'));
 });

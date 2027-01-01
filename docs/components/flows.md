@@ -248,8 +248,10 @@ read-only, and `scripts/tidy.test.mjs` holds those lines and checks SKILL.md han
 Backups go to `.tidy-backups/` in the checkout, out of git through its own ignore file, not beside the memory folder:
 Claude Code refuses to write there when nobody is at the run
 ([the solutions page](../solutions/claude-p-refuses-writes-under-claude-projects.md)). Only a billed run shows that an
-unattended run writes the backup. Of differing copies of a flow the one with the later last commit counts; after a
-rebase a worktree's last commit looks newer than its text, so the wrong copy can count as newest.
+unattended run writes the backup. Of differing copies of a flow the one with the later last commit counts; /tidy asks
+instead when one has uncommitted changes or was never committed, when two newest ones differ, or when a worktree's path
+holds a single quote, and it then drops a `remove`. After a rebase a worktree's last commit looks newer than its text,
+so the wrong copy can count as newest.
 
 ## /tutor
 
@@ -365,8 +367,8 @@ as the user's is ADR 0025 (`docs/adr/0025-a-supervisor-answers-in-its-own-name.m
   other run never opens it. The `Supervised:` line names only the batch record, because flow.md gets committed; the
   batch record holds the table's path. An unmarked yes can confirm an unmarked answer, because a worker can't see who
   typed it.
-- **That a task has ended:** the batch record's ended line, written by /factory's **Finish** and **Resume**. Everything
-  else about a run's state is in its flow.md.
+- **That a task has ended or was reopened:** the batch record's `ended` or `reopened` line, written by /factory's
+  **Finish** and **Resume**. Everything else about a run's state is in its flow.md.
 - **How the user is asked:** /factory's **The list**. It rewrites a worker's question in plain words and keeps the
   question line for the batch record.
 - **How T3 Code starts a worker, passes its questions on and opens the pull request:**

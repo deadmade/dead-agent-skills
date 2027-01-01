@@ -116,10 +116,12 @@ user's yes. A change to any line is the stop `factory/rules`, always the user's.
 
 - the absolute path of the stop table;
 - the tasks, in the user's words;
-- per task: its worker, checkout, command and branch, and once it has ended, `ended <date>: <how>`;
+- per task: its worker, checkout, command and branch, and once it has ended, `ended <date>: <how>`
+  (or `reopened <date>: <why>`, **Ended**);
 - per answer, written before it is sent: the question line, the answer, whose it was, the stops, what it rests on.
 
-Where a run stands comes from its flow.md, never from the batch record; only that a task has ended stands in the record.
+Where a run stands comes from its flow.md, never from the batch record; only that a task has ended, or was
+reopened, stands in the record.
 
 ## Finish
 
@@ -140,11 +142,12 @@ An open question of the worker comes first (**A stop**). Then, by what ended:
 
 A failed check of the pull request goes back to the worker, by `close/red-check`. You push its fix as in step 2.
 
-**Ended.** Write `ended <date>: <how>` on the task's entry when its pull request is open (`pull request open`), its
-research ended without a design, its run ended `phase: done` in any other way, or the user dropped it. A blocked task
-gets none until the user drops it. Take the line away when you send the worker new work on the task (a red check, an
-overturned answer, a new command), after writing this checkout's table path into the record, and write it again when
-that is done.
+**Ended.** Write `ended <date>: <how>` on the task's entry when its pull request is open, merged or closed
+(`pull request open`, `pull request merged`, `pull request closed`), its research ended without a design, its run ended
+`phase: done` in any other way, or the user dropped it. A blocked task gets none until the user drops it. When you send
+the worker new work on the task (a red check, an overturned answer, a new command), write this checkout's table path into
+the record and replace the line with `reopened <date>: <why>`. When that work is done, replace that with a new `ended`
+line.
 
 ## Overturn
 
@@ -161,8 +164,8 @@ third time, or when it has failed twice. A stop asked again after a refused answ
 ## Resume
 
 Read every batch record that has a task without an `ended` line, and each such task's flow.md. Write this checkout's
-table path into each batch record first. A task that has ended as **Ended** says gets its line now; one whose flow.md is
-at `phase: done` but that **Finish** hasn't handled goes to **Finish**. Otherwise, when the record names a checkout that
-is gone, ask the user once whether it ended. A yes writes the line; a no writes `not ended, asked <date>`, and you don't
-ask again. Say where each task stands. Restart the workers that were cancelled, in their old conversations, and go on
-with the open questions.
+table path into each batch record first. A task with a `reopened` line isn't ended: go on with that work. Any other that
+has ended as **Ended** says gets its line now; one whose flow.md is at `phase: done` but that **Finish** hasn't handled
+goes to **Finish**. Otherwise, when the record names a checkout that is gone, ask the user once whether it ended. A yes
+writes the line; a no writes `not ended, asked <date>`, and you don't ask again. Say where each task stands. Restart the
+workers that were cancelled, in their old conversations, and go on with the open questions.

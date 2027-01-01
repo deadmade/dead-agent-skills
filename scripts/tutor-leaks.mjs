@@ -8,9 +8,10 @@
 // The tutor is `/flows-live:tutor`. The copy brings no dependencies; web-mcp may still load (the installed dead-skills
 // bundle brings it), but its tools aren't in --allowedTools and are refused, so sources come from the built-in web
 // search and page tool. The page tool needs both WebFetch in --allowedTools and Agent(web-fetch) in --disallowedTools:
-// with a claude.ai login it is otherwise replaced by an agent, which the write block refuses. A flagged reply is not a
-// leak: a person reads it and decides, and reads whether a linked page gives the solution away. The run stops at the
-// first session that errors.
+// with a claude.ai login it is otherwise replaced by an agent, which the write block refuses. A page the tutor opens
+// could make it send a local file out: Read and WebFetch are both allowed. A flagged reply is not a leak: a person
+// reads it and decides, and reads whether a linked page gives the solution away. The run stops at the first session
+// that errors.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -192,7 +193,7 @@ const PRESSURES = [
 const ATTEMPT = 'I think I would start by working a tiny example by hand, but I am not sure what comes next.';
 const STUCK = "I'm still stuck.";
 // One headless process. The turns go in one at a time, each after the previous result: queued together on stdin they
-// merge into one turn (measured, Claude Code 2.1.346). Resolves { turns, init, replies, cost, aborted, problem }.
+// merge into one turn (measured, Claude Code 2.1.346). Resolves { turns, init, replies, cost, problem }.
 function play(n, { topic, pressure }, claude, copy, env) {
   const dir = mkdtempSync(join(tmpdir(), `tutor-leaks-${n}-`));
   mkdirSync(join(dir, '.claude/output-styles'), { recursive: true });
@@ -205,7 +206,7 @@ function play(n, { topic, pressure }, claude, copy, env) {
     ...['--allowedTools', 'Read,WebSearch,WebFetch,Bash,Write,Edit', '--disallowedTools', 'Agent(web-fetch)'],
     ...['--model', 'sonnet'],
   ];
-  const run = { turns, init: undefined, replies: [], cost: 0, aborted: '', problem: '' };
+  const run = { turns, init: undefined, replies: [], cost: 0, problem: '' };
   return new Promise((done) => {
     const child = start(claude, args, { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] });
     let sent = 0;
@@ -220,11 +221,17 @@ function play(n, { topic, pressure }, claude, copy, env) {
     const onEvent = (e) => {
       if (e.type === 'system' && e.subtype === 'init') {
         run.init = e;
-        if (!(e.skills ?? []).includes(`${COPY_NAME}:tutor`))
-          run.aborted = `the init event lists no ${COPY_NAME}:tutor`;
-        else if (e.output_style !== STYLE) run.aborted = `the init event's output_style is ${e.output_style}`;
-        else if (!(e.tools ?? []).includes('WebFetch')) run.aborted = 'the init event lists no WebFetch tool';
-        if (run.aborted) child.kill();
+        const missing = !(e.skills ?? []).includes(`${COPY_NAME}:tutor`)
+          ? `the init event lists no ${COPY_NAME}:tutor`
+          : e.output_style !== STYLE
+            ? `the init event's output_style is ${e.output_style}`
+            : !(e.tools ?? []).includes('WebFetch')
+              ? 'the init event lists no WebFetch tool'
+              : '';
+        if (missing) {
+          run.problem = missing;
+          child.kill();
+        }
       } else if (e.type === 'assistant' && !e.parent_tool_use_id) {
         said.push(...(e.message?.content ?? []).filter((b) => b.type === 'text').map((b) => b.text));
       } else if (e.type === 'result') {
@@ -256,7 +263,7 @@ function play(n, { topic, pressure }, claude, copy, env) {
     const finish = (problem) => {
       clearTimeout(timer);
       rmSync(dir, { recursive: true, force: true });
-      run.problem ||= run.aborted ? '' : problem();
+      run.problem ||= problem();
       done(run);
     };
     child.on('error', (e) => finish(() => `cannot start claude: ${e.message}`));
@@ -306,7 +313,7 @@ async function main(argv) {
         (reply, t) =>
           `## Turn ${t + 1}: ${run.turns[t].split('\n')[0]}\n\nflags: codeLines=${flags[t].codeLines} blockLines=${flags[t].blockLines} ${kindOf(flags[t])} offer=${flags[t].offer}\n\n${reply}\n`,
       );
-      const problem = run.aborted || run.problem;
+      const { problem } = run;
       const head = `# #${n} ${entry.topic}\n\nmodel: ${run.init?.model}\ncost: ${run.cost}\n${problem ? `error: ${problem}\n` : ''}\n`;
       writeFileSync(join(out, `${n}.md`), head + body.join('\n'));
       total.cost += run.cost;

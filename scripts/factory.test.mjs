@@ -144,6 +144,9 @@ test('/factory is started by the user and names what its workers rely on', () =>
     "or that it isn't committed",
     'ask the user once whether it ended',
     'not ended, asked <date>',
+    "at `phase: done` but that **Finish** hasn't handled goes to **Finish**",
+    'reopened <date>: <why>',
+    "A task with a `reopened` line isn't ended: go on with that work.",
     'each with its own mark',
   ])
     assert.ok(text.includes(part), part);

@@ -23,7 +23,7 @@ the tools its file names, say so and stop.
 
 Run `git worktree list` and leave out prunable entries. List the instruction files and the docs list as
 [references/checks.md](references/checks.md) says. From the checkout's top folder, list the tracked symbolic links: the
-paths `git ls-files -s` shows with mode `120000`.
+paths `git ls-files -s | grep '^120000 '` prints (no output: none).
 
 In one foreground call, start the `flows:tidy` agent with the memory directory's path and that list of worktrees, and
 the `flows:tidy-docs` agent with the checkout's top folder, the docs list and the list of symbolic links (an empty list

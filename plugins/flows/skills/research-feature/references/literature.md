@@ -32,7 +32,8 @@ For each claim that bears on the decision, one entry, in this form, never a tabl
 
 - source: a DOI or arXiv id with title and year, or a URL to the section. Only sources you fetched in this run. A
   [source] entry holds only what its own source says; a detail from another page is an entry of its own. Only an
-  [inferred] entry, your reasoning, may join sources, and it names each of them.
+  [inferred] entry, your reasoning, may join sources; its `source` line gives the link of each of them, not only an
+  E-number.
 - type: survey | controlled experiment | benchmark | case study | theory | preprint | vendor docs | postmortem |
   blog | system design (docs or code).
 - setting: what it was measured or run on (data, tenants, hardware, workload).
