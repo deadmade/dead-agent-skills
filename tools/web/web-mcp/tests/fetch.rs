@@ -1018,6 +1018,30 @@ fn check_that_clears_onto_a_private_address_is_dropped() {
     assert_eq!(stored_files(&mcp), Vec::<String>::new());
 }
 
+#[cfg(debug_assertions)]
+#[test]
+fn check_that_clears_onto_an_address_it_cannot_look_up_is_dropped() {
+    let fx = Fixture::start(PUBLIC);
+    cf_challenge(&fx, "/guarded", 403);
+    fx.route("/anubis", vec![Resp::html(ANUBIS_PAGE)]);
+    let cleared = cleared_page();
+    let (mut mcp, _log) = with_browser(&[
+        ("guarded.cleared.html", cleared.as_str()),
+        ("guarded.landed", "http://shop.invalid/admin-panel"),
+        ("anubis.cleared.html", cleared.as_str()),
+        ("anubis.landed", "http://shop.invalid/admin-panel"),
+    ]);
+    for path in ["/guarded", "/anubis"] {
+        let r = fetch(&mut mcp, &fx.url(path));
+        assert!(is_error(&r), "{path}: {r}");
+        let t = text(&r);
+        assert!(t.contains("ended on shop.invalid,"), "{t}");
+        assert!(!t.contains("admin-panel"), "{t}");
+        assert!(!t.contains("The page after its check."), "{t}");
+    }
+    assert_eq!(stored_files(&mcp), Vec::<String>::new());
+}
+
 /// A server whose `fx` host has passed a check: `/guarded` answered Cloudflare's check and cleared in the browser.
 /// `pages` go in `$FAKE_AB_PAGES` too, `more` in the environment.
 fn passed_check(

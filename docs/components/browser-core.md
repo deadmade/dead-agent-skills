@@ -5,7 +5,7 @@
 ## What it owns
 
 - `browser.rs`: the agent-browser driver. It runs agent-browser as a child process, keeps each call's session key, runs
-  `batch`, `render`, `rendered_html` and `rendered_page`, and holds the attached-call timeout (`ATTACHED_TIMEOUT`, 8 s, part of
+  `batch`, `render` and `rendered_page`, and holds the attached-call timeout (`ATTACHED_TIMEOUT`, 8 s, part of
   agent-browser's daemon fingerprint).
 - `window.rs`: the one window. It names the owner session, starts the window on the first call (a restarted Chrome
   counts as a new generation), and hands out the attach config. `tie_to_process` makes the window's Chrome die with the
@@ -26,7 +26,7 @@ What web-mcp uses, and nothing else:
 
 - `browser::{Browser, BrowserError, SessionAnswer, SearchRun, Wait, Rendered}` and
   `browser::{ATTACHED_TIMEOUT, READ_MARGIN, check_session}`. `Browser` has `new`, `session`, `warm`, `has_tab`, `run`,
-  `batch`, `batch_once`, `render`, `rendered_html`, `rendered_page`, `close`, `close_all` and the public field
+  `batch`, `batch_once`, `render`, `rendered_page`, `close`, `close_all` and the public field
   `fallback_deadline`. `SearchRun` has the public field `ready_js`; `Wait` has `js` and `timeout`; `Rendered` has
   `html`, `landed`, `status`, `title` and `wait_held`; `SessionAnswer`, the answer of `run` and `batch`, has `result`
   and `page_gone`; `BrowserError` has the variants `Missing`, `Failed`, `Timeout` and `TabGone`.
@@ -55,7 +55,8 @@ What web-mcp uses, and nothing else:
   answer `"result": false`: agent-browser 0.45.0 answered a wait with success and `"result": false` (a live Cloudflare
   page, cause unknown). It is a report: the caller decides from what was read. A batch that runs out of the deadline is
   `BrowserError::Timeout`. The waits carry their own `--timeout`, so `ATTACHED_TIMEOUT` stays. The crate never learns what
-  the expression means; `render` and `rendered_html` send no wait.
+  the expression means; `render` sends none of these waits. `fetch` waits for a bot check to clear, `rows` for the page
+  to settle.
 - `SessionAnswer.page_gone` says that the page the session had opened is gone and the call ran in a new tab. A page can
   be gone in three ways: its tab was closed, which this call finds; Chrome came back, which this call finds; or Chrome
   came back and another call found it first. A session has a page from its first `open` through `run` on, also a failed

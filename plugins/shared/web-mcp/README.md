@@ -38,17 +38,32 @@ in Codex, Antigravity or opencode is in the [main README](../../../README.md).
   takes at most 5 s. When the page a session had opened is gone, because its tab was closed or the browser restarted,
   the next action runs in a new tab and its reply says so once; an `open` doesn't need to.
 - `rows { url, group?, item?, limit? }`: opens one page in a throwaway tab of web-mcp's browser window and returns its
-  repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut at about 200
-  characters, and its first link, made absolute. It finds sibling elements of one kind outside `nav`, `header` and
-  `footer`, scores each group by its count times its text volume (each item's text counted up to 400
-  characters) times the square of the share of its items that hold a link, drops a group nested inside a better one,
-  and returns the two largest (`group` 1 or 2 picks one).
+  repeating items (ads, products, search hits) as numbered rows: the item's text on one line, cut in the
+  middle at about 200 characters, so a price at the end stays, and its first link, made absolute. `rows` ends a row with
+  "…" when it did not read the item to its end. It groups sibling elements outside `nav`, `header` and `footer`: each
+  goes with its most common class among its siblings of the same element (of equally common ones the alphabetically
+  first), so a promoted ad with an extra class stays in the list, and one without a class joins the largest list. Items
+  whose only class is rare stay apart from that list, and a page that gives unrelated neighbours the same class can get
+  them mixed; then `item` helps. A group's label names the element and the class its items share (`LI.ad`), so as an
+  `item` it does not match the items without a class. `rows` scores each group by its count times its text
+  volume (each item's text counted up to 400 characters) times the square of the share of its items that hold a link,
+  drops a group nested inside a better one, and returns the two largest (`group` 1 or 2 picks one).
+  Where lists hold no links, also on a page with links elsewhere, it returns the cards and not the
+  sections around them: an outer group goes when more than half of its items each hold a longer list, so the two largest
+  lists come back, and `item` gets the items of all sections.
+  A table's rows never go for what their cells hold. Without links, 6 cards that each hold 8 lines still come back as
+  lines, 8 rows made of `div`s with 9 cells each as cells, and a table that only lays out card lists as its rows; `item`
+  helps there too.
   `item`, a CSS selector, overrides the guess: on a Geizhals result page the guide text is group 2, so the filters are
   read with `item`. `limit` is 1 to 200 (default 30); the reply is capped at about 12,000 characters, never cuts a row
-  in half, and ends each group with `Showing <k> of <total>.`. It reads what has loaded, with no scrolling and no
-  pagination, and keeps a 1 s gap between its pages to one host (a `fetch` to that host right after it waits for the
-  rest). The page is archived under `.web/`. With no group found it gives the first heading, the text length and two
-  hints: try `item`, or the page may still be loading. It does not detect bot walls. Detection is tested on captured pages
+  in half, and ends each group with `Showing <k> of <total>.`. It waits until the page has
+  settled: its number of elements and the length of its text have not changed for 1.5 s, its load is at least 2.5 s ago
+  and it shows at least 200 characters. After 8 s it reads the page anyway and adds a note that the page had not settled,
+  so the list may be incomplete. It neither scrolls nor turns pages, and it misses a list that comes later than about
+  2.5 s after the load on a page that is otherwise still. It keeps a 1 s gap between its pages to one host (a `fetch` to
+  that host right after it waits for the rest). The page is archived under `.web/`. With no group found it gives the first heading, the text length and two
+  hints: try `item`, or the page may still be loading. It does not detect bot walls, but it waits while a page has one of
+  four known check titles ("Just a moment..." is one). Detection is tested on captured pages
   in `tools/web/web-mcp/tests/fixtures/rows/`.
 
 ## How search reads engines
@@ -180,7 +195,11 @@ proxy.
 - `fetch` may fetch localhost and private addresses, for sites under development, but refuses a public address that
   redirects onto a private one. `search` and its page fetches are public-only. Behind a proxy, the proxy resolves the
   names, so it decides what they reach.
-- `rows` reads a private address you ask for directly, but refuses a public address that lands on a private one.
+- `rows` reads a private address you ask for directly, but refuses a public address that lands on a private one. It
+  looks the asked address up before the page loads. A failed lookup means unknown: a public address that lands on an
+  unknown one is refused, and so is an unknown one that lands on a private one; an unknown one that lands on an unknown
+  one is read (behind a proxy a machine may resolve no name). A host that changes its address between the lookup and the
+  load still has a small window.
   `browser` can open private and LAN addresses. JavaScript on a page rendered by `fetch`'s browser fallback could reach
   the LAN. The fallback runs for direct `fetch` calls and, since ADR 0021, for at most two of a search's result pages
   that met a recognised bot check: a result whose DNS name switches to a home-network address between web-mcp's check

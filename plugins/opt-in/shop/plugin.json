@@ -1,5 +1,5 @@
 {
-  "description": "Shop: a skill for buying decisions and price checks. It points web-mcp's rows tool at Kleinanzeigen and Geizhals and says how to judge what comes back.",
+  "description": "Shop: a skill for buying decisions and price checks. It points web-mcp at Kleinanzeigen, Geizhals, Galaxus and idealo, reads a product's price timeline and says how to judge what comes back.",
   "author": { "name": "deadmade", "url": "https://github.com/deadmade" },
   "license": "MIT"
 }

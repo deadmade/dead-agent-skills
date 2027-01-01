@@ -91,14 +91,74 @@ fn rows_returns_numbered_groups_and_archives_the_page() {
         .filter(|c| command_of(c).starts_with("batch --json"))
         .map(|c| serde_json::from_str(c["stdin"].as_str().unwrap()).unwrap())
         .collect();
+    assert_eq!(batches.len(), 1, "{batches:?}");
+    let cmds: Vec<Vec<&str>> = batches[0]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|c| c.as_array().unwrap().iter().map(|w| w.as_str().unwrap()))
+        .map(Iterator::collect)
+        .collect();
+    let opened = url("ads");
+    let firsts: Vec<&[&str]> = cmds.iter().map(|c| &c[..2]).collect();
     assert_eq!(
-        batches,
-        [json!([
-            ["open", url("ads")],
-            ["get", "html", "body"],
-            ["get", "url"]
-        ])]
+        firsts[..6],
+        [
+            ["open", opened.as_str()],
+            ["wait", "--fn"],
+            ["wait", "--fn"],
+            ["get", "title"],
+            ["get", "html"],
+            ["get", "url"],
+        ]
     );
+    assert_eq!((cmds.len(), cmds[6][0]), (7, "eval"), "{cmds:?}");
+    for wait in &cmds[1..3] {
+        assert_eq!(wait[3..], ["--timeout", "4000"]);
+        for part in [
+            "__rowsSeen",
+            "Just a moment...",
+            "loadEventEnd",
+            ">= 2500",
+            ">= 1500",
+            ">= 200",
+        ] {
+            assert!(wait[2].contains(part), "{part}: {}", wait[2]);
+        }
+        // agent-browser never finishes a wait whose expression ends in `;`.
+        assert!(wait[2].ends_with(')'), "{}", wait[2]);
+    }
+}
+
+#[test]
+fn rows_reads_a_list_that_loads_late() {
+    let (mut mcp, _) = start(&[
+        ("late.html", page("Late", "<h1>Loading</h1>")),
+        ("late.cleared.html", two_groups()),
+    ]);
+    let r = mcp.call("rows", json!({"url": url("late")}));
+    let t = text(&r);
+    assert!(guarded(t).0.starts_with("Group 1: 8 items"), "{t}");
+    assert_eq!(guarded(t).1, "", "{t}");
+}
+
+#[test]
+fn rows_says_when_the_page_never_settled() {
+    let (mut mcp, _) = start(&[("wait-fail-ads.html", two_groups())]);
+    let r = mcp.call("rows", json!({"url": url("wait-fail-ads")}));
+    assert!(!is_error(&r), "{r}");
+    let (body, after) = guarded(text(&r));
+    assert!(body.starts_with("Group 1: 8 items"), "{r}");
+    assert!(after.contains("may be incomplete"), "{r}");
+}
+
+#[test]
+fn rows_says_so_too_when_an_unsettled_page_has_no_group() {
+    let (mut mcp, _) = start(&[("wait-fail-few.html", page("Few", "<h1>Few</h1>"))]);
+    let r = mcp.call("rows", json!({"url": url("wait-fail-few")}));
+    let (body, after) = guarded(text(&r));
+    assert!(body.contains("No repeating group found"), "{r}");
+    assert!(after.contains("may be incomplete"), "{r}");
 }
 
 #[test]
@@ -247,6 +307,56 @@ fn rows_reads_a_private_address_it_is_asked_for() {
     let (mut mcp, _) = start(&[("ads.html", two_groups())]);
     let r = mcp.call("rows", json!({"url": "http://127.0.0.1/ads"}));
     assert!(!is_error(&r), "{r}");
+}
+
+#[test]
+fn rows_refuses_a_private_landing_of_a_name_it_cannot_look_up() {
+    let (mut mcp, _) = start(&[
+        ("lost.html", two_groups()),
+        ("lost.landed", "http://127.0.0.1/admin".into()),
+    ]);
+    let r = mcp.call("rows", json!({"url": "http://shop.invalid/lost"}));
+    assert!(is_error(&r), "{r}");
+    assert!(
+        text(&r).contains("redirected to a non-public address"),
+        "{r}"
+    );
+}
+
+#[test]
+fn rows_reads_a_page_whose_name_only_the_browser_can_look_up() {
+    let (mut mcp, _) = start(&[("ads.html", two_groups())]);
+    let r = mcp.call("rows", json!({"url": "http://shop.invalid/ads"}));
+    assert!(!is_error(&r), "{r}");
+}
+
+#[test]
+fn rows_refuses_a_landing_it_cannot_look_up() {
+    let (mut mcp, _) = start(&[
+        ("x.html", two_groups()),
+        ("x.landed", "http://shop.invalid/".into()),
+    ]);
+    let r = mcp.call("rows", json!({"url": url("x")}));
+    assert!(is_error(&r), "{r}");
+    assert!(
+        text(&r).contains("redirected to a non-public address"),
+        "{r}"
+    );
+}
+
+#[test]
+fn rows_refuses_a_landing_without_a_known_port() {
+    // digits, so that no lookup happens
+    let (mut mcp, _) = start(&[
+        ("x.html", two_groups()),
+        ("x.landed", "chrome-error://203.0.113.7/".into()),
+    ]);
+    let r = mcp.call("rows", json!({"url": url("x")}));
+    assert!(is_error(&r), "{r}");
+    assert!(
+        text(&r).contains("redirected to a non-public address"),
+        "{r}"
+    );
 }
 
 #[test]

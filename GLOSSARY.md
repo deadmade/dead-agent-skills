@@ -374,7 +374,8 @@ _Avoid_: reuse, follow-up URL
 **Bot check**:
 A page a site or engine shows instead of its content to test whether the visitor is a person, such as Cloudflare's
 "Just a moment…", Anubis, Brave's proof-of-work check or Google's "Verifying your request". `fetch` and a search's
-pages wait for one to clear on their own; an engine that shows one rests. web-mcp never clicks, solves or reloads it.
+pages wait for one to clear on their own, and so does `rows`, which knows it by its title only; an engine that shows
+one rests. web-mcp never clicks, solves or reloads it.
 _Avoid_: captcha (one kind of bot check), challenge (alone), wall
 
 **Rest**:
@@ -447,18 +448,25 @@ _Avoid_: action, mutation
 ## rows and shop
 
 **Group**:
-A set of sibling elements of one kind that web-mcp's `rows` tool finds on a page, such as the ads in a search result or
-the filters in a sidebar. `rows` returns the largest two, numbered.
+A set of sibling elements that share a class, or have none, which web-mcp's `rows` tool finds on a page, such as the ads
+in a search result or the filters in a sidebar. `rows` returns the largest two, numbered.
 _Avoid_: list, block, section
 
 **Row**:
-One line `rows` returns for one item of a Group: the item's text collapsed to one line (cut at about 200 characters)
-and its first link. It holds no parsed fields; the agent reads prices and specs from the text.
+One line `rows` returns for one item of a Group: the item's text collapsed to one line (cut in the middle at about
+200 characters, so a price at the end stays) and its first link. `rows` ends it with "…" when it did not read the item
+to its end. It holds no parsed fields; the agent reads prices and specs from the text.
 _Avoid_: listing, record, result, ad (an ad is what a Row may describe)
 
+**Settled page**:
+A page that has stopped changing, so `rows` reads it: no new elements or text for 1.5 s, at least 2.5 s after its load,
+with some text to show and no Bot check's title. One that hasn't settled after 8 s is read anyway, with a note.
+_Avoid_: loaded page, ready page, idle page
+
 **Recipe**:
-What the `shop` skill holds for one shop: the address pattern of its search and notes on reading it (which parts of the
-address are filters, what a blocked page looks like). It holds no selectors except one `item` hint where the guess ranks the wrong group.
+What the `shop` skill holds for one shop, or for a product's price timeline: the address pattern of the search or
+category page, how to find it, and notes on reading it (which parts of the address are filters, what a row holds). It
+holds no selectors except `item` hints where the default groups don't hold what is needed.
 _Avoid_: adapter, parser, scraper
 
 ## http-runner
