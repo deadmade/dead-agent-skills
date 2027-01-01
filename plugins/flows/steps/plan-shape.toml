@@ -14,7 +14,7 @@ tests, the plan's test steps included, go only through these. Every task gets, r
 - `**Depends on:** Task <n>, … | none`
 - `**Adds:** <new files, types or classes, exported functions, config keys or flags, dependencies> | nothing new`:
   every new piece of surface.
-- `**Size:** ~<N>`: the lines the task adds plus removes in its own files, one number.
+- `**Size:** ~<N>`: the lines the task adds plus removes in its own files, its tests included, one number.
 
 A task's **Files** entries are plain paths (`` - Modify: `src/x.ts` ``), never `path:123-145`: the files check compares
 them with the paths `git diff --numstat` prints, and a line range matches nothing. Name the lines in the task's steps
