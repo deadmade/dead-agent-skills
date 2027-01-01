@@ -1,7 +1,9 @@
 name: harnesses
 
 # Tries the built packages in the newest Codex, opencode and Antigravity against a fake model
-# (scripts/check-harnesses.mjs), so a change on their side shows within a week. It needs no account and no secret.
+# (scripts/check-harnesses.mjs), so a change on their side shows within a week. Beside it, plugin-servers installs the
+# last release's plugins in the newest Claude Code on Windows and fails when one of our servers doesn't start there
+# (scripts/check-plugin-servers.mjs). Neither needs an account or a secret, and neither is a required check.
 on:
   schedule:
     - cron: '0 6 * * 2' # Tuesdays 06:00 UTC
@@ -45,3 +47,25 @@ jobs:
         env:
           WEB_MCP_CHROME: /usr/bin/google-chrome
         run: xvfb-run --auto-servernum npm run check:harnesses -- --strict
+
+  plugin-servers:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # Only this branch's packages carry the servers' binaries.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: release
+          path: release
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: package.json
+
+      - name: Claude Code
+        run: npm install -g @anthropic-ai/claude-code@latest
+
+      - name: Check
+        run: node scripts/check-plugin-servers.mjs release

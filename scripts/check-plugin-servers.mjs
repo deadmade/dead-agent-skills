@@ -1,0 +1,102 @@
+// Installs the plugins of a marketplace folder that start a server of ours in an empty Claude Code setup, and fails when
+// one of the servers doesn't start. The folder must hold the binaries: a checkout of the `release` branch.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { errCode, startSync, which } from '../tools/installer/system/proc.ts';
+
+// What a plugin asks for when it is installed.
+const SETTINGS = { 'mcp-azure': ['--config', 'ado_org_url=https://localhost/x', '--config', 'ado_pat=x'] };
+
+const readJson = (file) => JSON.parse(readFileSync(file, 'utf8'));
+
+// Our servers as { plugin, server }, server being the name Claude Code shows.
+function findServers(folder, marketplace) {
+  return marketplace.plugins.flatMap(({ name, source }) => {
+    const file = join(folder, source, '.mcp.json');
+    if (!existsSync(file)) return [];
+    return Object.entries(readJson(file).mcpServers)
+      .filter(([, { command }]) => command)
+      .map(([server]) => ({ plugin: name, server: `plugin:${name}:${server}` }));
+  });
+}
+
+// Why a server didn't start, from its line in `mcp list` without the name; undefined when it did.
+function problem(line) {
+  if (!line) return 'it is not in the list';
+  if (line.includes('Not checked')) return "Claude Code did not trust the check's folder";
+  // The mark differs between terminals, and "! Connected · tools fetch failed" is no start.
+  return / - \S+ Connected$/.test(line) ? undefined : line;
+}
+
+function check(folder, home) {
+  const marketplace = readJson(join(folder, '.claude-plugin/marketplace.json'));
+  const servers = findServers(folder, marketplace);
+  if (!servers.length) throw new Error(`no plugin in ${folder} starts a server`);
+  const file = which('claude');
+  if (!file) throw new Error('claude is not on PATH');
+
+  const config = join(home, 'config');
+  const project = join(home, 'project');
+  mkdirSync(config);
+  mkdirSync(project);
+  const claude = (seconds, ...args) => {
+    const r = startSync(file, args, {
+      cwd: project,
+      env: { ...process.env, CLAUDE_CONFIG_DIR: config },
+      timeout: seconds * 1000,
+      killSignal: 'SIGKILL',
+    });
+    const command = `claude ${args.join(' ')}`;
+    if (errCode(r.error) === 'ETIMEDOUT') throw new Error(`${command}: no end after ${seconds} s`);
+    if (r.error) throw r.error;
+    if (r.status !== 0) throw new Error(`${command}: exit ${r.status ?? r.signal}\n${r.stdout}${r.stderr}`);
+    return r.stdout;
+  };
+
+  console.log(claude(60, '--version').trim());
+  claude(60, 'plugin', 'marketplace', 'add', folder);
+  for (const plugin of new Set(servers.map((s) => s.plugin)))
+    claude(60, 'plugin', 'install', `${plugin}@${marketplace.name}`, ...(SETTINGS[plugin] ?? []));
+
+  // Claude Code starts no server in a folder that nobody trusted.
+  const state = join(config, '.claude.json');
+  const settings = readJson(state);
+  for (const path of [project, project.replaceAll('\\', '/')])
+    settings.projects = { ...settings.projects, [path]: { hasTrustDialogAccepted: true } };
+  writeFileSync(state, JSON.stringify(settings));
+
+  // Its exit code is 0 also when a server failed. Each server gets 30 s.
+  const list = claude(120, 'mcp', 'list');
+  console.log(list);
+  const lines = list.split(/\r?\n/);
+  return servers.flatMap(({ server }) => {
+    const start = `${server}: `;
+    const reason = problem(lines.find((line) => line.startsWith(start))?.slice(start.length));
+    return reason ? [`${server} did not start: ${reason}`] : [];
+  });
+}
+
+const [folder] = process.argv.slice(2);
+if (!folder) {
+  console.error('usage: node scripts/check-plugin-servers.mjs <folder>');
+  process.exit(2);
+}
+// proc.ts loads ui.ts, whose SIGTERM and SIGHUP handlers wait until the blocking calls end. They stay, unlike in
+// test.mjs, so that the `finally` always runs; process.exit would skip it, too.
+// The real path: on Windows the temporary folder may have a short name, and Claude Code knows a folder by its long one.
+const home = realpathSync.native(mkdtempSync(join(tmpdir(), 'check-plugin-servers-')));
+try {
+  const problems = check(resolve(folder), home);
+  for (const line of problems) console.error(line);
+  if (problems.length) process.exitCode = 1;
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  try {
+    rmSync(home, { recursive: true, force: true, maxRetries: 10 });
+  } catch (error) {
+    console.log(`note: the temporary folder stays: ${error.message}`); // a killed claude may still hold it on Windows
+  }
+}

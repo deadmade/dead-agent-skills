@@ -35,7 +35,8 @@ version. Keep README.md, the plugin READMEs and the `description`s true to what 
 - `tools/upstream-sync/`: copies vendored content from upstream → `packs.md`
 - `tools/theme/theme.json`: the **Theme** every page and picture uses; `node scripts/theme-copies.mjs` writes its copies
   (ADR 0024)
-- `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies, the check in the
+- `scripts/`: repository checks, the list of tests (`test.mjs`), release binaries, flows' dependencies, the check
+  that the released servers start in Claude Code on Windows (`check-plugin-servers.mjs`), the check in the
   other harnesses (`check-harnesses.mjs`). `tutor-leaks.mjs` is billed and run by hand → `ci.md`, `flows.md`
 - `stryker.config.mjs` and `.cargo/mutants.toml`: what mutation testing changes and leaves out → `mutation-testing.md`
 - `.github/workflows/`: checks, releases, the weekly sync and harness check. Some job names in them are required checks
