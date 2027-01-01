@@ -15,16 +15,17 @@ that neither document covers; a decision that can't work as described. Try what 
 nothing in the repository.
 ```
 
-**Its findings.** Check each one against its source yourself; drop one you can't trace and say so. Correct a wrong fact in
-both documents at once and list it beside the gate page. What needs a choice becomes an open line under **Decisions**,
-asked below. Log both under **Plan review** in flow.md as `### Design check, <date>`.
+**Its findings.** Check each one against its source yourself; drop one you can't trace and say so. Correct a wrong fact
+in both documents at once and list it beside the gate page. What needs a choice becomes an open line under
+**Decisions**, asked below. Log every check under **Plan review** in flow.md as `### Design check, <date>`, with its
+findings or "no findings".
 
 **Without subagents** the check is skipped: write `design check: not checked (no subagents)` under **Skipped**.
 
 **Gate 1, spec and Design section approved:** when the frontier is empty and the findings are worked in, ask each open
-decision or question, with its options, and write the answers into **Decisions**. Then build the gate page (gate 1), show
-it beside a five-line summary of what changed, and ask the user to approve spec.md and plan.md's Design section in one
-answer.
+decision or question, with its options, write the answers into **Decisions**, and bring the spec and the whole Design
+section to them. Then build the gate page (gate 1), show it beside a five-line summary of what changed, and ask the user
+to approve spec.md and plan.md's Design section in one answer.
 
 **A reopened Gate 1** goes through that gate again, for the changed items. The check runs again only when a decision
 changed the design's shape (a new module, a new library or another approach), or when it never ran on this Design section.

@@ -50,11 +50,11 @@ A ruling on a final review's finding is `Final: Ruling: <finding> — <why the c
 <!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Everything else enters the loop." -->
 <!-- overrides superpowers/skills/subagent-driven-development/references/fix-loop.md: "Adjudicate only at the cap." -->
 
-**A plan that forbids commits.** Snapshots (`node "<flow-root>/scripts/snapshot.mjs"`) stand in for commits, in the ledger
-too, and the implementer commits nothing. `review-package` refuses them, so write each package yourself, to a new file in
-the executor's workspace, never elsewhere in the tree: the output of `git diff --stat <from> <to>`, then of
-`git diff -U10 <from> <to>`, each followed by `-- ':(top)' ':(top,exclude)docs/features/<slug>'`. Add the same diff of a
-file in that folder when a task in the package lists it. `<from>` and `<to>` are:
+**A plan that forbids commits.** Snapshots (`node "<flow-root>/scripts/snapshot.mjs"`) stand in for commits, in the
+ledger too, and the implementer commits nothing. `review-package` refuses them, so write each package yourself, to a new
+file in the executor's workspace, never elsewhere in the tree: the output of `git diff --stat <from> <to>`, then of
+`git diff -U10 <from> <to>`, each followed by `-- ':(top)' ':(top,exclude)docs/features/<slug>'`. When a task in the
+package lists a file in that folder, add the same two outputs with only `-- ':(top)<file>'`. `<from>` and `<to>` are:
 
 - for a task's review, its base and its second id from the files check;
 - for a re-review, the id the last review saw and a new one;
