@@ -31,6 +31,14 @@ The group's label is that pair, not its first item's classes, because an agent c
 - Items whose only class is rare stay apart from a majority that shares another class; `item` helps.
 - Unrelated neighbours that the page gives the same class can end up in one group; `item` helps.
 - The label does not match the group's items that have no class.
+- The label is one class, of equally common ones the alphabetically first, so on a page with utility classes it can match
+  too much or need CSS escaping as an `item`.
+
+Of two nested groups that both hold no link, `drop_wrapped` drops the outer one when more than half its items each hold
+a longer group (one with more items than the outer group), else the inner one. A table's rows never go this way, and its
+cells never count as the longer group. The walk up the ancestors isn't charged to `VISITS`. Known limits, where `item`
+helps: 6 cards that each hold 8 lines come back as lines, 8 rows made of `div`s with 9 cells each as cells, and a table
+that only lays out card lists as its rows.
 
 `rows` reads a page once it has settled (`SETTLED` in `rows.rs`, handed to `rendered_page` as its `Wait`): neither its
 number of elements nor the length of its text has changed for 1.5 s, at least 2.5 s have passed since its load event, it

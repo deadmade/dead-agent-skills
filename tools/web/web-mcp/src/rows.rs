@@ -453,7 +453,8 @@ fn text_of(node: &NodeRef, budget: &mut usize) -> (String, bool) {
 
 /// Every set of at least `MIN_ITEMS` like children of one parent outside `nav`, `header` and `footer`: each child goes
 /// with its most common class among its siblings of the same element, of equally common ones the alphabetically first.
-/// A child without a class goes with the most common class of them all.
+/// A child without a class goes with its element's most common class, or with the others when none of that element has
+/// one.
 fn candidates<'a>(doc: &'a Document, link: &Matcher, budget: &mut usize) -> Vec<Candidate<'a>> {
     let skipped = Matcher::new("nav, header, footer").expect("static selector");
     // the nodes in or under a skipped one; the walk is in document order, so a parent is known before its children
@@ -525,6 +526,7 @@ fn candidates<'a>(doc: &'a Document, link: &Matcher, budget: &mut usize) -> Vec<
 /// Drops each group that sits inside the items of a group with an equal or higher score. Without links both score 0,
 /// and the outer group goes instead when more than half its items each hold a longer group. Cells don't count as such
 /// a group, and table rows never go this way: a row's cells are its fields.
+// shortcut: its walks cost groups times depth, not charged to `VISITS`; charge them when a deep page makes `rows` slow
 fn drop_wrapped(found: &mut Vec<Candidate>) {
     let is = |c: &Candidate, tags: &[&str]| tags.iter().any(|tag| c.items[0].0.has_name(tag));
     // the size of the group that each item without links is in; an item is in one group only

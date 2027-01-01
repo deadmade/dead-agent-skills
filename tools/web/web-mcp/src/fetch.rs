@@ -772,11 +772,13 @@ pub(crate) async fn private_landing(url: &Url) -> bool {
     resolves_private(url).await.unwrap_or(true)
 }
 
-/// Private by URL or by any resolved address; `None` when the lookup failed.
+/// Private by URL or by any resolved address; `None` when the lookup failed or the URL has no known port.
 pub(crate) async fn resolves_private(url: &Url) -> Option<bool> {
     if is_private(url) {
         return Some(true);
     }
+    // Chrome's `chrome-error://chromewebdata/` has a host too, which `resolve` would look up on port 80.
+    url.port_or_known_default()?;
     let addrs = resolve(url).await?;
     Some(addrs.into_iter().any(is_private_ip))
 }
