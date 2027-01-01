@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for build-flow-follow-ups.'
 ---
 
 # Build flow follow-ups: flow
@@ -34,6 +34,7 @@ reopening is appended as `Reopened <date>: <why>`. A plan gate adds `, execution
 - Gate 2, plan approved: 2027-01-01, by the supervisor (design-feature/gate-2), execution: subagent-driven
 - Gate 3, /review-code's findings: 2027-01-01 (User, "2 confirmed"): fix 1, 2, 3, 5, 6, 7, 8, 11, 14, 15, 16, 17 and 19 with the supervisor's corrections; 18 stays as it is; 4, 9, 10, 12, 13 and 18 go into the pull request. The every-claim pass: none, by the supervisor (review-code/extra-passes)
 - Gate 4, decisions approved: 2027-01-01, by the supervisor (decide/decisions, decide/parking-lot): all confirmed, every parked line a follow-up. The four commits: by the supervisor (decide/commits); the tests on Windows not run before the pull request: accepted by the user
+- Gate 5, pull request approved: 2027-01-01, by the supervisor (close/menu, close/pr-text, close/closing-commit)
 
 ## Skipped
 
@@ -109,6 +110,14 @@ doctests ok); no Rust file changed on this branch. `cargo clippy` and `cargo den
 **Checks with the fixes in, 2027-01-01,** on snapshot 0e290878, which is 55d058ae plus the 13 fixes in six
 files: repo, node (779 pass, 0 fail, 3 skipped), typecheck, scan-skills (no finding at high or above) and check:harnesses all green.
 Those six files are unchanged since. No Rust file changed.
+
+**Rebase and checks at the close, 2027-01-01.** main had moved to 64cf4c33, and the branch was rebased onto it, since nothing was
+pushed (the supervisor, start/base-moved). One conflict, in `docs/history.md`: main had realigned the ideas table and taken out
+rows of its own. It is now main's table without the four rows this branch finishes, so no text had to be chosen over another.
+On the rebased branch (798e9908), after `npm ci`: repo green; node 793 tests, 790 passed, 0 failed, 3 skipped; typecheck green;
+scan-skills no finding at high or above; check:harnesses green (Codex 0.180.0, opencode 2.3.0, Antigravity 1.5.13). Rust not run
+again: no Rust file, `Cargo.toml` or `Cargo.lock` changed here or on main. Commit ids elsewhere in this file and in the review's
+file are from before this rebase: 55d058ae is now 9da7e30f, e5187c0a f4fb2ff3, c99136fc 6396720e and bb59ee01 a8cb92a4.
 
 ## Options
 
