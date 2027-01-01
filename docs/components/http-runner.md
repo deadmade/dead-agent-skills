@@ -12,7 +12,6 @@ take absolute paths. Built for Windows and Linux x64 only (`crates-build.yml`). 
 `libexec/` and starts it from there directly.
 
 The user types the login for each host and port once on a loopback page the server opens (`login_page.rs`); the values
-The user types the login for each host and port once on a loopback page the server opens (`login_page.rs`); the values
 live in `logins.json` in `HTTP_RUNNER_DIR`, else the per-user data folder, never in the project. `HTTP_RUNNER_DIR`
 reaches the server in Codex too, by the list in `codex-antigravity.ts`. `Origin::login_key` (`parse.rs`) names the
 entry: the host alone for https on port 443, else `host:port`. So a login saved before ports counted is one for port
