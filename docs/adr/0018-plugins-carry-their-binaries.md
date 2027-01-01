@@ -25,9 +25,9 @@ rerun.
 - **How a server starts.** Each server's `command` is its binary's path, `${CLAUDE_PLUGIN_ROOT}/libexec/<name>`, with
   no extension and no arguments. On Windows the spawn (Bun, then libuv) tries `<name>.com` and `<name>.exe`, never the
   bare Linux file beside them (read from Claude Code 2.1.334's Windows bundle and the Bun and libuv sources; a weekly
-  job, `plugin-servers` in `harnesses.yml`, checks it; first result pending). That job adds the marketplace as a folder,
-  so the servers start from there; an installed machine starts them from Claude Code's own copy, which the job doesn't
-  try. There is no setting for a build of your own.
+  job, `plugin-servers` in `harnesses.yml`, checks it: on 2027-01-01 all three servers of release 0.7.0 connected in
+  Claude Code 2.1.358). That job adds the marketplace as a folder, so the servers start from there; an installed machine
+  starts them from Claude Code's own copy, which the job doesn't try. There is no setting for a build of your own.
 - **agent-browser.** web-mcp runs the agent-browser beside itself, else one on PATH.
 
 ## Considered options
