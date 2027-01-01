@@ -466,7 +466,7 @@ _Avoid_: loaded page, ready page, idle page
 **Recipe**:
 What the `shop` skill holds for one shop, or for a product's price timeline: the address pattern of the search or
 category page, how to find it, and notes on reading it (which parts of the address are filters, what a row holds). It
-holds no selectors except an `item` hint where the guess ranks the wrong group.
+holds no selectors except `item` hints where the default groups don't hold what is needed.
 _Avoid_: adapter, parser, scraper
 
 ## http-runner

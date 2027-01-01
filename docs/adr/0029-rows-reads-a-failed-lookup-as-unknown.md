@@ -6,8 +6,9 @@ every page. So in `rows` a failed lookup means unknown, not private: a landing t
 the asked address is public or unknown, a public address that lands on an unknown one is refused too, and one that
 can't be looked up either is read.
 
-In `fetch` and in search a failed lookup still counts as private: there one address is judged on its own, and
-refusing it is the safe answer.
+In search, and where the browser lands after a refusal or a bot check, a failed lookup still counts as private, and
+refusing it is the safe answer. The `fetch` tool's own redirects are unchanged: behind a proxy a hop that can't be
+looked up counts as private, so a private one after it is followed.
 
 ## Considered options
 
