@@ -3,7 +3,7 @@ name: design-feature
 description: "Design a feature: ground it in the code and in how other projects solve it, draw the wiring, brainstorm with options, write the spec, grill it with domain docs and ADRs, write the plan and evaluate it adversarially. Two approval gates; it stops at the approved plan, which /implement builds. Use for /design-feature [what to design]; no argument resumes the active feature, a run's slug resumes that run, and an approved research.md from /research-feature starts one."
 disable-model-invocation: true
 argument-hint: "What do you want to design (or a run's slug, or a research.md)?"
-uses: superpowers:brainstorming, write-spec:write-spec, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:architect, pstack-picks:arena, pstack-picks:blast-radius, ponytail:ponytail-review
+uses: superpowers:brainstorming, write-spec:write-spec, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:blast-radius, ponytail:ponytail-review
 template: references/flow-template.md
 handoff: execute, finish
 ---

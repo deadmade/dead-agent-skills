@@ -46,7 +46,7 @@ design-feature
 ├ diagrams: pages
 ├ mattpocock-picks: codebase-design, domain-modeling, grilling, setup-matt-pocock-skills
 ├ ponytail: ponytail-review
-├ pstack-picks: architect, arena, blast-radius, how, principle-boundary-discipline, principle-redesign-from-first-principles, why
+├ pstack-picks: blast-radius, how, principle-boundary-discipline, principle-redesign-from-first-principles, why
 ├ superpowers: brainstorming, writing-plans
 ├ web-mcp: fetch, search
 └ write-spec: write-spec

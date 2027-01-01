@@ -14,7 +14,6 @@ const SKILLS = [
   'recall',
   'interrogate',
   'blast-radius',
-  'architect',
   'arena',
   'unslop',
   'principle-separate-before-serializing-shared-state',
@@ -23,6 +22,7 @@ const SKILLS = [
 ];
 // Upstream skills deliberately not vendored. Anything in neither list is reported as new.
 export const SKIPPED = [
+  'architect', // options.md's three designs cover it (ADR 0030)
   'automate-me',
   'bro',
   'create-verification-skill',

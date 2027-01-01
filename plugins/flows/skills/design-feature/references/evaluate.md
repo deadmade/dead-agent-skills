@@ -13,9 +13,6 @@ Design section's **Decisions** as `- **D<n>** <question>` while it is open and a
 decision line that changes only tasks does not reopen Gate 1; one whose answer changes the wiring map, the Flow, the
 Files, the Seams or an earlier decision does.
 
-Optional, for a large or ambiguous design, offer before the review: pstack `architect` (sketch types and signatures
-first) or `arena` (several models draft the plan, best one wins). Only on the user's yes.
-
 **Gate 2, plan approved:** the plan and the execution method, in one answer. Before it, re-run glance on the edited plan
 (the command is in `<flow-root>/references/planning.md`) and build the gate page (gate 2). Beside the page, show
 glance's block and the **Test seams** list, with plan.md linked rather than pasted. Ask each plan-review finding still
