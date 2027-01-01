@@ -160,8 +160,9 @@ third time, or when it has failed twice. A stop asked again after a refused answ
 
 ## Resume
 
-Read every batch record that has a task without an `ended` line, and each such task's flow.md. A task whose flow.md or
-pull request shows that it ended gets its line now. The record names a checkout that is gone: ask the user once whether
-it ended. A yes writes the line; a no writes `not ended, asked <date>`, and you don't ask again. Write this checkout's
-table path into each batch record first. Say where each task stands. Restart the workers that were cancelled, in their
-old conversations, and go on with the open questions.
+Read every batch record that has a task without an `ended` line, and each such task's flow.md. Write this checkout's
+table path into each batch record first. A task that has ended as **Ended** says gets its line now; one whose flow.md is
+at `phase: done` but that **Finish** hasn't handled goes to **Finish**. Otherwise, when the record names a checkout that
+is gone, ask the user once whether it ended. A yes writes the line; a no writes `not ended, asked <date>`, and you don't
+ask again. Say where each task stands. Restart the workers that were cancelled, in their old conversations, and go on
+with the open questions.

@@ -346,8 +346,8 @@ as the user's is ADR 0025 (`docs/adr/0025-a-supervisor-answers-in-its-own-name.m
   other run never opens it. The `Supervised:` line names only the batch record, because flow.md gets committed; the
   batch record holds the table's path. An unmarked yes can confirm an unmarked answer, because a worker can't see who
   typed it.
-- **That a task has ended:** the batch record's ended line, written by /factory's **Finish**. Everything else about a
-  run's state is in its flow.md.
+- **That a task has ended:** the batch record's ended line, written by /factory's **Finish** and **Resume**. Everything
+  else about a run's state is in its flow.md.
 - **How the user is asked:** /factory's **The list**. It rewrites a worker's question in plain words and keeps the
   question line for the batch record.
 - **How T3 Code starts a worker, passes its questions on and opens the pull request:**
