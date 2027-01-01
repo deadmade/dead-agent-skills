@@ -93,7 +93,18 @@ packages the Sync step built; a build that fails there fails that step, and the 
 cache access and names a Claude Code version.
 
 The repository checks (`check-repo.mjs`) cover the files of other plugins that a flow names. The tests for decision
-numbers and the Claude Code version are in the Node suite, so the weekly sync does not run them.
+numbers, the Claude Code version and the paths in the documents are in the Node suite, so the weekly sync does not run
+them: a sync that removes a file a page names still opens its pull request, which is red until the page is corrected.
+
+`scripts/doc-paths.test.mjs` fails when a path in backticks names no file that git tracks and that is on disk, so
+`git add` a new file first. It reads `docs/` without the run folders and review reports, our READMEs and the documents
+at the top of the repository. A path ends like a file, or starts at a top folder and closes with `/` or is a `LICENSE`:
+write a folder with its closing `/`. A short path passes when a file's path ends with it. A line number or range after
+the path (`:4`, `:4-9`) is left off. Links, patterns, placeholders, paths inside a command, branch names that don't end
+like a file and paths followed by another line form (`:4:2`, `:4,9`, `#L4`) are not read. Name a file that is gone by
+its name alone, without a folder. A file that a build makes or another program owns goes into `MAY_BE_MISSING` in
+`scripts/doc-paths.mjs`, and an entry no document needs fails too. A repository, branch or API name that ends like a
+file is read too: write it without backticks or add it to that list.
 
 ## How a release is made
 
@@ -148,7 +159,7 @@ The run's jobs, all from the tag:
   this run, agent-browser downloaded at its `tools.json` pin, each checked against its sha256. A missing file or a
   mismatch fails the release. Then it attaches the installer and the servers to the draft and publishes it.
 - `release-branch` moves the `release` branch, never back: the tag plus one `Distribution vX.Y.Z` commit, which adds
-  `.claude-plugin/` and `.agents/` as `publish` built them and removes `.github/workflows`, because GitHub refuses the
+  `.claude-plugin/` and `.agents/` as `publish` built them and removes `.github/workflows/`, because GitHub refuses the
   workflow's token a push that brings other workflow files than main's. It holds the write token, so it runs no
   `npm ci`.
 
