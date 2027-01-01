@@ -1,7 +1,7 @@
 ---
 flow: feature
-phase: finish
-now: 'Waiting for you: pick how the branch ends.'
+phase: done
+now: 'Done: PR handed over for rows-and-shop-follow-ups.'
 ---
 
 # Rows and shop follow-ups: flow
@@ -34,6 +34,7 @@ not in it.
 - Gate 2, plan approved: 2027-01-01, by the supervisor (design-feature/gate-2), execution: subagent-driven
 - Gate 3, /review-code's findings: 2027-01-01, by the user; how to fix them by the supervisor (review-code/findings)
 - Gate 4, decisions approved: 2027-01-01, by the supervisor (decide/decisions, decide/parking-lot)
+- Gate 5, pull request approved: 2027-01-01, by the supervisor (close/menu, close/pr-text, close/closing-commit)
 
 ## Skipped
 
