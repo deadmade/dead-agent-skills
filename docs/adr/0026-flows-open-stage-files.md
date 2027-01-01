@@ -60,7 +60,7 @@ So the flows are trimmed and split:
   each). /design-feature, /refactor, /upgrade and plans of several tasks were not run.
 - A pointer nobody follows loses its rules. The build notices a stage file that no flow opens, and a flow that lacks a
   step another one needs. It doesn't reliably notice a pointer in another form, a mistyped step line in a stage file, or
-  a lost pointer to a flow's own reference (`docs/components/flows.md`).
+  a lost pointer to a flow's own reference (`docs/components/flows.md`). Later the build learned to refuse mistyped step lines and most pointers in another form.
 - A build run opens three to five stage files. Where Claude Code asks before it reads a plugin's file, that is a few more
   questions.
 - /design-feature's SKILL.md is the one exception to the limit, with a ceiling of 19,545 characters of its own. The user

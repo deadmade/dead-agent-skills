@@ -38,9 +38,11 @@ each program cuts from a long file: `docs/adr/0026-flows-open-stage-files.md`.
 | `deciding.md`  | Decide and Close: decisions, commits, the pull request   | /fix, /implement, /refactor, /upgrade, /review-code                                         |
 
 `supervised.md` beside them holds the rules for a run /factory started ([/factory](#factory)). It has no steps, so it is
-no stage file. Some files belong to one conductor and are read the same way: /design-feature's `evaluate.md` (the plan
-review), /evaluate's `claim.md`, `tool.md` and `idea.md` ([/evaluate](#evaluate)), and /review-code's `fix.md` (fixing the findings the user picked) and `pr.md` (pull requests). `fix.md` is also
-opened by /fix, /implement, /refactor and /upgrade, through `finishing.md`, so a change to it changes those too.
+no stage file. Some files belong to one conductor and are read the same way: /design-feature's `gate-1.md` (the
+design check and Gate 1) and `evaluate.md` (the plan review), /evaluate's `claim.md`, `tool.md` and `idea.md`
+([/evaluate](#evaluate)), and /review-code's `fix.md` (fixing the findings the user picked) and `pr.md` (pull requests).
+`fix.md` is also opened by /fix, /implement, /refactor and /upgrade, through `finishing.md`, so a change to it changes
+those too.
 
 **The pointer.** A pointer that opens a whole stage file is always this sentence:
 
@@ -69,12 +71,19 @@ ignore it.
 `LIMIT` in `compose.ts`. `LIMITS` holds the one exception: /design-feature's SKILL.md may have 19,545 and is almost
 there, so text added to a step it uses has to come out elsewhere.
 
-**What the build notices.** It fails on a stage file that no conductor opens, and on a step that `requires` another one
-which neither the conductor nor its stage files have. It doesn't reliably notice:
+**What the build notices.** It fails on:
 
-- a lost pointer, or one in another form, such as a path without backticks: the conductor then counts as not opening the
-  file, or, when another file it opens names the path, as opening it;
-- a mistyped step line in a stage file (`[step:execute]`): it ships as plain text. In a SKILL.md with phases it fails;
+- a stage file that no conductor opens;
+- a step that `requires` another one which neither the conductor nor its stage files have;
+- a stage file named with its path in another form: a path without backticks or inside a longer code span, or a link. A
+  bare `building.md` in a sentence is fine;
+- a mistyped step line (`[step:execute]`, a trailing space, one in a bullet) in any file under the plugin's own `references/` and in any
+  other file that holds a valid step line.
+
+It doesn't reliably notice:
+
+- a lost pointer, or a path broken across two lines: the conductor then counts as not opening the file, or, when another
+  file it opens names the path, as opening it;
 - a lost pointer to a conductor's own file, such as `fix.md` or `pr.md`.
 
 Some of these fail anyway, when a `requires` or a used skill hangs on the lost text. After changing a pointer or a stage
@@ -84,19 +93,31 @@ Nobody has checked yet whether agents follow the flows as well in this form as t
 
 ## The files check
 
-`steps/deviations.toml` compares what a task changed with its **Files** list. `scripts/snapshot.mjs` makes the two sides:
-it saves the working tree, new files included, as a commit no branch points to, and prints its id. The first id is the
-task's base on its line under **Tasks**, the second is taken when its code is done, and `git diff` compares them. /fix's
-proof and the parallel fixes of `fix.md` start their scratch worktrees from such an id too.
+`steps/deviations.toml` compares what a task changed with its **Files** list. `scripts/snapshot.mjs` makes the two
+sides: it saves the working tree, new files included, as a commit no branch points to, and prints its id. The first id
+is the task's base on its line under **Tasks**, the second is taken when its code is done, and `git diff` compares them.
+/fix's proof and the parallel fixes of `fix.md` start their scratch worktrees from such an id too.
 
-The script leaves the index, the branch and the files as they are. Ignored files and repositories inside the checkout
-aren't in the snapshot. In a repository without a commit it fails with git's message. Because no branch points to the
-commit, git's own clean-up may delete it once it is older than two weeks (git's default).
+Under a plan that forbids commits, reviewers read a `git diff` of two snapshots without the run's folder
+(`steps/execute.toml`). superpowers' `review-package` can't make it: it refuses two snapshots without a commit in between,
+and would hand over the run's notes. The snapshots themselves hold everything that was uncommitted, so a reviewer who looks
+at one with `git show` sees more than the change.
+
+The script leaves the index, the branch and the files as they are. Ignored files, repositories inside the checkout and a
+file that vanishes while it runs aren't in the snapshot. In a repository without a commit it fails with git's message.
+Because no branch points to the commit, git's own clean-up may delete it once it is older than two weeks (git's
+default).
 
 A deviation, such as a file that isn't on the list, stops the build until the user has decided. A task more than twice
-its planned size is no deviation: it is noted under **Rulings**, and the build goes on.
+its planned size (tests included, lockfiles not) is no deviation: it is noted under **Rulings**, and the build goes on.
+
+The reviewers of a build are told which deviations the user accepted, as part of what was requested. A finding that only
+repeats one is parked with a ruling (`steps/execute.toml`).
 
 ## /fix
+
+The proof runs in a scratch worktree, which has no installed packages. It installs them first, and again once an old
+manifest or lockfile is back. An inline `/fix` keeps its cause under its own label, so two in one run don't mix.
 
 `/fix` stops on the second failed proof and goes to the user with both attempts (`skills/fix/SKILL.md`). pstack's
 `principle-attack-the-premise` (after repeated failed fixes, suspect the assumption they share) is not used there and
@@ -106,7 +127,26 @@ principle and 100% with it (9.1 turns against 10.7). Where it was right, the pri
 replies kept the assumption 93.3% of the time instead of 100%. Try it again with a weaker model, or
 when real `/fix` runs reach that stop (0 of 11 recorded ones did).
 
+## Newer code
+
+A build often starts on newer code than its plan was checked against, or is rebased onto it midway. /design-feature writes
+`Plan checked at <commit>` into flow.md when its plan review starts (`skills/design-feature/references/evaluate.md`). The
+worktree step compares the plan's paths and names with what changed since on the branch the build was cut from, never with
+the build's own commits, and then moves that line on. A run without the line is compared with the last commit on the main
+line before the day its gate was approved. That can miss older commits that arrived by a fast-forward, and a repository whose
+commits are all from that day can't be compared. Then, and when git lost every snapshot a review would start from, the
+run gets a line under **Skipped**, which the user accepts at Decide.
+
+What a design wrote outside its run folder, the glossary entries and decision records, moves with that folder
+(`skills/implement/SKILL.md`), because only /design-feature's notes name them. Two stops belong to this part, both the
+user's in /factory's stop table: `worktree/newer-code` and `worktree/file-move`.
+
 ## /design-feature
+
+**The design check.** One fresh reviewer compares the spec and the Design section with the code before Gate 1
+(`skills/design-feature/references/gate-1.md`). All 19 finished designs before it had
+Gate 1 reopened, about 30 times together, most often for the file list or the wiring map. Whether the check lowers that is not measured yet: count the `Reopened` entries
+on the Gate 1 lines of later runs.
 
 `/design-feature` ends at Gate 2: it sets `phase: execute` and `now: Waiting for you: /implement <slug>`, writes no
 code, and `/implement` builds the plan with the method on the Gate 2 line and finishes the run, `finish` included
@@ -139,7 +179,7 @@ What a change can break:
 - `claim.md` follows the vendored checker from one of its headings to another. The weekly sync fails when they move
   (`tob-picks` in `tools/upstream-sync/src/sources.ts`); a changed meaning under the same heading goes unnoticed.
 - `tool.md` and `idea.md` hold step lines. In a reference file, a step line must stand alone at the start of its line:
-  inside a bullet or a sentence it ships as plain text, and no check notices.
+  the build refuses one inside a bullet; inside a sentence it ships as plain text, and no check notices.
 - What the user hopes for, whose idea it is and any drafted answer reach no agent, and a tool's purpose reaches only the
   challenger. Only the text holds this.
 
