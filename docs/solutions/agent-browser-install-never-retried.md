@@ -1,7 +1,7 @@
 # agent-browser's browser download is never retried after a failed first run
 
-- **Seen:** 2026-10-21, self-review of `fix/agent-browser-binary`: `tools/installer/install.mjs` `applyAgentBrowser` ran
-  `agent-browser install` only right after downloading the binary.
+- **Seen:** 2026-10-21, self-review of `fix/agent-browser-binary`: `applyAgentBrowser` in the installer's `install.mjs`
+  (now `install.ts`) ran `agent-browser install` only right after downloading the binary.
 - **Cause:** once `~/.claude/bin/agent-browser --version` matched the pin, the plan was `skip`, so a failed browser
   download (network, a declined sudo) was never run again and `browser` failed at runtime while reruns looked clean.
 - **Fix:** the installer runs `agent-browser install` on every run, on the copy it is given (`installAgentBrowser` and
