@@ -108,7 +108,7 @@ Write `docs/features/<slug>/research.md` and link it under **Artifacts** as the 
    links to both search reports. Then the vote's quotes and the **Didn't survive** list, with one line saying so when
    the vote was skipped or the host gave every verifier the same model.
 4. **Options**: 2–4, each with its shape in two lines, the rows for and against it, its trade-offs for this
-   codebase, its payoff, what it costs later and a rough effort.
+   codebase, its payoff (not for the simplest), what it costs later and a rough effort.
 5. **Recommendation** and what would change it.
 6. **Open questions**, including any a measurement here would settle.
 

@@ -19,8 +19,9 @@ every angle below still runs, Right size and Naming included.
 | **Right size**  | `<packs>/ponytail/skills/ponytail-review/SKILL.md`, with the plan in place of a diff: tasks the spec doesn't need, a library or built-in that replaces custom code. Also a smaller first slice that delivers the core, and divergence from every prior-art approach with no stated reason. Also what is too easy, as **Payoff** in [options.md](options.md) defines it. A `Big choice:` line marked `picked by you` is settled, and what any such line names counts as asked for, with what it needs to work. |
 | **Naming**      | [naming.md](naming.md), all four kinds, on every name in the plan's `**Adds:**` lines, the task headings, the run's slug and the names the steps use for things.                                                                                                                                                                                                                                                                                                                                              |
 
-Only the Naming reviewer gets `naming.md`, plus `GLOSSARY.md` (or the file `GLOSSARY-MAP.md` points at) when the
-repo has one; its prompt ends with naming.md's **Naming tail** after the tail below.
+The Right size reviewer also gets the section **Payoff** of [options.md](options.md). Only the Naming reviewer gets
+`naming.md`, plus `GLOSSARY.md` (or the file `GLOSSARY-MAP.md` points at) when the repo has one; its prompt ends with
+naming.md's **Naming tail** after the tail below.
 
 Reviewer prompt tail (the Right size reviewer reports in it, not in ponytail-review's Output format):
 

@@ -62,9 +62,13 @@ single finding need less: `+ <what it's good at here>` and `− <what it costs h
 ## Three designs
 
 Only /design-feature and a restructuring in /refactor draft designs, once per run, when at least one big choice is open.
-Then these designs are the options. Otherwise say in one line why none are drafted, and compare the options yourself by
-**Payoff**. That also holds when the user skipped the questions or there are no subagents (write that under
-**Skipped**), and for a big choice that only turns up later: ask about it, without a second round.
+Then these designs are the options. Otherwise say in one line why none are drafted:
+
+- **No big choice is open:** name the way you take and go on. Show options only where ways of really different effort are
+  left.
+- **One is open**, but the user skipped the questions or there are no subagents (write that under **Skipped**): compare
+  the options yourself by **Payoff**.
+- **One only turns up later:** compare the options yourself the same way and ask, without a second round.
 
 `docs/features/<slug>/designs.md` holds the round. Start it with "Proposals, not decisions: the picks are the
 `Big choice:` lines.", link it under **Artifacts**, and write each draft and the check into it as they land. When a

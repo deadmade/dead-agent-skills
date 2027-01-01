@@ -22,10 +22,10 @@ Private names aren't deviations. A cleanup or idea outside the task is one line 
 session or by a subagent. The coordinating session writes it under **Deviations** in flow.md as `### <deviation>` with
 `Status: open` (then what, why the plan doesn't hold, options with a recommendation) and sets `now:` to
 `Waiting for you: …`. When it is hard to change later, read `<flow-root>/references/options.md` first and write the
-options by its **Payoff** and **Options format**. Ask with {{ask-user}}; the build goes on only after the answer, and
-after the user approved any change to the plan. The answer is recorded as `Status: decided <date>: <what>`. A subagent
-that meets a deviation stops and reports `NEEDS_CONTEXT` with the decision, the options and its recommendation; the
-coordinating session asks.
+options by its **Payoff** and **Options format**. Ask with {{ask-user}}; the build goes on only after the answer, and after the user
+approved any change to the plan; a decided big choice is one: its `Big choice:` line in **Global Constraints**. The
+answer is recorded as `Status: decided <date>: <what>`. A subagent that meets a deviation stops and reports
+`NEEDS_CONTEXT` with the decision, the options and its recommendation; the coordinating session asks.
 
 - **Added tasks.** A task the user adds during the build goes at the end of plan.md, when the run has one, under the
   next free number, never a letter, with its own `**Depends on:**` line and below that
