@@ -25,10 +25,10 @@ Behave like a person with a browser.
 - One address per call, one shop at a time. Wait for each reply before the next call.
 - Never crawl. Ask for a second page only when the first rows do not answer the question, and only one page at a time.
 - Never use what the shops' robots.txt forbids to everyone (as read on 2027-01-01), also when a row links to it. These are the ones you may meet; there are more, so build only the addresses that the recipes give:
-  - Geizhals: the parameters `promode`, `bpmax`, `bpim`, `sort`, `asuch`, `view`, `v`, `plz`, `dist` and `phist`, and `?fs=`; the `/redir/` shop links; the `/hardware/` category paths and their like (`/software/`, `/haushalt/`). The site adds `promode` to a category address by itself; never write it.
+  - Geizhals: the parameters `promode`, `bpmax`, `bpim`, `sort`, `asuch`, `view`, `v`, `plz`, `dist` and `phist`, and `?fs=`; the `/redir/` shop links; the `/hardware/` category paths and their like (`/software/`, `/haushalt/`). Category pages loaded on 2027-01-01 landed on an address with `promode=false`, which the `Source:` line then shows although you wrote none. Never write `promode` yourself.
   - Kleinanzeigen: the `preis:`, `sortierung:`, `anbieter:`, `versand:`, `paketdienst:` and `direktkaufen:` paths; `condition_s` and `versand_s`; a radius such as `r50` after `k0`; pages past `seite:5`.
   - Galaxus: `*/search`, `*filterGrid=`, `*/marketplace/`, `*/comparison/` and `*/testreport/`.
-  - idealo: the search (`MainSearchProductCategory`, `?q=`); `sortKey=` and `p=`; `/ProductCategory/` addresses with two or more hyphens or the codes `oA`, `oC`, `oE`, `oK` or `oM`; the price charts (`/price-chart/`, `priceChartApi`); the `/relocator/` shop links.
+  - idealo: the search (`MainSearchProductCategory`, `?q=`, `?qd=`); `sortKey=` and `p=`; `/ProductCategory/` addresses with two or more hyphens or the codes `oA`, `oC`, `oE`, `oK` or `oM`; the price charts (`/price-chart/`, `priceChartApi`); `/offerpage/` and `/productpage/`; the `/relocator/` shop links.
 - Geizhals forbids its filters (`xf=`) only to `ClaudeBot`, Anthropic's crawler. web-mcp is the user's own browser, so use them. This exception covers only these filters, never another shop.
 - Apply price limits yourself, from the rows.
 - Never state a price without naming its source and its date. The source is the shop and the address; the date is the fetched time in the `Source:` line of the reply.
@@ -49,6 +49,7 @@ Use it for new prices and for model specs.
 
 - The category and the filters go in the address: `https://geizhals.de/?cat=<category>&xf=<id>_<value>~<id>_<value>&pagesize=30`. For example, `?cat=monlcd19wide&xf=18036_IPS~18315_ab+2560x1440&pagesize=30` is monitors with an IPS panel and at least 2560x1440.
 - Group 1 is the products. Group 2 is a guide text below the list; ignore it.
+- For page 2, add `&pg=2` to the address you built yourself. Do not follow the page's own link to it, which carries `promode`.
 - A product row gives the name, the main specs, the number of offers and, at its end, "ab" and the lowest price, or "um" and the price when there is one offer. A price before "ab" is the old one.
 - To read the filters, call `rows` again with `item` set to `div.filter-element`. Each row lists a filter's values as text and links only to that filter's own `&fcols=` page, not to the value addresses, so never guess an `xf` id. A range filter such as `ab 2560x1440` also lets 4K through: read the resolution from the card text.
 - A product page's offers link to `/redir/` shop addresses. Show them to the user; never open them.
