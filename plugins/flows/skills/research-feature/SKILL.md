@@ -82,7 +82,9 @@ conflicting evidence is a finding, not a reason to pad.
 Unless **Options** already holds them, draft 2–4 candidate options first and write them there, as the options offered
 under a `### <decision>` heading, each naming the evidence rows for and against it. `Picked:` stays empty until the grilling settles it.
 
-[step: smallest-option]
+Read [options.md](../../references/options.md) now, also if you read it earlier in this run. Only it has which choices
+you must show, what makes a bigger option worth it and the form of an option. This flow drafts no designs:
+/design-feature does, from the report.
 
 Then run the vote in [references/claim-vote.md](references/claim-vote.md) on the rows they name, before any grilling.
 The user can skip either round of the vote by saying so; record that under **Skipped**. A round that doesn't run, also
@@ -106,7 +108,7 @@ Write `docs/features/<slug>/research.md` and link it under **Artifacts** as the 
    links to both search reports. Then the vote's quotes and the **Didn't survive** list, with one line saying so when
    the vote was skipped or the host gave every verifier the same model.
 4. **Options**: 2–4, each with its shape in two lines, the rows for and against it, its trade-offs for this
-   codebase and a rough effort.
+   codebase, its payoff, what it costs later and a rough effort.
 5. **Recommendation** and what would change it.
 6. **Open questions**, including any a measurement here would settle.
 

@@ -59,9 +59,11 @@ a re-wire: modules or the boundaries between them change).
 
 [step: seams]
 
-The seam lines go under `### Shape`, which stands in for a spec. Offer two or three options, each with its seams,
-the files it changes and a rough effort, one of them always the smallest that would work, and your recommendation.
-The user picks one, recorded as `Picked:` under `### Shape`.
+The seam lines go under `### Shape`, which stands in for a spec.
+
+Read [options.md](../../references/options.md) now, also if you read it earlier in this run. Only it has which choices
+you must show, what makes a bigger option worth it and when three agents draft designs. Each option also names its seams
+and the files it changes. The user picks one, recorded as `Picked:` under `### Shape`.
 
 **Both sizes** get a plan: a local one short (often one task), a restructuring one a task per seam or module. Its
 **Global Constraints** add: "Behaviour doesn't change: tests that passed before still pass." Its **Test seams** list

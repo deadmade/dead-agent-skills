@@ -232,6 +232,20 @@ The Design section's table of entry points, call sites, modules touched and beha
 `file:line`, drawn by agents from the code.
 _Avoid_: dependency map, code map
 
+**Big choice**:
+A design decision that is hard to change once other work is built on it, such as how data is stored or how the work is
+split up. A flow shows each one to the user.
+_Avoid_: key decision, architecture decision (an ADR records one)
+
+**Payoff**:
+The later change or harm that a bigger option's extra effort saves the user from, with a reason that can be pointed to.
+_Avoid_: benefit (the `+` line of a finding's option), value
+
+**Three designs**:
+The one round in which three agents with different goals each draft a design for the open **Big choices**, and a fourth
+checks the payoffs and later costs they claim.
+_Avoid_: design contest, arena (a pstack skill), panel, design check (the one before Gate 1)
+
 **Flow graph**:
 The Design section's picture of the run: boxes on a grid, arrows and numbered stage captions, written as the `flow`
 fence under `### Flow`. The gate page draws it first and its player walks the stages.

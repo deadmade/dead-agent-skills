@@ -41,8 +41,8 @@ No praise, no summary of the plan, no style nits. "No findings" is a valid answe
    failure; say how many you dropped and why. Before you drop or downgrade a blocking finding, one fresh agent rules
    on it against the source; log the reviewer's words, its ruling and both severities.
 2. Order: blocking → should-fix → consider.
-3. Per finding, use the options format from prior-art.md and add your recommendation. Group the `consider` ones in
-   one short list.
+3. Per finding, use the **Options format** of [options.md](options.md) and add your recommendation. Group the
+   `consider` ones in one short list.
 4. Log as "Plan review round N" in flow.md: findings, the user's decision on each, what changed.
 
 ## After the user decides

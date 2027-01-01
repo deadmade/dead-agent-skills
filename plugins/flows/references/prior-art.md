@@ -60,17 +60,3 @@ is presented in Phase 2 as unverified, or not at all.
 - Link to the section; code facts are `file:line` or a permalink.
 - Priority: official docs and specs → maintainer guides and examples → established references (MDN, OWASP, the
   language's docs) → blog posts, labelled.
-
-## Options format (Phase 2, and per finding in Phase 5)
-
-```
-**A – <name>** (used by: <project> [link], <project> [link])
-<shape in two lines>
-+ <what it's good at here> (verified: [link] | inferred)
-− <what it costs here> (verified: [link] | inferred)
-Effort: S | M | L
-
-**B – …**
-
-→ Recommendation: B, because <one sentence tied to this codebase or the user's goals>.
-```

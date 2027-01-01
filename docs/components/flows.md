@@ -154,6 +154,14 @@ name these files. Two stops belong to this part, both the user's in /factory's s
 Gate 1 reopened, about 30 times together, most often for the file list or the wiring map. Whether the check lowers that
 is not measured yet: count the `Reopened` entries on the Gate 1 lines of later runs.
 
+**Options and the three designs.** `references/options.md` holds which choices a flow must show the user (a **big
+choice** is one that is hard to change later), what makes a bigger option worth it (its **payoff**), the form of an
+option, and the one round in which three agents draft competing designs and a fourth checks what they claim.
+`/design-feature`, `/refactor` (a restructuring), `/research-feature` (without the designs) and the plan review open it.
+It holds no step, so it is a plain reference and no stage file. Link it in Markdown, never only in backticks: the build
+opens the files a link names, and checks nothing in one named only in backticks. Why a harder design can win:
+[ADR 0030](../adr/0030-a-harder-design-wins-when-it-names-its-payoff.md).
+
 `/design-feature` ends at Gate 2: it sets `phase: execute` and `now: Waiting for you: /implement <slug>`, writes no
 code, and `/implement` builds the plan with the method on the Gate 2 line and finishes the run, `finish` included
 (`docs/adr/0019-design-runs-stop-at-the-plan.md`). `execute` and `finish` are handoff phases: the conductor's
