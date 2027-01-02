@@ -37,9 +37,9 @@ Show one line per task: the task, the command, why.
 | a dependency to bump                     | `/upgrade`          |
 
 - None fits: ask the user, and start nothing for that task.
-- A run that is already partly built, or whose branch exists: one of a batch record goes to **Resume**; for any other
-  start nothing and put it on the list. A new branch would lack its commits; it is finished in the checkout that holds
-  it.
+- A run that is already partly built, or whose branch exists: one of a batch record goes to **Resume**, but an ended
+  task that gets new work is opened again in its record, as **Ended** says; for any other start nothing and put it on
+  the list. A new branch would lack its commits; it is finished in the checkout that holds it.
 - Name the files each task likely touches. Tasks that share a file run in order: the later one starts once the user has
   merged the earlier one's pull request. The earlier one ends without a merge: ask whether to start the later one. You
   can't tell whether they share a file: that is the stop `factory/overlap`.
@@ -72,10 +72,13 @@ before that, the original command and task, with the setup when the branch is mi
 2. Every one of them is `fixed` or `check`: give the rule of a `fixed` line. For a `check` line, open the artifact or the
    diff and run the check yourself in the worker's checkout. The worker's recommendation, or its word that a check
    passed, is never what your answer rests on.
-3. The whole question goes on the list when one of these holds: a line is missing, is there twice, or says anything but
-   `fixed` or `check` with a rule; you can't tell which line a part of it falls under; a check fails or can't run; the
-   worker refused your answer to it; the question has no question line; its kind doesn't fit what it asks.
-4. Write the answer into the batch record, then send it, marked `Supervisor (<stop>, …): <answer>` with every stop it
+3. The whole question goes on the list, unless point 4 splits it, when one of these holds: a line is missing, is there
+   twice, or says anything but `fixed` or `check` with a rule; you can't tell which line a part of it falls under; a
+   check fails or can't run; the worker refused your answer to it; the question has no question line; its kind doesn't
+   fit what it asks.
+4. A question about findings may be split. Answer the findings the line's rule covers and put the others on the list;
+   both answers go to the worker together, each with its own mark.
+5. Write the answer into the batch record, then send it, marked `Supervisor (<stop>, …): <answer>` with every stop it
    covers. An answer the user gave is sent as `User: <the user's own words>`. The worker never saw your plain version,
    so a line of its own follows: `Asked as: <what you asked, and the choice they picked, in the worker's terms>`. What
    the worker asked and the user didn't answer stays on the list.
@@ -113,17 +116,20 @@ user's yes. A change to any line is the stop `factory/rules`, always the user's.
 
 - the absolute path of the stop table;
 - the tasks, in the user's words;
-- per task: its worker, checkout, command and branch;
+- per task: its worker, checkout, command and branch, and once it has ended, `ended <date>: <how>`
+  (or `reopened <date>: <why>`, **Ended**);
 - per answer, written before it is sent: the question line, the answer, whose it was, the stops, what it rests on.
 
-Where a run stands comes from its flow.md, never from the batch record.
+Where a run stands comes from its flow.md, never from the batch record; only that a task has ended, or was
+reopened, stands in the record.
 
 ## Finish
 
 An open question of the worker comes first (**A stop**). Then, by what ended:
 
 - **Research:** the user approves the report. Then `research-feature/next` says whether the same worker goes on with
-  `/design-feature <report>` or the task ends here, without a pull request.
+  `/design-feature <report>` or the task ends here, without a pull request: tell the user the report's absolute path,
+  its branch and its commit, or that it isn't committed.
 - **A design that waits for `/implement`:** send `/implement <slug>` to the same worker.
 - **A build whose `now:` says the pull request is handed over:**
   1. `git fetch origin`, then check that `git log origin/<default branch>..refs/heads/<branch>` holds only this task's commits. Any
@@ -135,6 +141,13 @@ An open question of the worker comes first (**A stop**). Then, by what ended:
 - **Any other `phase: done`:** tell the user how it ended.
 
 A failed check of the pull request goes back to the worker, by `close/red-check`. You push its fix as in step 2.
+
+**Ended.** Write `ended <date>: <how>` on the task's entry when its pull request is open, merged or closed
+(`pull request open`, `pull request merged`, `pull request closed`), its research ended without a design, its run ended
+`phase: done` in any other way, or the user dropped it. A blocked task gets none until the user drops it. When you send
+the worker new work on the task (a red check, an overturned answer, a new command), write this checkout's table path into
+the record and replace the line with `reopened <date>: <why>`. When that work is done, replace that with a new `ended`
+line.
 
 ## Overturn
 
@@ -150,6 +163,9 @@ third time, or when it has failed twice. A stop asked again after a refused answ
 
 ## Resume
 
-Read every batch record that has an unfinished task, and each such task's flow.md. Write this checkout's table path into
-each batch record first. Say where each task stands. Restart the workers that were cancelled, in their old
-conversations, and go on with the open questions.
+Read every batch record that has a task without an `ended` line, and each such task's flow.md. Write this checkout's
+table path into each batch record first. A task with a `reopened` line isn't ended: go on with that work. Any other that
+has ended as **Ended** says gets its line now; one whose flow.md is at `phase: done` but that **Finish** hasn't handled
+goes to **Finish**. Otherwise, when the record names a checkout that is gone, ask the user once whether it ended. A yes
+writes the line; a no writes `not ended, asked <date>`, and you don't ask again. Say where each task stands. Restart the
+workers that were cancelled, in their old conversations, and go on with the open questions.

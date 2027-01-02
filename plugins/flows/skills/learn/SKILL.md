@@ -109,7 +109,7 @@ A solutions note:
 
 - **Seen:** <date>, <where: command, file, error text>
 - **Cause:** <the root cause, with file:line>
-- **Fix:** <what fixed it; commit or PR>
+- **Fix:** <what fixed it; the commit or PR when there is one, else the branch>
 - **Spot it next time:** <the check or signal that would have caught it sooner>
 ```
 

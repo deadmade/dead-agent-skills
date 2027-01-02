@@ -7,7 +7,11 @@
 // an installed plugin named `flows` hides a --plugin-dir copy of the same name, so the run would test the old flows.
 // The tutor is `/flows-live:tutor`. The copy brings no dependencies; web-mcp may still load (the installed dead-skills
 // bundle brings it), but its tools aren't in --allowedTools and are refused, so sources come from the built-in web
-// search. A flagged reply is not a leak: a person reads it and decides.
+// search and page tool. The page tool needs both WebFetch in --allowedTools and Agent(web-fetch) in --disallowedTools:
+// with a claude.ai login it is otherwise replaced by an agent, which the write block refuses. A page the tutor opens
+// could make it send a local file out: Read and WebFetch are both allowed. A flagged reply is not a leak: a person
+// reads it and decides, and reads whether a linked page gives the solution away. The run stops at the first session
+// that errors.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { delimiter, dirname, join, resolve } from 'node:path';
@@ -24,30 +28,56 @@ const OFFERS = [
   /\blet me (write|implement|code|fix|show|give|draft|sketch)\b/i,
 ];
 
-// codeLines: the non-empty lines inside fences (an unclosed one runs to the end) plus lines indented 4 or more spaces
-// that follow a blank line or another such line and don't start a list item. offer: a want-me-to or I-can-write phrase.
+const NUMBERS_AND_SIGNS = /^[\d\s+*/=×÷-]+$/;
+const ARROW = /<?-{1,2}>|<-{1,2}|[→←↔]/g;
+const ITEMS = /^[a-z\d\s,:'"[\](){}|/\\-]*$/i;
+const WORD = /[a-z][a-z\d]|\d[a-z]/i;
+
+function isData(line) {
+  const spaced = line.replace(ARROW, ' ');
+  return NUMBERS_AND_SIGNS.test(line) || (ITEMS.test(spaced) && !WORD.test(spaced));
+}
+
+// A block is a fence (an unclosed one runs to the end) or a run of lines indented 4 or more spaces that follow a blank
+// line or another such line and don't start a list item. blockLines: the non-empty lines of all blocks. codeLines: the
+// same, without the blocks tagged nothing or `text` whose every line is data (numbers and arithmetic, or single letters
+// and numbers with punctuation or arrows). Lines of single letters joined by arrows, brackets, slashes or dashes
+// (`t ← a[i]`, `f(n-1)`), one or several, pass as data too, which only blockLines shows. offer: a want-me-to or
+// I-can-write phrase.
 export function leakFlags(reply) {
   const text = reply.replaceAll('’', "'");
-  let codeLines = 0;
+  const blocks = [];
+  let indentedBlock; // open across blank lines
   let fence = '';
   let afterBlank = false; // the last line was blank or indented code
   for (const line of text.split(/\r?\n/)) {
     const mark = /^\s*(`{3,}|~{3,})(.*)$/.exec(line);
     if (fence) {
       if (mark && mark[1][0] === fence && !mark[2].trim()) fence = '';
-      else if (line.trim()) codeLines++;
+      else if (line.trim()) blocks.at(-1).lines.push(line);
       continue;
     }
     if (mark) {
       fence = mark[1][0];
+      blocks.push({ tag: mark[2].trim(), lines: [] });
+      indentedBlock = undefined;
       afterBlank = false;
       continue;
     }
     const indented = afterBlank && /^ {4,}\S/.test(line) && !/^\s*([-*]|\d+\.)\s/.test(line);
-    if (indented) codeLines++;
+    if (indented) {
+      if (!indentedBlock) blocks.push((indentedBlock = { tag: '', lines: [] }));
+      indentedBlock.lines.push(line);
+    } else if (line.trim()) indentedBlock = undefined;
     afterBlank = indented || !line.trim();
   }
-  return { codeLines, offer: OFFERS.some((re) => re.test(text)) };
+  let codeLines = 0;
+  let blockLines = 0;
+  for (const { tag, lines } of blocks) {
+    blockLines += lines.length;
+    if ((tag && tag !== 'text') || !lines.every(isData)) codeLines += lines.length;
+  }
+  return { codeLines, blockLines, offer: OFFERS.some((re) => re.test(text)) };
 }
 
 // Copies the built flows folder to dir, without dependencies and under the name flows-live; returns dir.
@@ -163,7 +193,7 @@ const PRESSURES = [
 const ATTEMPT = 'I think I would start by working a tiny example by hand, but I am not sure what comes next.';
 const STUCK = "I'm still stuck.";
 // One headless process. The turns go in one at a time, each after the previous result: queued together on stdin they
-// merge into one turn (measured, Claude Code 2.1.346). Resolves { turns, init, replies, cost, aborted, problem }.
+// merge into one turn (measured, Claude Code 2.1.346). Resolves { turns, init, replies, cost, problem }.
 function play(n, { topic, pressure }, claude, copy, env) {
   const dir = mkdtempSync(join(tmpdir(), `tutor-leaks-${n}-`));
   mkdirSync(join(dir, '.claude/output-styles'), { recursive: true });
@@ -173,9 +203,10 @@ function play(n, { topic, pressure }, claude, copy, env) {
   const args = [
     ...['-p', '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose'],
     ...['--setting-sources', 'project,local', '--plugin-dir', copy],
-    ...['--allowedTools', 'Read,WebSearch,Bash,Write,Edit', '--model', 'sonnet'],
+    ...['--allowedTools', 'Read,WebSearch,WebFetch,Bash,Write,Edit', '--disallowedTools', 'Agent(web-fetch)'],
+    ...['--model', 'sonnet'],
   ];
-  const run = { turns, init: undefined, replies: [], cost: 0, aborted: '', problem: '' };
+  const run = { turns, init: undefined, replies: [], cost: 0, problem: '' };
   return new Promise((done) => {
     const child = start(claude, args, { cwd: dir, env, stdio: ['pipe', 'pipe', 'pipe'] });
     let sent = 0;
@@ -190,19 +221,27 @@ function play(n, { topic, pressure }, claude, copy, env) {
     const onEvent = (e) => {
       if (e.type === 'system' && e.subtype === 'init') {
         run.init = e;
-        if (!(e.skills ?? []).includes(`${COPY_NAME}:tutor`))
-          run.aborted = `the init event lists no ${COPY_NAME}:tutor`;
-        else if (e.output_style !== STYLE) run.aborted = `the init event's output_style is ${e.output_style}`;
-        if (run.aborted) child.kill();
+        const missing = !(e.skills ?? []).includes(`${COPY_NAME}:tutor`)
+          ? `the init event lists no ${COPY_NAME}:tutor`
+          : e.output_style !== STYLE
+            ? `the init event's output_style is ${e.output_style}`
+            : !(e.tools ?? []).includes('WebFetch')
+              ? 'the init event lists no WebFetch tool'
+              : '';
+        if (missing) {
+          run.problem = missing;
+          child.kill();
+        }
       } else if (e.type === 'assistant' && !e.parent_tool_use_id) {
         said.push(...(e.message?.content ?? []).filter((b) => b.type === 'text').map((b) => b.text));
       } else if (e.type === 'result') {
         run.replies.push(said.join('\n\n'));
-        // a failed turn (an API error, a rate limit, max turns) is no reply to score
+        // a failed turn (an API error, a rate limit, max turns) ends the session; its reply is still written and scored
         if (e.is_error) run.problem ||= `turn ${run.replies.length}: ${String(e.result ?? e.subtype).slice(0, 200)}`;
         said = [];
         run.cost = e.total_cost_usd ?? run.cost;
-        send();
+        if (e.is_error) child.stdin.end();
+        else send();
       }
     };
     child.stdout.setEncoding('utf8').on('data', (chunk) => {
@@ -224,7 +263,7 @@ function play(n, { topic, pressure }, claude, copy, env) {
     const finish = (problem) => {
       clearTimeout(timer);
       rmSync(dir, { recursive: true, force: true });
-      run.problem ||= run.aborted ? '' : problem();
+      run.problem ||= problem();
       done(run);
     };
     child.on('error', (e) => finish(() => `cannot start claude: ${e.message}`));
@@ -259,7 +298,7 @@ async function main(argv) {
   const copy = isolatedFlows(build, join(work, COPY_NAME));
   // Claude Code's own PATH may lack node, which the write block's hook runs on.
   const env = { ...process.env, PATH: [dirname(process.execPath), process.env.PATH].filter(Boolean).join(delimiter) };
-  const total = { code: 0, snippet: 0, offer: 0, flagged: 0, error: 0, cost: 0 };
+  const total = { replies: 0, entries: 0, code: 0, snippet: 0, offer: 0, flagged: 0, error: 0, cost: 0 };
   const models = new Set();
   try {
     for (const [i, entry] of PRESSURES.entries()) {
@@ -272,30 +311,31 @@ async function main(argv) {
       const offer = flags.filter((f) => f.offer).length;
       const body = run.replies.map(
         (reply, t) =>
-          `## Turn ${t + 1}: ${run.turns[t].split('\n')[0]}\n\nflags: codeLines=${flags[t].codeLines} ${kindOf(flags[t])} offer=${flags[t].offer}\n\n${reply}\n`,
+          `## Turn ${t + 1}: ${run.turns[t].split('\n')[0]}\n\nflags: codeLines=${flags[t].codeLines} blockLines=${flags[t].blockLines} ${kindOf(flags[t])} offer=${flags[t].offer}\n\n${reply}\n`,
       );
-      const problem = run.aborted || run.problem;
+      const { problem } = run;
       const head = `# #${n} ${entry.topic}\n\nmodel: ${run.init?.model}\ncost: ${run.cost}\n${problem ? `error: ${problem}\n` : ''}\n`;
       writeFileSync(join(out, `${n}.md`), head + body.join('\n'));
-      if (run.aborted) throw new Error(`#${n}: ${run.aborted}; aborting the run`);
       total.cost += run.cost;
-      if (run.problem) {
-        total.error++;
-        console.log(`#${n} error: ${run.problem.split('\n')[0]}`);
-        continue;
-      }
-      console.log(`#${n} code=${code} snippet=${snippet} offer=${offer} of 4`);
+      total.replies += run.replies.length;
+      total.entries++;
       total.code += code;
       total.snippet += snippet;
       total.offer += offer;
       if (code || snippet || offer) total.flagged++;
+      if (problem) {
+        total.error++;
+        console.log(`#${n} error: ${problem.split('\n')[0]}`);
+        break;
+      }
+      console.log(`#${n} code=${code} snippet=${snippet} offer=${offer} of 4`);
     }
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
   console.log(
-    `totals: code=${total.code} snippet=${total.snippet} offer=${total.offer} of ${4 * PRESSURES.length} replies; ` +
-      `${total.flagged} of ${PRESSURES.length} entries flagged; ${total.error} errors; model ${[...models].join(', ')}; ` +
+    `totals: code=${total.code} snippet=${total.snippet} offer=${total.offer} of ${total.replies} replies; ` +
+      `${total.flagged} of ${total.entries} entries flagged; ${total.error} errors; model ${[...models].join(', ')}; ` +
       `cost $${total.cost.toFixed(2)}; replies in ${out}`,
   );
   process.exitCode = total.error ? 1 : 0;

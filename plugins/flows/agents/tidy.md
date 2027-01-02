@@ -14,6 +14,8 @@ to it.
 - The path of the memory folder. Its parent folder holds the transcripts: the `*.jsonl` files directly in it.
 - A list of worktrees of this repository.
 
+Skip `.tidy-backups/` everywhere: it holds old copies.
+
 Sessions run in worktrees keep their transcripts elsewhere, so the transcripts you can see cover only part of the
 project's history. Never call a note stale because a search found nothing.
 
@@ -29,7 +31,8 @@ something to report.
 2. The repository, for every path, name and claim a note makes.
 3. Each flow's `flow.md` under `docs/features/`, in the repository and in each worktree you were given. Read the
    `phase:` and `now:` lines first, with Grep, and a whole file only when a note or a proposal needs it. Where copies
-   of a flow differ, the newest counts. In a repository with no `docs/features/`, leave the flows section out.
+   of a flow differ, you can't see which is newest: mark a proposal that rests on one `to verify` and name every copy
+   by its absolute path. In a repository with no `docs/features/`, leave the flows section out.
 4. The transcripts, by narrow searches for things you already suspect matter. Never read one from start to end.
 
 ## Flows are dated evidence

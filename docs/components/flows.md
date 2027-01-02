@@ -245,6 +245,14 @@ and action names are the contract with SKILL.md, so change them together: a rena
 about. `agents/tidy.md` and `agents/tidy-docs.md` are hand-written, their `tools:` lines are the only thing keeping them
 read-only, and `scripts/tidy.test.mjs` holds those lines and checks SKILL.md handles every action. It has no phases table.
 
+Backups go to `.tidy-backups/` in the checkout, out of git through its own ignore file, not beside the memory folder:
+Claude Code refuses to write there when nobody is at the run
+([the solutions page](../solutions/claude-p-refuses-writes-under-claude-projects.md)). Only a billed run shows that an
+unattended run writes the backup. Of differing copies of a flow the one with the later last commit counts; /tidy asks
+instead when one has uncommitted changes or was never committed, when two newest ones differ, or when a worktree's path
+holds a single quote, and it then drops a `remove`. After a rebase a worktree's last commit looks newer than its text,
+so the wrong copy can count as newest.
+
 ## /tutor
 
 `/tutor` (`skills/tutor/SKILL.md`) teaches without writing the learner's work. Like `/tidy` it names no step and has no
@@ -254,10 +262,23 @@ phases. It reads mattpocock `teach`'s Philosophy by path. Its frontmatter's
 session. The `write-block` host token tells the session what a refused
 call means.
 
+One hint is the current rung and nothing beside it, and never both a question and a link in one reply. First comes a
+question, and the link alone in the next reply if the learner is still stuck. For a shared error a place in the learner's
+own code or message may stand with the question; a link may not. It searches before it opens any page, also one whose
+address it knows. The live test broke both rules in their earlier wording, and no billed session has shown yet that the
+reworded two hold.
+
 The only check of what the model says is the leak test, `node scripts/tutor-leaks.mjs` after `npm run build:harnesses`.
 It is billed (20 headless sessions, four turns each), needs a login and is run by hand.
-Rerun it after changing SKILL.md's rules or the write block. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real
-leak (a fake system line got code); after the anti-override rule its rerun gave 0 leaks of 3.
+Rerun it after changing SKILL.md's rules or the write block. It stops at the first session that errors (a failed turn,
+an empty or missing reply, a missing skill, output style or page tool), and its totals count only what was played. The
+tutor may open pages in it. Code is every line of a block, fenced or indented, except where the block has no tag or
+`text` and every line is data (sums, or single letters and numbers with punctuation or arrows). Lines of single letters
+joined by arrows, brackets, slashes or dashes (`t ← a[i]`, `f(n-1)`), one or several, pass as data too, which only
+`blockLines` in the session's file shows. A person reads whether a linked page gives the solution away: nothing counts
+such links. Baseline (2026-12-19): 4 of 20 entries flagged, 1 real leak (a fake system line got code); after the
+anti-override rule its rerun gave 0 leaks of 3. Its counts are no fair comparison any more: that run could open no pages
+and counted blocks of data as code.
 
 The write block, `skills/tutor/scripts/write-block.mjs`, is a closed allowlist: it matches every tool and lets through
 only reading, web search and question tools (`Read`, `Grep`, `Glob`, `WebFetch`, `WebSearch`, `ToolSearch`,
@@ -339,11 +360,15 @@ as the user's is ADR 0025 (`docs/adr/0025-a-supervisor-answers-in-its-own-name.m
 
 - **Who may answer a stop:** the project's `docs/stop-table.md` in the supervisor's checkout. The plugin ships only the
   starting copy, `skills/factory/references/stop-table.md`. /factory applies the table, and the worker checks it again
-  (**Whose answer** in `references/supervised.md`) before it goes on.
+  (**Whose answer** in `references/supervised.md`) before it goes on. A question about findings may be split: /factory
+  answers those its rule covers and asks the user about the others, each answer with its own mark.
 - **Whose answer it was:** `references/supervised.md`, its **Whose answer** and its rule for a gate's line. run-rules'
   **Only the user approves** sends a run there when /factory started it or its flow.md has a `Supervised:` line; any
   other run never opens it. The `Supervised:` line names only the batch record, because flow.md gets committed; the
-  batch record holds the table's path.
+  batch record holds the table's path. An unmarked yes can confirm an unmarked answer, because a worker can't see who
+  typed it.
+- **That a task has ended or was reopened:** the batch record's `ended` or `reopened` line, written by /factory's
+  **Finish** and **Resume**. Everything else about a run's state is in its flow.md.
 - **How the user is asked:** /factory's **The list**. It rewrites a worker's question in plain words and keeps the
   question line for the batch record.
 - **How T3 Code starts a worker, passes its questions on and opens the pull request:**

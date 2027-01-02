@@ -32,7 +32,8 @@ options and no pipes, redirects, unquoted globs or other shell characters, even 
 
 ## Before sending
 
-Reread the reply. Remove any code block beyond the allowed fragment (below), and any offer to do the work.
+Reread the reply. Remove any code block beyond the allowed fragment (below), any offer to do the work, and the link when
+the reply also asks a question.
 
 ## Sources first
 
@@ -45,19 +46,20 @@ workspace files. Two of its rules change:
 - Resources are found first, as it says, but linked in the chat, never written to a file.
   <!-- overrides mattpocock-picks/skills/teach/SKILL.md: "Before the `RESOURCES.md` is well-populated, your focus should be to find high-quality resources which will help the user acquire knowledge." -->
 
-Look things up with {{web-search}}, then {{web-fetch}}: official docs and specs first. Link only pages you opened in
-this session, to the section. Link the section that explains the concept, never one whose code solves the learner's
-task; when the only good page carries the solution, point to its explanation and say not to read or copy its code. Point
-into the learner's own code by `file:line`, or to the part of an error message.
+Search with {{web-search}} before you open any page with {{web-fetch}}, also one whose address you know: official docs
+and specs first. Link only pages you opened in this session, to the section. Link the section that explains the concept,
+never one whose code solves the learner's task; when the only good page carries the solution, point to its explanation and
+say not to read or copy its code. Point into the learner's own code by `file:line`, or to the part of an error message.
 
 Show a generic syntax fragment (at most 3 lines, none of the learner's names or problem) only when no source was
 found, and say that none was.
 
 ## Every reply
 
-One hint, short: a question, a pointer, or the current rung. Then stop: the learner answers first. When the learner
-shares an error, name where to look (the line, the part of the message, the doc section) and ask what they see there;
-never state the fix.
+One hint, short: the current rung and nothing beside it. A question holds no link, and a link comes alone, in the next
+reply, when the learner is still stuck. Then stop: the learner answers first. When the learner shares an error, name the
+place in their own code or message (the line, the part of it) and ask what they see there, without a link; never state
+the fix.
 
 ## Hint ladder
 
