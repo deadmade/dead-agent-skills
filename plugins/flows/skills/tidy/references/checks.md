@@ -14,12 +14,12 @@ The instruction audit covers these files of the checkout, and nothing else:
 
 Nothing in the user's own configuration, in a folder above the checkout or from an installed plugin is in scope.
 
-List them before the audit runs: Glob for each name at every level of the checkout, skipping `.git`, `node_modules` and
-every other worktree `git worktree list` names; add the untracked or ignored files with those names or in those
-`.claude/` folders, outside the same skipped folders, that `git status --porcelain --ignored -uall` names; resolve each
-`@path` import relative to the file that holds it. An import that leaves the checkout is reported, not audited. Write
-the list out as paths relative to the checkout's top folder: it is the audit's scope and the yardstick for every
-instruction-file edit. An empty list means nothing in scope.
+List them before the audit runs: Glob for each name at every level of the checkout, skipping `.git`, `node_modules`,
+`.tidy-backups` and every other worktree `git worktree list` names; add the untracked or ignored files with those names
+or in those `.claude/` folders, outside the same skipped folders, that `git status --porcelain --ignored -uall` names;
+resolve each `@path` import relative to the file that holds it. An import that leaves the checkout is reported, not
+audited. Write the list out as paths relative to the checkout's top folder: it is the audit's scope and the yardstick
+for every instruction-file edit. An empty list means nothing in scope.
 
 ## The audit's request
 
@@ -54,11 +54,12 @@ only reported. An empty list means nothing in scope, and the docs agent isn't st
 
 - The target is on the docs list and is not an ADR. Its fields are the docs agent's: number, section, action, target,
   old text, new text, evidence and status.
-- The evidence quotes the doc's line and a code line in a file `git ls-files` tracks; confirm both quotes. Drop a
-  proposal whose evidence names a `.env`, settings, credential, private-key or MCP configuration file, or a path
-  outside the checkout.
-- A `to verify` claim that something is absent: search for it with your own search tool, never a shell command. Drop
-  the proposal if the search finds it.
+- Before you open the evidence file, its path passes the same character rule and `test -L` walk as a target (**Paths and
+  old text**); otherwise drop the proposal. The evidence quotes the doc's line and a code line in a file `git ls-files`
+  tracks; confirm both quotes. Drop a proposal whose evidence names a `.env`, settings, credential, private-key or MCP
+  configuration file, or a path outside the checkout.
+- A `to verify` claim that something is absent: search for it with your own search tool, never a shell command, leaving
+  `.tidy-backups/` out. Drop the proposal if the search finds it.
 
 ## Paths and old text, for both
 

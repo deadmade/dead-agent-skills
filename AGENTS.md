@@ -129,8 +129,9 @@ Traps:
 - Run one build or `npm test` at a time, subagents included: each replaces `.claude-plugin/` and the packages in
   `.agents/`, and two can leave them missing.
 - Build before you run `tools/installer/install.ts` or a single test that reads `.claude-plugin/` (the installer's
-  `core/*.test.ts`, `tools/harness-compiler/test/build.test.ts`: that one needs a fresh build, without placed
-  binaries), and after checking out an old commit that still tracked the folder: git deletes it on the way back.
+  `core/*.test.ts`, `scripts/tutor-leaks.test.mjs`, `tools/harness-compiler/test/build.test.ts`: that one needs a fresh
+  build, without placed binaries), and after checking out an old commit that still tracked the folder: git deletes it on
+  the way back.
 - `lib/` is made by the build: after `npm ci` and before a single test of the diagrams plugin or `lint.test.ts`, run
   `npm run build:harnesses`.
 - A local build has no binaries, so its MCP servers don't start (ADR 0018).
