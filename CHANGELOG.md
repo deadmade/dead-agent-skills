@@ -1,5 +1,34 @@
 # Changelog
 
+## [0.8.0](https://github.com/deadmade/dead-agent-skills/compare/v0.7.0...v0.8.0) (2027-01-02)
+
+
+### Features
+
+* check a design against the code before its approval, and make builds notice newer code ([#317](https://github.com/deadmade/dead-agent-skills/issues/317)) ([697b853](https://github.com/deadmade/dead-agent-skills/commit/697b85390a033adba01fce60ff0f16c833cf8595))
+* check documents and security with fewer agents in /review-code and mark bugs older than the change ([#299](https://github.com/deadmade/dead-agent-skills/issues/299)) ([bbddd5b](https://github.com/deadmade/dead-agent-skills/commit/bbddd5bad3930eb9b220cc98ef6d5c884eb3f5c5))
+* let Claude Code uninstall dropped plugins, name the version an update reached and pass proxies on in Codex ([#305](https://github.com/deadmade/dead-agent-skills/issues/305)) ([d035c8f](https://github.com/deadmade/dead-agent-skills/commit/d035c8ff39914ef81369381ac22f670abeb58801))
+* make rows wait for late lists and keep prices whole, and teach shop Galaxus, idealo and price timelines ([#318](https://github.com/deadmade/dead-agent-skills/issues/318)) ([63b6e16](https://github.com/deadmade/dead-agent-skills/commit/63b6e1681d31beddf911990689f4420db3c88cd1))
+* make the flows show big choices and let a harder design win when it pays off ([#323](https://github.com/deadmade/dead-agent-skills/issues/323)) ([73bf6ee](https://github.com/deadmade/dead-agent-skills/commit/73bf6eed6c6f9a8a2dee0890b3be9b90ad3af0b8))
+* note which /factory tasks ended, keep /tidy's backups in the project and write research evidence as a list ([#322](https://github.com/deadmade/dead-agent-skills/issues/322)) ([dc5e6dc](https://github.com/deadmade/dead-agent-skills/commit/dc5e6dcc823665f43ac4c14a46512edbe2b2d757))
+* refuse a tool call when /tutor's guard fails, keep Claude's co-author line off commits and add review rules ([#297](https://github.com/deadmade/dead-agent-skills/issues/297)) ([9be6ff9](https://github.com/deadmade/dead-agent-skills/commit/9be6ff9a8c9a9d6171aeb2d06439707200fbbb28))
+* **web-mcp:** open DOI links and say when a browser session's page is gone ([#293](https://github.com/deadmade/dead-agent-skills/issues/293)) ([bd4c8d1](https://github.com/deadmade/dead-agent-skills/commit/bd4c8d179b3d2bed5f564bd537b877a6d2acfe2c))
+
+
+### Bug Fixes
+
+* count an analysed failed test as failed in pipeline_view and clear the docs and Azure follow-ups ([#312](https://github.com/deadmade/dead-agent-skills/issues/312)) ([e51b037](https://github.com/deadmade/dead-agent-skills/commit/e51b037816b1b672553dba564658a33b10d9a59a))
+* count only typed prompts and hide more secrets in /audit-prompts ([#294](https://github.com/deadmade/dead-agent-skills/issues/294)) ([1bb5d91](https://github.com/deadmade/dead-agent-skills/commit/1bb5d91a76c7dfc7afb5d889e964ed0bb131255b))
+* **deps:** bump marked from 18.4.2 to 18.4.4 in the diagrams group ([#301](https://github.com/deadmade/dead-agent-skills/issues/301)) ([1fa469a](https://github.com/deadmade/dead-agent-skills/commit/1fa469aee3ffeb9be4b48f84f65525c340233b9c))
+* **deps:** bump the cargo group with 6 updates ([#302](https://github.com/deadmade/dead-agent-skills/issues/302)) ([8a4a2a8](https://github.com/deadmade/dead-agent-skills/commit/8a4a2a8be652656adcd7d7be05bcd44d818154f9))
+* **deps:** sync mattpocock-picks to a4351dd7ce7ab86cc94a183efb05abaccbae2470 ([#303](https://github.com/deadmade/dead-agent-skills/issues/303)) ([03aff47](https://github.com/deadmade/dead-agent-skills/commit/03aff47498821fd5b7015fda0eee2df90010c348))
+* **deps:** update cargo ([#309](https://github.com/deadmade/dead-agent-skills/issues/309)) ([8e0aded](https://github.com/deadmade/dead-agent-skills/commit/8e0aded46f749c9863fffbc9ccd575316064f11b))
+* **deps:** update dependency marked to v18.4.5 ([#314](https://github.com/deadmade/dead-agent-skills/issues/314)) ([436beb8](https://github.com/deadmade/dead-agent-skills/commit/436beb8a86f9ad5797253fee4a9d13a416cc5758))
+* do the diagrams follow-ups, from quiet finished pages to clear event names ([#298](https://github.com/deadmade/dead-agent-skills/issues/298)) ([7c47dc0](https://github.com/deadmade/dead-agent-skills/commit/7c47dc0f22b6c6c66ea8b8794d6d60351eb04f26))
+* hide logins and tokens in more spellings and ask for a login per host and port ([#313](https://github.com/deadmade/dead-agent-skills/issues/313)) ([2e0e5e4](https://github.com/deadmade/dead-agent-skills/commit/2e0e5e4e577813ebc1d8c67fb600c57d07df289f))
+* leave the auto-compact window to Claude Code ([#295](https://github.com/deadmade/dead-agent-skills/issues/295)) ([a1434f5](https://github.com/deadmade/dead-agent-skills/commit/a1434f587898fdbad45c2a896ee00b7480efcd05))
+* tell agents to delete the temp folders their tests and scripts create ([#304](https://github.com/deadmade/dead-agent-skills/issues/304)) ([bd7c506](https://github.com/deadmade/dead-agent-skills/commit/bd7c5063d14b4f7c8e2a3b74cd69eaa9d10ae6fc))
+
 ## [0.7.0](https://github.com/deadmade/dead-agent-skills/compare/v0.6.96...v0.7.0) (2026-12-23)
 
 
