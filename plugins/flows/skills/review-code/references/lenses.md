@@ -38,7 +38,8 @@ skipped, they go into the audit file marked `not verified`, each with its lens i
 
 **correctness.** The built-in code review of the host's review wording above, when its conditions hold. Otherwise the
 agent follows `<packs>/ponytail/skills/ponytail-review/SKILL.md` sections 1 to 3 with only the **Bug**, **Risk** and
-**Scale** items of section 2, and the report's Lenses line says the neutral brief ran, and why. Either way, add:
+**Scale** items of section 2, with the shared tail's rule for the fix in place of section 3's, and the report's Lenses
+line says the neutral brief ran, and why. Either way, add:
 
 - swallowed errors and fallbacks that hide a failure (a catch that logs and goes on, a default returned on error, a
   retry that never gives up);
@@ -52,7 +53,12 @@ that a `shortcut:` comment naming its limit is a decision, not a finding (Decide
 
 - when a plan exists, each task's `**Adds:**` against the diff: new files, types, exported functions, flags, config
   keys or dependencies no `Adds:` names;
-- the spec, when there is one: requirements missing or wrong, and code the spec didn't ask for.
+- the spec, when there is one: requirements missing or wrong, and code it doesn't ask for;
+- `Big choice:` lines stand in the plan or under **Deviations** in flow.md, and only the newest line on a choice counts.
+  With or without a spec, what such a line names, and what it needs to work, counts as asked for, also against the
+  **Lean** item and the `Adds:` bullet above. Code that goes against one is a finding: its case is that line and the code;
+- code that is too easy, as **Payoff** in [options.md](../../../references/options.md) defines it, reported as an
+  architecture finding: the change that gets harder and the files it touches.
 
 **tests.** Agent `flows:pr-test-analyzer` on the diff and its tests, plus the tests rule (one test per behaviour,
 through the plan's **Test seams**): missing tests for risky new logic, and excessive ones (tests of private helpers, of
@@ -106,13 +112,17 @@ kind; naming-domain also gets the glossary and the spec. Under `pr`, the glossar
 says, names are searched with `git grep` at the head sha (a name from the PR quoted as pr.md says), and naming-pattern
 is skipped, and recorded, when the head couldn't be fetched.
 
+<!-- overrides ponytail/skills/ponytail-review/SKILL.md: "Propose the smallest fix that works." -->
+<!-- overrides ponytail/skills/ponytail-audit/SKILL.md: "Propose the smallest fix that works." -->
+
 ### Shared tail
 
 ```
 Review only from your lens. Each finding: file:line, what breaks and when (the input or situation that leads to the
-wrong result), the fix (smallest that works; prefer deleting code), and how sure you are. No case, no finding. A
-problem the change left as it was: report it only when you met it on the way, and say that it is older than the change.
-No style taste, no praise, no summary. "No findings" is a valid answer.
+wrong result; for an architecture finding, the change that gets harder; for code against a `Big choice:` line, that
+line), the fix (for a bug the smallest that removes the cause, otherwise the simplest that fits; prefer deleting code),
+and how sure you are. No case, no finding. A problem the change left as it was: report it only when you met it on the
+way, and say that it is older than the change. No style taste, no praise, no summary. "No findings" is a valid answer.
 ```
 
 ## `all`

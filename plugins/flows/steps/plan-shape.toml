@@ -3,12 +3,14 @@ uses = ["superpowers:writing-plans"]
 requires = ["plan-check", "before-you-write"]
 
 text = '''
-Follow superpowers `writing-plans`, with **Before you write** pasted into it. Copy each seam line the run settled verbatim
-into the plan's **Global Constraints**, and add one line to them: "One implementation gets no interface; one caller gets
-no helper; no option nobody sets." Look the stack up in `<flow-root>/references/stack-packs.md` and name only its
-matching skill in **Global Constraints** too. The plan also gets a **Test seams** list: each public boundary the tests
-go through (an exported function, a CLI, a route), one line each on what a test there catches and what it misses. All
-tests, the plan's test steps included, go only through these. Every task gets, right below its heading:
+Follow superpowers `writing-plans`, with **Before you write** pasted into it. Copy each seam line the run settled
+verbatim into the plan's **Global Constraints**, and add one line to them: "One implementation gets no interface; one
+caller gets no helper; no option nobody sets; except what a `Big choice:` line names." Look the stack up in
+`<flow-root>/references/stack-packs.md` and name only its matching skill in **Global Constraints** too. Copy each
+`Big choice:` line the run has into them as well, without its number; when one is added or changes later, also during
+the build, change it there too. The plan also gets a **Test seams** list: each public boundary the tests go through (an
+exported function, a CLI, a route), one line each on what a test there catches and what it misses. All tests, the plan's
+test steps included, go only through these. Every task gets, right below its heading:
 
 - `**Does:** <one plain sentence for a reader who doesn't know the code>`
 - `**Depends on:** Task <n>, … | none`
@@ -20,7 +22,7 @@ A task's **Files** entries are plain paths (`` - Modify: `src/x.ts` ``), never `
 them with the paths `git diff --numstat` prints, and a line range matches nothing. Name the lines in the task's steps
 instead.
 
-Split a file only where a task's `Adds:` already names the second unit.
+Split a file only where a task's `Adds:` or a `Big choice:` line names the second unit.
 <!-- overrides superpowers/skills/writing-plans/SKILL.md: "Prefer smaller, focused files over large ones that do too much." -->
 
 After `writing-plans`' self-review, stop at its **Execution Handoff**: ask for no execution method and start no

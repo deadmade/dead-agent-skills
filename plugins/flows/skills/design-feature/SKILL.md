@@ -3,7 +3,7 @@ name: design-feature
 description: "Design a feature: ground it in the code and in how other projects solve it, draw the wiring, brainstorm with options, write the spec, grill it with domain docs and ADRs, write the plan and evaluate it adversarially. Two approval gates; it stops at the approved plan, which /implement builds. Use for /design-feature [what to design]; no argument resumes the active feature, a run's slug resumes that run, and an approved research.md from /research-feature starts one."
 disable-model-invocation: true
 argument-hint: "What do you want to design (or a run's slug, or a research.md)?"
-uses: superpowers:brainstorming, write-spec:write-spec, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:architect, pstack-picks:arena, pstack-picks:blast-radius, ponytail:ponytail-review
+uses: superpowers:brainstorming, write-spec:write-spec, mattpocock-picks:grilling, mattpocock-picks:domain-modeling, pstack-picks:blast-radius, ponytail:ponytail-review
 template: references/flow-template.md
 handoff: execute, finish
 ---
@@ -85,14 +85,12 @@ change it:
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If they say so, that's their approval of the approach and the design: write the short design doc as you stated it and go on to the plan." -->
 - **Recon.** Only in the codebase, where the grounding leaves a gap; the web recon already runs or is done.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Do recon. Once you have a bit of grounding and looking further would help, go look:" -->
-- **Options.** Once you know why they want it, present the prior-art report's approaches in the **Options format**
-  of `references/prior-art.md`, also when the user talks only about outcomes. The user picks; record that and the
-  rejected options under **Options** in flow.md, as its comment says.
+- **Options.** Once you know why they want it, present the approaches, also when the user talks only about outcomes.
+  Read [options.md](../../references/options.md) now, also if you read it earlier in this run. Only it has which choices
+  you must show, what makes a bigger option worth it and when three agents draft designs. The user picks; record that
+  and the rejected options under **Options** in flow.md, as its comment says.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Recommend one and say why, then ask which way they want to go; if they've handed you the how, say you'll go with your pick instead." -->
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Someone who talks about outcomes is handing you the how: make those calls and state each in a line." -->
-
-[step: smallest-option]
-
 - **Size.** A quick task (everything that matters is in the request, or a new standalone thing that fits in one file)
   doesn't need this flow: say so and offer to leave it. Only on the user's yes, set `phase: done` with a note and offer
   `/implement <the task as a ticket>`. A small change stays in the flow with a short spec, and every rule here still
@@ -101,9 +99,9 @@ change it:
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "Build it, and say what you built and which defaults you chose." -->
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "With their yes, make it, test-first where there's behavior to test." -->
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "There's no design doc and no plan for a change you showed whole." -->
-- **Skip.** When the user says to skip the questions or just build it, brainstorming ends without a spec. Write it
-  yourself from the request and the grounding, mark every choice you made as your call, and go to Phase 3; the
-  grill stands in for the builder check.
+- **Skip.** When the user says to skip the questions or just build it, brainstorming ends without a spec. Read
+  options.md, as above. Write the spec yourself from the request and the grounding, mark every choice you made as your
+  call, and go to Phase 3; the grill stands in for the builder check.
   <!-- overrides superpowers/skills/brainstorming/SKILL.md: "If they tell you instead to skip the questions or just build it, this skill is done:" -->
 - **Spike.** Allowed on the user's yes. Record it in flow.md as throwaway: its code is kept only through the plan.
 - **Spec shape.** Once a draft exists (brainstorming's or yours), read

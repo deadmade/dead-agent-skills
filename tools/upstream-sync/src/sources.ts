@@ -176,7 +176,7 @@ export function sources(ROOT: string): Source[] {
       check: () => {
         const d = 'plugins/flows/packs/pstack-picks';
         json();
-        count('pstack-picks skills', skillCount(`${d}/skills`), 12);
+        count('pstack-picks skills', skillCount(`${d}/skills`), 11);
         return { sha: upstream(`${d}/UPSTREAM`) };
       },
       title: ({ sha }) => `fix(deps): sync pstack-picks to ${sha}`,

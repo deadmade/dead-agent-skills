@@ -149,6 +149,8 @@ Traps:
 - Short of disk: start from an empty `target/` and set `CARGO_INCREMENTAL=0`, `CARGO_PROFILE_DEV_DEBUG=0` and
   `CARGO_PROFILE_TEST_DEBUG=0` on every cargo call and on `npm test`. A call without them builds it all again, larger.
 - Don't share `CARGO_TARGET_DIR` between worktrees: tests then run the other worktree's binaries and fixtures.
+- Flow text that tells an agent to use something (a definition, a run's flow.md) must also hand it over: reviewers get
+  only what the text says they get (`plan-review.md`, review-code's "Lenses are independent"). No check notices it.
 - Windows: run cargo from PowerShell, because Git Bash's `link` hides the linker.
 - Windows without Developer Mode: tests that create a symlink fail with `EPERM`. That is the machine, not your change.
 - Windows with `core.autocrlf=true`: `npm ci` rewrites `tools/harness-compiler/src/cli.ts` to LF. Undo it with

@@ -392,7 +392,6 @@ const PSTACK = {
   url: 'https://github.com/cursor/plugins.git',
   at: 'pstack/skills/',
   kept: [
-    'architect',
     'arena',
     'blast-radius',
     'how',
@@ -406,6 +405,7 @@ const PSTACK = {
     'why',
   ],
   skipped: [
+    'architect',
     'bro',
     'no-comments',
     'principle-make-operations-idempotent',
